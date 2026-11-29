@@ -137,7 +137,8 @@ class DocumentDigest:
 
     sha256: str
     size: int
-    compressed: bytes
+    #: Handed over by the sink, which lets go of it: not copied.
+    compressed: bytes | bytearray
 
 
 class DocumentSink:
@@ -242,9 +243,8 @@ class DocumentSink:
         if not self._seen_object_start:
             raise UploadNotJsonObject("the document is not a JSON object")
         self._stored += self._deflater.flush()
-        return DocumentDigest(
-            sha256=self._hash.hexdigest(), size=self._size, compressed=bytes(self._stored)
-        )
+        stored, self._stored = self._stored, bytearray()
+        return DocumentDigest(sha256=self._hash.hexdigest(), size=self._size, compressed=stored)
 
 
 @dataclass(frozen=True)

@@ -19,6 +19,7 @@ Every 401 has the same body, whatever the cause.
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import replace
 
 import structlog
@@ -36,8 +37,18 @@ from core.db import get_db
 from core.security import CurrentUser, _bearer_token, get_optional_current_user
 from models import APIKey
 from services.api_key_service import parse_bearer
-from services.security_check_access import KeyGrant, Uploader, key_is_live
-from services.security_check_errors import ABOUT_BLANK
+from services.security_check_access import (
+    KeyGrant,
+    Uploader,
+    authorize_upload,
+    key_is_live,
+    uploader_for_key,
+)
+from services.security_check_errors import (
+    ABOUT_BLANK,
+    UploadProjectNotFound,
+    UploadRoleInsufficient,
+)
 from services.security_check_rejections import record_upload_rejection
 
 log = structlog.get_logger("security_check.auth")
@@ -126,4 +137,41 @@ async def reauthenticate_uploader(
     return await _uploader_from_key_row(request, session, api_key)
 
 
-__all__ = ["reauthenticate_uploader", "require_security_check_uploader"]
+async def still_sees_project(
+    request: Request, session: AsyncSession, uploader: Uploader, project_id: uuid.UUID
+) -> bool:
+    """Whether a refusal counter may still name the project.
+
+    Asked before recording a refusal, because the project was judged visible
+    before the body arrived. Unlike :func:`reauthenticate_uploader` this
+    records nothing and never raises: the response has already been decided,
+    and any doubt (including a failure here) means the project is not named.
+    A role that dropped below developer still sees the project.
+    """
+    try:
+        await session.rollback()
+        session.expunge_all()
+        if uploader.key is None:
+            current = Uploader(user=await _jwt_user(request, session))
+        else:
+            api_key = await session.get(APIKey, uploader.key.id)
+            found = None if api_key is None else await uploader_for_key(session, api_key)
+            if found is None:
+                return False
+            current = found
+        await authorize_upload(session, current, project_id)
+    except UploadRoleInsufficient:
+        return True
+    except (UploadProjectNotFound, HTTPException):
+        return False
+    except Exception as exc:  # noqa: BLE001 - bookkeeping must not alter the response
+        log.error("security_check.visibility_check_failed", error_type=type(exc).__name__)
+        return False
+    return True
+
+
+__all__ = [
+    "reauthenticate_uploader",
+    "require_security_check_uploader",
+    "still_sees_project",
+]

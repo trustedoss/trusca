@@ -26,7 +26,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from api.v1.security_checks import router
 from core.errors import install_exception_handlers
 from core.middleware import AuditContextMiddleware, RequestIDMiddleware
-from core.security import CurrentUser, create_access_token
+from core.security import (
+    TOKEN_TYPE_ACCESS,
+    CurrentUser,
+    create_access_token,
+    decode_token,
+)
 from models import (
     APIKey,
     ProjectSecurityCheckBaselineKey,
@@ -34,7 +39,7 @@ from models import (
     SecurityCheckUploadRejection,
     User,
 )
-from services.api_key_service import issue_api_key
+from services.api_key_service import issue_api_key, parse_bearer
 
 BOUNDARY = "sarif-test-boundary"
 PROBLEMS = "https://trustedoss.dev/problems/security-check-"
@@ -253,6 +258,54 @@ async def rejections_of(
         return list(result.scalars())
 
 
+async def principal_id_of(
+    factory: async_sessionmaker[AsyncSession], token: str | None
+) -> uuid.UUID:
+    """The ``run_key_principal`` an upload with this credential would store."""
+    if token is not None:
+        parsed = parse_bearer(token)
+        if parsed is not None:
+            async with factory() as session:
+                found = await session.scalar(
+                    select(APIKey.id).where(APIKey.key_prefix == parsed[0])
+                )
+            if found is not None:
+                return found
+        elif token.count(".") == 2:
+            claims = decode_token(token, expected_type=TOKEN_TYPE_ACCESS)
+            return uuid.UUID(claims["sub"])
+    return uuid.uuid4()
+
+
+async def seed_run(
+    factory: async_sessionmaker[AsyncSession],
+    *,
+    project_id: uuid.UUID,
+    principal: uuid.UUID,
+    run_key: str | None,
+    status: str = "queued",
+) -> uuid.UUID:
+    """A stored upload whose document differs from anything the tests send."""
+    async with factory() as session:
+        run = SecurityCheckRun(
+            project_id=project_id,
+            check_type="sast",
+            source="sarif_upload",
+            run_key=run_key,
+            run_key_principal=principal,
+            processing_status=status,
+            baseline_eligible=None if status in ("queued", "processing") else False,
+            baseline_ineligible_reasons=(
+                [] if status in ("queued", "processing") else ["processing_failed"]
+            ),
+            document_sha256="0" * 64,
+            document_bytes=1,
+        )
+        session.add(run)
+        await session.commit()
+        return run.id
+
+
 async def update_row(
     factory: async_sessionmaker[AsyncSession], model: type[Any], key: uuid.UUID, **values: Any
 ) -> None:
@@ -280,6 +333,8 @@ __all__ = [
     "jwt_for",
     "multipart_headers",
     "post_upload",
+    "principal_id_of",
+    "seed_run",
     "rejections_of",
     "runs_of",
     "update_row",

@@ -22,6 +22,7 @@ inbound payloads BEFORE they hit the ORM. Phase 3 will fold this helper into
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -169,6 +170,40 @@ def mask_git_url(url: str | None) -> str | None:
     if scheme in _CREDENTIAL_URL_SCHEMES:
         return redact_url_userinfo(url)
     return url
+
+
+_TRAILING_IMAGE_DIGEST = re.compile(r"@sha(?:256|512):[0-9a-fA-F]{32,}\s*$")
+# ``scheme://`` or the collapsed ``scheme:/``, anywhere in the value. The match
+# runs to the last ``@`` before the next slash, so a password holding ``?`` or
+# ``#`` is covered too. The lookbehind keeps the scan linear.
+_SCHEME_USERINFO = re.compile(
+    r"(?<![A-Za-z0-9+.-])([A-Za-z][A-Za-z0-9+.-]+:/+)[^/]*@"
+)
+# No scheme: whatever precedes an ``@`` in the first segment.
+_BARE_USERINFO = re.compile(
+    r"^(\s*(?:\./|/)*)(?![A-Za-z][A-Za-z0-9+.-]+:/)[^/]+@"
+)
+_QUERY_OR_FRAGMENT = re.compile(r"[?#]")
+
+
+def mask_scan_target(value: str) -> str:
+    """Redact a ``scan_target`` before it is written where it cannot be edited.
+
+    Errs toward removing too much. A value such as ``name@1.0`` loses its name
+    and a path holding ``#`` is cut there; the row itself keeps the exact value,
+    and an audit diff that shows less is recoverable where a stored secret is
+    not. A trailing image digest is not userinfo and is kept.
+    """
+    if not value:
+        return value
+    digest = ""
+    match = _TRAILING_IMAGE_DIGEST.search(value)
+    if match is not None:
+        value, digest = value[: match.start()], match.group(0)
+    text = value.replace("\\", "/")
+    text = _SCHEME_USERINFO.sub(r"\1***@", text)
+    text = _BARE_USERINFO.sub(r"\1***@", text)
+    return _QUERY_OR_FRAGMENT.split(text, maxsplit=1)[0] + digest
 
 
 def url_userinfo_is_redacted(url: str) -> bool:

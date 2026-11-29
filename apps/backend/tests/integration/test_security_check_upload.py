@@ -60,8 +60,10 @@ from tests._security_check_upload import (
     jwt_for,
     multipart_headers,
     post_upload,
+    principal_id_of,
     rejections_of,
     runs_of,
+    seed_run,
     update_row,
     upload_client,
     upload_url,
@@ -80,6 +82,9 @@ def _migrate_once() -> None:
 @pytest.fixture(autouse=True)
 def _workspace_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
+    # The disk guard reads the real host; a full developer disk must not
+    # decide these tests. The guard has its own tests.
+    monkeypatch.setenv("DISK_HARD_LIMIT_PCT", "100")
     return tmp_path
 
 
@@ -378,19 +383,20 @@ async def _credential(factory: async_sessionmaker[Any], world: World, actor: str
 
 
 async def _put_in_state(
-    client, factory, world: World, state: str
+    factory: async_sessionmaker[Any], world: World, state: str, token: str | None
 ) -> tuple[bytes, tuple[int, str] | None]:
-    """Prepare the project; return the body to send and the 409 a member gets."""
+    """Prepare the project for this caller; return the body to send and the 409
+    a permitted caller gets. A run_key belongs to its uploader, so the stored
+    run is seeded under the caller's own principal."""
     body = build_body({"check_type": "sast", "run_key": "shared"}, OTHER_SARIF)
     if state == "plain":
         return body, None
-    first = await post_upload(
-        client,
-        world.project.id,
-        jwt_for(world.developer),
-        fields={"check_type": "sast", "run_key": "shared"},
+    await seed_run(
+        factory,
+        project_id=world.project.id,
+        principal=await principal_id_of(factory, token),
+        run_key="shared",
     )
-    assert first.status_code == 202, first.text
     if state == "run-key-conflict":
         return body, (409, PROBLEMS + "run-key-conflict")
     await update_row(factory, Project, world.project.id, archived_at=datetime.now(tz=UTC))
@@ -402,9 +408,9 @@ async def _put_in_state(
 async def test_permission_is_decided_before_state_and_before_the_body(
     client, db_factory, world, _workspace_dir, actor, state
 ) -> None:
-    body, _ = await _put_in_state(client, db_factory, world, state)
-    runs_before = len(await runs_of(db_factory, world.project.id))
     token = await _credential(db_factory, world, actor)
+    body, _ = await _put_in_state(db_factory, world, state, token)
+    runs_before = len(await runs_of(db_factory, world.project.id))
     probe = BodyProbe(body)
 
     response = await post_upload(client, world.project.id, token, probe)
@@ -422,9 +428,9 @@ async def test_a_permitted_caller_does_reach_the_409(
     client, db_factory, world, state, principal
 ) -> None:
     """The positive control for the matrix above."""
-    body, expected = await _put_in_state(client, db_factory, world, state)
-    assert expected is not None
     token = jwt_for(world.developer) if principal == "jwt" else (await _key(db_factory, world))[1]
+    body, expected = await _put_in_state(db_factory, world, state, token)
+    assert expected is not None
     probe = BodyProbe(body)
 
     response = await post_upload(client, world.project.id, token, probe)

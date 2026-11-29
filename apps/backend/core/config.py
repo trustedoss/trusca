@@ -2402,6 +2402,71 @@ def security_check_upload_rate_limit() -> str:
     return "60/minute"
 
 
+# The values below bound what a caller can make the upload route hold or write.
+# They are not part of the contract's size table and have no environment
+# variable; like the ones above, callers read them through the function so a
+# later override stays here.
+
+
+def security_check_upload_deadline_seconds() -> float:
+    """Longest time the whole request body may take to arrive.
+
+    10 MiB in two minutes is under 90 KB/s, far below any CI runner.
+    """
+    return 120.0
+
+
+def security_check_upload_idle_timeout_seconds() -> float:
+    """Longest silence between two body chunks."""
+    return 30.0
+
+
+def security_check_max_inflight_per_principal() -> int:
+    """Uploads one API key or user may have in progress, per API process.
+
+    One pipeline sends at most one document per gate at a time. Must stay
+    below the process-wide cap so one principal cannot take every slot.
+    """
+    return 6
+
+
+def security_check_max_inflight_per_process() -> int:
+    """Uploads in progress per API process.
+
+    Each holds at most one recompressed document (bounded by the request
+    limit, about 15 MiB at worst), so this bounds that memory near 360 MiB.
+    """
+    return 24
+
+
+def security_check_parser_threads() -> int:
+    """Threads of the pool that decompresses, hashes and checks upload bodies.
+
+    A pool of its own, so uploads cannot occupy the shared one that API key
+    verification runs on.
+    """
+    return 4
+
+
+def security_check_max_pending_runs_per_project() -> int:
+    """Uploaded runs of one project that may wait for processing at once.
+
+    Each keeps an unprocessed document on disk. Six gates times about ten
+    concurrent pipelines is 60, so 200 is reached only when processing stalls.
+    """
+    return 200
+
+
+def security_check_rejection_record_rate_limit() -> str:
+    """How often one principal's 401, 403 and 404 refusals reach the database.
+
+    They are answered before the upload rate limit, so without a budget of
+    their own each such request is a database write. Over the budget the
+    response is unchanged and the counter stops being exact.
+    """
+    return "20/minute"
+
+
 def workspace_root() -> str:
     """Root directory under which per-scan workspaces live."""
     return os.getenv("WORKSPACE_HOST_PATH", "/tmp/trustedoss")  # noqa: S108

@@ -75,6 +75,60 @@ class UploadRateLimited(SecurityCheckUploadError):
         )
 
 
+class UploadInFlightLimit(UploadRateLimited):
+    """Too many uploads of this principal are in progress.
+
+    A kind of rate limit: same status and type, so a client that already
+    honours ``Retry-After`` needs nothing new, and recorded at most once a
+    minute like it.
+    """
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__(retry_after_seconds)
+        self.detail = "too many uploads are in progress for this caller"
+
+
+class UploadTooSlow(SecurityCheckUploadError):
+    """The body did not arrive within the deadline or stopped arriving."""
+
+    status_code = 408
+    title = "Request Timeout"
+
+    def __init__(self) -> None:
+        super().__init__("the request body did not arrive in time")
+
+
+class _UploadUnavailable(SecurityCheckUploadError):
+    """Server-side capacity. 503, retryable, and not counted as a rejection."""
+
+    status_code = 503
+
+    def __init__(self, detail: str, retry_after_seconds: int) -> None:
+        super().__init__(detail, headers={"Retry-After": str(retry_after_seconds)})
+
+
+class UploadServerBusy(_UploadUnavailable):
+    title = "Upload Capacity Reached"
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__("the server is handling too many uploads", retry_after_seconds)
+
+
+class UploadDiskFull(_UploadUnavailable):
+    title = "Workspace Disk Full"
+
+    def __init__(self) -> None:
+        # No path and no percentage: the caller is not an operator.
+        super().__init__("the server cannot store new uploads right now", 300)
+
+
+class UploadBacklogFull(_UploadUnavailable):
+    title = "Processing Backlog Full"
+
+    def __init__(self) -> None:
+        super().__init__("too many uploads of this project are waiting to be processed", 300)
+
+
 class UploadPayloadTooLarge(SecurityCheckUploadError):
     status_code = 413
     title = "Payload Too Large"

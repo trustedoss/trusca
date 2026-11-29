@@ -901,16 +901,16 @@ async def test_sarif_upload_permission_beats_both_409s(
         build_body,
         jwt_for,
         post_upload,
+        seed_run,
         upload_client,
     )
 
     monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
+    monkeypatch.setenv("DISK_HARD_LIMIT_PCT", "100")
     org = await make_organization(db_session)
     team = await make_team(db_session, organization=org)
     elsewhere = await make_team(db_session, organization=org)
     project = await make_project(db_session, team=team)
-    owner = await make_user(db_session)
-    await make_membership(db_session, user=owner, team=team, role="developer")
     caller = await make_user(db_session)
     where, role = {
         "outsider": (elsewhere, "group_admin"),
@@ -918,19 +918,19 @@ async def test_sarif_upload_permission_beats_both_409s(
     }.get(actor_kind, (team, "developer"))
     await make_membership(db_session, user=caller, team=where, role=role)
     project_id, caller_id = project.id, caller.id
-    owner_token, caller_token = jwt_for(owner), jwt_for(caller)
+    caller_token = jwt_for(caller)
     fields = {"check_type": "sast", "run_key": "k"}
+    # A run_key belongs to its uploader: the stored run is the caller's own,
+    # from when (for some of these actors) they could still upload.
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    await seed_run(factory, project_id=project_id, principal=caller_id, run_key="k")
+    if state == "archived":
+        await db_session.execute(
+            update(Project).where(Project.id == project_id).values(archived_at=datetime.now(tz=UTC))
+        )
+        await db_session.commit()
 
     async with upload_client() as (client, _app):
-        first = await post_upload(client, project_id, owner_token, fields=fields)
-        assert first.status_code == 202, first.text
-        if state == "archived":
-            await db_session.execute(
-                update(Project)
-                .where(Project.id == project_id)
-                .values(archived_at=datetime.now(tz=UTC))
-            )
-            await db_session.commit()
 
         async def lose_access() -> None:
             mine = Membership.user_id == caller_id

@@ -5,8 +5,8 @@
 Order inside :func:`accept_upload` (upload contract 3.2 and 3.3):
 
   1. project still there, and not archived (409);
-  2. same ``run_key``: same document returns the first run, a different one
-     is 409;
+  2. same ``run_key`` from the same uploader: same document returns the first
+     run, a different one is 409. Otherwise the project's backlog cap (503);
   3. baseline designation and the API-stage reason codes;
   4. INSERT the ``queued`` run row, THEN write the document, THEN commit.
 
@@ -40,11 +40,23 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit import bind_audit_team
-from core.config import security_check_upload_rate_limit, workspace_root
+from core.config import (
+    security_check_max_pending_runs_per_project,
+    security_check_upload_rate_limit,
+    workspace_root,
+)
 from core.ratelimit import limiter
 from models import Project, SecurityCheckRun
-from services.security_check_access import UploadAccess, Uploader, assess_baseline
+from services.scan_service import ScanDiskFull, check_disk_guard
+from services.security_check_access import (
+    UploadAccess,
+    Uploader,
+    assess_baseline,
+    principal_key,
+)
 from services.security_check_errors import (
+    UploadBacklogFull,
+    UploadDiskFull,
     UploadProjectArchived,
     UploadProjectNotFound,
     UploadRateLimited,
@@ -57,7 +69,8 @@ log = structlog.get_logger("security_check.upload")
 
 _RATE_SCOPE = "security_check_upload"
 _REJECTION_429_SCOPE = "security_check_upload_429_record"
-_RUN_KEY_INDEX = "uq_security_check_runs_run_key"
+_RUN_KEY_INDEX = "uq_security_check_runs_run_key_principal"
+_PENDING_STATUSES = ("queued", "processing")
 
 
 @dataclass(frozen=True)
@@ -71,12 +84,6 @@ class UploadOutcome:
 # ---------------------------------------------------------------------------
 # Rate limit (response order 5)
 # ---------------------------------------------------------------------------
-
-
-def _rate_key(uploader: Uploader) -> str:
-    if uploader.key is not None:
-        return f"apikey:{uploader.key.prefix}"
-    return f"user:{uploader.user.id}"
 
 
 def _hit_rate_limit(key: str) -> int | None:
@@ -98,7 +105,7 @@ async def enforce_upload_rate_limit(uploader: Uploader) -> None:
     """
     if not limiter.enabled:
         return
-    retry_after = await asyncio.to_thread(_hit_rate_limit, _rate_key(uploader))
+    retry_after = await asyncio.to_thread(_hit_rate_limit, principal_key(uploader))
     if retry_after is not None:
         raise UploadRateLimited(retry_after)
 
@@ -111,8 +118,44 @@ async def should_record_rate_limit_rejection(uploader: Uploader) -> bool:
     """
     item = parse_limit("1/minute")
     return await asyncio.to_thread(
-        limiter.limiter.hit, item, _REJECTION_429_SCOPE, _rate_key(uploader)
+        limiter.limiter.hit, item, _REJECTION_429_SCOPE, principal_key(uploader)
     )
+
+
+# ---------------------------------------------------------------------------
+# Capacity
+# ---------------------------------------------------------------------------
+
+
+async def enforce_upload_disk_guard() -> None:
+    """The workspace guard scans use, before any body is read (503)."""
+    try:
+        await check_disk_guard()
+    except ScanDiskFull as exc:
+        raise UploadDiskFull() from exc
+
+
+async def _enforce_backlog_cap(session: AsyncSession, project_id: uuid.UUID) -> None:
+    """Refuse a NEW run when too many of the project's uploads still wait.
+
+    Judged after the replay lookup, so resending an accepted upload still
+    works. Concurrent requests can pass together, so the cap can be exceeded
+    by at most the number of uploads in progress.
+    """
+    pending = (
+        await session.execute(
+            select(func.count())
+            .select_from(SecurityCheckRun)
+            .where(
+                SecurityCheckRun.project_id == project_id,
+                SecurityCheckRun.source == "sarif_upload",
+                SecurityCheckRun.processing_status.in_(_PENDING_STATUSES),
+            )
+        )
+    ).scalar_one()
+    if pending >= security_check_max_pending_runs_per_project():
+        log.warning("security_check.upload.backlog_full", project_id=str(project_id))
+        raise UploadBacklogFull()
 
 
 # ---------------------------------------------------------------------------
@@ -129,7 +172,7 @@ def incoming_document_path(run_id: uuid.UUID) -> Path:
     return incoming_directory() / f"{run_id}.sarif.gz"
 
 
-def _write_document(run_id: uuid.UUID, content: bytes) -> None:
+def _write_document(run_id: uuid.UUID, content: bytes | bytearray) -> None:
     """Write atomically: the final name never holds a partial document."""
     destination = incoming_document_path(run_id)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -158,13 +201,20 @@ def _remove_quietly(path: Path) -> None:
 
 
 async def _find_by_run_key(
-    session: AsyncSession, project_id: uuid.UUID, check_type: str, run_key: str
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    check_type: str,
+    run_key_principal: uuid.UUID,
+    run_key: str,
 ) -> SecurityCheckRun | None:
+    """This uploader's run under this key. Another uploader's is not visible
+    here, so it can neither block this upload nor answer it."""
     return (
         await session.execute(
             select(SecurityCheckRun).where(
                 SecurityCheckRun.project_id == project_id,
                 SecurityCheckRun.check_type == check_type,
+                SecurityCheckRun.run_key_principal == run_key_principal,
                 SecurityCheckRun.run_key == run_key,
             )
         )
@@ -197,10 +247,17 @@ async def accept_upload(
     if project.archived_at is not None:
         raise UploadProjectArchived()
 
+    # The API key, or the user of a JWT. Stored as its own column: the two
+    # foreign key columns go NULL when their row is deleted.
+    run_key_principal = uploader.key.id if uploader.key else uploader.user.id
     if fields.run_key is not None:
-        existing = await _find_by_run_key(session, project.id, fields.check_type, fields.run_key)
+        existing = await _find_by_run_key(
+            session, project.id, fields.check_type, run_key_principal, fields.run_key
+        )
         if existing is not None:
             return _replay_or_conflict(existing, upload)
+
+    await _enforce_backlog_cap(session, project.id)
 
     # So the audit row of the INSERT carries the owning team.
     bind_audit_team(project.team_id)
@@ -236,6 +293,7 @@ async def accept_upload(
         commit_sha=fields.commit_sha,
         ci_run_url=fields.ci_run_url,
         run_key=fields.run_key,
+        run_key_principal=run_key_principal,
         reported_outcome=fields.reported_outcome,
         executed_at=executed_at,
         received_at=received_at,
@@ -255,7 +313,9 @@ async def accept_upload(
         # Another request inserted the same run_key first. The unique index
         # made this one wait for it, so its row is committed and visible.
         if fields.run_key is not None and _RUN_KEY_INDEX in str(exc.orig):
-            winner = await _find_by_run_key(session, project_id, fields.check_type, fields.run_key)
+            winner = await _find_by_run_key(
+                session, project_id, fields.check_type, run_key_principal, fields.run_key
+            )
             if winner is not None:
                 return _replay_or_conflict(winner, upload)
         raise
@@ -294,6 +354,7 @@ async def accept_upload(
 __all__ = [
     "UploadOutcome",
     "accept_upload",
+    "enforce_upload_disk_guard",
     "enforce_upload_rate_limit",
     "incoming_directory",
     "incoming_document_path",

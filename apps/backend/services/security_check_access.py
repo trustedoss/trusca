@@ -78,6 +78,13 @@ class Uploader:
     key: KeyGrant | None = None
 
 
+def principal_key(uploader: Uploader) -> str:
+    """The bucket one caller's budgets and caps are counted in."""
+    if uploader.key is not None:
+        return f"apikey:{uploader.key.id}"
+    return f"user:{uploader.user.id}"
+
+
 @dataclass(frozen=True)
 class UploadAccess:
     """Proof that :func:`authorize_upload` passed for this project."""
@@ -269,5 +276,6 @@ __all__ = [
     "key_is_live",
     "key_meets_baseline_conditions",
     "key_scope_covers",
+    "principal_key",
     "uploader_for_key",
 ]

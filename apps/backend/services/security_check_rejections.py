@@ -18,18 +18,31 @@ Recording never changes the response. A failure is logged and dropped.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import structlog
+from limits import parse as parse_limit
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.config import security_check_rejection_record_rate_limit
+from core.ratelimit import limiter
 from models import SecurityCheckUploadRejection
 
 log = structlog.get_logger("security_check.rejections")
 
 _BUCKET_CONSTRAINT = "uq_security_check_upload_rejections_bucket"
+_BUDGET_SCOPE = "security_check_upload_rejection_record"
+#: Refusals decided before the upload rate limit. Nothing else bounds how
+#: often a caller can cause one.
+BUDGETED_STATUSES = frozenset({401, 403, 404})
+
+
+def _within_budget(principal: str) -> bool:
+    item = parse_limit(security_check_rejection_record_rate_limit())
+    return limiter.limiter.hit(item, _BUDGET_SCOPE, principal)
 
 
 async def record_upload_rejection(
@@ -43,6 +56,11 @@ async def record_upload_rejection(
 ) -> None:
     """Count one refusal and commit it.
 
+    For 401, 403 and 404 each principal has a budget; over it nothing is
+    written (the response is the caller's business and does not change), so a
+    counter is a lower bound for a caller that hammers. Like every limit here
+    the budget fails open when Redis is unreachable.
+
     Exactly one of ``api_key_id`` and ``user_id`` identifies the principal;
     the key wins when both are given. Whatever the session had pending is
     rolled back first: the request is being refused, so nothing else it
@@ -54,6 +72,10 @@ async def record_upload_rejection(
         project_id = None
     try:
         await session.rollback()
+        if status_code in BUDGETED_STATUSES and limiter.enabled:
+            principal = f"apikey:{api_key_id}" if api_key_id is not None else f"user:{user_id}"
+            if not await asyncio.to_thread(_within_budget, principal):
+                return
         statement = pg_insert(SecurityCheckUploadRejection).values(
             id=uuid.uuid4(),
             api_key_id=api_key_id,
@@ -85,4 +107,4 @@ async def record_upload_rejection(
         )
 
 
-__all__ = ["record_upload_rejection"]
+__all__ = ["BUDGETED_STATUSES", "record_upload_rejection"]

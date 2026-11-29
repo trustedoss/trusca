@@ -37,7 +37,7 @@ from sqlalchemy import event, inspect
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import InstanceState, Session
 
-from core.pii_mask import mask_git_url
+from core.pii_mask import mask_git_url, mask_scan_target
 
 # Context variable populated by the request middleware / auth dependency.
 # Keys: user_id (str | None), team_id (str | None), request_id (str | None),
@@ -185,6 +185,14 @@ _PII_COLUMNS = frozenset(
 _URL_REDACT_COLUMNS = frozenset({"git_url", "ticket_url", "ci_run_url"})
 
 
+# ``scan_target`` is a free-form key that is sometimes a URL, often without a
+# scheme, and after normalization with ``//`` collapsed to ``/``. The URL
+# redactor above sees none of those as carrying a credential, so these two have
+# their own. The upload parser refuses userinfo and strips query strings first;
+# this is the layer that still holds if that is ever relaxed.
+_SCAN_TARGET_COLUMNS = frozenset({"scan_target", "scan_target_raw"})
+
+
 # Tables we never audit. `audit_logs` itself would otherwise recurse, and
 # `alembic_version` is operational metadata. `report_downloads` (M-36) is an
 # access-log side-effect of SBOM/NOTICE export — the spec says an export leaves
@@ -283,6 +291,8 @@ def mask_sensitive_columns(payload: dict[str, Any]) -> dict[str, Any]:
             out[key] = _hash_pii(value)
         elif key in _URL_REDACT_COLUMNS and isinstance(value, str):
             out[key] = mask_git_url(value)
+        elif key in _SCAN_TARGET_COLUMNS and isinstance(value, str):
+            out[key] = mask_scan_target(value)
         else:
             out[key] = value
     return out

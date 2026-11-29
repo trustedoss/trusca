@@ -228,14 +228,7 @@ async def synthesize_api_key_principal(
     # ``ck_api_keys_scope_consistency`` + the issuance-time validation make
     # this unreachable in practice, but the auth path must not fail open if
     # both are ever bypassed (direct SQL, a future code path).
-    if api_key.scope == "project" and api_key.project_id is None:
-        log.warning(
-            "api_key.malformed_scope",
-            api_key_id=str(api_key.id),
-            scope=api_key.scope,
-        )
-        return None
-    if api_key.scope == "team" and api_key.team_id is None:
+    if has_malformed_scope(api_key):
         log.warning(
             "api_key.malformed_scope",
             api_key_id=str(api_key.id),
