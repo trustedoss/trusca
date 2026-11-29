@@ -78,7 +78,7 @@
     },
     "scan_completed": {
       "title": "{{project_name}} 스캔 완료",
-      "body": "구성요소 {{components}}개를 찾았고, 치명적 취약점은 {{critical}}건입니다."
+      "body": "컴포넌트 {{components}}개를 찾았고, 치명적 취약점은 {{critical}}건입니다."
     },
     "scan_failed": {
       "title": "{{project_name}} 스캔 실패",
@@ -97,8 +97,8 @@
       "body": "{{project_name}}에서 금지 라이선스 또는 치명적 취약점이 발견되어 빌드 게이트가 차단했습니다."
     },
     "approval_pending": {
-      "title": "구성요소 승인 대기",
-      "body": "구성요소 승인 요청이 검토를 기다리고 있습니다."
+      "title": "컴포넌트 승인 대기",
+      "body": "컴포넌트 승인 요청이 검토를 기다리고 있습니다."
     }
   },
   "prefs": {

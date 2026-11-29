@@ -61,7 +61,9 @@ export default function OverviewNoticeGroup({ primary, extra }: Props) {
       <div
         id={regionId}
         hidden={!open}
-        className="flex flex-col gap-2"
+        // `flex` would override the `hidden` attribute's display:none (Tailwind 3
+        // preflight is lower specificity), so the class itself must drop out.
+        className={open ? "flex flex-col gap-2" : "hidden"}
         data-testid="overview-notice-group-extra"
       >
         {extra.map((node, i) => (
