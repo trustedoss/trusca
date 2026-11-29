@@ -137,18 +137,6 @@ _VOCAB_CHECKS: dict[str, tuple[str, ...]] = {
 
 _SHA256 = "^[0-9a-f]{64}$"
 
-# DML for the app role. SELECT and INSERT are also what 0014's default
-# privileges give a new table; they are granted again here so this revision
-# does not depend on which role created the tables.
-_APP_GRANTS: dict[str, tuple[str, ...]] = {
-    "security_check_runs": ("SELECT", "INSERT", "UPDATE", "DELETE"),
-    "security_findings": ("SELECT", "INSERT", "UPDATE", "DELETE"),
-    "security_check_results": ("SELECT", "INSERT", "UPDATE", "DELETE"),
-    "security_check_upload_rejections": ("SELECT", "INSERT", "UPDATE", "DELETE"),
-    "project_security_check_settings": ("SELECT", "INSERT", "UPDATE"),
-    "project_security_check_baseline_keys": ("SELECT", "INSERT", "UPDATE"),
-}
-
 
 def _in(column: str, values: tuple[str, ...]) -> str:
     return f"{column} IN (" + ", ".join(f"'{v}'" for v in values) + ")"
@@ -618,16 +606,29 @@ def _create_rejections() -> None:
 
 
 def _grant() -> None:
-    statements = "\n".join(
-        f"GRANT {', '.join(privileges)} ON {table} TO trustedoss_app;"
-        for table, privileges in _APP_GRANTS.items()
-    )
+    # Literal SQL, as in earlier migrations. SELECT and INSERT are also what
+    # 0014's default privileges give a new table; they are granted again so
+    # this revision does not depend on which role created the tables.
+    # Settings and baseline keys get no DELETE: a declaration is changed and
+    # a designation is revoked, never removed by the app (FK cascades still
+    # remove them with the project).
     op.execute(
-        f"""
+        """
         DO $$
         BEGIN
             IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'trustedoss_app') THEN
-                {statements}
+                GRANT SELECT, INSERT, UPDATE, DELETE
+                    ON security_check_runs TO trustedoss_app;
+                GRANT SELECT, INSERT, UPDATE, DELETE
+                    ON security_findings TO trustedoss_app;
+                GRANT SELECT, INSERT, UPDATE, DELETE
+                    ON security_check_results TO trustedoss_app;
+                GRANT SELECT, INSERT, UPDATE, DELETE
+                    ON security_check_upload_rejections TO trustedoss_app;
+                GRANT SELECT, INSERT, UPDATE
+                    ON project_security_check_settings TO trustedoss_app;
+                GRANT SELECT, INSERT, UPDATE
+                    ON project_security_check_baseline_keys TO trustedoss_app;
             ELSE
                 RAISE NOTICE 'trustedoss_app role not found - '
                     'single-role legacy mode (no-op)';
