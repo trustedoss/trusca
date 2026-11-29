@@ -2361,6 +2361,47 @@ def sbom_ingest_max_components() -> int:
     return int(os.getenv("SBOM_INGEST_MAX_COMPONENTS", "50000"))
 
 
+# ---------------------------------------------------------------------------
+# security_check SARIF upload limits (upload contract version 1, section 2.4)
+#
+# Contract defaults, returned as constants on purpose. The contract also makes
+# the two byte limits overridable by environment variable
+# (``SECURITY_CHECK_UPLOAD_MAX_BYTES``, ``SECURITY_CHECK_DOCUMENT_MAX_BYTES``).
+# The step that registers the route adds those reads together with their
+# compose, ``.env.example`` and reference-page entries, so no setting is
+# advertised for a route that does not exist yet. Callers go through these
+# functions so that change stays inside this block.
+# ---------------------------------------------------------------------------
+
+
+def security_check_upload_max_bytes() -> int:
+    """Ceiling on the upload request body, declared and actually read.
+
+    10 MiB is the gzip file limit of GitHub Code scanning, so a document that
+    fits there fits here.
+    """
+    return 10 * 1024 * 1024
+
+
+def security_check_document_max_bytes() -> int:
+    """Ceiling on the decompressed SARIF document (decompression bomb guard).
+
+    64 MiB is about 37 times the largest real output measured when the
+    contract was frozen (1.74 MB). The API only counts these bytes; it never
+    parses the document.
+    """
+    return 64 * 1024 * 1024
+
+
+def security_check_upload_rate_limit() -> str:
+    """Uploads per API key, or per user for a JWT (limits-library syntax).
+
+    Six gates times about ten concurrent pipelines. A bucket of its own,
+    separate from the scan-trigger budget.
+    """
+    return "60/minute"
+
+
 def workspace_root() -> str:
     """Root directory under which per-scan workspaces live."""
     return os.getenv("WORKSPACE_HOST_PATH", "/tmp/trustedoss")  # noqa: S108

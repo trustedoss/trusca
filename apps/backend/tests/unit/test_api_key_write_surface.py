@@ -46,6 +46,10 @@ KEY_DISPATCHERS: tuple[str, ...] = (
     "_principal_from_jwt_or_api_key",
     "_principal_for_anchor",
     "snapshot_anchor",
+    # The SARIF upload's own dependency. Its router is not registered yet, so
+    # the enumeration sees no route through it today; naming it here is what
+    # makes registering the router show up as a new write surface.
+    "require_security_check_uploader",
 )
 
 #: The functions that call the principal builder, by their own names. Pinned
@@ -181,3 +185,51 @@ def test_admin_routes_stay_out_of_reach_of_any_key() -> None:
     assert admin_reachable == set(), (
         f"an API key can now reach admin routes: {sorted(admin_reachable)}"
     )
+
+
+#: The functions that build a principal from a key row: the shared dependency,
+#: the upload dependency (which records its refusals between the same steps)
+#: and the upload authorization helper for code that holds a row.
+KEY_SYNTHESIS_CALLERS: set[str] = {
+    "get_api_key_principal",
+    "_uploader_from_key_row",
+    "uploader_for_key",
+}
+
+
+def test_the_callers_of_principal_synthesis_are_known() -> None:
+    """``synthesize_api_key_principal`` checks no secret, revocation, expiry or
+    method. A new caller has to say how it covers those."""
+    import ast
+    from pathlib import Path
+
+    backend = Path(__file__).resolve().parents[2]
+    callers: set[str] = set()
+    for source in backend.rglob("*.py"):
+        if ".venv" in source.parts or "tests" in source.parts:
+            continue
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef):
+                continue
+            for inner in ast.walk(node):
+                called = getattr(inner, "func", None)
+                if (
+                    isinstance(called, ast.Name)
+                    and called.id == "synthesize_api_key_principal"
+                ):
+                    callers.add(node.name)
+
+    assert callers == KEY_SYNTHESIS_CALLERS
+
+
+def test_registering_the_upload_router_would_show_as_a_new_key_write_route() -> None:
+    from fastapi.routing import APIRoute
+
+    from api.v1.security_checks import router
+
+    [route] = [r for r in router.routes if isinstance(r, APIRoute)]
+    names = [
+        getattr(sub.call, "__qualname__", "") for sub in route.dependant.dependencies
+    ]
+    assert any(name.startswith(KEY_DISPATCHERS) for name in names), names

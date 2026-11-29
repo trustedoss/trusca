@@ -176,3 +176,19 @@ def test_soft_delete_action_detects_archive_and_unarchive(monkeypatch):
     # archived_at changed ts->ts (clock fixup) -> not a soft-delete transition.
     monkeypatch.setattr(audit, "inspect", lambda _i: fake_state("2026-06-01T00:00:00Z"))
     assert audit._soft_delete_action(object(), {"archived_at": "2026-06-10T00:00:00Z"}) is None
+
+
+@pytest.mark.parametrize(
+    ("table", "audited"),
+    [
+        ("security_check_upload_rejections", False),
+        # A person's upload and a designation decide what counts as evidence.
+        ("security_check_runs", True),
+        ("project_security_check_baseline_keys", True),
+        ("project_security_check_settings", True),
+    ],
+)
+def test_security_check_audit_scope(table: str, audited: bool) -> None:
+    from core.audit import is_audited_table
+
+    assert is_audited_table(table) is audited

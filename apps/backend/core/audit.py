@@ -179,7 +179,10 @@ _PII_COLUMNS = frozenset(
 # forbids UPDATE by trigger, so a token that lands here cannot be removed
 # afterwards. Each layer is asserted on its own, so neither is a dead branch
 # nobody would notice the loss of.
-_URL_REDACT_COLUMNS = frozenset({"git_url", "ticket_url"})
+# ``ci_run_url`` (security_check_runs) is the same two-layer case: the upload
+# parser refuses userinfo, and this keeps a relaxed check from writing a
+# credential into a row nobody can edit.
+_URL_REDACT_COLUMNS = frozenset({"git_url", "ticket_url", "ci_run_url"})
 
 
 # Tables we never audit. `audit_logs` itself would otherwise recurse, and
@@ -194,8 +197,20 @@ _URL_REDACT_COLUMNS = frozenset({"git_url", "ticket_url"})
 # cursor again. A deployment where nobody did anything all weekend would still
 # hand its collector a row every five minutes, all of them about the export.
 # The position of an export is bookkeeping, not something anybody did.
+#
+# ``security_check_upload_rejections`` (D1-5) is a counter: one row per refusal
+# kind and hour, bumped by every refused upload. A CI job stuck in a retry loop
+# would otherwise write one immutable audit row per attempt, none of which
+# records anything a person decided. Run rows and baseline key designations in
+# the same family stay audited.
 _NON_AUDITED_TABLES = frozenset(
-    {"audit_logs", "alembic_version", "report_downloads", "audit_export_cursors"}
+    {
+        "audit_logs",
+        "alembic_version",
+        "report_downloads",
+        "audit_export_cursors",
+        "security_check_upload_rejections",
+    }
 )
 
 
