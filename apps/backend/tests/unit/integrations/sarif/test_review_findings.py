@@ -107,14 +107,22 @@ def test_a_string_full_of_escapes_costs_little_memory() -> None:
     [("semgrep", "sast"), ("checkov", "iac"), ("trivy", "sca"), ("grype", "sca")],
 )
 def test_a_long_shared_rule_id_is_cheap(tool: str, gate: str) -> None:
-    rule = {"id": "a." * 4096, "properties": {"purls": ["pkg:npm/p@1"]}}
     result = {"ruleIndex": 0, "locations": [{"message": {"text": "f: p@1"}}]}
-    started = time.perf_counter()
-    document = _normalize(_run(tool, [result] * 20_000, [rule]), gate=gate)
-    elapsed = time.perf_counter() - started
-    assert document.run.result_count == 20_000
-    # Per result this took 5 to 10 s here; per rule it takes well under 1 s.
-    assert elapsed < 3.0, elapsed
+
+    def seconds(rule_id: str) -> float:
+        rule = {"id": rule_id, "properties": {"purls": ["pkg:npm/p@1"]}}
+        raw = _run(tool, [result] * 20_000, [rule])
+        started = time.perf_counter()
+        document = _normalize(raw, gate=gate)
+        assert document.run.result_count == 20_000
+        return time.perf_counter() - started
+
+    short = seconds("a.a")
+    long = seconds("a." * 4096)
+    # Compared with a short id on the same machine, so a slow runner does not
+    # fail it. Per rule the long id costs about the same as the short one; per
+    # result it cost 10 times as much or more.
+    assert long < short * 4 + 1.0, (short, long)
 
 
 @pytest.mark.parametrize(
