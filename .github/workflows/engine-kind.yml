@@ -45,8 +45,13 @@ jobs:
     env:
       NS: trusca
       RELEASE: t
+      # The chart an existing install came from. Dispatch with another tag to
+      # try the upgrade from a different release.
+      PREVIOUS_REF: v0.23.1
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Helm
         uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4  # v4.3.1
@@ -74,11 +79,11 @@ jobs:
           kubectl create namespace "$NS"
           kubectl label namespace "$NS" pod-security.kubernetes.io/enforce=baseline
 
-      - name: Install the chart with the engine
+      - name: Previous release, installed as an existing in-process install
+        # The upgrade path: an install made before the engine was the default.
         run: |
-          API_IP=$(kubectl get endpoints kubernetes -o jsonpath='{.subsets[0].addresses[0].ip}')
-          API_PORT=$(kubectl get endpoints kubernetes -o jsonpath='{.subsets[0].ports[0].port}')
-          cat > /tmp/values.yaml <<VALUES
+          git worktree add /tmp/previous "$PREVIOUS_REF"
+          cat > /tmp/base.yaml <<VALUES
           image:
             workerRepository: trusca-worker
             tag: ci
@@ -99,16 +104,6 @@ jobs:
           trivyCache:
             persistence:
               accessMode: ReadWriteOnce
-          networkPolicy:
-            enabled: true
-            workerEngine:
-              apiServerEgress:
-                - to:
-                    - ipBlock:
-                        cidr: ${API_IP}/32
-                  ports:
-                    - port: ${API_PORT}
-                      protocol: TCP
           worker:
             scan:
               replicaCount: 0
@@ -129,7 +124,55 @@ jobs:
           configCheckJob:
             enabled: false
           VALUES
-          helm install "$RELEASE" charts/trustedoss -n "$NS" -f /tmp/values.yaml
+          helm install "$RELEASE" /tmp/previous/charts/trustedoss -n "$NS" -f /tmp/base.yaml
+          # The previous chart ran the in-process engine and had no engine worker.
+          test -z "$(kubectl -n "$NS" get deployment -o name | grep worker-engine)"
+
+      - name: Upgrade to this chart without engine values is refused and changes nothing
+        run: |
+          # The refusal is expected only when the previous chart defaulted to in-process.
+          set +e
+          OUT=$(helm upgrade "$RELEASE" charts/trustedoss -n "$NS" -f /tmp/base.yaml 2>&1)
+          STATUS=$?
+          set -e
+          echo "$OUT"
+          test "$STATUS" -ne 0
+          echo "$OUT" | grep -q "the BomLens scan engine cannot run with this values file"
+          echo "$OUT" | grep -q "env.scan.engine=inprocess"
+          # A refused upgrade must leave the running release untouched.
+          helm status "$RELEASE" -n "$NS" -o json | grep -q '"status":"deployed"'
+          test -z "$(kubectl -n "$NS" get deployment -o name | grep worker-engine)"
+
+      - name: Upgrade with --reuse-values (recorded, not asserted)
+        run: |
+          helm upgrade "$RELEASE" charts/trustedoss -n "$NS" --reuse-values \
+            --dry-run=client > /tmp/reuse.out 2>&1 && echo "reuse-values: renders" || echo "reuse-values: refused"
+          tail -5 /tmp/reuse.out
+
+      - name: Upgrade with the three fallback values keeps the in-process engine
+        run: |
+          helm upgrade "$RELEASE" charts/trustedoss -n "$NS" -f /tmp/base.yaml \
+            --set env.scan.engine=inprocess --set env.scan.containerEngine=inprocess \
+            --set worker.engine.enabled=false
+          test -z "$(kubectl -n "$NS" get deployment -o name | grep worker-engine)"
+
+      - name: Upgrade with the engine's prerequisites rolls out the engine worker
+        run: |
+          API_IP=$(kubectl get endpoints kubernetes -o jsonpath='{.subsets[0].addresses[0].ip}')
+          API_PORT=$(kubectl get endpoints kubernetes -o jsonpath='{.subsets[0].ports[0].port}')
+          cat > /tmp/engine.yaml <<VALUES
+          networkPolicy:
+            enabled: true
+            workerEngine:
+              apiServerEgress:
+                - to:
+                    - ipBlock:
+                        cidr: ${API_IP}/32
+                  ports:
+                    - port: ${API_PORT}
+                      protocol: TCP
+          VALUES
+          helm upgrade "$RELEASE" charts/trustedoss -n "$NS" -f /tmp/base.yaml -f /tmp/engine.yaml
           kubectl -n "$NS" rollout status "deployment/$RELEASE-trustedoss-worker-engine" --timeout=300s
 
       - name: Download the Trivy database into its claim
