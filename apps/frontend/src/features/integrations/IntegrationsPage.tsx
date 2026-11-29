@@ -374,20 +374,6 @@ export function IntegrationsPage() {
                     ? t("api_keys.empty_hint_can_create")
                     : t("api_keys.empty_hint_cannot_create")
                 }
-                action={
-                  canIssueAnyKey ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setCreateOpen(true)}
-                      data-testid="integrations-keys-empty-create"
-                    >
-                      <PlusIcon size={12} />
-                      <span>{t("api_keys.create_button")}</span>
-                    </Button>
-                  ) : undefined
-                }
               />
             ) : (
               <table

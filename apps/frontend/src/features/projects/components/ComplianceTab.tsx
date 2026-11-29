@@ -1316,7 +1316,9 @@ function ObligationChip({ obligation, onOpen }: ObligationChipProps) {
     <Badge
       tone="info"
       className="max-w-[8rem] truncate"
-      title={summary.text}
+      // The chip truncates at max-w, so the tooltip always carries the full
+      // label; the summary follows when there is one.
+      title={summary.text ? `${label}: ${summary.text}` : label}
       data-testid="compliance-obligation-chip"
       data-kind={obligation.kind}
     >

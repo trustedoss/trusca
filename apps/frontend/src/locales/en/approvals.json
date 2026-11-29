@@ -19,6 +19,9 @@
       "requested_at": "Requested",
       "actions": "Actions"
     },
+    "row": {
+      "open": "Review"
+    },
     "status": {
       "pending": "Pending",
       "under_review": "Under Review",

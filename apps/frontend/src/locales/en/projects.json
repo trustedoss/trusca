@@ -5,7 +5,7 @@
     "register": "Register project"
   },
   "toolbar": {
-    "search_placeholder": "Search by name or git URL",
+    "search_placeholder": "Search name or git URL",
     "filter_status_label": "Status",
     "filter_status_all": "All",
     "filter_status_all_option": "All statuses",

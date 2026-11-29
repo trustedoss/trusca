@@ -22,7 +22,7 @@ export const VULN_DEFAULT_HIDDEN_COLUMNS: readonly string[] = [
 
 /**
  * Declared width of each column in px, in table order. Each number is the
- * Tailwind width class on that column's header and row cells (w-36 = 144, and
+ * Tailwind width class on that column's header and row cells (w-44 = 176, and
  * so on); `component` is the flexible column's floor (min-w-[200px]) and
  * `select` is the checkbox column. Keep the two in step: the track's minimum
  * width is computed from this table, a unit test reads the classes back
@@ -31,7 +31,7 @@ export const VULN_DEFAULT_HIDDEN_COLUMNS: readonly string[] = [
  */
 export const VULN_COLUMN_WIDTH_PX: Readonly<Record<string, number>> = {
   select: 16,
-  cve_id: 144,
+  cve_id: 176,
   title: 224,
   component: 200,
   severity: 96,
