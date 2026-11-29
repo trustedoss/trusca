@@ -315,6 +315,12 @@
       "title": "{{count}} known-malicious package",
       "title_other": "{{count}} known-malicious packages",
       "link": "View them"
+    },
+    "notice_group": {
+      "summary": "{{count}} notice",
+      "summary_other": "{{count}} notices",
+      "expand": "Show {{count}} more",
+      "collapse": "Show fewer"
     }
   },
   "components": {

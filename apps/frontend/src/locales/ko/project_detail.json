@@ -315,6 +315,12 @@
       "title": "알려진 악성 패키지 {{count}}개",
       "link": "확인하기",
       "title_other": "알려진 악성 패키지 {{count}}개"
+    },
+    "notice_group": {
+      "summary": "알림 {{count}}건",
+      "summary_other": "알림 {{count}}건",
+      "expand": "{{count}}건 더 보기",
+      "collapse": "접기"
     }
   },
   "components": {

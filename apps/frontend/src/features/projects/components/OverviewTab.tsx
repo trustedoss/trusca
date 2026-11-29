@@ -27,6 +27,7 @@ import type {
 import { useProjectOverview } from "@/features/projects/api/useProjectOverview";
 import { AxisPill } from "@/features/projects/components/AxisPill";
 import { GateResultCard } from "@/features/projects/components/GateResultCard";
+import OverviewNoticeGroup from "@/features/projects/components/OverviewNoticeGroup";
 import { LicenseDistributionChart } from "@/features/projects/components/LicenseDistributionChart";
 import { RecentScansTable } from "@/features/projects/components/RecentScansTable";
 import { SeverityDistributionChart } from "@/features/projects/components/SeverityDistributionChart";
@@ -198,6 +199,144 @@ export function OverviewTab({
   const data = overview.data;
   if (!data) return null;
 
+  /* #26: known-malicious KPI. First among the attention chips, ahead
+  of critical CVEs: a CVE is a defect to schedule a fix for, a
+  malicious package is an attack already running inside the build.
+  Destructive tone, one line: the count and the way to the rows. What
+  to do about them is said once, in the build gate card's reason list,
+  rather than here as well. Rendered only when the anchored scan
+  carries flagged components; a zero here could equally mean "nothing
+  was assessed", so it is never drawn as reassurance. */
+  const maliciousNotice = data.malicious_count > 0
+    ? (
+      <Alert
+        variant="destructive"
+        className="md:col-span-2"
+        data-testid="overview-malicious-chip"
+        data-malicious-count={data.malicious_count}
+      >
+        <StopIcon size={16} />
+        <AlertDescription className="flex flex-wrap items-baseline gap-2">
+          <span className="font-semibold">
+            {t("overview.malicious_chip.title", {
+              count: data.malicious_count,
+            })}
+          </span>
+          <button
+            type="button"
+            className="underline underline-offset-2 hover:no-underline"
+            data-testid="overview-malicious-chip-link"
+            onClick={() =>
+              setSearchParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set("tab", "components");
+                  next.set("malicious", "true");
+                  return next;
+                },
+                { replace: false },
+              )
+            }
+          >
+            {t("overview.malicious_chip.link")}
+          </button>
+        </AlertDescription>
+      </Alert>
+      )
+    : null;
+
+  /* Phase M: end-of-life KPI. Rendered only when the anchored scan
+  carries EOL components (absence is the signal, EolBadge contract);
+  clicking deep-links into the Components tab pre-filtered on
+  `?eol=true`. Amber (High family): maintenance risk, not confirmed
+  exploitation. */
+  const eolNotice = data.eol_count > 0
+    ? (
+      <Alert
+        variant="warning"
+        className={QUIET_BANNER}
+        data-testid="overview-eol-chip"
+        data-eol-count={data.eol_count}
+      >
+        <AlertIcon size={16} />
+        <AlertDescription className="flex flex-wrap items-baseline gap-2">
+          <span className="font-semibold">
+            {t("overview.eol_chip.title", { count: data.eol_count })}
+          </span>
+          <span>{t("overview.eol_chip.body")}</span>
+          <button
+            type="button"
+            className="underline underline-offset-2 hover:no-underline"
+            data-testid="overview-eol-chip-link"
+            onClick={() =>
+              setSearchParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set("tab", "components");
+                  next.set("eol", "true");
+                  return next;
+                },
+                { replace: false },
+              )
+            }
+          >
+            {t("overview.eol_chip.link")}
+          </button>
+        </AlertDescription>
+      </Alert>
+      )
+    : null;
+
+  /* Version-currency KPI chip (0040): components behind the newest patch
+  of their release line. Blue (Low family): a maintenance signal one
+  notch below EOL's amber. Deep-links to Components `?outdated=true`. */
+  const outdatedNotice = data.outdated_count > 0
+    ? (
+      <Alert
+        variant="info"
+        className={QUIET_BANNER}
+        data-testid="overview-outdated-chip"
+        data-outdated-count={data.outdated_count}
+      >
+        <InfoIcon size={16} />
+        <AlertDescription className="flex flex-wrap items-baseline gap-2">
+          <span className="font-semibold">
+            {t("overview.outdated_chip.title", { count: data.outdated_count })}
+          </span>
+          <span>{t("overview.outdated_chip.body")}</span>
+          <button
+            type="button"
+            className="underline underline-offset-2 hover:no-underline"
+            data-testid="overview-outdated-chip-link"
+            onClick={() =>
+              setSearchParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set("tab", "components");
+                  next.set("outdated", "true");
+                  return next;
+                },
+                { replace: false },
+              )
+            }
+          >
+            {t("overview.outdated_chip.link")}
+          </button>
+        </AlertDescription>
+      </Alert>
+      )
+    : null;
+
+  // Malicious always renders in the visible set; the rest collapse behind one
+  // toggle, except the single most severe one when nothing malicious is present.
+  const noticeList = [maliciousNotice, eolNotice, outdatedNotice].filter(
+    (n) => n !== null,
+  );
+  const primaryNotices = maliciousNotice
+    ? [maliciousNotice]
+    : noticeList.slice(0, 1);
+  const extraNotices = noticeList.slice(primaryNotices.length);
+
   return (
     <div
       data-testid="overview-tab"
@@ -348,127 +487,10 @@ export function OverviewTab({
         </Alert>
       ) : null}
 
-      {/* #26 — known-malicious KPI. First among the attention chips, ahead
-          of critical CVEs: a CVE is a defect to schedule a fix for, a
-          malicious package is an attack already running inside the build.
-          Destructive tone, one line: the count and the way to the rows. What
-          to do about them is said once, in the build gate card's reason list,
-          rather than here as well. Rendered only when the anchored scan
-          carries flagged components; a zero here could equally mean "nothing
-          was assessed", so it is never drawn as reassurance. */}
-      {data.malicious_count > 0 ? (
-        <Alert
-          variant="destructive"
-          className="md:col-span-2"
-          data-testid="overview-malicious-chip"
-          data-malicious-count={data.malicious_count}
-        >
-          <StopIcon size={16} />
-          <AlertDescription className="flex flex-wrap items-baseline gap-2">
-            <span className="font-semibold">
-              {t("overview.malicious_chip.title", {
-                count: data.malicious_count,
-              })}
-            </span>
-            <button
-              type="button"
-              className="underline underline-offset-2 hover:no-underline"
-              data-testid="overview-malicious-chip-link"
-              onClick={() =>
-                setSearchParams(
-                  (prev) => {
-                    const next = new URLSearchParams(prev);
-                    next.set("tab", "components");
-                    next.set("malicious", "true");
-                    return next;
-                  },
-                  { replace: false },
-                )
-              }
-            >
-              {t("overview.malicious_chip.link")}
-            </button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {/* Phase M — end-of-life KPI. Rendered only when the anchored scan
-          carries EOL components (absence is the signal, EolBadge contract);
-          clicking deep-links into the Components tab pre-filtered on
-          `?eol=true`. Amber (High family) — maintenance risk, not confirmed
-          exploitation. */}
-      {data.eol_count > 0 ? (
-        <Alert
-          variant="warning"
-          className={QUIET_BANNER}
-          data-testid="overview-eol-chip"
-          data-eol-count={data.eol_count}
-        >
-          <AlertIcon size={16} />
-          <AlertDescription className="flex flex-wrap items-baseline gap-2">
-            <span className="font-semibold">
-              {t("overview.eol_chip.title", { count: data.eol_count })}
-            </span>
-            <span>{t("overview.eol_chip.body")}</span>
-            <button
-              type="button"
-              className="underline underline-offset-2 hover:no-underline"
-              data-testid="overview-eol-chip-link"
-              onClick={() =>
-                setSearchParams(
-                  (prev) => {
-                    const next = new URLSearchParams(prev);
-                    next.set("tab", "components");
-                    next.set("eol", "true");
-                    return next;
-                  },
-                  { replace: false },
-                )
-              }
-            >
-              {t("overview.eol_chip.link")}
-            </button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {/* Version-currency KPI chip (0040) — components behind the newest patch
-          of their release line. Blue (Low family): a maintenance signal one
-          notch below EOL's amber. Deep-links to Components `?outdated=true`. */}
-      {data.outdated_count > 0 ? (
-        <Alert
-          variant="info"
-          className={QUIET_BANNER}
-          data-testid="overview-outdated-chip"
-          data-outdated-count={data.outdated_count}
-        >
-          <InfoIcon size={16} />
-          <AlertDescription className="flex flex-wrap items-baseline gap-2">
-            <span className="font-semibold">
-              {t("overview.outdated_chip.title", { count: data.outdated_count })}
-            </span>
-            <span>{t("overview.outdated_chip.body")}</span>
-            <button
-              type="button"
-              className="underline underline-offset-2 hover:no-underline"
-              data-testid="overview-outdated-chip-link"
-              onClick={() =>
-                setSearchParams(
-                  (prev) => {
-                    const next = new URLSearchParams(prev);
-                    next.set("tab", "components");
-                    next.set("outdated", "true");
-                    return next;
-                  },
-                  { replace: false },
-                )
-              }
-            >
-              {t("overview.outdated_chip.link")}
-            </button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <OverviewNoticeGroup
+        primary={primaryNotices}
+        extra={extraNotices}
+      />
 
       {/* Row 1 left — Project info. Single column so it pairs with the gate
           card on the right; missing-`project` (standalone tests) keeps the

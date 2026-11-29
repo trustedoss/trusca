@@ -608,6 +608,61 @@ describe("OverviewTab", () => {
     expect(info.className).toContain("bg-status-info-subtle");
   });
 
+  describe("notice group", () => {
+    it("collapses the lower notices by default and keeps malicious visible", async () => {
+      mockedGet.mockResolvedValue(
+        overview({ malicious_count: 1, eol_count: 1, outdated_count: 1 }),
+      );
+      renderTab();
+      const malicious = await screen.findByTestId("overview-malicious-chip");
+      expect(malicious).toBeVisible();
+      expect(screen.getByTestId("overview-eol-chip")).not.toBeVisible();
+      expect(screen.getByTestId("overview-outdated-chip")).not.toBeVisible();
+      const toggle = screen.getByTestId("overview-notice-group-toggle");
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByTestId("overview-notice-group-summary")).toHaveTextContent(
+        "3 notices",
+      );
+    });
+
+    it("reveals the rest when expanded and collapses again", async () => {
+      mockedGet.mockResolvedValue(
+        overview({ malicious_count: 1, eol_count: 1, outdated_count: 1 }),
+      );
+      renderTab();
+      const toggle = await screen.findByTestId("overview-notice-group-toggle");
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByTestId("overview-eol-chip")).toBeVisible();
+      expect(screen.getByTestId("overview-outdated-chip")).toBeVisible();
+      await userEvent.click(toggle);
+      expect(screen.getByTestId("overview-eol-chip")).not.toBeVisible();
+    });
+
+    it("shows the most severe notice when there is no malicious one", async () => {
+      mockedGet.mockResolvedValue(overview({ eol_count: 2, outdated_count: 1 }));
+      renderTab();
+      expect(await screen.findByTestId("overview-eol-chip")).toBeVisible();
+      expect(screen.getByTestId("overview-outdated-chip")).not.toBeVisible();
+      expect(screen.getByTestId("overview-eol-chip")).toHaveAttribute(
+        "role",
+        "alert",
+      );
+    });
+
+    it("draws no toggle for a single notice and nothing for none", async () => {
+      mockedGet.mockResolvedValue(overview({ outdated_count: 1 }));
+      const first = renderTab();
+      expect(await screen.findByTestId("overview-outdated-chip")).toBeVisible();
+      expect(screen.queryByTestId("overview-notice-group-toggle")).toBeNull();
+      first.unmount();
+      mockedGet.mockResolvedValue(overview());
+      renderTab();
+      await screen.findByTestId("overview-severity-card");
+      expect(screen.queryByTestId("overview-notice-group")).toBeNull();
+    });
+  });
+
   it("hides the outdated KPI chip when outdated_count is 0", async () => {
     mockedGet.mockResolvedValue(overview({ outdated_count: 0 }));
     renderTab();
