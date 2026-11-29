@@ -412,6 +412,14 @@ without the isolation it relies on, at render time and with the reason.
 {{- if not .Values.networkPolicy.workerEngine.apiServerEgress -}}
 {{- $missing = append $missing "networkPolicy.workerEngine.apiServerEgress is required with worker.engine.enabled: the engine worker creates Jobs through the Kubernetes API and the chart cannot derive where the API server is (kubectl get endpoints kubernetes)" -}}
 {{- end -}}
+{{- range .Values.networkPolicy.workerEngine.apiServerEgress -}}
+{{- if not (and .to .ports) -}}
+{{- $missing = append $missing "every networkPolicy.workerEngine.apiServerEgress rule needs both `to` and `ports`: a rule without them allows egress to everywhere" -}}
+{{- end -}}
+{{- end -}}
+{{- if and (has "bomlens" $engines) (not (int .Values.worker.engine.replicaCount)) -}}
+{{- $missing = append $missing "worker.engine.replicaCount is 0 while an engine is bomlens: queued scans would wait for a worker that does not run" -}}
+{{- end -}}
 {{- if and (or (not .Values.postgres.bundled) (not .Values.redis.bundled)) (not .Values.networkPolicy.workerEngine.externalDatastoreEgress) -}}
 {{- $missing = append $missing "networkPolicy.workerEngine.externalDatastoreEgress is required when postgres.bundled or redis.bundled is false" -}}
 {{- end -}}
@@ -420,7 +428,7 @@ without the isolation it relies on, at render time and with the reason.
 {{- end -}}
 {{- end -}}
 {{- if $missing -}}
-{{- fail (printf "the BomLens engine is the chart's default scan engine and this values file leaves it unable to run. Fix: %s. Or keep the in-process engine: set env.scan.engine=inprocess, env.scan.containerEngine=inprocess and worker.engine.enabled=false (see the administrator guide, section engine-helm)." (join "; " $missing)) -}}
+{{- fail (printf "the BomLens scan engine cannot run with this values file. Fix: %s. Or keep the in-process engine: set env.scan.engine=inprocess, env.scan.containerEngine=inprocess and worker.engine.enabled=false (see the administrator guide, section engine-helm)." (join "; " $missing)) -}}
 {{- end -}}
 {{- end -}}
 

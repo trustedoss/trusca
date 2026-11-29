@@ -313,6 +313,11 @@ def test_an_existing_credentials_secret_is_referenced_and_none_is_created(
             "not both",
         ),
         (
+            {"networkPolicy": {"workerEngine": {"apiServerEgress": [{}]}}},
+            "needs both `to` and `ports`",
+        ),
+        ({"worker": {"engine": {"replicaCount": 0}}}, "replicaCount is 0"),
+        (
             {
                 "postgres": {"bundled": False},
                 "redis": {"bundled": False},
@@ -329,6 +334,8 @@ def test_an_existing_credentials_secret_is_referenced_and_none_is_created(
         "no-network-policy",
         "no-api-server-rule",
         "two-credential-sources",
+        "api-server-rule-without-a-destination",
+        "engine-worker-with-no-replicas",
         "external-datastore-without-an-engine-rule",
     ],
 )
