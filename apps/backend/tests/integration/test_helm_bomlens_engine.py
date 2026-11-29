@@ -165,11 +165,13 @@ def test_the_engine_worker_runs_on_kubernetes_with_the_claims_the_jobs_mount(
         "metadata.namespace"
     )
     volumes = {v["name"]: v for v in engine["spec"]["template"]["spec"]["volumes"]}
-    assert volumes["workspace"]["persistentVolumeClaim"]["claimName"] == (
-        env["SCAN_ENGINE_K8S_WORKSPACE_CLAIM"]["value"]
+    assert (
+        volumes["workspace"]["persistentVolumeClaim"]["claimName"]
+        == (env["SCAN_ENGINE_K8S_WORKSPACE_CLAIM"]["value"])
     )
-    assert volumes["trivy-cache"]["persistentVolumeClaim"]["claimName"] == (
-        env["SCAN_ENGINE_K8S_TRIVY_CLAIM"]["value"]
+    assert (
+        volumes["trivy-cache"]["persistentVolumeClaim"]["claimName"]
+        == (env["SCAN_ENGINE_K8S_TRIVY_CLAIM"]["value"])
     )
     # The worker reads no database from the Trivy claim.
     assert volumes["trivy-cache"]["persistentVolumeClaim"]["readOnly"] is True
@@ -191,9 +193,9 @@ def test_the_other_workloads_know_nothing_of_the_kubernetes_backend(tmp_path: Pa
     for deployment in _of(docs, "Deployment"):
         if deployment["metadata"]["name"].endswith("-worker-engine"):
             continue
-        assert not [n for n in _env(deployment) if n.startswith("SCAN_ENGINE_K8S_")], (
-            deployment["metadata"]["name"]
-        )
+        assert not [n for n in _env(deployment) if n.startswith("SCAN_ENGINE_K8S_")], deployment[
+            "metadata"
+        ]["name"]
         assert "SCAN_ENGINE_BACKEND" not in _env(deployment)
 
 
@@ -284,6 +286,15 @@ def test_an_existing_credentials_secret_is_referenced_and_none_is_created(
             {"worker": {"engine": {"credentials": {"existingSecret": "a", "data": {"K": "v"}}}}},
             "not both",
         ),
+        (
+            {
+                "postgres": {"bundled": False},
+                "redis": {"bundled": False},
+                "env": {"database": {"url": "postgresql://x"}, "redis": {"url": "redis://x"}},
+                "networkPolicy": {"workerScan": {"externalDatastoreEgress": _API_EGRESS}},
+            },
+            "networkPolicy.workerEngine.externalDatastoreEgress",
+        ),
     ],
     ids=[
         "scans-queued-for-no-worker",
@@ -292,10 +303,36 @@ def test_an_existing_credentials_secret_is_referenced_and_none_is_created(
         "no-network-policy",
         "no-api-server-rule",
         "two-credential-sources",
+        "external-datastore-without-an-engine-rule",
     ],
 )
 def test_a_values_file_the_engine_cannot_work_with_is_refused_with_the_reason(
     tmp_path: Path, override: dict[str, Any], reason: str
 ) -> None:
-    with pytest.raises(RuntimeError, match=reason):
+    with pytest.raises(RuntimeError, match=reason) as refused:
         _render(tmp_path, _ENGINE, override)
+    # The way back is in every refusal: all three values, not a hint to look it up.
+    for fallback in (
+        "env.scan.engine=inprocess",
+        "env.scan.containerEngine=inprocess",
+        "worker.engine.enabled=false",
+    ):
+        assert fallback in str(refused.value)
+
+
+def test_every_missing_prerequisite_is_reported_at_once(tmp_path: Path) -> None:
+    """One failed render lists everything to fix, not the first of several."""
+    with pytest.raises(RuntimeError) as refused:
+        _render(
+            tmp_path,
+            _ENGINE,
+            {
+                "workspace": {"persistence": {"enabled": False}},
+                "trivyCache": {"persistence": {"enabled": False}},
+                "networkPolicy": {"enabled": False},
+            },
+        )
+    message = str(refused.value)
+    for each in ("workspace.persistence.enabled", "trivyCache.persistence.enabled"):
+        assert each in message
+    assert "networkPolicy.enabled" in message
