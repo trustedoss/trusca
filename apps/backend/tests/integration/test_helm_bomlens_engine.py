@@ -99,8 +99,34 @@ def _env(deployment: dict[str, Any]) -> dict[str, Any]:
     return {e["name"]: e for e in container.get("env", [])}
 
 
-def test_the_engine_is_off_by_default_and_adds_nothing(tmp_path: Path) -> None:
-    docs = _render(tmp_path)
+_PREREQUISITES = {
+    "networkPolicy": {"enabled": True, "workerEngine": {"apiServerEgress": _API_EGRESS}},
+}
+_INPROCESS = {
+    "worker": {"engine": {"enabled": False}},
+    "env": {"scan": {"engine": "inprocess", "containerEngine": "inprocess"}},
+}
+
+
+def test_the_engine_is_the_default_and_the_chart_refuses_to_render_without_its_prerequisites(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(RuntimeError, match="networkPolicy.enabled") as refused:
+        _render(tmp_path)
+    assert "apiServerEgress" in str(refused.value)
+
+
+def test_the_engine_is_on_with_only_its_prerequisites_given(tmp_path: Path) -> None:
+    """No engine value is set: the defaults alone choose the engine and its worker."""
+    docs = _render(tmp_path, _PREREQUISITES)
+    assert _named(docs, "Deployment", "-worker-engine")
+    configmap = _named(docs, "ConfigMap", "-env")
+    assert configmap["data"]["SCAN_ENGINE"] == "bomlens"
+    assert configmap["data"]["SCAN_CONTAINER_ENGINE"] == "bomlens"
+
+
+def test_the_in_process_engine_adds_nothing_and_needs_no_prerequisites(tmp_path: Path) -> None:
+    docs = _render(tmp_path, _INPROCESS)
     assert not [d for d in docs if "engine" in d["metadata"]["name"]]
     assert not _of(docs, "Role") and not _of(docs, "RoleBinding")
     configmap = _named(docs, "ConfigMap", "-env")

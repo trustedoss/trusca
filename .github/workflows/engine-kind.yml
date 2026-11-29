@@ -88,9 +88,6 @@ jobs:
               secretKey: ci-engine-kind-secret-key-0123456789abcdef
               apiKeyHmacSecret: ci-engine-kind-hmac-key-abcdef0123456789
               githubAppEncryptionKey: ci-engine-kind-github-key-YWJjZGVmMDEyMzQ1Njc4OQ==
-            scan:
-              engine: bomlens
-              containerEngine: bomlens
           postgres:
             auth:
               password: ci-engine-kind
@@ -113,8 +110,6 @@ jobs:
                     - port: ${API_PORT}
                       protocol: TCP
           worker:
-            engine:
-              enabled: true
             scan:
               replicaCount: 0
             default:
