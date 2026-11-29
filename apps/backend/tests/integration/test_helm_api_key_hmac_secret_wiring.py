@@ -39,6 +39,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.integration._helm_pins import INPROCESS_ENGINE_SET
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CHART_DIR = REPO_ROOT / "charts" / "trustedoss"
 
@@ -68,6 +70,7 @@ _BASE_SET_NO_HMAC_SECRET = [
     "postgres.auth.password=ci-golden-pw",
     "--set",
     "ingress.host=trustedoss.ci-golden.example.com",
+    *INPROCESS_ENGINE_SET,
 ]
 
 _HMAC_SECRET_VALUE = "ci-golden-hmac-key-abcdef0123456789"
@@ -256,6 +259,7 @@ def test_existing_secret_bypasses_the_apikeyhmacsecret_requirement() -> None:
         "ingress.host=trustedoss.ci-golden.example.com",
         "--set",
         "env.secret.existingSecret=trustedoss-prod-secrets",
+        *INPROCESS_ENGINE_SET,
     ]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
     assert result.returncode == 0, (

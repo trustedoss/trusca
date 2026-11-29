@@ -26,6 +26,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.integration._helm_pins import INPROCESS_ENGINE_SET
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CHART_DIR = REPO_ROOT / "charts" / "trustedoss"
 
@@ -42,6 +44,7 @@ _REQUIRED_SET = [
     "postgres.auth.password=ci-golden-pw",
     "--set",
     "ingress.host=trustedoss.ci-golden.example.com",
+    *INPROCESS_ENGINE_SET,
 ]
 
 
