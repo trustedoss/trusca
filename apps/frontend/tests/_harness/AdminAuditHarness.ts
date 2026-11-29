@@ -49,7 +49,21 @@ export class AdminAuditHarness {
   }
 
   // ───── filters ─────────────────────────────────────────────────────────
+  /** Secondary filters sit behind "Add filter"; open one unless already shown. */
+  async showFilter(id: "target_table" | "action" | "from" | "to"): Promise<void> {
+    const control = this.page.getByTestId(
+      id === "target_table" ? "admin-audit-target-table" : `admin-audit-${id}`,
+    );
+    if (await control.count()) return;
+    await this.page.getByTestId("admin-audit-more-filters").click();
+    await this.page
+      .getByTestId(`admin-audit-more-filters-option-${id}`)
+      .click();
+    await expect(control).toBeVisible({ timeout: DEFAULT_TIMEOUT_MS });
+  }
+
   async filterByTargetTable(value: string): Promise<void> {
+    await this.showFilter("target_table");
     await this.page
       .getByTestId("admin-audit-target-table")
       .selectOption(value);
@@ -58,6 +72,7 @@ export class AdminAuditHarness {
 
   /** `action` must be one of AUDIT_ACTIONS: the filter is a select. */
   async filterByAction(action: string): Promise<void> {
+    await this.showFilter("action");
     await this.page.getByTestId("admin-audit-action").selectOption(action);
     await this.expectMounted();
   }

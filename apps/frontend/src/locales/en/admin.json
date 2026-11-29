@@ -291,7 +291,7 @@
     },
     "audit": {
       "title": "Audit log",
-      "subtitle": "Search every audited mutation across the portal. Sensitive columns (email, name) appear as sha256 fingerprints.",
+      "subtitle": "Search every audited change across the portal.",
       "filter": {
         "target_table_label": "Target table",
         "target_table_all": "All tables",
