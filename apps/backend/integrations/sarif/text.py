@@ -51,7 +51,13 @@ _UNSAFE_PATTERN_KEEP_NEWLINES = _character_class(_UNSAFE_KEEP_NEWLINES)
 # The lookbehind limits attempts to the start of a scheme run, and the slash run
 # is possessive, so both stay linear. A password holding "/", "?" or "#" is not
 # valid in a URL and is not recognized (documented residual risk).
-_URL_USERINFO = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]{0,31}:/{2,}+)[^/?#]*@")
+# At the start of a value one slash is enough (``https:/u:p@host``, left where
+# repeated slashes were collapsed). Then something must precede the ``@``, and
+# the scheme has two characters at least: ``x:/@scope`` and ``C:/`` are paths.
+_URL_USERINFO = re.compile(
+    r"^(?:([A-Za-z][A-Za-z0-9+.-]{0,31}:/{2,}+)[^/?#]*@"
+    r"|([A-Za-z][A-Za-z0-9+.-]{1,31}:/)(?!/)[^/?#]+@)"
+)
 _URL_USERINFO_ANYWHERE = re.compile(
     r"(?<![A-Za-z0-9+.-])([A-Za-z][A-Za-z0-9+.-]{0,31}:/{2,}+)[^/?#\s]*@"
 )
@@ -122,7 +128,7 @@ def bound_identity(value: str, limit: int) -> str:
 
 def strip_url_userinfo(value: str) -> str:
     """Drop ``user:password@`` from a value that starts with ``scheme://``."""
-    return _URL_USERINFO.sub(r"\1", value, count=1)
+    return _URL_USERINFO.sub(r"\1\2", value, count=1)
 
 
 def scrub_urls(value: str) -> str:

@@ -33,6 +33,11 @@ _AUTHORITY_END = re.compile(r"(?<![/.])//\Z")
 _QUERY_NAME = re.compile(r"(?:\A|&)([^=&]*+)")
 #: Rounds of "remove prefix, remove userinfo" before giving up.
 _MAX_SCRUB_ROUNDS = 8
+# A scheme other than ``file`` followed by ``//`` and a host.
+_SCHEME_HOST = re.compile(r"(?!file:)[A-Za-z][A-Za-z0-9+.-]{1,31}://(?=[^/?#])", re.IGNORECASE)
+#: Resolved base ids remembered per run. A document chooses how many it names;
+#: beyond this the chain (at most eight steps) is walked again.
+_MAX_CACHED_BASES = 4096
 
 
 def _query_names(query: str) -> str:
@@ -95,9 +100,15 @@ def _scrub_behind_prefixes(value: str) -> str:
     return ""
 
 
-def _is_url_shaped(value: str) -> bool:
-    """Whether an absolute base is a URL (a scheme, or ``//host``)."""
-    return bool(_SCHEME.match(value)) or (value.startswith("//") and value[2:3] != "/")
+def _is_url_root(root: str) -> bool:
+    """Whether an absolute base is a URL with a host.
+
+    ``file:`` bases and ``name:`` forms without ``//host`` are not: what
+    follows them is a file name, where ``?`` and ``#`` are ordinary characters.
+    """
+    if root.startswith("//"):
+        return root[2:3] not in ("", "/")
+    return _SCHEME_HOST.match(root) is not None
 
 
 def _is_authority(prefix: str) -> bool:
@@ -113,10 +124,11 @@ def _relative_path(uri: str, *, url: bool = False) -> str:
     """Strip whitespace and ``file:``/``./``/``/`` prefixes, then userinfo.
 
     Userinfo is removed last, from what is actually stored: a prefix in front
-    of ``https://user:password@host`` must not shield it. A URL-shaped value
-    (a scheme or an authority, or ``url`` because it was resolved against such
-    a base) also loses its query and fragment, which can carry tokens. In a
-    plain file path ``?`` and ``#`` are ordinary characters and stay.
+    of ``https://user:password@host`` must not shield it. A URL with a host
+    (``scheme://host`` or ``//host``, or ``url`` because it was resolved
+    against such a base) also loses its query and fragment, which can carry
+    tokens. ``file:`` URIs, ``name:`` forms without a host and plain paths keep
+    them: an unencoded ``?`` or ``#`` there is usually part of a file name.
     """
     value = uri.strip()
     for _ in range(_MAX_SCRUB_ROUNDS):
@@ -124,10 +136,12 @@ def _relative_path(uri: str, *, url: bool = False) -> str:
         end = prefix.end() if prefix else 0
         consumed, rest = value[:end], value[end:]
         authority = _is_authority(consumed)
-        url = url or authority or "file:" in consumed.lower() or bool(_SCHEME.match(rest))
+        host = authority and "file:" not in consumed.lower()
+        url = url or host or _SCHEME_HOST.match(rest) is not None
         scrubbed = strip_leading_userinfo(rest, authority=authority)
         if scrubbed == rest:
-            return _without_query(rest) if url else rest
+            # A kept query or a nested URL must not carry a credential either.
+            return scrub_urls(_without_query(rest) if url else rest)
         value = scrubbed
     # Only a value built to defeat the loop gets here. Keep nothing of it.
     return ""
@@ -150,12 +164,16 @@ class UriResolver:
         self._bases = as_dict(bases)
         self._artifacts = artifacts if isinstance(artifacts, list) else []
         self._dast = dast
-        self._base_cache: dict[str, tuple[str, str]] = {}
-        self._entry_cache: dict[str, tuple[str, str]] = {}
+        self._base_cache: dict[str, tuple[str, str, bool]] = {}
+        self._entry_cache: dict[str, tuple[str, str, bool]] = {}
         self._artifact_cache: dict[int, str] = {}
 
-    def _entry(self, base_id: str) -> tuple[str, str]:
-        """``(relative_segment, absolute_root)`` of one entry, computed once."""
+    def _entry(self, base_id: str) -> tuple[str, str, bool]:
+        """``(relative_segment, absolute_root, root_is_url)``, computed once.
+
+        A root can be as long as the document and is shared by any number of
+        results, so everything read from it is decided here.
+        """
         cached = self._entry_cache.get(base_id)
         if cached is not None:
             return cached
@@ -172,28 +190,40 @@ class UriResolver:
                 # It held a credential, so it is a host and not a directory.
                 segment = _without_query(segment)
             segment = bound_identity(segment.rstrip("/"), LOCATION_URI_MAX) + "/"
-        self._entry_cache[base_id] = (segment, root)
-        return segment, root
+        result = (segment, root, bool(root) and _is_url_root(root))
+        self._entry_cache[base_id] = result
+        return result
 
-    def _base(self, base_id: str) -> tuple[str, str]:
-        """``(relative_prefix, absolute_root)``; one of the two is empty."""
+    def _base(self, base_id: str) -> tuple[str, str, bool]:
+        """``(relative_prefix, absolute_root, root_is_url)``.
+
+        At most one of the first two comes from the same entry; the prefix is
+        what lies below the root.
+        """
         cached = self._base_cache.get(base_id)
         if cached is not None:
             return cached
         segments: list[str] = []
         root = ""
+        root_is_url = False
         seen: set[str] = set()
         current: str | None = base_id
         while current is not None and current not in seen and len(seen) < _MAX_BASE_CHAIN:
             seen.add(current)
-            segment, root = self._entry(current)
+            segment, root, root_is_url = self._entry(current)
             if root:
                 break
             if segment:
                 segments.append(segment)
             current = as_str(as_dict(self._bases.get(current)).get("uriBaseId"))
-        result = ("".join(reversed(segments)), root)
-        self._base_cache[base_id] = result
+        prefix = "".join(reversed(segments))
+        if len(prefix) > LOCATION_URI_MAX:
+            # Too long for the column whatever follows; the digest keeps two
+            # different chains apart.
+            prefix = bound_identity(prefix.rstrip("/"), LOCATION_URI_MAX) + "/"
+        result = (prefix, root, root_is_url)
+        if len(self._base_cache) < _MAX_CACHED_BASES:
+            self._base_cache[base_id] = result
         return result
 
     def _normalize(self, uri: str, base_id: str | None) -> str:
@@ -203,16 +233,15 @@ class UriResolver:
         uri = strip_unsafe(uri).strip().replace("\\", "/")
         url = False
         if base_id is not None:
-            prefix, root = self._base(base_id)
+            prefix, root, root_is_url = self._base(base_id)
             relative = not (uri.startswith("/") or _SCHEME.match(uri))
             if root and uri.startswith(root):
                 # What is left no longer shows that it was a URL.
-                url = _is_url_shaped(root)
+                url = root_is_url
                 uri = uri[len(root) :]
             elif relative:
                 uri = prefix + uri
-                # A ``file:`` root is a checkout: the rest is a plain path.
-                url = _is_url_shaped(root) and not root.lower().startswith("file:")
+                url = root_is_url
         # Cut and digest only now, so a digest never covers a credential.
         path = _relative_path(uri, url=url)
         return bound_identity(clean_identity(path), LOCATION_URI_MAX)

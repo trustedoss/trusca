@@ -246,6 +246,13 @@ _CREDENTIAL_URIS = [
     f"u:{_CREDENTIAL}@host/a.py",
     f"user:{_CREDENTIAL}@host/a.py",
     f"a:b@./u:{_CREDENTIAL}@host/a.py",
+    # One slash.
+    f"https:/u:{_CREDENTIAL}@host/a.py",
+    f"  ./https:/u:{_CREDENTIAL}@host/a.py",
+    f"https:/{_CREDENTIAL}@host/a.py",
+    # Inside a query that is now kept.
+    f"file:///a.py?src=https://u:{_CREDENTIAL}@host/x",
+    f"ab:cd#https://u:{_CREDENTIAL}@host/x",
 ]
 
 
@@ -272,6 +279,7 @@ def test_userinfo_never_survives_in_a_location_or_notification(uri: str, gate: s
         {"B": {"uri": f"u:{_CREDENTIAL}@host/"}},
         {"B": {"uri": f"  u:{_CREDENTIAL}@host/"}},
         {"B": {"uri": f"https://u:{_CREDENTIAL}@host/"}},
+        {"B": {"uri": f"https:/u:{_CREDENTIAL}@host/"}},
         {"B": {"uri": f"u:{_CREDENTIAL}@host/", "uriBaseId": "C"}, "C": {"uri": "src/"}},
         {"B": {"uri": "src/", "uriBaseId": "C"}, "C": {"uri": f"u:{_CREDENTIAL}@host/"}},
     ],
@@ -296,6 +304,9 @@ def test_userinfo_never_survives_from_a_uri_base(bases: dict[str, Any]) -> None:
         "./@scope/pkg.js",
         "file:///@scope/pkg.js",
         "nginx:1.2@sha256:0123456789abcdef",
+        "x:/@scope/pkg.js",
+        "ab:/@scope/pkg.js",
+        "C:/work/@scope/pkg.js",
     ],
 )
 def test_an_at_sign_in_a_path_is_kept(uri: str) -> None:
@@ -308,9 +319,19 @@ def test_an_at_sign_in_a_path_is_kept(uri: str) -> None:
     [
         ("https://host/a.py?token=abc#L1", "https://host/a.py"),
         ("./https://host/a?token=abc", "https://host/a"),
-        ("file:///work/a.py?x=1#f", "work/a.py"),
         ("//host/a.py?token=abc", "host/a.py"),
         ("git+ssh://host/repo#main", "git+ssh://host/repo"),
+        ("ab://host/a?token=abc", "ab://host/a"),
+        # ``file:`` URIs and ``name:`` forms without a host: an unencoded "?" or
+        # "#" is part of a file name.
+        ("file:///work/C#/a.cs", "work/C#/a.cs"),
+        ("file:///work/a?b.txt", "work/a?b.txt"),
+        ("file://host/C#/a.cs", "host/C#/a.cs"),
+        ("file:src/C#/a.cs", "src/C#/a.cs"),
+        ("FILE:///work/C#/a.cs", "work/C#/a.cs"),
+        ("ab:cd#1", "ab:cd#1"),
+        ("ab:/dir/C#/a.cs", "ab:/dir/C#/a.cs"),
+        ("webpack:///src/C#/a.js", "webpack:///src/C#/a.js"),
         # Plain file paths keep both characters.
         ("src/C#/a.cs", "src/C#/a.cs"),
         ("src/what?.txt", "src/what?.txt"),
@@ -332,6 +353,8 @@ def test_url_shaped_locations_lose_query_and_fragment(uri: str, stored: str) -> 
         ("https://host/repo/", "https://host/repo/a.py?token=abc", "a.py"),
         ("https://host/repo/", "a.py?token=abc", "a.py"),
         ("//host/repo/", "a.py?token=abc", "a.py"),
+        ("file:///home/runner/work/", "file:///home/runner/work/C#/a.cs", "C#/a.cs"),
+        ("ab:/root/", "C#/a.cs", "C#/a.cs"),
         # A checkout root says nothing about the characters of a file name.
         ("file:///home/runner/work/", "C#/a.cs", "C#/a.cs"),
         ("/home/runner/work/", "C#/a.cs", "C#/a.cs"),
@@ -729,3 +752,69 @@ def test_versioned_name_of_an_aliased_tool_is_the_same_family() -> None:
         change=lambda d: d["runs"][0]["tool"]["driver"].__setitem__("name", "Semgrep OSS 1.0"),
     )
     assert fx.fingerprints(versioned) == fx.fingerprints(fx.normalize(fx.SEMGREP))
+
+
+# ---------------------------------------------------------------------------
+# R1 and N1: URI bases
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("scheme", ["https://host/", "file:///", "/"])
+def test_a_large_base_shared_by_many_results_is_cheap(scheme: str) -> None:
+    location = _at("a.py", uriBaseId="B")
+    run = _run(
+        "x",
+        [{"ruleId": "r", "locations": [location]}] * 3_000,
+        originalUriBaseIds={"B": {"uri": scheme + "a" * (8 * 1024 * 1024)}},
+    )
+    started = time.perf_counter()
+    document = _normalize(run)
+    elapsed = time.perf_counter() - started
+    assert document.run.result_count == 3_000
+    assert document.results[0].location_uri == "a.py"
+    # Copying the base once per result took over 3 ms each (``/`` roots never
+    # did); deciding it once, the whole call takes well under a second.
+    assert elapsed < 4.0, elapsed
+
+
+def _chained_bases(count: int) -> dict[str, Any]:
+    bases: dict[str, Any] = {
+        f"p{i}": {"uri": "d" * 1000 + "/", **({"uriBaseId": f"p{i + 1}"} if i < 6 else {})}
+        for i in range(7)
+    }
+    bases.update({f"b{n}": {"uri": f"s{n}/", "uriBaseId": "p0"} for n in range(count)})
+    return bases
+
+
+def test_many_distinct_base_ids_do_not_grow_the_cache_without_bound() -> None:
+    limits = NormalizerLimits(max_stored_results_per_run=10)
+    bases = _chained_bases(8_000)
+
+    def peak(distinct: bool) -> int:
+        results = [
+            {"locations": [_at("a", uriBaseId=f"b{n if distinct else 0}")]} for n in range(8_000)
+        ]
+        return _traced_peak([_run("x", results, originalUriBaseIds=bases)], limits)[0]
+
+    # Caching a joined prefix of 7 KB per distinct id added about 60 MB.
+    assert peak(True) - peak(False) < 15_000_000
+
+
+# The entry limit and the length bound each keep the cache small, so each would
+# hide the loss of the other from the memory test. Each is asserted alone.
+def test_the_base_cache_is_bounded_in_entries_and_in_entry_size() -> None:
+    from integrations.sarif.uris import UriResolver
+
+    resolver = UriResolver(_chained_bases(5_000), None, dast=False)
+    for n in range(5_000):
+        resolver.resolve({"uri": "a", "uriBaseId": f"b{n}"})
+    assert len(resolver._base_cache) == 4096
+    assert max(len(prefix) for prefix, _, _ in resolver._base_cache.values()) <= 1025
+
+
+def test_long_base_chains_stay_apart_and_ids_past_the_cache_still_resolve() -> None:
+    results = [{"ruleId": "r", "locations": [_at("a", uriBaseId=f"b{n}")]} for n in range(5_000)]
+    run = _run("x", results, originalUriBaseIds=_chained_bases(5_000))
+    rows = _normalize(run).results
+    assert len({row.fingerprint for row in rows}) == 5_000
+    assert all(len(row.location_uri or "") == 1024 for row in rows)
