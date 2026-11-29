@@ -1,0 +1,663 @@
+{
+ "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+ "version": "2.1.0",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "name": "Checkov",
+     "version": "3.4.11",
+     "informationUri": "https://checkov.io",
+     "rules": [
+      {
+       "id": "CKV2_AWS_6",
+       "name": "Ensure that S3 bucket has a Public Access block",
+       "shortDescription": {
+        "text": "Ensure that S3 bucket has a Public Access block"
+       },
+       "fullDescription": {
+        "text": "Ensure that S3 bucket has a Public Access block"
+       },
+       "help": {
+        "text": "Ensure that S3 bucket has a Public Access block\nResource: aws_s3_bucket.logs"
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       }
+      },
+      {
+       "id": "CKV_AWS_145",
+       "name": "Ensure that S3 buckets are encrypted with KMS by default",
+       "shortDescription": {
+        "text": "Ensure that S3 buckets are encrypted with KMS by default"
+       },
+       "fullDescription": {
+        "text": "Ensure that S3 buckets are encrypted with KMS by default"
+       },
+       "help": {
+        "text": "Ensure that S3 buckets are encrypted with KMS by default\nResource: aws_s3_bucket.logs"
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       }
+      },
+      {
+       "id": "CKV2_AWS_62",
+       "name": "Ensure S3 buckets should have event notifications enabled",
+       "shortDescription": {
+        "text": "Ensure S3 buckets should have event notifications enabled"
+       },
+       "fullDescription": {
+        "text": "Ensure S3 buckets should have event notifications enabled"
+       },
+       "help": {
+        "text": "Ensure S3 buckets should have event notifications enabled\nResource: aws_s3_bucket.logs"
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       }
+      },
+      {
+       "id": "CKV_AWS_21",
+       "name": "Ensure all data stored in the S3 bucket have versioning enabled",
+       "shortDescription": {
+        "text": "Ensure all data stored in the S3 bucket have versioning enabled"
+       },
+       "fullDescription": {
+        "text": "Ensure all data stored in the S3 bucket have versioning enabled"
+       },
+       "help": {
+        "text": "Ensure all data stored in the S3 bucket have versioning enabled\nResource: aws_s3_bucket.logs"
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       }
+      },
+      {
+       "id": "CKV_AWS_144",
+       "name": "Ensure that S3 bucket has cross-region replication enabled",
+       "shortDescription": {
+        "text": "Ensure that S3 bucket has cross-region replication enabled"
+       },
+       "fullDescription": {
+        "text": "Ensure that S3 bucket has cross-region replication enabled"
+       },
+       "help": {
+        "text": "Ensure that S3 bucket has cross-region replication enabled\nResource: aws_s3_bucket.logs"
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       }
+      },
+      {
+       "id": "CKV_AWS_18",
+       "name": "Ensure the S3 bucket has access logging enabled",
+       "shortDescription": {
+        "text": "Ensure the S3 bucket has access logging enabled"
+       },
+       "fullDescription": {
+        "text": "Ensure the S3 bucket has access logging enabled"
+       },
+       "help": {
+        "text": "Ensure the S3 bucket has access logging enabled\nResource: aws_s3_bucket.logs"
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       }
+      },
+      {
+       "id": "CKV2_AWS_61",
+       "name": "Ensure that an S3 bucket has a lifecycle configuration",
+       "shortDescription": {
+        "text": "Ensure that an S3 bucket has a lifecycle configuration"
+       },
+       "fullDescription": {
+        "text": "Ensure that an S3 bucket has a lifecycle configuration"
+       },
+       "help": {
+        "text": "Ensure that an S3 bucket has a lifecycle configuration\nResource: aws_s3_bucket.logs"
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       }
+      }
+     ],
+     "organization": "bridgecrew"
+    }
+   },
+   "results": [
+    {
+     "ruleId": "CKV2_AWS_6",
+     "ruleIndex": 0,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that S3 bucket has a Public Access block"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 4,
+         "endLine": 6,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"example-logs\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV2_AWS_6",
+     "ruleIndex": 0,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that S3 bucket has a Public Access block"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 8,
+         "endLine": 10,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"assets\" {\n  bucket = \"example-assets\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV2_AWS_6",
+     "ruleIndex": 0,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that S3 bucket has a Public Access block"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 12,
+         "endLine": 15,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"skipped\" {\n  # checkov:skip=CKV_AWS_18:sample skip for P1-0\n  bucket = \"example-skipped\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_145",
+     "ruleIndex": 1,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that S3 buckets are encrypted with KMS by default"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 4,
+         "endLine": 6,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"example-logs\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_145",
+     "ruleIndex": 1,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that S3 buckets are encrypted with KMS by default"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 8,
+         "endLine": 10,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"assets\" {\n  bucket = \"example-assets\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_145",
+     "ruleIndex": 1,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that S3 buckets are encrypted with KMS by default"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 12,
+         "endLine": 15,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"skipped\" {\n  # checkov:skip=CKV_AWS_18:sample skip for P1-0\n  bucket = \"example-skipped\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV2_AWS_62",
+     "ruleIndex": 2,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure S3 buckets should have event notifications enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 4,
+         "endLine": 6,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"example-logs\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV2_AWS_62",
+     "ruleIndex": 2,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure S3 buckets should have event notifications enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 8,
+         "endLine": 10,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"assets\" {\n  bucket = \"example-assets\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV2_AWS_62",
+     "ruleIndex": 2,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure S3 buckets should have event notifications enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 12,
+         "endLine": 15,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"skipped\" {\n  # checkov:skip=CKV_AWS_18:sample skip for P1-0\n  bucket = \"example-skipped\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_21",
+     "ruleIndex": 3,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure all data stored in the S3 bucket have versioning enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 4,
+         "endLine": 6,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"example-logs\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_21",
+     "ruleIndex": 3,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure all data stored in the S3 bucket have versioning enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 12,
+         "endLine": 15,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"skipped\" {\n  # checkov:skip=CKV_AWS_18:sample skip for P1-0\n  bucket = \"example-skipped\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_21",
+     "ruleIndex": 3,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure all data stored in the S3 bucket have versioning enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 8,
+         "endLine": 10,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"assets\" {\n  bucket = \"example-assets\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_144",
+     "ruleIndex": 4,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that S3 bucket has cross-region replication enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 4,
+         "endLine": 6,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"example-logs\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_144",
+     "ruleIndex": 4,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that S3 bucket has cross-region replication enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 8,
+         "endLine": 10,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"assets\" {\n  bucket = \"example-assets\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_144",
+     "ruleIndex": 4,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that S3 bucket has cross-region replication enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 12,
+         "endLine": 15,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"skipped\" {\n  # checkov:skip=CKV_AWS_18:sample skip for P1-0\n  bucket = \"example-skipped\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_18",
+     "ruleIndex": 5,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure the S3 bucket has access logging enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 4,
+         "endLine": 6,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"example-logs\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_18",
+     "ruleIndex": 5,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure the S3 bucket has access logging enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 8,
+         "endLine": 10,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"assets\" {\n  bucket = \"example-assets\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV2_AWS_61",
+     "ruleIndex": 6,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that an S3 bucket has a lifecycle configuration"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 4,
+         "endLine": 6,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"example-logs\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV2_AWS_61",
+     "ruleIndex": 6,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that an S3 bucket has a lifecycle configuration"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 8,
+         "endLine": 10,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"assets\" {\n  bucket = \"example-assets\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV2_AWS_61",
+     "ruleIndex": 6,
+     "level": "error",
+     "attachments": [],
+     "message": {
+      "text": "Ensure that an S3 bucket has a lifecycle configuration"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 12,
+         "endLine": 15,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"skipped\" {\n  # checkov:skip=CKV_AWS_18:sample skip for P1-0\n  bucket = \"example-skipped\"\n}\n"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CKV_AWS_18",
+     "ruleIndex": 5,
+     "level": "warning",
+     "attachments": [],
+     "message": {
+      "text": "Ensure the S3 bucket has access logging enabled"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "main.tf"
+        },
+        "region": {
+         "startLine": 12,
+         "endLine": 15,
+         "snippet": {
+          "text": "resource \"aws_s3_bucket\" \"skipped\" {\n  # checkov:skip=CKV_AWS_18:sample skip for P1-0\n  bucket = \"example-skipped\"\n}\n"
+         }
+        }
+       }
+      }
+     ],
+     "suppressions": [
+      {
+       "kind": "inSource",
+       "justification": "sample skip for P1-0"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
