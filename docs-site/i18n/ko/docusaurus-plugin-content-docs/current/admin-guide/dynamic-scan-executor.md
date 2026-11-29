@@ -123,11 +123,11 @@ SCAN_ANDROID_IMAGE_TAG=v1.0.0                            # semver 또는 sha256:
 
 ## 스캔 엔진 {#scan-engine}
 
-:::info compose에서는 BomLens 엔진이 기본입니다
-`docker-compose.yml`에서는 BomLens 엔진이 소스 스캔과 컨테이너 이미지 스캔을 실행하며, 되돌리는 길은 `inprocess`입니다. `SCAN_ENGINE=inprocess`와 `SCAN_CONTAINER_ENGINE=inprocess`로 설정하십시오([엔진 끄기](#engine-turn-off) 참고). Helm 차트는 엔진을 직접 켜기 전까지 기존 방식(in-process) 엔진을 유지합니다([엔진 켜기(Helm)](#engine-helm) 참고). 망 분리 설치도 기존 방식을 유지합니다. 엔진은 스캔에 필요할 때 ghcr.io에서 이미지를 받기 때문입니다.
+:::info compose와 Helm에서는 BomLens 엔진이 기본입니다
+`docker-compose.yml`과 Helm 차트에서는 BomLens 엔진이 소스 스캔과 컨테이너 이미지 스캔을 실행하며, 되돌리는 길은 `inprocess`입니다. compose에서는 `SCAN_ENGINE=inprocess`와 `SCAN_CONTAINER_ENGINE=inprocess`로 설정하고([엔진 끄기](#engine-turn-off) 참고), Helm에서는 값 세 개를 설정하십시오([Helm의 엔진](#engine-helm) 참고). 망 분리 설치는 기존 방식(in-process) 엔진을 유지합니다. 엔진은 스캔에 필요할 때 ghcr.io에서 이미지를 받기 때문입니다.
 :::
 
-위의 `SCAN_EXECUTOR`는 cdxgen을 어디에서 실행할지를 정합니다. `SCAN_ENGINE`은 스캔 결과를 어느 엔진이 만들지를 정합니다. 코드, Helm 차트, 데모의 기본값 `inprocess`(compose는 `bomlens`로 설정합니다)는 워커가 빌드 준비, cdxgen, scancode, Trivy를 직접 실행하는 기존 방식입니다. `bomlens`는 SBOM 생성, 라이선스 탐지, 취약점 매칭을 BomLens 이미지에 맡기고, 그 결과로 하는 일(저장, 서명, 라이선스 정책, 승인, 빌드 게이트, 알림)은 TRUSCA가 그대로 맡습니다. BomLens 스캔에는 `SCAN_EXECUTOR`가 적용되지 않습니다.
+위의 `SCAN_EXECUTOR`는 cdxgen을 어디에서 실행할지를 정합니다. `SCAN_ENGINE`은 스캔 결과를 어느 엔진이 만들지를 정합니다. 코드와 데모의 기본값 `inprocess`(`docker-compose.yml`과 Helm 차트는 `bomlens`로 설정합니다)는 워커가 빌드 준비, cdxgen, scancode, Trivy를 직접 실행하는 기존 방식입니다. `bomlens`는 SBOM 생성, 라이선스 탐지, 취약점 매칭을 BomLens 이미지에 맡기고, 그 결과로 하는 일(저장, 서명, 라이선스 정책, 승인, 빌드 게이트, 알림)은 TRUSCA가 그대로 맡습니다. BomLens 스캔에는 `SCAN_EXECUTOR`가 적용되지 않습니다.
 
 `SCAN_ENGINE`은 소스 스캔에만 적용됩니다. 컨테이너 이미지 스캔은 같은 두 값을 받는 별도 설정 `SCAN_CONTAINER_ENGINE`으로 정합니다. 그래서 한 종류의 스캔만 먼저 엔진으로 옮겨 결과를 비교한 뒤 나머지를 옮길 수 있습니다. [엔진으로 실행하는 컨테이너 이미지 스캔](#engine-container-scans)을 참고하십시오.
 
@@ -185,7 +185,7 @@ Docker API로는 권한 있는(privileged) 컨테이너를 만들 수 있습니�
 
 | 워커 | 큐 | Docker API | 실행하는 작업 |
 |---|---|---|---|
-| `worker-engine`(compose에서는 스택과 함께 시작) | `trustedoss.engine`만 | `docker-socket-proxy` 경유 | BomLens 소스·컨테이너 스캔 작업, 엔진 컨테이너 정리 작업 |
+| `worker-engine`(compose에서는 스택과 함께 시작, Helm 차트에서는 기본으로 배포) | `trustedoss.engine`만 | `docker-socket-proxy` 경유 | BomLens 소스·컨테이너 스캔 작업, 엔진 컨테이너 정리 작업 |
 | `worker-scan` | `trustedoss.scan`, `trustedoss.default` | 없음 | 기존 방식 스캔(빌드 준비, cdxgen, scancode, Trivy), 기존 방식 컨테이너 스캔, SBOM 스캔, 도달 가능성 분석(govulncheck) |
 | `worker-default` | `trustedoss.default` | 없음 | 알림, 백업, 보존 기간 정리, 카탈로그 갱신 |
 
@@ -249,27 +249,21 @@ done
 엔진 컨테이너는 컨테이너 안에서 root로 실행됩니다. 데몬의 `userns-remap` 설정이나 rootless Docker 데몬을 쓰면 그 root가 호스트에서는 권한 없는 사용자가 되어, 컨테이너를 탈출하더라도 접근할 수 있는 범위가 줄어듭니다. 둘 다 TRUSCA 밖의 데몬 설정이니, 호스트가 허용하면 둘 중 하나를 켜십시오.
 :::
 
-### 엔진 켜기(Helm) {#engine-helm}
+### Helm의 엔진(기본) {#engine-helm}
 
-차트는 같은 엔진을 Kubernetes에서 실행합니다. Docker API 대신 엔진 워커가 자신의 ServiceAccount 토큰으로 Kubernetes API를 불러, 엔진 컨테이너마다 파드 하나짜리 Job을 자기 네임스페이스에 만듭니다.
+차트는 같은 엔진을 Kubernetes에서 실행하며, 기본으로 켜져 있습니다. `env.scan.engine`과 `env.scan.containerEngine`은 `bomlens`이고 `worker.engine.enabled`는 `true`입니다. Docker API 대신 엔진 워커가 자신의 ServiceAccount 토큰으로 Kubernetes API를 불러, 엔진 컨테이너마다 파드 하나짜리 Job을 자기 네임스페이스에 만듭니다.
 
-켜기 전에 확인할 것은 다음과 같습니다.
+엔진에는 차트가 스스로 만들 수 없는 격리 조건이 필요하므로, 아래 값이 갖춰지기 전에는 차트가 렌더를 거부합니다. 거부 메시지는 하나이며 빠진 항목을 한꺼번에 나열하고, 끝에 기존 방식(in-process) 엔진으로 되돌리는 방법과 이 절의 위치를 알려 줍니다.
 
-- **공유 저장소.** 작업 공간과 Trivy 데이터베이스가 영속 클레임(`workspace.persistence.enabled`, `trivyCache.persistence.enabled`)에 있어야 하고, 여러 파드가 동시에 마운트할 수 있어야 합니다(`ReadWriteMany`, 차트 기본값). Job은 아무 노드에서나 실행되며 워커와 같은 클레임을 필요한 하위 경로로 마운트합니다. `emptyDir`은 공유할 수 없으므로 차트가 렌더를 거부합니다. root를 squash하는 NFS 저장소에서는 1단계의 소유권 변경이 실패할 수 있으니, 의존하기 전에 쓰는 저장소에서 스캔을 한 번 확인하십시오.
-- **NetworkPolicy를 집행하는 CNI**(Calico, Cilium 등)와 `networkPolicy.enabled: true`. 네트워크가 없어야 하는 Job(실행 계획, 2단계, 소스 복원)은 러너가 붙인 라벨로 선택되어 수신과 송신이 모두 막힙니다. 정책을 집행하지 않는 클러스터에서는 정책이 받아들여지기만 하고 효과가 없어 그 Job이 격리되지 않습니다. 차트는 이를 알 수 없으므로 직접 확인하십시오.
-- **네임스페이스의 Pod Security는 `baseline` 이하의 제한.** 1단계는 다른 권한을 모두 버린 뒤 `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID`를 가진 root로 실행되는데, `restricted`는 이를 거부합니다. Job은 엔진 워커의 네임스페이스, 즉 릴리스의 네임스페이스에 만들어집니다. TRUSCA 설치본마다 네임스페이스를 따로 쓰십시오.
+- **공유 저장소.** 작업 공간과 Trivy 데이터베이스가 영속 클레임(`workspace.persistence.enabled`, `trivyCache.persistence.enabled`, 둘 다 기본으로 켜짐)에 있어야 하고, 여러 파드가 동시에 마운트할 수 있어야 합니다(`ReadWriteMany`, 차트 기본 접근 모드). Job은 아무 노드에서나 실행되며 워커와 같은 클레임을 필요한 하위 경로로 마운트합니다. `emptyDir`은 공유할 수 없습니다. root를 squash하는 NFS 저장소에서는 1단계의 소유권 변경이 실패할 수 있으니, 의존하기 전에 쓰는 저장소에서 스캔을 한 번 확인하십시오.
+- **NetworkPolicy와 이를 집행하는 CNI**(Calico, Cilium 등): `networkPolicy.enabled: true`. 네트워크가 없어야 하는 Job(실행 계획, 2단계, 소스 복원)은 러너가 붙인 라벨로 선택되어 수신과 송신이 모두 막힙니다. CNI가 정책을 집행하지 않는 클러스터에서는 정책이 받아들여지기만 하고 효과가 없어 그 Job이 격리되지 않습니다. 차트는 이를 알 수 없으므로 직접 확인하십시오.
 - **Kubernetes API로 가는 경로.** 차트는 API 서버가 어디에 있는지 알 수 없으므로 `networkPolicy.workerEngine.apiServerEgress`가 필수입니다. 주소와 포트는 `kubectl get endpoints kubernetes`로 확인합니다.
+- **네임스페이스의 Pod Security는 `baseline` 이하의 제한.** 1단계는 다른 권한을 모두 버린 뒤 `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID`를 가진 root로 실행되는데, `restricted`는 이를 거부합니다. Job은 엔진 워커의 네임스페이스, 즉 릴리스의 네임스페이스에 만들어집니다. TRUSCA 설치본마다 네임스페이스를 따로 쓰십시오.
+- **외부 PostgreSQL 또는 Redis.** 차트는 외부 데이터스토어가 어디에 있는지 알 수 없으므로, `postgres.bundled: false`나 `redis.bundled: false`이면 규칙 목록이 두 개 필요합니다. `worker-scan`용 `networkPolicy.workerScan.externalDatastoreEgress`와 엔진 워커용 `networkPolicy.workerEngine.externalDatastoreEgress`이며, 둘 다 필수입니다.
 
-values에서 엔진을 켜고 스캔을 엔진으로 보냅니다.
+최소한의 values는 다음과 같습니다.
 
 ```yaml
-worker:
-  engine:
-    enabled: true
-env:
-  scan:
-    engine: bomlens
-    containerEngine: bomlens
 networkPolicy:
   enabled: true
   workerEngine:
@@ -282,7 +276,68 @@ networkPolicy:
             protocol: TCP
 ```
 
-`worker.engine.enabled`가 false이면 `env.scan.engine`과 `env.scan.containerEngine`은 거부됩니다. 엔진으로 큐에 들어간 스캔은 엔진 워커를 기다리고, 큐에 스캔이 있는 프로젝트는 다른 스캔을 시작하지 않기 때문입니다.
+외부 PostgreSQL과 Redis를 쓰면 두 워커에 데이터스토어 규칙을 모두 추가합니다.
+
+```yaml
+networkPolicy:
+  workerScan:
+    externalDatastoreEgress: &datastores
+      - to:
+          - ipBlock:
+              cidr: 10.20.0.5/32      # PostgreSQL
+        ports:
+          - port: 5432
+            protocol: TCP
+      - to:
+          - ipBlock:
+              cidr: 10.20.0.6/32      # Redis
+        ports:
+          - port: 6379
+            protocol: TCP
+  workerEngine:
+    externalDatastoreEgress: *datastores
+```
+
+빠진 항목은 렌더 한 번에 모두 보고됩니다. 예를 들면 `networkPolicy.workerEngine.apiServerEgress is required with worker.engine.enabled`가 나오고, 뒤이어 `Or keep the in-process engine: set env.scan.engine=inprocess, env.scan.containerEngine=inprocess and worker.engine.enabled=false`가 붙습니다.
+
+:::caution networkPolicy를 켜면 worker-scan도 제한됩니다
+`networkPolicy.enabled: true`는 정책 두 묶음을 함께 켭니다. 엔진용 정책과 `worker-scan`용 정책입니다([스캔 워커의 네트워크 정책](../installation/helm.md#network-policy) 참고). 그러면 `worker-scan`은 DNS, 데이터스토어, 일부 포트의 공용 인터넷에만 닿을 수 있고 사설 대역은 모두 제외됩니다. 사설 주소에 있는 SMTP 릴레이, 웹훅·티켓 호스트, 사내 Git 서버, 사내 패키지 미러는 `networkPolicy.workerScan.extraEgress`에 추가하기 전까지 차단됩니다. 업그레이드하기 전에 설치본이 의존하는 송신 대상을 점검하십시오.
+:::
+
+#### 엔진 워커 권한의 한계
+
+엔진 워커의 Role은 Job에 `create`, `get`, `list`, `delete`, 파드에 `get`, `list`, `delete`, 파드 로그에 `get`을 허용합니다(`templates/rbac-worker-engine.yaml`). Kubernetes RBAC는 이를 이름으로 특정 Job에만 좁힐 수 없고, 워커가 만드는 파드가 쓸 ServiceAccount나 볼륨도 제한할 수 없습니다. 따라서 엔진 워커 프로세스를 장악한 쪽은 같은 네임스페이스의 어떤 Secret이든 마운트하는 파드를 만들 수 있고, 릴리스 자체의 Secret(`SECRET_KEY`, 데이터베이스 비밀번호)도 파드 로그로 읽을 수 있습니다. `secrets` 권한은 필요하지 않습니다.
+
+엔진 워커는 스캔 대상 저장소의 코드를 실행하지 않으므로, 그 코드가 스스로 이 경로에 닿지는 못합니다. 노출되는 경우는 워커 프로세스가 침해될 때입니다. 다음 두 조치로 위험을 줄입니다.
+
+- `ValidatingAdmissionPolicy`(또는 사용 중인 어드미션 컨트롤러)로 엔진 Job의 파드에 들어갈 내용을 제한하십시오. 예를 들어 엔진이 쓰는 ServiceAccount, 볼륨, 이미지만 허용합니다. 차트는 이를 설치하지 않습니다.
+- TRUSCA에 전용 네임스페이스를 쓰십시오. 이 경로로 만든 파드가 다른 워크로드의 Secret을 마운트할 수 없게 됩니다. 릴리스 자체의 Secret은 같은 네임스페이스에 있으므로 이 방법으로는 보호되지 않으며, 어드미션 정책이 보호합니다.
+
+:::warning 집행하지 않는 CNI에서는 NetworkPolicy가 효과가 없습니다
+`networkPolicy.enabled: true`는 정책 객체를 만들 뿐입니다. NetworkPolicy를 집행하지 않는 CNI(예: 기본 설치 상태의 flannel)에서는 네트워크가 없어야 하는 Job, 즉 실행 계획과 2단계가 격리되지 않으며, 차트는 이를 감지할 수 없습니다. 엔진에 의존하기 전에 CNI가 NetworkPolicy를 집행하는지 확인하고 시험하십시오. 스캔을 시작해 네트워크가 없는 Job 하나에서 클러스터 밖으로 연결을 시도하면 실패해야 합니다. 저장소의 `engine-kind` 워크플로가 이런 네트워크 확인을 임시 클러스터에서 수행합니다.
+:::
+
+#### 기존 방식 엔진 유지
+
+Helm에서 기존 방식(in-process) 엔진을 쓰려면 값 세 개를 함께 설정하십시오. `worker.engine.enabled`가 `false`인 채로 엔진 하나를 `bomlens`로 두면, 그 스캔이 존재하지 않는 워커를 기다리게 되므로 거부됩니다.
+
+```yaml
+env:
+  scan:
+    engine: inprocess
+    containerEngine: inprocess
+worker:
+  engine:
+    enabled: false
+```
+
+이렇게 설정하면 위의 엔진 요구 사항이 적용되지 않고, `worker-engine` Deployment와 그 Role, ServiceAccount, NetworkPolicy도 렌더되지 않습니다. 엔진 이미지는 ghcr.io에서 받으므로 망 분리 설치에서는 이 값을 반드시 써야 합니다([오프라인 설치](./offline-install.md#bomlens-engine-images) 참고).
+
+#### 업그레이드와 롤백
+
+기존 릴리스에 `helm upgrade`를 실행하면 위의 값이나 폴백 값 세 개를 제공하기 전까지 실패합니다. `--reuse-values`로도 피할 수 없습니다. 새 기본값이 이전 values에 없으므로 같은 검사가 적용됩니다. 업그레이드할 때 값을 함께 제공하고, 실행 중인 스캔이 없을 때 업그레이드하십시오. 업그레이드 전에 큐에 들어간 스캔은 큐에 들어갈 때 정해진 엔진에서 끝납니다.
+
+되돌리려면 엔진 값을 먼저 바꾸고 다시 업그레이드하십시오. `env.scan.engine`과 `env.scan.containerEngine`을 `inprocess`로 바꾸고, 엔진으로 큐에 들어간 스캔이 끝나거나 취소되게 한 뒤 `worker.engine.enabled: false`로 바꿉니다. 이 용도로 `helm rollback`을 쓰지 마십시오. 엔진 워커가 사라져 큐에 남은 엔진 스캔을 처리할 소비자가 없어지고, 큐에 스캔이 있는 프로젝트는 다른 스캔을 시작하지 않습니다.
 
 차트가 만드는 것은 다음과 같습니다.
 
@@ -295,7 +350,7 @@ networkPolicy:
 
 **프록시 자격 증명.** 로그인 정보가 든 프록시 주소는 Job에 Secret을 가리키는 참조로만 넘길 수 있습니다. `worker.engine.credentials.existingSecret`을 주거나, 차트가 Secret을 만들게 `worker.engine.credentials.data`를 주십시오. 키는 채우는 변수 이름(`HTTPS_PROXY`)을 씁니다. 둘 다 없는데 워커 환경에 로그인 정보가 든 프록시 주소가 있으면, 존재하지 않는 Secret을 가리키는 파드를 시작하는 대신 스캔 실행을 거부합니다. 로그인 정보가 없는 프록시 주소는 설정이 필요 없습니다.
 
-Job의 설정은 `worker.engine.jobs`(pull secret, 노드 선택자, 우선순위 클래스, `fsGroup`)에 있고, 환경변수 레퍼런스의 `SCAN_ENGINE_K8S_*` 변수가 됩니다. 끄는 순서는 compose와 같습니다. 두 엔진을 먼저 `inprocess`로 되돌리고, 엔진으로 큐에 들어간 스캔이 끝나거나 취소되게 한 뒤 `worker.engine.enabled: false`로 바꾸십시오.
+Job의 설정은 `worker.engine.jobs`(pull secret, 노드 선택자, 우선순위 클래스, `fsGroup`)에 있고, 환경변수 레퍼런스의 `SCAN_ENGINE_K8S_*` 변수가 됩니다. 엔진을 끄는 방법은 위의 [업그레이드와 롤백](#engine-helm)을 참고하십시오.
 
 <!-- docs-uat: id=dynamic-scan-executor-engine-helm-verify kind=manual tier=manual -->
 클러스터에서 확인하려면 `kubectl -n <네임스페이스> get deployment <릴리스>-trustedoss-worker-engine`으로 Deployment를 확인하고, 스캔을 실행하면서 `kubectl -n <네임스페이스> get jobs -l app.kubernetes.io/part-of=bomlens-engine`를 보십시오. 엔진 컨테이너마다 Job이 하나씩 나타나고, 끝나고 약 10분 안에 사라집니다. 저장소의 `engine-kind` 워크플로가 이를 임시 클러스터에서 소스 스캔, 이미지 스캔, 네트워크와 토큰 확인으로 수행합니다.
@@ -368,8 +423,8 @@ docker-compose rm -f worker-engine docker-socket-proxy
 | 키 | 기본값 | 설명 |
 |---|---|---|
 | `SCAN_EXECUTOR` | `inprocess` | `inprocess`는 cdxgen을 워커 서브프로세스로 실행하고, `local_docker`는 Docker 소켓으로 환경별 사이드카를 띄웁니다(온프레 전용). |
-| `SCAN_ENGINE` | `inprocess` | `bomlens`로 설정하면 소스 스캔을 BomLens 엔진으로 실행합니다([스캔 엔진](#scan-engine) 참고). `docker-compose.yml`은 `bomlens`로 설정하고, 코드, Helm 차트, 데모의 기본값은 `inprocess`입니다. |
-| `SCAN_CONTAINER_ENGINE` | `inprocess` | `bomlens`로 설정하면 컨테이너 이미지 스캔을 BomLens 엔진으로 실행합니다([엔진으로 실행하는 컨테이너 이미지 스캔](#engine-container-scans) 참고). 그 밖의 값은 `inprocess`로 읽습니다. `docker-compose.yml`은 `bomlens`로 설정합니다. |
+| `SCAN_ENGINE` | `inprocess` | `bomlens`로 설정하면 소스 스캔을 BomLens 엔진으로 실행합니다([스캔 엔진](#scan-engine) 참고). `docker-compose.yml`과 Helm 차트는 `bomlens`로 설정하고, 코드와 데모의 기본값은 `inprocess`입니다. |
+| `SCAN_CONTAINER_ENGINE` | `inprocess` | `bomlens`로 설정하면 컨테이너 이미지 스캔을 BomLens 엔진으로 실행합니다([엔진으로 실행하는 컨테이너 이미지 스캔](#engine-container-scans) 참고). 그 밖의 값은 `inprocess`로 읽습니다. `docker-compose.yml`과 Helm 차트는 `bomlens`로 설정합니다. |
 | `SCAN_BOMLENS_IMAGE_TIMEOUT_SECONDS` | `1800` | BomLens 이미지 스캔 한 번의 시간 한도입니다. 넘기면 중지하고 스캔이 실패합니다. |
 | `SCAN_BOMLENS_IMAGE` | 릴리스에 고정된 이미지 | 실행 계획과 2단계에 쓰는 BomLens 이미지입니다. 바꿀 때는 `latest`가 아닌 태그와 다이제스트를 함께 적어 `repo:tag@sha256:...` 형식으로 지정해야 합니다. |
 | `SCAN_BOMLENS_DEEP_LICENSE_IMAGE` | 릴리스에 고정된 이미지 | scancode를 포함한 BomLens 변형 이미지로, `SCANCODE_ENABLED`가 켜져 있으면 2단계에 씁니다. 고정 규칙은 위와 같습니다. |

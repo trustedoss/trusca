@@ -43,6 +43,7 @@ The worker pod ships with the Trivy DB and downloads / refreshes it from `ghcr.i
 |---|---|---|
 | backend | Deployment | FastAPI API. `AUTO_MIGRATE=false` — migrations run in the Job. |
 | worker | Deployment (+ optional HPA) | Celery worker (cdxgen / scancode / Trivy). |
+| worker-engine | Deployment, plus a Role, a ServiceAccount and NetworkPolicies | The BomLens engine worker, on by default (`worker.engine.enabled`). It creates one Job per engine container. See [The engine on Helm](../admin-guide/dynamic-scan-executor.md#engine-helm). |
 | beat | Deployment (replicas: 1) | Celery scheduler — singleton. |
 | frontend | Deployment | React SPA on nginx (`:8080`). |
 | postgres | StatefulSet | Optional bundle (`postgres.bundled`). |
@@ -50,7 +51,7 @@ The worker pod ships with the Trivy DB and downloads / refreshes it from `ghcr.i
 | migrate | Job (pre-install / pre-upgrade hook) | `alembic upgrade head` as the owner role. |
 | ingress | Ingress | cert-manager TLS; API + SPA routing. |
 | backups | PersistentVolumeClaim | Backup store (`BACKUPS_ROOT`) shared by the backend and the workers. See [Backups on a Helm install](../admin-guide/backup-and-restore.md#helm). |
-| worker-scan | NetworkPolicy (optional, off) | Egress limits for the scan worker. See [Network policy](#network-policy). |
+| worker-scan | NetworkPolicy (on with `networkPolicy.enabled`, which the default engine requires) | Egress limits for the scan worker. See [Network policy](#network-policy). |
 | backend | ServiceMonitor (optional, off) | Prometheus Operator scrape target. See [Metrics](#metrics). |
 
 ## Prerequisites
@@ -61,9 +62,26 @@ The worker pod ships with the Trivy DB and downloads / refreshes it from `ghcr.i
 - An **ingress controller** (the chart defaults to class `nginx`).
 - **cert-manager** with a `ClusterIssuer` named `letsencrypt-prod` for the
   default TLS configuration (override via `ingress.annotations`).
-- On multi-node clusters, a **`ReadWriteMany` StorageClass** for the shared scan
-  workspace (`workspace.persistence.storageClassName`). A single-node cluster
-  can use the per-pod `emptyDir` fallback.
+- A **`ReadWriteMany` StorageClass** for the shared scan workspace and the
+  Trivy database cache (`workspace.persistence.storageClassName`,
+  `trivyCache.persistence.storageClassName`). The default BomLens engine runs
+  its containers as Jobs on any node, so both volumes must be persistent and
+  shareable; the chart refuses an `emptyDir` for them.
+- A **CNI that enforces NetworkPolicy** (Calico, Cilium and others). The
+  default engine needs `networkPolicy.enabled: true`, and the chart cannot
+  check that your CNI enforces it. Without enforcement (a default flannel
+  install, for example) the policies are accepted and do nothing, and the
+  engine's Jobs that must have no network are not isolated. Confirm that your CNI
+  enforces NetworkPolicy and test that a no-network Job cannot open a connection
+  outside the cluster; see
+  [Limits of the engine worker's permissions](../admin-guide/dynamic-scan-executor.md#engine-helm).
+- A namespace at **Pod Security `baseline` or looser**. The engine's stage 1
+  runs as root with a few capabilities, which `restricted` refuses.
+- The address and port of the Kubernetes API server, from
+  `kubectl get endpoints kubernetes`, for `networkPolicy.workerEngine.apiServerEgress`.
+
+To run the in-process engine instead, which needs none of the last three, see
+[Keep the in-process engine](../admin-guide/dynamic-scan-executor.md#engine-helm).
 
 ## Validate the chart before installing
 
@@ -80,31 +98,63 @@ helm lint charts/trustedoss \
   --set env.secret.apiKeyHmacSecret="$HMAC_SECRET" \
   --set env.secret.githubAppEncryptionKey="$GITHUB_APP_KEY" \
   --set postgres.auth.password=throwaway \
-  --set ingress.host=trustedoss.example.com
+  --set ingress.host=trustedoss.example.com \
+  --set networkPolicy.enabled=true \
+  --set 'networkPolicy.workerEngine.apiServerEgress[0].to[0].ipBlock.cidr=10.0.0.1/32' \
+  --set 'networkPolicy.workerEngine.apiServerEgress[0].ports[0].port=6443'
 helm template trustedoss charts/trustedoss --namespace trustedoss \
   --set env.secret.secretKey="$SECRET" \
   --set env.secret.apiKeyHmacSecret="$HMAC_SECRET" \
   --set env.secret.githubAppEncryptionKey="$GITHUB_APP_KEY" \
   --set postgres.auth.password=throwaway \
   --set ingress.host=trustedoss.example.com \
+  --set networkPolicy.enabled=true \
+  --set 'networkPolicy.workerEngine.apiServerEgress[0].to[0].ipBlock.cidr=10.0.0.1/32' \
+  --set 'networkPolicy.workerEngine.apiServerEgress[0].ports[0].port=6443' \
   >/dev/null
 ```
 
 `helm lint` reports chart-structure problems; `helm template` fully renders
 every manifest with the minimum required values, so a non-zero exit means the
 chart would not install. The `--set` values here are throwaway — the real
-install below uses your own secrets.
+install below uses your own secrets. The chart runs the BomLens engine by
+default and refuses to render without `networkPolicy.enabled` and
+`networkPolicy.workerEngine.apiServerEgress`, so the commands set both; the
+`10.0.0.1/32` address is a placeholder that is enough to render.
 
 ## Quick start (bundled datastores, evaluation)
 
 This runs PostgreSQL and Redis in-cluster — fast to stand up, but **not**
 recommended for production data.
 
+The chart runs the BomLens engine by default, so give it the address of the
+Kubernetes API server first. `kubectl get endpoints kubernetes` shows it:
+
+```bash
+kubectl get endpoints kubernetes
+```
+
+Put the address and port in a values file, here `values.engine.yaml`:
+
+```yaml
+networkPolicy:
+  enabled: true
+  workerEngine:
+    apiServerEgress:
+      - to:
+          - ipBlock:
+              cidr: 10.0.0.1/32      # the address from the command above
+        ports:
+          - port: 6443               # and its port
+            protocol: TCP
+```
+
 <!-- docs-uat: id=helm-install-bundled kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
 git clone https://github.com/trustedoss/trusca.git && cd trusca
 helm install trustedoss ./charts/trustedoss \
   --namespace trustedoss --create-namespace \
+  -f ../values.engine.yaml \
   --set fullnameOverride=trusca \
   --set env.secret.secretKey="$(openssl rand -hex 32)" \
   --set env.secret.apiKeyHmacSecret="$(openssl rand -hex 32)" \
@@ -115,7 +165,22 @@ helm install trustedoss ./charts/trustedoss \
 ```
 
 Replace `trustedoss.example.com` with your own hostname, and make sure DNS for
-that host points at your ingress controller.
+that host points at your ingress controller. The `-f` path assumes
+`values.engine.yaml` sits next to the checkout; adjust it to where you saved the file.
+
+If the install is refused, the message lists every missing value at once. To
+start without the engine, use the three fallback values under
+[Keep the in-process engine](../admin-guide/dynamic-scan-executor.md#engine-helm)
+and skip `values.engine.yaml`.
+
+:::note The engine needs a namespace that allows it
+`--create-namespace` creates a namespace with no Pod Security labels. If your
+cluster enforces `restricted` by default, label the namespace `baseline`
+(`pod-security.kubernetes.io/enforce=baseline`) before the engine runs a scan.
+:::
+
+Enabling `networkPolicy` also turns on the policy for worker-scan; see
+[Network policy for the scan worker](#network-policy) for what it blocks.
 
 :::caution Bundled datastores are for evaluation
 The in-cluster PostgreSQL and Redis have modest defaults and a single replica.
@@ -151,7 +216,50 @@ env:
   corsAllowedOrigins: https://trustedoss.example.com
 ingress:
   host: trustedoss.example.com
+networkPolicy:
+  enabled: true
+  workerEngine:
+    apiServerEgress:                  # from `kubectl get endpoints kubernetes`
+      - to:
+          - ipBlock:
+              cidr: 10.0.0.1/32
+        ports:
+          - port: 6443
+            protocol: TCP
+    externalDatastoreEgress: &datastores   # where your PostgreSQL and Redis live
+      - to:
+          - ipBlock:
+              cidr: 10.20.0.5/32
+        ports:
+          - port: 5432
+            protocol: TCP
+      - to:
+          - ipBlock:
+              cidr: 10.20.0.6/32
+        ports:
+          - port: 6379
+            protocol: TCP
+  workerScan:
+    externalDatastoreEgress: *datastores
 ```
+
+The BomLens engine is on by default, which is why the block ends with the
+`networkPolicy` section. External datastores need both `externalDatastoreEgress`
+lists, one for worker-scan and one for the engine worker. To run the in-process
+engine instead, drop that section and set the three fallback values:
+
+```yaml
+env:
+  scan:
+    engine: inprocess
+    containerEngine: inprocess
+worker:
+  engine:
+    enabled: false
+```
+
+Both paths are explained in
+[The engine on Helm](../admin-guide/dynamic-scan-executor.md#engine-helm).
 
 ### Checking the database role at startup {#database-role-check}
 
@@ -313,6 +421,22 @@ The pre-upgrade migration Job applies any new schema before the new pods roll
 out. Because migrations are forward-only, take a database backup before
 upgrading — see [Backup & restore](../admin-guide/backup-and-restore.md).
 
+:::warning Upgrading an existing release to the default engine
+This chart version runs the BomLens engine by default, so `helm upgrade` on an
+install that did not set the engine values fails until you supply them. That
+includes `--reuse-values`, because the old values do not hold the new defaults.
+Either add the engine values (`networkPolicy.enabled`,
+`networkPolicy.workerEngine.apiServerEgress`, and the external datastore rules if
+you use them; see [The engine on Helm](../admin-guide/dynamic-scan-executor.md#engine-helm)),
+or keep the in-process engine with `env.scan.engine=inprocess`,
+`env.scan.containerEngine=inprocess` and `worker.engine.enabled=false`. Upgrade
+while no scan is running.
+
+To go back later, change the engine values first and upgrade again. Do not use
+`helm rollback`: it removes the engine worker and leaves queued engine scans
+with no consumer.
+:::
+
 ## Key values
 
 The full table lives in the [chart README](https://github.com/trustedoss/trusca/blob/main/charts/trustedoss/README.md).
@@ -399,6 +523,10 @@ token unless that is what you want. The series and their meaning are in
 [Alerting](../admin-guide/alerting.md) has rules for them.
 
 ### Network policy for the scan worker {#network-policy}
+
+The default BomLens engine requires `networkPolicy.enabled: true`, so on a
+default install this policy is on. The engine's own policies are described in
+[The engine on Helm](../admin-guide/dynamic-scan-executor.md#engine-helm).
 
 worker-scan runs cdxgen, which runs the scanned project's own build tooling,
 so it executes code the portal did not write. `networkPolicy.enabled: true`
