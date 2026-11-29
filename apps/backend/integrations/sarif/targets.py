@@ -35,8 +35,50 @@ TOOL_FAMILY_ALIASES: dict[str, str] = {
 # a name made of spaces cannot cause quadratic backtracking.
 _VERSION_TAIL = re.compile(r"(?<!\s)\s+[0-9][0-9.]*$")
 _MULTI_SLASH = re.compile(r"/{2,}")
-#: A real image digest. Not userinfo, although it follows an ``@``.
-_DIGEST = re.compile(r"@(?:sha256|sha384|sha512):[0-9A-Fa-f]{32,}+(?=\Z|[/?#])", re.IGNORECASE)
+#: A real image digest at the end of the value (a query, fragment or trailing
+#: slash may follow). Not userinfo, although it follows an ``@``.
+_DIGEST = re.compile(
+    r"@(?:sha256|sha384|sha512):[0-9A-Fa-f]{32,}+(?=[?#]|[\s/]*+\Z)", re.IGNORECASE
+)
+# What makes the text after an ``@`` a host. A domain is dot-separated labels
+# ending in an alphabetic (or punycode) top-level label. The last alternative
+# is the dot-less host of the scp form ``user@host:path``. Labels cannot
+# contain a dot, so backtracking over them is linear.
+_IPV4 = r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}"
+_IPV6 = r"\[[0-9A-Fa-f:.%]++\]"
+_DOMAIN = r"(?:[A-Za-z0-9_-]++\.)+(?P<tld>(?i:xn--)[A-Za-z0-9-]++|[A-Za-z]{2,63}+)\.?"
+_HOST_AFTER_AT = re.compile(
+    rf"(?i:localhost)(?![A-Za-z0-9_.-])"
+    rf"|{_IPV4}(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"
+    rf"|{_IPV6}"
+    rf"|{_DOMAIN}(?![A-Za-z0-9_-])"
+    r"|[A-Za-z][A-Za-z0-9_-]*+:"
+)
+# A version after ``@``: two numbers around a dot, or one number that ends
+# there. ``163.com`` is neither. Anything beginning like an IPv4 address is
+# judged as a host instead.
+_VERSION_AFTER_AT = re.compile(r"[vV]?[0-9]++(?:\.[0-9]|(?![A-Za-z0-9_.]))")
+_IPV4_PREFIX = re.compile(_IPV4)
+#: A first segment that is a host: what follows it is a web address's path.
+_HOST_SEGMENT = re.compile(
+    rf"(?:(?i:localhost)|{_IPV4}|{_IPV6}|(?P<domain>{_DOMAIN}))(?::(?P<port>[0-9]*+))?"
+)
+#: Final labels that name a file, not a top-level domain, in a first segment
+#: without a port: ``package.json`` and ``app.war`` are files. Some are also
+#: real top-level domains (``md``, ``py``, ``sh``, ``rs``, ``so``, ``pl``,
+#: ``pm``, ``mm``, ``cc``, ``zip``); a scan target ending in one is far more
+#: often a file. Changing this set moves verdict units.
+FILE_NAME_SUFFIXES: frozenset[str] = frozenset(
+    """
+    apk aab bak bash bat bicep bin bz cc cdx cfg cjs class cmd conf containerfile
+    cpp cs csproj css csv deb dll dockerfile dylib ear egg env exe fsproj gem
+    gemspec go gradle groovy gz hcl hpp htm html img ini ipa iso jar java js json
+    jsonc jsx kt kts lock lockfile log md mjs mm mod msi nuspec php phar pl
+    plist pm podspec pom properties props ps py pyc pyz rar rb rpm rs rst sarif
+    sbom sbt scala sh sln so spdx sum svelte swift tar targets tf tfvars tgz toml
+    ts tsx txt vbproj vue war whl xml xz yaml yml zip zsh
+    """.split()
+)
 # ``scheme:/`` with any number of slashes, so that the form left after repeated
 # slashes are collapsed is still recognized. Two characters at least: ``C:/`` is
 # a drive letter.
@@ -113,18 +155,61 @@ def _is_authority_url(scheme: str, slashes: int) -> bool:
     return scheme.lower() != "file" or slashes == 2
 
 
-def _carries_userinfo(value: str) -> bool:
-    """Whether ``value`` holds ``user:password@`` or any URL userinfo.
+def _names_a_host(value: str, start: int) -> bool:
+    """Whether the text at ``start`` (just after an ``@``) is a host."""
+    if _VERSION_AFTER_AT.match(value, start) and not _IPV4_PREFIX.match(value, start):
+        return False
+    return _HOST_AFTER_AT.match(value, start) is not None
 
-    Recognized: ``scheme://x@`` (also with the slashes collapsed to one),
-    ``//x@``, and a leading ``user:password@`` with no scheme. ``@scope`` in a
-    path and ``@sha256:<digest>`` are not userinfo. For a URL, a host followed
-    by something that is not a port, with an ``@`` further on, is a password
-    holding ``/``, ``?`` or ``#``, and counts too.
+
+def _has_user_at_host(value: str) -> bool:
+    """``something@host`` anywhere, whatever precedes it and with no scheme.
+
+    An ``@`` that starts a path segment has nothing before it in that segment:
+    it is a package scope (``@scope/package``).
+    """
+    at = value.find("@")
+    while at >= 0:
+        if at > 0 and value[at - 1] != "/" and _names_a_host(value, at + 1):
+            return True
+        at = value.find("@", at + 1)
+    return False
+
+
+def _starts_with_host(value: str) -> bool:
+    """Whether a value without a scheme reads as a web address.
+
+    Judged on the first segment, up to the first ``/``, ``?`` or ``#``:
+    ``localhost``, an IP address, or a domain, each with an optional numeric
+    port. A domain without a port whose last label is a file name suffix is a
+    file (:data:`FILE_NAME_SUFFIXES`). A leading ``/`` makes it a path.
+    """
+    segment = _AUTHORITY.match(value)
+    match = _HOST_SEGMENT.fullmatch(segment.group().rstrip() if segment else "")
+    if match is None:
+        return False
+    if match.group("domain") is None or match.group("port") is not None:
+        return True
+    return match.group("tld").lower() not in FILE_NAME_SUFFIXES
+
+
+def _carries_userinfo(value: str) -> bool:
+    """Whether ``value`` holds ``user@host`` or any URL userinfo.
+
+    Recognized: ``x@host`` anywhere, with or without a scheme or a password
+    (``git@github.com:org/repo`` included); ``scheme://x@`` (also with the
+    slashes collapsed to one) and ``//x@`` whatever follows; and a leading
+    ``name:password@`` unless a version follows (``group:artifact@1.0``).
+    ``@scope`` starting a path segment and a trailing ``@sha256:<digest>`` are
+    not userinfo, nor is ``name@1.0``. For a URL, a host followed by something
+    that is not a port, with an ``@`` further on, is a password holding ``/``,
+    ``?`` or ``#``, and counts too.
     """
     value = _DIGEST.sub("", value)
     if "@" not in value:
         return False
+    if _has_user_at_host(value):
+        return True
     for match in _EMBEDDED_USERINFO.finditer(value):
         scheme_name, run, userinfo = match.groups()
         # In a path only the ``name:password@`` shape is a credential.
@@ -143,7 +228,11 @@ def _carries_userinfo(value: str) -> bool:
     at = authority.rfind("@")
     if at >= 0:
         # In an authority any ``@`` separates userinfo.
-        return has_authority or 0 <= authority.find(":") < at
+        if has_authority:
+            return True
+        # ``name:password@``; ``group:artifact@1.0`` is a coordinate.
+        versioned = _VERSION_AFTER_AT.match(authority, at + 1) is not None
+        return 0 <= authority.find(":") < at and not versioned
     if has_authority:
         host, colon, port = authority.rpartition(":")
         if colon and not host.endswith(":") and "]" not in port and not _PORT.fullmatch(port):
@@ -154,13 +243,19 @@ def _carries_userinfo(value: str) -> bool:
 def _inspect(value: str) -> tuple[str, bool, bool]:
     """``(collapsed, carries userinfo, URL-shaped)`` for a backslash-free value.
 
+    URL-shaped: a leading ``//``, ``scheme:/``, or a host as the first segment.
+
     Looked at before slashes are collapsed (``//host`` is an authority only
     until then) and again after.
     """
     uncollapsed = _trim(value)
     collapsed = _trim(_MULTI_SLASH.sub("/", value))
     userinfo = _carries_userinfo(uncollapsed) or _carries_userinfo(collapsed)
-    url_shaped = uncollapsed.startswith("//") or _SCHEME_SLASH.match(collapsed) is not None
+    url_shaped = (
+        uncollapsed.startswith("//")
+        or _SCHEME_SLASH.match(collapsed) is not None
+        or _starts_with_host(collapsed)
+    )
     return collapsed, userinfo, url_shaped
 
 
@@ -208,8 +303,10 @@ def bound_scan_target_raw(raw: str) -> str:
 def normalize_scan_target(raw: str, *, check_type: str) -> str:
     """Spec 6.3 ``scan_target`` key. Idempotent.
 
-    A URL-shaped value (a scheme followed by ``/``, or a leading ``//``) loses
-    its query and fragment. Plain paths and image references are unaffected.
+    A URL-shaped value (a scheme followed by ``/``, a leading ``//``, or a
+    host as the first segment) loses its query and fragment. Plain paths and
+    file names keep them. For ``container`` the registry is made explicit, so
+    the key is host-first and never keeps a query.
 
     Raises :class:`SarifError` only; the upload API turns these into a 422:
 
@@ -245,6 +342,7 @@ def normalize_scan_target(raw: str, *, check_type: str) -> str:
 
 
 __all__ = [
+    "FILE_NAME_SUFFIXES",
     "SCAN_TARGET_MAX",
     "SCAN_TARGET_RAW_MAX",
     "TOOL_FAMILY_ALIASES",

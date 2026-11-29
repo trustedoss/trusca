@@ -43,6 +43,14 @@ WITH_USERINFO = [
     f"//{SECRET}@host",
     f"user:{SECRET}@registry.example.com/app",
     f"user:{SECRET}@registry",
+    f"{SECRET}@github.com/org/repo",
+    f"{SECRET}@github.com:org/repo",
+    "git@github.com:org/repo",
+    f"{SECRET}@10.0.0.1:/srv/repo",
+    f"{SECRET}@localhost/repo",
+    f"{SECRET}@registry.example.com/app:1",
+    f"user:pa#{SECRET}@host.example.com/app",
+    f"user:pa/{SECRET}@host.example.com/app",
     f"./https://user:{SECRET}@host.example/app",
     f"  https://user:{SECRET}@host.example/app  ",
     f"https:\\\\user:{SECRET}@host.example\\app",
@@ -141,20 +149,16 @@ def test_the_raw_column_is_bounded_only_after_the_value_is_accepted(monkeypatch)
 # What the shared rule accepts and the audit layer must still keep out
 # ---------------------------------------------------------------------------
 
-#: The upload accepts these (the row holds them as the shared rule says). The
-#: audit diff cannot be edited, so none of the secret may reach it.
+#: Still accepted by the shared rule, so the row holds them: a host without a
+#: dot is no host, a version is no host, and a URL inside a plain path keeps its
+#: query. The audit diff cannot be edited, so none of it may reach that.
 ACCEPTED_BY_UPLOAD_ONLY = [
-    f"{SECRET}@github.com/org/repo",
-    f"{SECRET}@github.com:org/repo",
-    f"{SECRET}@10.0.0.1:/srv/repo",
-    f"{SECRET}@localhost/repo",
-    f"{SECRET}@registry.example.com/app:1",
-    f"user:pa#{SECRET}@host.example/app",
     f"file:///{SECRET}@host/app",
-    f"staging.example.com/app?token={SECRET}",
-    f"localhost:3000/x#{SECRET}",
-    f"ghcr.io/org/app:1?x={SECRET}",
-    f"mirror/https://host.example/app?token={SECRET}",
+    f"{SECRET}@buildserver/org/app",
+    f"{SECRET}@registry",
+    f"pkg:{SECRET}@1.0",
+    f"mirror/https://host.example.com/app?token={SECRET}",
+    f"apps/api?token={SECRET}",
 ]
 
 
@@ -170,19 +174,29 @@ def test_what_the_upload_accepts_still_reaches_no_audit_diff(check_type, value) 
     assert SECRET not in diff["scan_target"] + diff["scan_target_raw"], diff
 
 
-def test_git_at_host_is_accepted_and_masked_in_the_audit_diff() -> None:
-    fields = validate_upload_fields(
-        {"check_type": "sast", "scan_target": "git@github.com:org/repo"}
-    )
+@pytest.mark.parametrize(
+    ("value", "key"),
+    [
+        (f"{SECRET}@buildserver/org/app", f"docker.io/library/{SECRET}"),
+        (f"{SECRET}@registry", f"docker.io/library/{SECRET}"),
+        (f"file:///{SECRET}@host/app", f"file:/{SECRET}"),
+        # An ordinary name and version trips the same rule: over-redaction.
+        ("pkg@1.2.3", "docker.io/library/pkg"),
+    ],
+)
+def test_the_promoted_key_rule_is_still_reached_by_accepted_uploads(value, key) -> None:
+    """Not dead code: the shared rule still accepts values whose container key
+    is what preceded the ``@``, and only the pair shows that."""
+    fields = validate_upload_fields({"check_type": "container", "scan_target": value})
+    assert fields.scan_target == key
+    # The per-column mask alone would keep this key.
+    assert mask_scan_target(fields.scan_target) == key
 
-    assert fields.scan_target == "git@github.com:org/repo"
     diff = mask_sensitive_columns(
         {"scan_target": fields.scan_target, "scan_target_raw": fields.scan_target_raw}
     )
-    assert diff == {
-        "scan_target": "***@github.com:org/repo",
-        "scan_target_raw": "***@github.com:org/repo",
-    }
+
+    assert diff["scan_target"] == "***"
 
 
 def test_a_key_made_from_what_preceded_the_at_sign_is_not_audited() -> None:
@@ -231,6 +245,25 @@ def test_an_ordinary_key_stays_in_the_audit_diff(key, raw) -> None:
             "https:/host.example/app",
         ),
         ("dast", f"//host.example/a?x={SECRET}", "//host.example/a", "/host.example/a"),
+        (
+            "dast",
+            f"staging.example.com/app?token={SECRET}",
+            "staging.example.com/app",
+            "staging.example.com/app",
+        ),
+        ("dast", f"localhost:3000/x#{SECRET}", "localhost:3000/x", "localhost:3000/x"),
+        (
+            "dast",
+            f"host.example.com:8443?token={SECRET}",
+            "host.example.com:8443",
+            "host.example.com:8443",
+        ),
+        (
+            "container",
+            f"ghcr.io/org/app:1?x={SECRET}",
+            "ghcr.io/org/app:1",
+            "ghcr.io/org/app",
+        ),
         ("dast", f"https://host.example#{SECRET}", "https://host.example", "https:/host.example"),
     ],
 )
@@ -241,20 +274,8 @@ def test_query_and_fragment_are_cut_from_both_columns(check_type, raw, kept_raw,
 
 
 @pytest.mark.parametrize(
-    ("value", "kept"),
-    [
-        ("staging.example.com/app?token=t", "staging.example.com/app?token=t"),
-        ("localhost:3000/x#f", "localhost:3000/x#f"),
-    ],
+    "value", ["C#/project", "src/#generated?x", "app?name", "a#b", "what?.txt", "app.war?x"]
 )
-def test_a_value_without_a_scheme_keeps_its_query(value, kept) -> None:
-    """Shared rule: only ``scheme:/`` and ``//`` values are URL-shaped."""
-    fields = validate_upload_fields({"check_type": "dast", "scan_target": value})
-
-    assert (fields.scan_target, fields.scan_target_raw) == (kept, kept)
-
-
-@pytest.mark.parametrize("value", ["C#/project", "src/#generated?x", "app?name", "a#b"])
 def test_a_value_that_is_not_a_url_keeps_its_characters(value) -> None:
     fields = validate_upload_fields({"check_type": "sast", "scan_target": value})
 
@@ -289,6 +310,8 @@ def test_a_huge_hostile_value_is_judged_quickly() -> None:
         "a+" * 2048,
         " /" * 2048,
         "./ " * 1365,
+        "x@" + "a." * 2046 + "1",
+        "x@1" * 1365,
     ):
         try:
             validate_upload_fields({"check_type": "sast", "scan_target": value})

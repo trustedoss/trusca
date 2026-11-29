@@ -92,7 +92,7 @@ def test_scan_target_outside_containers(raw: str, expected: str) -> None:
         ("ghcr.io/app", "ghcr.io/app"),
         ("localhost:5000/app:2", "localhost:5000/app"),
         ("localhost/app", "localhost/app"),
-        ("registry.local:5000/a/b/c:tag@sha256:00", "registry.local:5000/a/b/c"),
+        ("registry.local:5000/a/b/c:tag@sha256:" + "0" * 32, "registry.local:5000/a/b/c"),
         ("", ""),
         (":tag", ""),
     ],

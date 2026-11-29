@@ -312,17 +312,12 @@ async def test_a_refused_scan_target_leaves_no_trace_of_the_secret(
 @pytest.mark.parametrize(
     "template",
     [
-        "{}@github.com/org/repo",
-        "{}@github.com:org/repo",
-        "{}@10.0.0.1:/srv/repo",
-        "{}@localhost/repo",
-        "{}@registry.example.com/app:1",
-        "user:pa#{}@host.example/app",
         "file:///{}@host/app",
-        "staging.example.com/app?token={}",
-        "localhost:3000/x#{}",
-        "ghcr.io/org/app:1?x={}",
-        "mirror/https://host.example/app?token={}",
+        "{}@buildserver/org/app",
+        "{}@registry",
+        "pkg:{}@1.0",
+        "mirror/https://host.example.com/app?token={}",
+        "apps/api?token={}",
     ],
 )
 async def test_an_accepted_scan_target_never_puts_its_secret_in_the_audit_row(
@@ -341,6 +336,80 @@ async def test_an_accepted_scan_target_never_puts_its_secret_in_the_audit_row(
     audited = await _all_audit_text(db_factory, response.json()["run_id"])
     assert '"scan_target_raw"' in audited, "the audit row was not found"
     assert secret not in audited, audited
+
+
+@pytest.mark.parametrize("check_type", ["sast", "container"])
+@pytest.mark.parametrize(
+    "template",
+    [
+        "git{}@github.com:org/repo",
+        "{}@github.com/org/repo",
+        "{}@github.com:org/repo",
+        "{}@10.0.0.1:/srv/repo",
+        "{}@localhost/repo",
+        "{}@registry.example.com/app:1",
+        "{}@buildserver:org/repo",
+        "user:pa#{}@host.example.com/app",
+        "user:pa/{}@host.example.com/app",
+        "mirror/{}@host.example.com/app",
+        "https://{}@host.example.com/app",
+    ],
+)
+async def test_user_at_host_is_422_and_leaves_no_trace(
+    client, db_factory, world, _workspace_dir, template, check_type
+) -> None:
+    secret = "k" + uuid.uuid4().hex
+
+    response = await post_upload(
+        client,
+        world.project.id,
+        jwt_for(world.developer),
+        fields={"check_type": check_type, "scan_target": template.format(secret)},
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.json()["type"] == PROBLEMS + "invalid-field"
+    assert response.json()["field"] == "scan_target"
+    assert secret not in response.text
+    assert await runs_of(db_factory, world.project.id) == []
+    assert _files(_workspace_dir) == []
+    async with db_factory() as session:
+        found = await session.scalar(
+            text("SELECT count(*) FROM audit_logs WHERE diff::text LIKE :needle"),
+            {"needle": f"%{secret}%"},
+        )
+    assert found == 0
+
+
+@pytest.mark.parametrize("check_type", ["sast", "container"])
+@pytest.mark.parametrize(
+    "template",
+    [
+        "host.example.com?token={}",
+        "host.example.com:8443?token={}",
+        "host.example.com/app?token={}",
+        "localhost:3000/x#{}",
+        "ghcr.io/org/app:1?x={}",
+    ],
+)
+async def test_a_host_first_target_stores_no_query_anywhere(
+    client, db_factory, world, template, check_type
+) -> None:
+    secret = "k" + uuid.uuid4().hex
+
+    response = await post_upload(
+        client,
+        world.project.id,
+        jwt_for(world.developer),
+        fields={"check_type": check_type, "scan_target": template.format(secret)},
+    )
+
+    assert response.status_code == 202, response.text
+    [run] = await runs_of(db_factory, world.project.id)
+    assert run.scan_target and secret not in run.scan_target
+    assert run.scan_target_raw and secret not in run.scan_target_raw
+    audited = await _all_audit_text(db_factory, response.json()["run_id"])
+    assert '"scan_target_raw"' in audited and secret not in audited
 
 
 @pytest.mark.parametrize("check_type", ["sast", "container"])

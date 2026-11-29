@@ -97,7 +97,6 @@ def test_a_digest_is_not_userinfo_outside_containers_or_in_a_url() -> None:
         ("@scope/package", "@scope/package"),
         ("packages/@scope/pkg", "packages/@scope/pkg"),
         ("/opt/@scope", "/opt/@scope"),
-        ("git@github.com:org/repo", "git@github.com:org/repo"),
         # Repeated slashes collapse (spec 6.3).
         ("file:///work/@scope/pkg", "file:/work/@scope/pkg"),
         ("C:/work/@scope", "C:/work/@scope"),
@@ -293,3 +292,267 @@ def test_raw_and_normalized_values_agree(gate: str) -> None:
         assert normalize_scan_target(stored, check_type=gate) == target, (raw, stored)
         compared += 1
     assert compared > 1000 and refused > 1000
+
+
+# ---------------------------------------------------------------------------
+# ``x@host`` is userinfo, with or without a scheme or a password
+# ---------------------------------------------------------------------------
+
+_S = "S3cr3tT0ken"
+_HEX = "0123456789abcdef" * 4
+
+_USER_AT_HOST = [
+    "git@github.com:org/repo",
+    "git@github.com/org/repo",
+    f"{_S}@github.com/org/repo",
+    f"{_S}@github.com:org/repo",
+    f"{_S}@registry.example.com/app:1",
+    f"{_S}@registry.example.com",
+    f"{_S}@10.0.0.1:/srv/repo",
+    f"{_S}@10.0.0.1",
+    f"{_S}@localhost/repo",
+    f"{_S}@LocalHost",
+    f"{_S}@[::1]/repo",
+    f"{_S}@[2001:db8::1]:/srv",
+    # The scp form: a host without a dot, then ``:path``.
+    f"{_S}@buildserver:org/repo",
+    f"{_S}@registry:5000/app",
+    # Domains that begin with digits are not versions.
+    f"{_S}@163.com/a",
+    f"{_S}@1password.com",
+    f"{_S}@10.0.0.1.nip.io/a",
+    f"{_S}@host.example.com.",
+    f"{_S}@xn--80ak6aa92e.xn--p1ai/a",
+    f"{_S}@host.example.com?x=1",
+    f"{_S}@host.example.com#f",
+    # Not only at the start of the value.
+    f"mirror/{_S}@host.example.com/app",
+    f"file:///{_S}@host.example.com/app",
+    f"user:pa#{_S}@host.example.com/app",
+    f"user:pa/{_S}@host.example.com/app",
+    f"user:pa?{_S}@host.example.com/app",
+    "john@example.com",
+    f"a@@host.example.com{_S}.com",
+    # A digest only counts at the end, and only with 32 hex digits or more.
+    f"{_S}@sha256:{_HEX[:31]}",
+    f"{_S}@sha256:{_HEX}/more",
+    f"{_S}@sha1:{_HEX}",
+]
+
+
+@pytest.mark.parametrize("gate", _GATES)
+@pytest.mark.parametrize("raw", _USER_AT_HOST)
+def test_user_at_host_is_refused(raw: str, gate: str) -> None:
+    with pytest.raises(SarifError) as caught:
+        normalize_scan_target(raw, check_type=gate)
+    assert caught.value.code == "scan_target_userinfo"
+    assert _S not in str(caught.value)
+    assert bound_scan_target_raw(raw) == ""
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        # ``name:password@`` stays refused even when what follows is no host.
+        f"user:{_S}@registry",
+        f"user:{_S}@registry/app",
+    ],
+)
+def test_a_name_and_password_before_a_bare_word_stays_refused(raw: str) -> None:
+    with pytest.raises(SarifError):
+        normalize_scan_target(raw, check_type="sca")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        # npm scopes: ``@`` starts a path segment.
+        "@scope/pkg",
+        "apps/@scope/pkg",
+        "apps/@my.org.dev/pkg",
+        "/opt/@scope",
+        # A version, not a host.
+        "pkg@1.2.3",
+        "name@1.0",
+        "name@v2.1.0",
+        "name@1",
+        "pkg@1.0-SNAPSHOT",
+        "pkg@2.0.0-rc.1+build",
+        "maven:org.x:lib@1.0",
+        "maven:org.x:lib@5.3.1.RELEASE",
+        "org.apache:log4j@2.17.1.Final",
+        "apps/api/pkg@1.2.3/sub",
+        "services/api@v2",
+        # A bare word is no host.
+        "foo@bar",
+        "pkg@latest",
+        "a@b_c",
+    ],
+)
+def test_scopes_and_versions_are_not_userinfo(raw: str) -> None:
+    assert normalize_scan_target(raw, check_type="sca") == raw
+    assert bound_scan_target_raw(raw) == raw
+
+
+@pytest.mark.parametrize("algorithm", ["sha256", "sha384", "sha512", "SHA256"])
+def test_a_trailing_digest_is_allowed_in_every_gate(algorithm: str) -> None:
+    for gate in _GATES:
+        for raw in (
+            f"nginx@{algorithm}:{_HEX}",
+            f"ghcr.io/org/app:1@{algorithm}:{_HEX}",
+            f"registry.example.com:5000/app@{algorithm}:{_HEX[:32]}",
+        ):
+            normalize_scan_target(raw, check_type=gate)
+
+
+# ---------------------------------------------------------------------------
+# A host as the first segment makes a value URL-shaped
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "kept"),
+    [
+        (f"host.example.com?token={_S}", "host.example.com"),
+        (f"host.example.com:8443?token={_S}", "host.example.com:8443"),
+        (f"host.example.com/app?token={_S}", "host.example.com/app"),
+        (f"host.example.com#{_S}", "host.example.com"),
+        (f"localhost:3000/x#{_S}", "localhost:3000/x"),
+        (f"localhost?t={_S}", "localhost"),
+        (f"10.0.0.1/app?t={_S}", "10.0.0.1/app"),
+        (f"[::1]:8080/app?t={_S}", "[::1]:8080/app"),
+        (f"ghcr.io/org/app:1?x={_S}", "ghcr.io/org/app:1"),
+        (f"HOST.EXAMPLE.COM?t={_S}", "HOST.EXAMPLE.COM"),
+        # A port settles it, whatever the last label is.
+        (f"build.sh:8080?t={_S}", "build.sh:8080"),
+        # A name that is not a file suffix is a host.
+        (f"my.app?t={_S}", "my.app"),
+    ],
+)
+def test_a_host_first_value_loses_query_and_fragment(raw: str, kept: str) -> None:
+    assert normalize_scan_target(raw, check_type="dast") == kept
+    assert bound_scan_target_raw(raw) == kept
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "what?.txt",
+        "src/a#b",
+        "package.json",
+        "package.json#dependencies",
+        "app.war?x",
+        "app.war/WEB-INF#lib",
+        "requirements.txt#py312",
+        "Directory.Build.props#net8",
+        "pom.xml?profile=ci",
+        "deploy.sh#prod",
+        "README.MD#a",
+        "my.service.yaml#a",
+        # No dot-host first segment.
+        "matrix/py3.12 #2",
+        ".github/workflows#ci",
+        "v1.2/notes#a",
+        "a:b?c#d",
+        "C#/project",
+        "/opt/host.example.com/a#b",
+        "apps/host.example.com?x",
+    ],
+)
+def test_file_like_and_plain_paths_keep_their_characters(raw: str) -> None:
+    """Their verdict units must not move."""
+    assert normalize_scan_target(raw, check_type="sast") == raw
+    assert bound_scan_target_raw(raw) == raw
+
+
+def test_the_file_suffixes_hold_no_common_top_level_domain() -> None:
+    from integrations.sarif.targets import FILE_NAME_SUFFIXES
+
+    assert not FILE_NAME_SUFFIXES & {"com", "net", "org", "io", "dev", "app", "kr", "local"}
+    assert all(suffix == suffix.lower() for suffix in FILE_NAME_SUFFIXES)
+
+
+def test_a_container_key_is_host_first_and_keeps_no_query() -> None:
+    assert normalize_scan_target("app.war?x", check_type="container") == (
+        "docker.io/library/app.war"
+    )
+    # The received value is a file-like name, so the raw column keeps it.
+    assert bound_scan_target_raw("app.war?x") == "app.war?x"
+    assert normalize_scan_target("nginx", check_type="container") == "docker.io/library/nginx"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "a." * 2047 + "1",
+        "x@" + "a." * 2046 + "1",
+        "x@a." * 1024,
+        "x@" + "1." * 2047,
+        "x@1" * 1365,
+        "@a" * 2048,
+        "x@" + "a" * 4090,
+        "x@[" + ":" * 4090,
+        "a:" * 2048,
+        "a.com" * 819,
+        "host.com" + " " * 4080 + "?",
+        "sha256:" * 500 + "@sha256:" + "a" * 400,
+        ("@sha256:" + "a" * 32 + " /") * 90,
+    ],
+)
+@pytest.mark.parametrize("gate", _GATES)
+def test_host_detection_is_quick_on_adversarial_values(raw: str, gate: str) -> None:
+    started = time.perf_counter()
+    try:
+        once = normalize_scan_target(raw, check_type=gate)
+    except SarifError as exc:
+        assert exc.code in ("scan_target_userinfo", "scan_target_too_long")
+    else:
+        assert normalize_scan_target(once, check_type=gate) == once
+    bound_scan_target_raw(raw)
+    assert time.perf_counter() - started < 1.0
+
+
+@pytest.mark.parametrize("gate", _GATES)
+def test_idempotent_over_random_hosts_versions_and_queries(gate: str) -> None:
+    tokens = [
+        "host",
+        ".com",
+        ".json",
+        "localhost",
+        "10.0.0.1",
+        "1.0",
+        "v2",
+        "@",
+        "@scope",
+        ":",
+        "8443",
+        "/",
+        "/",
+        "//",
+        "./",
+        " ",
+        "?",
+        "#",
+        "S",
+        "nginx",
+        "docker.io",
+        _DIGEST,
+        ".",
+        "\\",
+    ]
+    chooser = random.Random(23)  # noqa: S311 - deterministic test data
+    outcomes = {"ok": 0, "refused": 0}
+    for _ in range(60_000):
+        raw = "".join(chooser.choice(tokens) for _ in range(chooser.randint(1, 9)))
+        try:
+            once = normalize_scan_target(raw, check_type=gate)
+        except SarifError as exc:
+            assert exc.code == "scan_target_userinfo", (raw, exc.code)
+            outcomes["refused"] += 1
+            continue
+        outcomes["ok"] += 1
+        assert normalize_scan_target(once, check_type=gate) == once, raw
+        stored = bound_scan_target_raw(raw)
+        assert bound_scan_target_raw(stored) == stored, (raw, stored)
+        assert normalize_scan_target(stored, check_type=gate) == once, (raw, stored)
+    assert min(outcomes.values()) > 1000, outcomes
