@@ -169,3 +169,19 @@ drained, or add the SMTP / ticket / webhook hosts to
 networkPolicy.workerScan.extraEgress. See docs-site/docs/installation/helm.md
 "Network policy for the scan worker".
 {{- end }}
+
+{{- /*
+The engine's isolation rests on NetworkPolicy enforcement, which the chart
+cannot detect: a CNI that does not enforce it (the default flannel, for
+example) leaves the engine's network-less Jobs with a network.
+*/}}
+{{- if and .Values.worker.engine.enabled .Values.networkPolicy.enabled }}
+
+WARNING: the BomLens engine keeps its plan and stage 2 Jobs off the network with
+NetworkPolicy, and the chart cannot tell whether your CNI enforces it. Without
+enforcement setting networkPolicy.enabled isolates nothing. Check that the CNI
+enforces NetworkPolicy, and try a connection out of a Job labelled
+bomlens.engine/network=none: it must be blocked. The engine's Pods run stage 1
+as root, so this namespace must be at Pod Security "baseline" or looser. See
+docs-site/docs/admin-guide/dynamic-scan-executor.md "engine-helm".
+{{- end }}

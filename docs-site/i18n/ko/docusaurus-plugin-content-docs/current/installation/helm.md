@@ -42,6 +42,7 @@ Ingress, 데이터베이스 마이그레이션 Job을 포함합니다. PostgreSQ
 |---|---|---|
 | backend | Deployment | FastAPI API. `AUTO_MIGRATE=false`이며 마이그레이션은 Job이 수행합니다. |
 | worker | Deployment (+ 선택적 HPA) | Celery 워커 (cdxgen / scancode / Trivy). |
+| worker-engine | Deployment, Role, ServiceAccount, NetworkPolicy | BomLens 엔진 워커이며 기본으로 켜져 있습니다(`worker.engine.enabled`). 엔진 컨테이너마다 Job을 하나씩 만듭니다. [Helm의 엔진](../admin-guide/dynamic-scan-executor.md#engine-helm)을 봅니다. |
 | beat | Deployment (replicas: 1) | Celery 스케줄러. 싱글턴입니다. |
 | frontend | Deployment | nginx 위 React SPA (`:8080`). |
 | postgres | StatefulSet | 선택적 번들 (`postgres.bundled`). |
@@ -49,7 +50,7 @@ Ingress, 데이터베이스 마이그레이션 Job을 포함합니다. PostgreSQ
 | migrate | Job (pre-install / pre-upgrade 훅) | owner 역할로 `alembic upgrade head`. |
 | ingress | Ingress | cert-manager TLS; API + SPA 라우팅. |
 | backups | PersistentVolumeClaim | 백엔드와 워커가 함께 쓰는 백업 볼륨(`BACKUPS_ROOT`). [Helm 설치의 백업](../admin-guide/backup-and-restore.md#helm)을 봅니다. |
-| worker-scan | NetworkPolicy (선택, 기본 꺼짐) | 스캔 워커의 외부 연결 제한. [네트워크 정책](#network-policy)을 봅니다. |
+| worker-scan | NetworkPolicy (`networkPolicy.enabled`일 때 적용되며, 기본 엔진에 필요함) | 스캔 워커의 외부 연결 제한. [네트워크 정책](#network-policy)을 봅니다. |
 | backend | ServiceMonitor (선택, 기본 꺼짐) | Prometheus Operator 수집 대상. [지표](#metrics)를 봅니다. |
 
 ## 사전 요구사항
@@ -60,9 +61,25 @@ Ingress, 데이터베이스 마이그레이션 Job을 포함합니다. PostgreSQ
 - **인그레스 컨트롤러**(차트 기본 클래스는 `nginx`).
 - 기본 TLS 구성을 위한 `letsencrypt-prod` 이름의 `ClusterIssuer`가 있는
   **cert-manager**(`ingress.annotations`로 재정의 가능).
-- 다중 노드 클러스터에서는 공유 스캔 워크스페이스용 **`ReadWriteMany`
-  StorageClass**(`workspace.persistence.storageClassName`). 단일 노드
-  클러스터는 파드별 `emptyDir` 폴백을 사용할 수 있습니다.
+- 공유 스캔 워크스페이스와 Trivy 데이터베이스 캐시용 **`ReadWriteMany`
+  StorageClass**(`workspace.persistence.storageClassName`,
+  `trivyCache.persistence.storageClassName`). 기본 BomLens 엔진은 컨테이너를
+  아무 노드에서나 Job으로 실행하므로 두 볼륨은 영속적이고 공유 가능해야 하며,
+  차트는 이 둘에 `emptyDir`을 쓰는 설정을 거부합니다.
+- **NetworkPolicy를 집행하는 CNI**(Calico, Cilium 등). 기본 엔진에는
+  `networkPolicy.enabled: true`가 필요하며, CNI가 이를 집행하는지 차트는 확인할
+  수 없습니다. 집행하지 않는 CNI(예: 기본 설치 상태의 flannel)에서는 정책이
+  받아들여지기만 하고 효과가 없어, 네트워크가 없어야 하는 엔진 Job이 격리되지
+  않습니다. CNI가 NetworkPolicy를 집행하는지 확인하고, 네트워크가 없는 Job이
+  클러스터 밖으로 연결할 수 없는지 시험하십시오.
+  [엔진 워커 권한의 한계](../admin-guide/dynamic-scan-executor.md#engine-helm)를 참고하십시오.
+- **Pod Security `baseline` 이하의 제한**을 적용한 네임스페이스. 엔진의 1단계는
+  일부 권한을 가진 root로 실행되는데 `restricted`는 이를 거부합니다.
+- `networkPolicy.workerEngine.apiServerEgress`에 넣을 Kubernetes API 서버의 주소와
+  포트. `kubectl get endpoints kubernetes`로 확인합니다.
+
+엔진 대신 기존 방식(in-process) 엔진을 쓰면 마지막 세 항목은 필요 없습니다.
+[기존 방식 엔진 유지](../admin-guide/dynamic-scan-executor.md#engine-helm)를 참고하십시오.
 
 ## 설치 전 차트 검증
 
@@ -79,31 +96,64 @@ helm lint charts/trustedoss \
   --set env.secret.apiKeyHmacSecret="$HMAC_SECRET" \
   --set env.secret.githubAppEncryptionKey="$GITHUB_APP_KEY" \
   --set postgres.auth.password=throwaway \
-  --set ingress.host=trustedoss.example.com
+  --set ingress.host=trustedoss.example.com \
+  --set networkPolicy.enabled=true \
+  --set 'networkPolicy.workerEngine.apiServerEgress[0].to[0].ipBlock.cidr=10.0.0.1/32' \
+  --set 'networkPolicy.workerEngine.apiServerEgress[0].ports[0].port=6443'
 helm template trustedoss charts/trustedoss --namespace trustedoss \
   --set env.secret.secretKey="$SECRET" \
   --set env.secret.apiKeyHmacSecret="$HMAC_SECRET" \
   --set env.secret.githubAppEncryptionKey="$GITHUB_APP_KEY" \
   --set postgres.auth.password=throwaway \
   --set ingress.host=trustedoss.example.com \
+  --set networkPolicy.enabled=true \
+  --set 'networkPolicy.workerEngine.apiServerEgress[0].to[0].ipBlock.cidr=10.0.0.1/32' \
+  --set 'networkPolicy.workerEngine.apiServerEgress[0].ports[0].port=6443' \
   >/dev/null
 ```
 
 `helm lint`는 차트 구조 문제를 보고하고, `helm template`은 최소 필수 values로
 모든 매니페스트를 완전히 렌더링하므로 0이 아닌 종료 코드는 차트가 설치되지
 않음을 뜻합니다. 여기 `--set` 값은 일회용이며, 실제 설치는 아래에서 본인의
-시크릿을 사용합니다.
+시크릿을 사용합니다. 차트는 BomLens 엔진을 기본으로 실행하며
+`networkPolicy.enabled`와 `networkPolicy.workerEngine.apiServerEgress` 없이는
+렌더를 거부하므로 두 값을 함께 설정합니다. `10.0.0.1/32`는 렌더만 통과시키는
+자리표시자 주소입니다.
 
 ## 빠른 시작 (번들 데이터스토어, 평가용)
 
 PostgreSQL과 Redis를 클러스터 내부에서 실행합니다. 빠르게 띄울 수 있지만
 프로덕션 데이터에는 **권장하지 않습니다**.
 
+차트는 BomLens 엔진을 기본으로 실행하므로 먼저 Kubernetes API 서버의 주소를
+알려 주어야 합니다. 주소는 `kubectl get endpoints kubernetes`로 확인합니다.
+
+<!-- docs-uat: id=helm-api-server-address kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
+```bash
+kubectl get endpoints kubernetes
+```
+
+확인한 주소와 포트를 values 파일(여기서는 `values.engine.yaml`)에 넣습니다.
+
+```yaml
+networkPolicy:
+  enabled: true
+  workerEngine:
+    apiServerEgress:
+      - to:
+          - ipBlock:
+              cidr: 10.0.0.1/32      # 위 명령으로 확인한 주소
+        ports:
+          - port: 6443               # 위 명령으로 확인한 포트
+            protocol: TCP
+```
+
 <!-- docs-uat: id=helm-install-bundled kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
 git clone https://github.com/trustedoss/trusca.git && cd trusca
 helm install trustedoss ./charts/trustedoss \
   --namespace trustedoss --create-namespace \
+  -f ../values.engine.yaml \
   --set fullnameOverride=trusca \
   --set env.secret.secretKey="$(openssl rand -hex 32)" \
   --set env.secret.apiKeyHmacSecret="$(openssl rand -hex 32)" \
@@ -114,7 +164,21 @@ helm install trustedoss ./charts/trustedoss \
 ```
 
 `trustedoss.example.com`을 자신의 호스트명으로 바꾸고, 해당 호스트의 DNS가 인그레스
-컨트롤러를 가리키는지 확인하십시오.
+컨트롤러를 가리키는지 확인하십시오. `-f` 경로는 `values.engine.yaml`이 체크아웃
+옆에 있다고 가정하므로, 파일을 저장한 위치에 맞게 바꾸십시오.
+
+설치가 거부되면 메시지가 빠진 값을 한꺼번에 나열합니다. 엔진 없이 시작하려면
+`values.engine.yaml` 없이 [기존 방식 엔진 유지](../admin-guide/dynamic-scan-executor.md#engine-helm)의
+폴백 값 세 개를 쓰십시오.
+
+:::note 엔진을 허용하는 네임스페이스가 필요합니다
+`--create-namespace`는 Pod Security 라벨이 없는 네임스페이스를 만듭니다. 클러스터가
+기본으로 `restricted`를 강제한다면, 엔진이 스캔을 실행하기 전에 네임스페이스에
+`baseline` 라벨(`pod-security.kubernetes.io/enforce=baseline`)을 붙이십시오.
+:::
+
+`networkPolicy`를 켜면 worker-scan용 정책도 함께 켜집니다. 차단되는 대상은
+[스캔 워커용 네트워크 정책](#network-policy)을 참고하십시오.
 
 :::caution 번들 데이터스토어는 평가용입니다
 클러스터 내부 PostgreSQL과 Redis는 기본값이 소박하고 단일 레플리카입니다. 시험
@@ -150,7 +214,50 @@ env:
   corsAllowedOrigins: https://trustedoss.example.com
 ingress:
   host: trustedoss.example.com
+networkPolicy:
+  enabled: true
+  workerEngine:
+    apiServerEgress:                  # `kubectl get endpoints kubernetes`의 값
+      - to:
+          - ipBlock:
+              cidr: 10.0.0.1/32
+        ports:
+          - port: 6443
+            protocol: TCP
+    externalDatastoreEgress: &datastores   # PostgreSQL과 Redis가 있는 곳
+      - to:
+          - ipBlock:
+              cidr: 10.20.0.5/32
+        ports:
+          - port: 5432
+            protocol: TCP
+      - to:
+          - ipBlock:
+              cidr: 10.20.0.6/32
+        ports:
+          - port: 6379
+            protocol: TCP
+  workerScan:
+    externalDatastoreEgress: *datastores
 ```
+
+BomLens 엔진이 기본으로 켜져 있어 블록 끝에 `networkPolicy` 절이 있습니다. 외부
+데이터스토어에는 `externalDatastoreEgress` 목록이 둘 다 필요합니다. 하나는
+worker-scan용, 하나는 엔진 워커용입니다. 기존 방식(in-process) 엔진을 쓰려면 이
+절을 빼고 폴백 값 세 개를 설정하십시오.
+
+```yaml
+env:
+  scan:
+    engine: inprocess
+    containerEngine: inprocess
+worker:
+  engine:
+    enabled: false
+```
+
+두 경로는 [Helm의 엔진](../admin-guide/dynamic-scan-executor.md#engine-helm)에서
+설명합니다.
 
 ### 기동 시 데이터베이스 역할 확인 {#database-role-check}
 
@@ -305,6 +412,21 @@ pre-upgrade 마이그레이션 Job이 새 파드 롤아웃 전에 새 스키마�
 마이그레이션은 forward-only이므로 업그레이드 전에 데이터베이스를 백업하십시오.
 [백업 및 복원](../admin-guide/backup-and-restore.md)을 참고하십시오.
 
+:::warning 기존 릴리스를 기본 엔진으로 업그레이드할 때
+이 차트 버전은 BomLens 엔진을 기본으로 실행하므로, 엔진 값을 설정하지 않은
+설치본에 `helm upgrade`를 실행하면 값을 제공하기 전까지 실패합니다.
+`--reuse-values`도 마찬가지입니다. 이전 values에 새 기본값이 없기 때문입니다.
+엔진 값(`networkPolicy.enabled`, `networkPolicy.workerEngine.apiServerEgress`, 외부
+데이터스토어를 쓴다면 그 규칙도, [Helm의 엔진](../admin-guide/dynamic-scan-executor.md#engine-helm) 참고)을
+추가하거나, `env.scan.engine=inprocess`, `env.scan.containerEngine=inprocess`,
+`worker.engine.enabled=false`로 기존 방식 엔진을 유지하십시오. 실행 중인 스캔이
+없을 때 업그레이드하십시오.
+
+나중에 되돌리려면 엔진 값을 먼저 바꾸고 다시 업그레이드하십시오.
+`helm rollback`은 쓰지 마십시오. 엔진 워커가 사라져 큐에 남은 엔진 스캔을 처리할
+소비자가 없어집니다.
+:::
+
 ## 주요 values
 
 전체 표는 [차트 README](https://github.com/trustedoss/trusca/blob/main/charts/trustedoss/README.md)에
@@ -391,6 +513,10 @@ metrics:
 [알림](../admin-guide/alerting.md)에 이 시계열용 규칙이 있습니다.
 
 ### 스캔 워커용 네트워크 정책 {#network-policy}
+
+기본 BomLens 엔진에는 `networkPolicy.enabled: true`가 필요하므로 기본 설치에서는 이
+정책이 켜져 있습니다. 엔진 자체의 정책은 [Helm의 엔진](../admin-guide/dynamic-scan-executor.md#engine-helm)에서
+설명합니다.
 
 worker-scan은 cdxgen을 실행하고, cdxgen은 스캔 대상 프로젝트의 빌드 도구를
 실행합니다. 즉 포털이 작성하지 않은 코드가 이 파드에서 실행됩니다.

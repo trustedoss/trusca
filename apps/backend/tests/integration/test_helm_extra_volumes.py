@@ -37,6 +37,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.integration._helm_pins import INPROCESS_ENGINE_SET
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CHART_DIR = REPO_ROOT / "charts" / "trustedoss"
 HELM = shutil.which("helm")
@@ -52,6 +54,7 @@ _REQUIRED_SET = [
     "postgres.auth.password=ci-golden-pw",
     "--set",
     "ingress.host=trustedoss.ci-golden.example.com",
+    *INPROCESS_ENGINE_SET,
 ]
 
 #: The private-CA recipe from values.yaml, as an operator would write it.
@@ -86,9 +89,9 @@ def _render(*extra_set: str) -> list[dict[str, Any]]:
         timeout=120,
         check=False,
     )
-    assert result.returncode == 0, (
-        f"helm template failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
-    )
+    assert (
+        result.returncode == 0
+    ), f"helm template failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
     docs = [d for d in yaml.safe_load_all(result.stdout) if d]
     assert docs, "helm rendered nothing, so nothing below is being checked"
     return docs

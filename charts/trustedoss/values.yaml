@@ -284,15 +284,19 @@ env:
     softTimeLimitSeconds: 3600         # SCAN_SOFT_TIME_LIMIT_SECONDS
     hardTimeLimitSeconds: 3900         # SCAN_HARD_TIME_LIMIT_SECONDS
     workspaceOrphanMaxAgeSeconds: 900  # WORKSPACE_ORPHAN_MAX_AGE_SECONDS
-    # Which engine produces a scan result (preview). `inprocess` is the
-    # worker's own pipeline; `bomlens` hands the scan to the BomLens engine,
-    # whose containers run as Jobs next to the engine worker (worker.engine
-    # below). Scans queued with `bomlens` go to the trustedoss.engine queue,
-    # which only the engine worker consumes: set these only with
-    # worker.engine.enabled, and set them back to `inprocess` before turning
-    # it off, or the queued scans wait with nobody to run them.
-    engine: "inprocess"            # SCAN_ENGINE (source scans)
-    containerEngine: "inprocess"   # SCAN_CONTAINER_ENGINE (image scans)
+    # Which engine produces a scan result. `bomlens` (the default) hands the
+    # scan to the BomLens engine, whose containers run as Jobs next to the
+    # engine worker (worker.engine below); `inprocess` is the worker's own
+    # pipeline. Scans queued with `bomlens` go to the trustedoss.engine queue,
+    # which only the engine worker consumes: keep these and
+    # worker.engine.enabled in step, and set both back to `inprocess` before
+    # turning the worker off, or the queued scans wait with nobody to run them.
+    # The engine needs networkPolicy.enabled and
+    # networkPolicy.workerEngine.apiServerEgress; to keep the in-process
+    # engine instead, set both of these to `inprocess` and
+    # worker.engine.enabled to false.
+    engine: "bomlens"              # SCAN_ENGINE (source scans)
+    containerEngine: "bomlens"     # SCAN_CONTAINER_ENGINE (image scans)
 
   # -------------------------------------------------------------------------
   # scancode first-party license detection guards (A2).
@@ -725,7 +729,7 @@ worker:
       - "trustedoss.engine"
 
   # -------------------------------------------------------------------------
-  # BomLens engine worker (preview, off by default). The one worker that can
+  # BomLens engine worker (on by default). The one worker that can
   # create Jobs: it has a ServiceAccount token and a namespaced Role (jobs,
   # pods, pods/log) and consumes only worker.queues.engine, so code from a
   # scanned repository never runs where that token is. Every engine container
@@ -742,7 +746,7 @@ worker:
   #   root with CHOWN, DAC_OVERRIDE, FOWNER, SETGID and SETUID.
   # -------------------------------------------------------------------------
   engine:
-    enabled: false
+    enabled: true
     replicaCount: 1
     concurrency: 2
     # Same reasoning as worker.scan.terminationGracePeriodSeconds: a scan in
@@ -1337,7 +1341,7 @@ networkPolicy:
           protocol: TCP
     externalDatastoreEgress: []
     # Raw NetworkPolicyEgressRule list that reaches the Kubernetes API server.
-    # REQUIRED with worker.engine.enabled: the chart cannot read where the API
+    # REQUIRED with worker.engine.enabled (the default): the chart cannot read where the API
     # server is (it is often a node address the pod selectors do not match).
     # `kubectl get endpoints kubernetes` shows it. Example:
     #   - to:

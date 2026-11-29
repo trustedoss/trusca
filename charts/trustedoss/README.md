@@ -13,6 +13,7 @@ Production-complete Kubernetes deployment of [TrustedOSS Portal](https://github.
 |---|---|---|
 | backend | Deployment | FastAPI API. `AUTO_MIGRATE=false` — migrations are run by the Job. |
 | worker-scan | Deployment (+ optional HPA/KEDA) | Celery worker, scan pipeline only (cdxgen / scancode / Trivy). |
+| worker-engine | Deployment, Role, ServiceAccount, NetworkPolicies | The BomLens engine worker, **on by default** (`worker.engine.enabled`). Consumes only the engine queue and creates one Job per engine container. Needs `networkPolicy` and shared storage; see Quick start. |
 | worker-default | Deployment (+ optional HPA) | Celery worker, everything else (notifications, backups, audit export, catalog refreshes). |
 | beat | Deployment (replicas: 1) | Celery scheduler — singleton. |
 | frontend | Deployment | React SPA on nginx (`:8080`). |
@@ -20,6 +21,12 @@ Production-complete Kubernetes deployment of [TrustedOSS Portal](https://github.
 | redis | Deployment | **Optional bundle** (`redis.bundled`). |
 | migrate | Job (pre-install/pre-upgrade hook) | `alembic upgrade head` as the owner role. |
 | ingress | Ingress | cert-manager TLS; API + SPA routing. |
+
+The chart runs the BomLens engine by default (`env.scan.engine` and
+`env.scan.containerEngine` are `bomlens`, `worker.engine.enabled` is `true`) and
+refuses to render until it can run safely. The refusal lists everything missing at
+once. To run the in-process engine instead, set `env.scan.engine=inprocess`,
+`env.scan.containerEngine=inprocess` and `worker.engine.enabled=false`.
 
 Vulnerability matching runs from the worker via `trivy sbom` against the
 locally-cached Trivy DB — no external engine. Air-gapped sites override the
@@ -33,10 +40,28 @@ Its `appVersion` also trails the current portal release — set `image.tag`
 explicitly for anything but a look around. Both are tracked in
 [issue #81](https://github.com/trustedoss/trusca/issues/81).
 
+Give the chart the address of the Kubernetes API server first
+(`kubectl get endpoints kubernetes` shows the address and port), in a values
+file such as `values.engine.yaml`:
+
+```yaml
+networkPolicy:
+  enabled: true
+  workerEngine:
+    apiServerEgress:
+      - to:
+          - ipBlock:
+              cidr: 10.0.0.1/32      # address from kubectl get endpoints kubernetes
+        ports:
+          - port: 6443
+            protocol: TCP
+```
+
 ```bash
 git clone https://github.com/trustedoss/trusca.git && cd trusca
 helm install trustedoss ./charts/trustedoss \
   --namespace trustedoss --create-namespace \
+  -f ../values.engine.yaml \
   --set env.secret.secretKey="$(openssl rand -hex 32)" \
   --set env.secret.apiKeyHmacSecret="$(openssl rand -hex 32)" \
   --set env.secret.githubAppEncryptionKey="$(openssl rand -base64 32 | tr '+/' '-_')" \
@@ -48,7 +73,35 @@ helm install trustedoss ./charts/trustedoss \
 Prerequisites for the defaults: cert-manager installed with a `ClusterIssuer`
 named `letsencrypt-prod` (override via `ingress.annotations`), an ingress
 controller (default class `nginx`), and a `ReadWriteMany` StorageClass for the
-shared scan workspace on multi-node clusters (`workspace.persistence.storageClassName`).
+shared scan workspace and the Trivy cache (`workspace.persistence.storageClassName`,
+`trivyCache.persistence.storageClassName`); the engine needs both volumes persistent.
+Also required by the default engine:
+
+- A CNI that enforces NetworkPolicy (Calico, Cilium and others). The chart cannot
+  check this. On a CNI that does not enforce it (a default flannel install, for
+  example) the policies do nothing and the engine's no-network Jobs are not
+  isolated; test that such a Job cannot reach outside the cluster.
+- A namespace at Pod Security `baseline` or looser: stage 1 runs as root with
+  `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID` and `SETUID`.
+- With external PostgreSQL or Redis, both
+  `networkPolicy.workerScan.externalDatastoreEgress` and
+  `networkPolicy.workerEngine.externalDatastoreEgress`.
+- `networkPolicy.enabled` also turns on the worker-scan NetworkPolicy, which blocks
+  private destinations such as an SMTP relay, webhook hosts, internal Git and an
+  internal mirror until you list them in `networkPolicy.workerScan.extraEgress`.
+- Air-gapped installs keep the in-process engine (engine images come from ghcr.io):
+  set the three fallback values above.
+
+The engine worker's Role cannot be narrowed by resource name and cannot limit a
+created Pod's ServiceAccount or volumes, so a compromised worker could read the
+release's Secrets through a Pod log. Restrict engine Job Pods with a
+ValidatingAdmissionPolicy; see the administrator guide section `engine-helm`.
+
+**Upgrading an existing release.** `helm upgrade` (also with `--reuse-values`)
+fails until the values above or the three fallback values are supplied. To go back
+to the in-process engine, change the engine values and upgrade; do not use
+`helm rollback`, which removes the engine worker and leaves queued engine scans with
+no consumer.
 
 ## Production (external managed datastores — recommended)
 

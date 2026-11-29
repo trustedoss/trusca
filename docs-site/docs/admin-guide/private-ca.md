@@ -101,8 +101,16 @@ env:
 
 `subPath` is what makes the certificate a file rather than a directory over
 that path, and without it the variables above name something that is not
-there. The mount goes to the backend, the scheduler and both workers, and not
+there. The mount goes to the backend, the scheduler and the workers
+(`worker-default`, `worker-scan` and, by default, `worker-engine`), and not
 to the frontend or Redis, which make no outbound calls.
+
+The engine's own containers are a separate case. The engine worker passes a Job
+only the proxy variables, `GOPROXY`, `GOSUMDB` and the BomLens build settings,
+and mounts only the scan workspace and the Trivy database into it. The
+certificate file and the variables above are therefore not handed to the Jobs.
+A registry or package source behind a private authority needs the authority
+in the engine image's own trust store, which TRUSCA does not change.
 
 The same bundle rule applies: your authority and the public roots in one file,
 for the reason in the next section.
