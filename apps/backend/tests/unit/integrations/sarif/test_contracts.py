@@ -157,6 +157,7 @@ def test_run_columns_are_the_ones_the_normalizer_owns() -> None:
         "commit_sha",
         "ci_run_url",
         "run_key",
+        "run_key_principal",
         "reported_outcome",
         "executed_at",
         "received_at",
