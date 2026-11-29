@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 TRUSCA contributors
+"""Migration 0095's frozen CHECK vocabularies vs ``models.security_check_vocab``.
+
+Hardening rule 2: a vocabulary in two places needs a test that imports both.
+Here the two places are the literal tuples migration 0095 writes into its
+CHECK constraints and the tuples the normalizer and upload parser import.
+Neither side can be derived from the other: the migration must stay frozen,
+and the module must be importable without Alembic.
+
+The live-database half (``pg_constraint`` vs the module) is
+``tests/integration/test_security_check_schema.py``. This half needs no
+database, so a drift shows up in the unit job too.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+from models import security_check_vocab as vocab
+from models.scan import VULN_SEVERITY_VALUES
+from models.security_check import SEVERITY_COUNT_COLUMNS
+
+_MIGRATION_PATH = (
+    Path(__file__).resolve().parents[2] / "alembic" / "versions" / "0095_security_check_schema.py"
+)
+
+#: Each vocabulary CHECK in 0095, by constraint name, and the module tuple it
+#: must equal. A CHECK added to 0095 without a row here fails
+#: ``test_every_vocab_check_is_paired``.
+EXPECTED: dict[str, tuple[str, ...]] = {
+    "ck_security_check_runs_check_type": vocab.CHECK_TYPE_VALUES,
+    "ck_security_check_runs_source": vocab.RUN_SOURCE_VALUES,
+    "ck_security_check_runs_trigger": vocab.TRIGGER_VALUES,
+    "ck_security_check_runs_reported_outcome": vocab.REPORTED_OUTCOME_VALUES,
+    "ck_security_check_runs_rules_listing": vocab.RULES_LISTING_VALUES,
+    "ck_security_check_runs_processing_status": vocab.PROCESSING_STATUS_VALUES,
+    "ck_security_findings_check_type": vocab.CHECK_TYPE_VALUES,
+    "ck_security_findings_fingerprint_basis": vocab.FINGERPRINT_BASIS_VALUES,
+    "ck_security_check_results_check_type": vocab.CHECK_TYPE_VALUES,
+    "ck_security_check_results_sarif_level": vocab.SARIF_LEVEL_VALUES,
+    "ck_security_check_results_fingerprint_basis": vocab.FINGERPRINT_BASIS_VALUES,
+    "ck_security_check_results_result_kind": vocab.RESULT_KIND_VALUES,
+    "ck_security_check_results_baseline_state": vocab.BASELINE_STATE_VALUES,
+    "ck_project_security_check_settings_check_type": vocab.CHECK_TYPE_VALUES,
+    "ck_project_security_check_baseline_keys_check_type": vocab.CHECK_TYPE_VALUES,
+    "ck_project_security_check_baseline_keys_key_kind": vocab.BASELINE_KEY_KIND_VALUES,
+    "ck_project_security_check_baseline_keys_revoke_reason": (
+        vocab.BASELINE_KEY_REVOKE_REASON_VALUES
+    ),
+}
+
+
+@pytest.fixture(scope="module")
+def migration() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("security_check_schema_0095", _MIGRATION_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_every_vocab_check_is_paired(migration: ModuleType) -> None:
+    assert set(migration._VOCAB_CHECKS) == set(EXPECTED)
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED))
+def test_migration_vocab_equals_module_vocab(migration: ModuleType, name: str) -> None:
+    frozen = migration._VOCAB_CHECKS[name]
+    assert len(frozen) == len(set(frozen)), f"{name} lists a value twice"
+    assert set(frozen) == set(EXPECTED[name]), (
+        f"{name}: migration 0095 has {sorted(frozen)}, "
+        f"models.security_check_vocab has {sorted(EXPECTED[name])}. A change to a "
+        "vocabulary needs a new revision that replaces the CHECK; 0095 stays as shipped."
+    )
+
+
+def test_ineligible_reasons_match(migration: ModuleType) -> None:
+    assert set(migration._INELIGIBLE_REASONS) == set(vocab.BASELINE_INELIGIBLE_REASON_VALUES)
+
+
+def test_ineligible_reasons_split_into_api_and_normalizer_stages() -> None:
+    """Spec 4.4 assigns each code to exactly one stage."""
+    api = set(vocab.BASELINE_INELIGIBLE_API_REASONS)
+    normalizer = set(vocab.BASELINE_INELIGIBLE_NORMALIZER_REASONS)
+    assert not api & normalizer
+    assert api | normalizer == set(vocab.BASELINE_INELIGIBLE_REASON_VALUES)
+
+
+def test_not_applicable_forbidden_set_matches(migration: ModuleType) -> None:
+    assert set(migration._NOT_APPLICABLE_FORBIDDEN) == set(
+        vocab.NOT_APPLICABLE_FORBIDDEN_CHECK_TYPES
+    )
+    # D1-15 as decided: secret detection and SCA, nothing else.
+    assert set(vocab.NOT_APPLICABLE_FORBIDDEN_CHECK_TYPES) == {"secret_detection", "sca"}
+    assert set(vocab.NOT_APPLICABLE_FORBIDDEN_CHECK_TYPES) <= set(vocab.CHECK_TYPE_VALUES)
+
+
+def test_severity_count_columns_follow_the_severity_enum(migration: ModuleType) -> None:
+    """One count column per ``vuln_severity`` value, in all three places."""
+    expected = {f"{severity}_count" for severity in VULN_SEVERITY_VALUES}
+    assert set(SEVERITY_COUNT_COLUMNS) == expected
+    assert set(migration._SEVERITY_COUNT_COLUMNS) == expected
+
+
+@pytest.mark.parametrize(
+    "default, values",
+    [
+        (vocab.DEFAULT_TRIGGER, vocab.TRIGGER_VALUES),
+        (vocab.DEFAULT_REPORTED_OUTCOME, vocab.REPORTED_OUTCOME_VALUES),
+        (vocab.DEFAULT_PROCESSING_STATUS, vocab.PROCESSING_STATUS_VALUES),
+        (vocab.DEFAULT_RESULT_KIND, vocab.RESULT_KIND_VALUES),
+    ],
+)
+def test_defaults_are_members(default: str, values: tuple[str, ...]) -> None:
+    assert default in values
+
+
+def test_sql_renderers_refuse_quotes() -> None:
+    assert vocab.sql_in_list(("a", "b")) == "('a', 'b')"
+    assert vocab.sql_jsonb_array(("a", "b")) == '\'["a","b"]\'::jsonb'
+    with pytest.raises(AssertionError):
+        vocab.sql_in_list(("a'",))
+    with pytest.raises(AssertionError):
+        vocab.sql_jsonb_array(('a"',))

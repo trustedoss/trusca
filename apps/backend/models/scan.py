@@ -92,7 +92,7 @@ EMPTY_JSONB_ARR = text("'[]'::jsonb")
 PROJECT_VISIBILITY_VALUES = ("team", "organization")
 SCAN_KIND_VALUES = ("source", "container", "sbom")
 SCAN_STATUS_VALUES = ("queued", "running", "succeeded", "failed", "cancelled")
-VULN_SEVERITY_VALUES = ("critical", "high", "medium", "low", "info", "unknown")
+VULN_SEVERITY_VALUES: tuple[str, ...] = ("critical", "high", "medium", "low", "info", "unknown")
 # Vulnerability finding status — Phase 2 ships the full 7-state set up front
 # (see Notes section in the 0003 migration). Phase 3.4 wires the workflow UI;
 # we'd rather declare the full ENUM now than ALTER TYPE ADD VALUE later.
