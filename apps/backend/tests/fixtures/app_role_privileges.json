@@ -182,6 +182,16 @@
       "SELECT",
       "UPDATE"
     ],
+    "project_security_check_baseline_keys": [
+      "INSERT",
+      "SELECT",
+      "UPDATE"
+    ],
+    "project_security_check_settings": [
+      "INSERT",
+      "SELECT",
+      "UPDATE"
+    ],
     "projects": [
       "DELETE",
       "INSERT",
@@ -245,6 +255,30 @@
       "UPDATE"
     ],
     "scans": [
+      "DELETE",
+      "INSERT",
+      "SELECT",
+      "UPDATE"
+    ],
+    "security_check_results": [
+      "DELETE",
+      "INSERT",
+      "SELECT",
+      "UPDATE"
+    ],
+    "security_check_runs": [
+      "DELETE",
+      "INSERT",
+      "SELECT",
+      "UPDATE"
+    ],
+    "security_check_upload_rejections": [
+      "DELETE",
+      "INSERT",
+      "SELECT",
+      "UPDATE"
+    ],
+    "security_findings": [
       "DELETE",
       "INSERT",
       "SELECT",

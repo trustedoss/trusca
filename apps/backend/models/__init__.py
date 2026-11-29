@@ -134,6 +134,14 @@ from .scan_schedule import (  # noqa: E402,F401  (imported for metadata side eff
     SCAN_SCHEDULE_CADENCE_VALUES,
     ScanSchedule,
 )
+from .security_check import (  # noqa: E402,F401  (imported for metadata side effects)
+    ProjectSecurityCheckBaselineKey,
+    ProjectSecurityCheckSetting,
+    SecurityCheckResult,
+    SecurityCheckRun,
+    SecurityCheckUploadRejection,
+    SecurityFinding,
+)
 from .task_run import (  # noqa: E402,F401  (imported for metadata side effects)
     TASK_RUN_OUTCOME_VALUES,
     TaskRun,
@@ -206,6 +214,12 @@ __all__ = [
     "ReportFormatTemplate",
     "SavedSearch",
     "SbomConformance",
+    "ProjectSecurityCheckBaselineKey",
+    "ProjectSecurityCheckSetting",
+    "SecurityCheckResult",
+    "SecurityCheckRun",
+    "SecurityCheckUploadRejection",
+    "SecurityFinding",
     "SCAN_SCHEDULE_CADENCE_VALUES",
     "Scan",
     "ScanArtifact",
