@@ -1,0 +1,751 @@
+{
+ "version": "2.1.0",
+ "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "fullName": "Trivy Vulnerability Scanner",
+     "informationUri": "https://github.com/aquasecurity/trivy",
+     "name": "Trivy",
+     "rules": [
+      {
+       "id": "CVE-2026-49844",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "org.apache.logging.log4j/log4j-api: Apache Log4j API: Malformed JSON output due to improper encoding of floating-point values"
+       },
+       "fullDescription": {
+        "text": "Improper encoding of non-finite floating-point values during MapMessage JSON serialization in Apache Log4j API produces output that is not valid JSON. This issue affects Apache Log4j API versions 2.13.1 through 2.25.4 and version 2.26.0.\n\nThe fix for CVE-2026-34481 did not cover all code paths: when a MapMessage contains a non-finite IEEE 754 value (NaN, Infinity, or -Infinity), MapMessage.asJson() emits the corresponding bare token. RFC 8259 does not permit these tokens, so a conformant parser rejects the resulting document.\n\nThe defect is reachable only when both of the following conditions hold:\n\n  *  The application uses the  message resolver https://logging.apache.org/log4j/2.x/manual/json-template-layout.html#event-template-resolver-message  of JsonTemplateLayout or any other layout that relies on MapMessage.asJson() or MapMessage.getFormattedMessage(new String[]{\"JSON\"}).\n  *  The application logs a MapMessage that contains an attacker-controlled floating-point value.\n\n\nAn attacker who can supply a non-finite value can cause the affected layout to emit malformed JSON, which may corrupt the enclosing log record or disrupt downstream log ingestion and parsing.\n\nUsers are advised to upgrade to Apache Log4j API 2.25.5 or 2.26.1, both of which emit RFC 8259-compliant JSON for non-finite values."
+       },
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2026-49844",
+       "help": {
+        "text": "Vulnerability CVE-2026-49844\nSeverity: MEDIUM\nPackage: org.apache.logging.log4j:log4j-api\nFixed Version: 2.25.5, 2.26.1\nLink: [CVE-2026-49844](https://avd.aquasec.com/nvd/cve-2026-49844)\nImproper encoding of non-finite floating-point values during MapMessage JSON serialization in Apache Log4j API produces output that is not valid JSON. This issue affects Apache Log4j API versions 2.13.1 through 2.25.4 and version 2.26.0.\n\nThe fix for CVE-2026-34481 did not cover all code paths: when a MapMessage contains a non-finite IEEE 754 value (NaN, Infinity, or -Infinity), MapMessage.asJson() emits the corresponding bare token. RFC 8259 does not permit these tokens, so a conformant parser rejects the resulting document.\n\nThe defect is reachable only when both of the following conditions hold:\n\n  *  The application uses the  message resolver https://logging.apache.org/log4j/2.x/manual/json-template-layout.html#event-template-resolver-message  of JsonTemplateLayout or any other layout that relies on MapMessage.asJson() or MapMessage.getFormattedMessage(new String[]{\"JSON\"}).\n  *  The application logs a MapMessage that contains an attacker-controlled floating-point value.\n\n\nAn attacker who can supply a non-finite value can cause the affected layout to emit malformed JSON, which may corrupt the enclosing log record or disrupt downstream log ingestion and parsing.\n\nUsers are advised to upgrade to Apache Log4j API 2.25.5 or 2.26.1, both of which emit RFC 8259-compliant JSON for non-finite values.",
+        "markdown": "**Vulnerability CVE-2026-49844**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|org.apache.logging.log4j:log4j-api|2.25.5, 2.26.1|[CVE-2026-49844](https://avd.aquasec.com/nvd/cve-2026-49844)|\n\nImproper encoding of non-finite floating-point values during MapMessage JSON serialization in Apache Log4j API produces output that is not valid JSON. This issue affects Apache Log4j API versions 2.13.1 through 2.25.4 and version 2.26.0.\n\nThe fix for CVE-2026-34481 did not cover all code paths: when a MapMessage contains a non-finite IEEE 754 value (NaN, Infinity, or -Infinity), MapMessage.asJson() emits the corresponding bare token. RFC 8259 does not permit these tokens, so a conformant parser rejects the resulting document.\n\nThe defect is reachable only when both of the following conditions hold:\n\n  *  The application uses the  message resolver https://logging.apache.org/log4j/2.x/manual/json-template-layout.html#event-template-resolver-message  of JsonTemplateLayout or any other layout that relies on MapMessage.asJson() or MapMessage.getFormattedMessage(new String[]{\"JSON\"}).\n  *  The application logs a MapMessage that contains an attacker-controlled floating-point value.\n\n\nAn attacker who can supply a non-finite value can cause the affected layout to emit malformed JSON, which may corrupt the enclosing log record or disrupt downstream log ingestion and parsing.\n\nUsers are advised to upgrade to Apache Log4j API 2.25.5 or 2.26.1, both of which emit RFC 8259-compliant JSON for non-finite values."
+       },
+       "properties": {
+        "cvssv40_baseScore": 6.3,
+        "cvssv40_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:N/SC:N/SI:L/SA:N",
+        "precision": "very-high",
+        "security-severity": "5.5",
+        "tags": [
+         "vulnerability",
+         "security",
+         "MEDIUM"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2021-44228",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "log4j-core: Remote code execution in Log4j 2.x when logs contain an attacker-controlled string value"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j2 2.0-beta9 through 2.15.0 (excluding security releases 2.12.2, 2.12.3, and 2.3.1) JNDI features used in configuration, log messages, and parameters do not protect against attacker controlled LDAP and other JNDI related endpoints. An attacker who can control log messages or log message parameters can execute arbitrary code loaded from LDAP servers when message lookup substitution is enabled. From log4j 2.15.0, this behavior has been disabled by default. From version 2.16.0 (along with 2.12.2, 2.12.3, and 2.3.1), this functionality has been completely removed. Note that this vulnerability is specific to log4j-core and does not affect log4net, log4cxx, or other Apache Logging Services projects."
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2021-44228",
+       "help": {
+        "text": "Vulnerability CVE-2021-44228\nSeverity: CRITICAL\nPackage: org.apache.logging.log4j:log4j-core\nFixed Version: 2.15.0, 2.3.1, 2.12.2\nLink: [CVE-2021-44228](https://avd.aquasec.com/nvd/cve-2021-44228)\nApache Log4j2 2.0-beta9 through 2.15.0 (excluding security releases 2.12.2, 2.12.3, and 2.3.1) JNDI features used in configuration, log messages, and parameters do not protect against attacker controlled LDAP and other JNDI related endpoints. An attacker who can control log messages or log message parameters can execute arbitrary code loaded from LDAP servers when message lookup substitution is enabled. From log4j 2.15.0, this behavior has been disabled by default. From version 2.16.0 (along with 2.12.2, 2.12.3, and 2.3.1), this functionality has been completely removed. Note that this vulnerability is specific to log4j-core and does not affect log4net, log4cxx, or other Apache Logging Services projects.",
+        "markdown": "**Vulnerability CVE-2021-44228**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|CRITICAL|org.apache.logging.log4j:log4j-core|2.15.0, 2.3.1, 2.12.2|[CVE-2021-44228](https://avd.aquasec.com/nvd/cve-2021-44228)|\n\nApache Log4j2 2.0-beta9 through 2.15.0 (excluding security releases 2.12.2, 2.12.3, and 2.3.1) JNDI features used in configuration, log messages, and parameters do not protect against attacker controlled LDAP and other JNDI related endpoints. An attacker who can control log messages or log message parameters can execute arbitrary code loaded from LDAP servers when message lookup substitution is enabled. From log4j 2.15.0, this behavior has been disabled by default. From version 2.16.0 (along with 2.12.2, 2.12.3, and 2.3.1), this functionality has been completely removed. Note that this vulnerability is specific to log4j-core and does not affect log4net, log4cxx, or other Apache Logging Services projects."
+       },
+       "properties": {
+        "cvssv3_baseScore": 10,
+        "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H/E:H",
+        "precision": "very-high",
+        "security-severity": "10.0",
+        "tags": [
+         "vulnerability",
+         "security",
+         "CRITICAL"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2021-45046",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "log4j-core: DoS in log4j 2.x with thread context message pattern and context lookup pattern (incomplete fix for CVE-2021-44228)"
+       },
+       "fullDescription": {
+        "text": "It was found that the fix to address CVE-2021-44228 in Apache Log4j 2.15.0 was incomplete in certain non-default configurations. This could allows attackers with control over Thread Context Map (MDC) input data when the logging configuration uses a non-default Pattern Layout with either a Context Lookup (for example, $${ctx:loginId}) or a Thread Context Map pattern (%X, %mdc, or %MDC) to craft malicious input data using a JNDI Lookup pattern resulting in an information leak and remote code execution in some environments and local code execution in all environments. Log4j 2.16.0 (Java 8) and 2.12.2 (Java 7) fix this issue by removing support for message lookup patterns and disabling JNDI functionality by default."
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2021-45046",
+       "help": {
+        "text": "Vulnerability CVE-2021-45046\nSeverity: CRITICAL\nPackage: org.apache.logging.log4j:log4j-core\nFixed Version: 2.16.0, 2.12.2, 2.3.1\nLink: [CVE-2021-45046](https://avd.aquasec.com/nvd/cve-2021-45046)\nIt was found that the fix to address CVE-2021-44228 in Apache Log4j 2.15.0 was incomplete in certain non-default configurations. This could allows attackers with control over Thread Context Map (MDC) input data when the logging configuration uses a non-default Pattern Layout with either a Context Lookup (for example, $${ctx:loginId}) or a Thread Context Map pattern (%X, %mdc, or %MDC) to craft malicious input data using a JNDI Lookup pattern resulting in an information leak and remote code execution in some environments and local code execution in all environments. Log4j 2.16.0 (Java 8) and 2.12.2 (Java 7) fix this issue by removing support for message lookup patterns and disabling JNDI functionality by default.",
+        "markdown": "**Vulnerability CVE-2021-45046**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|CRITICAL|org.apache.logging.log4j:log4j-core|2.16.0, 2.12.2, 2.3.1|[CVE-2021-45046](https://avd.aquasec.com/nvd/cve-2021-45046)|\n\nIt was found that the fix to address CVE-2021-44228 in Apache Log4j 2.15.0 was incomplete in certain non-default configurations. This could allows attackers with control over Thread Context Map (MDC) input data when the logging configuration uses a non-default Pattern Layout with either a Context Lookup (for example, $${ctx:loginId}) or a Thread Context Map pattern (%X, %mdc, or %MDC) to craft malicious input data using a JNDI Lookup pattern resulting in an information leak and remote code execution in some environments and local code execution in all environments. Log4j 2.16.0 (Java 8) and 2.12.2 (Java 7) fix this issue by removing support for message lookup patterns and disabling JNDI functionality by default."
+       },
+       "properties": {
+        "cvssv3_baseScore": 9.1,
+        "cvssv3_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H",
+        "precision": "very-high",
+        "security-severity": "9.1",
+        "tags": [
+         "vulnerability",
+         "security",
+         "CRITICAL"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2021-45105",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "log4j-core: DoS in log4j 2.x with Thread Context Map (MDC) input data contains a recursive lookup and context lookup pattern"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j2 versions 2.0-alpha1 through 2.16.0 (excluding 2.12.3 and 2.3.1) did not protect from uncontrolled recursion from self-referential lookups. This allows an attacker with control over Thread Context Map data to cause a denial of service when a crafted string is interpreted. This issue was fixed in Log4j 2.17.0, 2.12.3, and 2.3.1."
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2021-45105",
+       "help": {
+        "text": "Vulnerability CVE-2021-45105\nSeverity: HIGH\nPackage: org.apache.logging.log4j:log4j-core\nFixed Version: 2.12.3, 2.17.0, 2.3.1\nLink: [CVE-2021-45105](https://avd.aquasec.com/nvd/cve-2021-45105)\nApache Log4j2 versions 2.0-alpha1 through 2.16.0 (excluding 2.12.3 and 2.3.1) did not protect from uncontrolled recursion from self-referential lookups. This allows an attacker with control over Thread Context Map data to cause a denial of service when a crafted string is interpreted. This issue was fixed in Log4j 2.17.0, 2.12.3, and 2.3.1.",
+        "markdown": "**Vulnerability CVE-2021-45105**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|org.apache.logging.log4j:log4j-core|2.12.3, 2.17.0, 2.3.1|[CVE-2021-45105](https://avd.aquasec.com/nvd/cve-2021-45105)|\n\nApache Log4j2 versions 2.0-alpha1 through 2.16.0 (excluding 2.12.3 and 2.3.1) did not protect from uncontrolled recursion from self-referential lookups. This allows an attacker with control over Thread Context Map data to cause a denial of service when a crafted string is interpreted. This issue was fixed in Log4j 2.17.0, 2.12.3, and 2.3.1."
+       },
+       "properties": {
+        "cvssv3_baseScore": 8.6,
+        "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:N/I:N/A:H",
+        "precision": "very-high",
+        "security-severity": "8.6",
+        "tags": [
+         "vulnerability",
+         "security",
+         "HIGH"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2021-44832",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "log4j-core: remote code execution via JDBC Appender"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j2 versions 2.0-beta7 through 2.17.0 (excluding security fix releases 2.3.2 and 2.12.4) are vulnerable to a remote code execution (RCE) attack when a configuration uses a JDBC Appender with a JNDI LDAP data source URI when an attacker has control of the target LDAP server. This issue is fixed by limiting JNDI data source names to the java protocol in Log4j2 versions 2.17.1, 2.12.4, and 2.3.2."
+       },
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2021-44832",
+       "help": {
+        "text": "Vulnerability CVE-2021-44832\nSeverity: MEDIUM\nPackage: org.apache.logging.log4j:log4j-core\nFixed Version: 2.3.2, 2.12.4, 2.17.1\nLink: [CVE-2021-44832](https://avd.aquasec.com/nvd/cve-2021-44832)\nApache Log4j2 versions 2.0-beta7 through 2.17.0 (excluding security fix releases 2.3.2 and 2.12.4) are vulnerable to a remote code execution (RCE) attack when a configuration uses a JDBC Appender with a JNDI LDAP data source URI when an attacker has control of the target LDAP server. This issue is fixed by limiting JNDI data source names to the java protocol in Log4j2 versions 2.17.1, 2.12.4, and 2.3.2.",
+        "markdown": "**Vulnerability CVE-2021-44832**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|org.apache.logging.log4j:log4j-core|2.3.2, 2.12.4, 2.17.1|[CVE-2021-44832](https://avd.aquasec.com/nvd/cve-2021-44832)|\n\nApache Log4j2 versions 2.0-beta7 through 2.17.0 (excluding security fix releases 2.3.2 and 2.12.4) are vulnerable to a remote code execution (RCE) attack when a configuration uses a JDBC Appender with a JNDI LDAP data source URI when an attacker has control of the target LDAP server. This issue is fixed by limiting JNDI data source names to the java protocol in Log4j2 versions 2.17.1, 2.12.4, and 2.3.2."
+       },
+       "properties": {
+        "cvssv3_baseScore": 6.6,
+        "cvssv3_vector": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:H/A:H",
+        "precision": "very-high",
+        "security-severity": "6.6",
+        "tags": [
+         "vulnerability",
+         "security",
+         "MEDIUM"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2025-68161",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "Apache Log4j: Apache Log4j Core: Information disclosure via missing TLS hostname verification"
+       },
+       "fullDescription": {
+        "text": "The Socket Appender in Apache Log4j Core versions 2.0-beta9 through 2.25.2 does not perform TLS hostname verification of the peer certificate, even when the  verifyHostName https://logging.apache.org/log4j/2.x/manual/appenders/network.html#SslConfiguration-attr-verifyHostName  configuration attribute or the  log4j2.sslVerifyHostName https://logging.apache.org/log4j/2.x/manual/systemproperties.html#log4j2.sslVerifyHostName  system property is set to true.\n\nThis issue may allow a man-in-the-middle attacker to intercept or redirect log traffic under the following conditions:\n\n  *  The attacker is able to intercept or redirect network traffic between the client and the log receiver.\n  *  The attacker can present a server certificate issued by a certification authority trusted by the Socket Appender’s configured trust store (or by the default Java trust store if no custom trust store is configured).\n\n\nUsers are advised to upgrade to Apache Log4j Core version 2.25.3, which addresses this issue.\n\nAs an alternative mitigation, the Socket Appender may be configured to use a private or restricted trust root to limit the set of trusted certificates."
+       },
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2025-68161",
+       "help": {
+        "text": "Vulnerability CVE-2025-68161\nSeverity: MEDIUM\nPackage: org.apache.logging.log4j:log4j-core\nFixed Version: 2.25.3\nLink: [CVE-2025-68161](https://avd.aquasec.com/nvd/cve-2025-68161)\nThe Socket Appender in Apache Log4j Core versions 2.0-beta9 through 2.25.2 does not perform TLS hostname verification of the peer certificate, even when the  verifyHostName https://logging.apache.org/log4j/2.x/manual/appenders/network.html#SslConfiguration-attr-verifyHostName  configuration attribute or the  log4j2.sslVerifyHostName https://logging.apache.org/log4j/2.x/manual/systemproperties.html#log4j2.sslVerifyHostName  system property is set to true.\n\nThis issue may allow a man-in-the-middle attacker to intercept or redirect log traffic under the following conditions:\n\n  *  The attacker is able to intercept or redirect network traffic between the client and the log receiver.\n  *  The attacker can present a server certificate issued by a certification authority trusted by the Socket Appender’s configured trust store (or by the default Java trust store if no custom trust store is configured).\n\n\nUsers are advised to upgrade to Apache Log4j Core version 2.25.3, which addresses this issue.\n\nAs an alternative mitigation, the Socket Appender may be configured to use a private or restricted trust root to limit the set of trusted certificates.",
+        "markdown": "**Vulnerability CVE-2025-68161**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|org.apache.logging.log4j:log4j-core|2.25.3|[CVE-2025-68161](https://avd.aquasec.com/nvd/cve-2025-68161)|\n\nThe Socket Appender in Apache Log4j Core versions 2.0-beta9 through 2.25.2 does not perform TLS hostname verification of the peer certificate, even when the  verifyHostName https://logging.apache.org/log4j/2.x/manual/appenders/network.html#SslConfiguration-attr-verifyHostName  configuration attribute or the  log4j2.sslVerifyHostName https://logging.apache.org/log4j/2.x/manual/systemproperties.html#log4j2.sslVerifyHostName  system property is set to true.\n\nThis issue may allow a man-in-the-middle attacker to intercept or redirect log traffic under the following conditions:\n\n  *  The attacker is able to intercept or redirect network traffic between the client and the log receiver.\n  *  The attacker can present a server certificate issued by a certification authority trusted by the Socket Appender’s configured trust store (or by the default Java trust store if no custom trust store is configured).\n\n\nUsers are advised to upgrade to Apache Log4j Core version 2.25.3, which addresses this issue.\n\nAs an alternative mitigation, the Socket Appender may be configured to use a private or restricted trust root to limit the set of trusted certificates."
+       },
+       "properties": {
+        "cvssv40_baseScore": 6.3,
+        "cvssv40_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:L/SA:N",
+        "precision": "very-high",
+        "security-severity": "5.5",
+        "tags": [
+         "vulnerability",
+         "security",
+         "MEDIUM"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2026-34477",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "org.apache.logging.log4j/log4j-core: Apache Log4j Core: Man-in-the-middle attack due to incomplete hostname verification"
+       },
+       "fullDescription": {
+        "text": "The fix for  CVE-2025-68161 https://logging.apache.org/security.html#CVE-2025-68161  was incomplete: it addressed hostname verification only when enabled via the  log4j2.sslVerifyHostName https://logging.apache.org/log4j/2.x/manual/systemproperties.html#log4j2.sslVerifyHostName  system property, but not when configured through the  verifyHostName https://logging.apache.org/log4j/2.x/manual/appenders/network.html#SslConfiguration-attr-verifyHostName  attribute of the <Ssl> element.\n\nAlthough the verifyHostName configuration attribute was introduced in Log4j Core 2.12.0, it was silently ignored in all versions through 2.25.3, leaving TLS connections vulnerable to interception regardless of the configured value.\n\nA network-based attacker may be able to perform a man-in-the-middle attack when all of the following conditions are met:\n\n  *  An SMTP, Socket, or Syslog appender is in use.\n  *  TLS is configured via a nested <Ssl> element.\n  *  The attacker can present a certificate issued by a CA trusted by the appender's configured trust store, or by the default Java trust store if none is configured.\nThis issue does not affect users of the HTTP appender, which uses a separate  verifyHostname https://logging.apache.org/log4j/2.x/manual/appenders/network.html#HttpAppender-attr-verifyHostName  attribute that was not subject to this bug and verifies host names by default.\n\nUsers are advised to upgrade to Apache Log4j Core 2.25.4, which corrects this issue."
+       },
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2026-34477",
+       "help": {
+        "text": "Vulnerability CVE-2026-34477\nSeverity: MEDIUM\nPackage: org.apache.logging.log4j:log4j-core\nFixed Version: 2.25.4\nLink: [CVE-2026-34477](https://avd.aquasec.com/nvd/cve-2026-34477)\nThe fix for  CVE-2025-68161 https://logging.apache.org/security.html#CVE-2025-68161  was incomplete: it addressed hostname verification only when enabled via the  log4j2.sslVerifyHostName https://logging.apache.org/log4j/2.x/manual/systemproperties.html#log4j2.sslVerifyHostName  system property, but not when configured through the  verifyHostName https://logging.apache.org/log4j/2.x/manual/appenders/network.html#SslConfiguration-attr-verifyHostName  attribute of the <Ssl> element.\n\nAlthough the verifyHostName configuration attribute was introduced in Log4j Core 2.12.0, it was silently ignored in all versions through 2.25.3, leaving TLS connections vulnerable to interception regardless of the configured value.\n\nA network-based attacker may be able to perform a man-in-the-middle attack when all of the following conditions are met:\n\n  *  An SMTP, Socket, or Syslog appender is in use.\n  *  TLS is configured via a nested <Ssl> element.\n  *  The attacker can present a certificate issued by a CA trusted by the appender's configured trust store, or by the default Java trust store if none is configured.\nThis issue does not affect users of the HTTP appender, which uses a separate  verifyHostname https://logging.apache.org/log4j/2.x/manual/appenders/network.html#HttpAppender-attr-verifyHostName  attribute that was not subject to this bug and verifies host names by default.\n\nUsers are advised to upgrade to Apache Log4j Core 2.25.4, which corrects this issue.",
+        "markdown": "**Vulnerability CVE-2026-34477**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|org.apache.logging.log4j:log4j-core|2.25.4|[CVE-2026-34477](https://avd.aquasec.com/nvd/cve-2026-34477)|\n\nThe fix for  CVE-2025-68161 https://logging.apache.org/security.html#CVE-2025-68161  was incomplete: it addressed hostname verification only when enabled via the  log4j2.sslVerifyHostName https://logging.apache.org/log4j/2.x/manual/systemproperties.html#log4j2.sslVerifyHostName  system property, but not when configured through the  verifyHostName https://logging.apache.org/log4j/2.x/manual/appenders/network.html#SslConfiguration-attr-verifyHostName  attribute of the <Ssl> element.\n\nAlthough the verifyHostName configuration attribute was introduced in Log4j Core 2.12.0, it was silently ignored in all versions through 2.25.3, leaving TLS connections vulnerable to interception regardless of the configured value.\n\nA network-based attacker may be able to perform a man-in-the-middle attack when all of the following conditions are met:\n\n  *  An SMTP, Socket, or Syslog appender is in use.\n  *  TLS is configured via a nested <Ssl> element.\n  *  The attacker can present a certificate issued by a CA trusted by the appender's configured trust store, or by the default Java trust store if none is configured.\nThis issue does not affect users of the HTTP appender, which uses a separate  verifyHostname https://logging.apache.org/log4j/2.x/manual/appenders/network.html#HttpAppender-attr-verifyHostName  attribute that was not subject to this bug and verifies host names by default.\n\nUsers are advised to upgrade to Apache Log4j Core 2.25.4, which corrects this issue."
+       },
+       "properties": {
+        "cvssv40_baseScore": 6.3,
+        "cvssv40_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:L/SA:N",
+        "precision": "very-high",
+        "security-severity": "5.5",
+        "tags": [
+         "vulnerability",
+         "security",
+         "MEDIUM"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2026-34479",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "org.apache.logging.log4j/log4j-1.2-api: Apache Log4j 1-to-Log4j 2 bridge: Log processing denial of service due to improper XML escaping"
+       },
+       "fullDescription": {
+        "text": "The Log4j1XmlLayout from the Apache Log4j 1-to-Log4j 2 bridge fails to escape characters forbidden by the XML 1.0 standard, producing malformed XML output. Conforming XML parsers are required to reject documents containing such characters with a fatal error, which may cause downstream log processing systems to drop or fail to index affected records.\n\nTwo groups of users are affected:\n\n  *  Those using Log4j1XmlLayout directly in a Log4j Core 2 configuration file.\n  *  Those using the Log4j 1 configuration compatibility layer with org.apache.log4j.xml.XMLLayout specified as the layout class.\n\n\nUsers are advised to upgrade to Apache Log4j 1-to-Log4j 2 bridge version 2.25.4, which corrects this issue.\n\nNote: The Apache Log4j 1-to-Log4j 2 bridge is deprecated and will not be present in Log4j 3. Users are encouraged to consult the  Log4j 1 to Log4j 2 migration guide https://logging.apache.org/log4j/2.x/migrate-from-log4j1.html , and specifically the section on eliminating reliance on the bridge."
+       },
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2026-34479",
+       "help": {
+        "text": "Vulnerability CVE-2026-34479\nSeverity: MEDIUM\nPackage: org.apache.logging.log4j:log4j-core\nFixed Version: 2.25.4\nLink: [CVE-2026-34479](https://avd.aquasec.com/nvd/cve-2026-34479)\nThe Log4j1XmlLayout from the Apache Log4j 1-to-Log4j 2 bridge fails to escape characters forbidden by the XML 1.0 standard, producing malformed XML output. Conforming XML parsers are required to reject documents containing such characters with a fatal error, which may cause downstream log processing systems to drop or fail to index affected records.\n\nTwo groups of users are affected:\n\n  *  Those using Log4j1XmlLayout directly in a Log4j Core 2 configuration file.\n  *  Those using the Log4j 1 configuration compatibility layer with org.apache.log4j.xml.XMLLayout specified as the layout class.\n\n\nUsers are advised to upgrade to Apache Log4j 1-to-Log4j 2 bridge version 2.25.4, which corrects this issue.\n\nNote: The Apache Log4j 1-to-Log4j 2 bridge is deprecated and will not be present in Log4j 3. Users are encouraged to consult the  Log4j 1 to Log4j 2 migration guide https://logging.apache.org/log4j/2.x/migrate-from-log4j1.html , and specifically the section on eliminating reliance on the bridge.",
+        "markdown": "**Vulnerability CVE-2026-34479**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|org.apache.logging.log4j:log4j-core|2.25.4|[CVE-2026-34479](https://avd.aquasec.com/nvd/cve-2026-34479)|\n\nThe Log4j1XmlLayout from the Apache Log4j 1-to-Log4j 2 bridge fails to escape characters forbidden by the XML 1.0 standard, producing malformed XML output. Conforming XML parsers are required to reject documents containing such characters with a fatal error, which may cause downstream log processing systems to drop or fail to index affected records.\n\nTwo groups of users are affected:\n\n  *  Those using Log4j1XmlLayout directly in a Log4j Core 2 configuration file.\n  *  Those using the Log4j 1 configuration compatibility layer with org.apache.log4j.xml.XMLLayout specified as the layout class.\n\n\nUsers are advised to upgrade to Apache Log4j 1-to-Log4j 2 bridge version 2.25.4, which corrects this issue.\n\nNote: The Apache Log4j 1-to-Log4j 2 bridge is deprecated and will not be present in Log4j 3. Users are encouraged to consult the  Log4j 1 to Log4j 2 migration guide https://logging.apache.org/log4j/2.x/migrate-from-log4j1.html , and specifically the section on eliminating reliance on the bridge."
+       },
+       "properties": {
+        "cvssv40_baseScore": 6.9,
+        "cvssv40_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:N/SC:N/SI:L/SA:N",
+        "precision": "very-high",
+        "security-severity": "5.5",
+        "tags": [
+         "vulnerability",
+         "security",
+         "MEDIUM"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2026-34480",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "org.apache.logging.log4j/log4j-core: Apache Log4j Core: Invalid XML output causes denial of service in logging"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j Core's  XmlLayout https://logging.apache.org/log4j/2.x/manual/layouts.html#XmlLayout , in versions up to and including 2.25.3, fails to sanitize characters forbidden by the  XML 1.0 specification https://www.w3.org/TR/xml/#charsets  producing invalid XML output whenever a log message or MDC value contains such characters.\n\nThe impact depends on the StAX implementation in use:\n\n  *  JRE built-in StAX: Forbidden characters are silently written to the output, producing malformed XML. Conforming parsers must reject such documents with a fatal error, which may cause downstream log-processing systems to drop the affected records.\n  *  Alternative StAX implementations (e.g.,  Woodstox https://github.com/FasterXML/woodstox , a transitive dependency of the Jackson XML Dataformat module): An exception is thrown during the logging call, and the log event is never delivered to its intended appender, only to Log4j's internal status logger.\n\n\nUsers are advised to upgrade to Apache Log4j Core 2.25.4, which corrects this issue by sanitizing forbidden characters before XML output."
+       },
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2026-34480",
+       "help": {
+        "text": "Vulnerability CVE-2026-34480\nSeverity: MEDIUM\nPackage: org.apache.logging.log4j:log4j-core\nFixed Version: 2.25.4\nLink: [CVE-2026-34480](https://avd.aquasec.com/nvd/cve-2026-34480)\nApache Log4j Core's  XmlLayout https://logging.apache.org/log4j/2.x/manual/layouts.html#XmlLayout , in versions up to and including 2.25.3, fails to sanitize characters forbidden by the  XML 1.0 specification https://www.w3.org/TR/xml/#charsets  producing invalid XML output whenever a log message or MDC value contains such characters.\n\nThe impact depends on the StAX implementation in use:\n\n  *  JRE built-in StAX: Forbidden characters are silently written to the output, producing malformed XML. Conforming parsers must reject such documents with a fatal error, which may cause downstream log-processing systems to drop the affected records.\n  *  Alternative StAX implementations (e.g.,  Woodstox https://github.com/FasterXML/woodstox , a transitive dependency of the Jackson XML Dataformat module): An exception is thrown during the logging call, and the log event is never delivered to its intended appender, only to Log4j's internal status logger.\n\n\nUsers are advised to upgrade to Apache Log4j Core 2.25.4, which corrects this issue by sanitizing forbidden characters before XML output.",
+        "markdown": "**Vulnerability CVE-2026-34480**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|org.apache.logging.log4j:log4j-core|2.25.4|[CVE-2026-34480](https://avd.aquasec.com/nvd/cve-2026-34480)|\n\nApache Log4j Core's  XmlLayout https://logging.apache.org/log4j/2.x/manual/layouts.html#XmlLayout , in versions up to and including 2.25.3, fails to sanitize characters forbidden by the  XML 1.0 specification https://www.w3.org/TR/xml/#charsets  producing invalid XML output whenever a log message or MDC value contains such characters.\n\nThe impact depends on the StAX implementation in use:\n\n  *  JRE built-in StAX: Forbidden characters are silently written to the output, producing malformed XML. Conforming parsers must reject such documents with a fatal error, which may cause downstream log-processing systems to drop the affected records.\n  *  Alternative StAX implementations (e.g.,  Woodstox https://github.com/FasterXML/woodstox , a transitive dependency of the Jackson XML Dataformat module): An exception is thrown during the logging call, and the log event is never delivered to its intended appender, only to Log4j's internal status logger.\n\n\nUsers are advised to upgrade to Apache Log4j Core 2.25.4, which corrects this issue by sanitizing forbidden characters before XML output."
+       },
+       "properties": {
+        "cvssv40_baseScore": 6.9,
+        "cvssv40_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:N/SC:N/SI:L/SA:N",
+        "precision": "very-high",
+        "security-severity": "5.5",
+        "tags": [
+         "vulnerability",
+         "security",
+         "MEDIUM"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2024-21272",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "MySQL Connector/Python connector takeover vulnerability"
+       },
+       "fullDescription": {
+        "text": "Vulnerability in the MySQL Connectors product of Oracle MySQL (component: Connector/Python).  Supported versions that are affected are 9.0.0 and prior. Difficult to exploit vulnerability allows low privileged attacker with network access via multiple protocols to compromise MySQL Connectors.  Successful attacks of this vulnerability can result in takeover of MySQL Connectors. CVSS 3.1 Base Score 7.5 (Confidentiality, Integrity and Availability impacts).  CVSS Vector: (CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H)."
+       },
+       "defaultConfiguration": {
+        "level": "error"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2024-21272",
+       "help": {
+        "text": "Vulnerability CVE-2024-21272\nSeverity: HIGH\nPackage: mysql-connector-python\nFixed Version: 9.1.0\nLink: [CVE-2024-21272](https://avd.aquasec.com/nvd/cve-2024-21272)\nVulnerability in the MySQL Connectors product of Oracle MySQL (component: Connector/Python).  Supported versions that are affected are 9.0.0 and prior. Difficult to exploit vulnerability allows low privileged attacker with network access via multiple protocols to compromise MySQL Connectors.  Successful attacks of this vulnerability can result in takeover of MySQL Connectors. CVSS 3.1 Base Score 7.5 (Confidentiality, Integrity and Availability impacts).  CVSS Vector: (CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H).",
+        "markdown": "**Vulnerability CVE-2024-21272**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|mysql-connector-python|9.1.0|[CVE-2024-21272](https://avd.aquasec.com/nvd/cve-2024-21272)|\n\nVulnerability in the MySQL Connectors product of Oracle MySQL (component: Connector/Python).  Supported versions that are affected are 9.0.0 and prior. Difficult to exploit vulnerability allows low privileged attacker with network access via multiple protocols to compromise MySQL Connectors.  Successful attacks of this vulnerability can result in takeover of MySQL Connectors. CVSS 3.1 Base Score 7.5 (Confidentiality, Integrity and Availability impacts).  CVSS Vector: (CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H)."
+       },
+       "properties": {
+        "cvssv3_baseScore": 7.5,
+        "cvssv3_vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H",
+        "cvssv40_baseScore": 7.7,
+        "cvssv40_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+        "precision": "very-high",
+        "security-severity": "7.5",
+        "tags": [
+         "vulnerability",
+         "security",
+         "HIGH"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2024-35195",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "requests: subsequent requests to the same host ignore cert verification"
+       },
+       "fullDescription": {
+        "text": "Requests is a HTTP library. Prior to 2.32.0, when making requests through a Requests `Session`, if the first request is made with `verify=False` to disable cert verification, all subsequent requests to the same host will continue to ignore cert verification regardless of changes to the value of `verify`. This behavior will continue for the lifecycle of the connection in the connection pool. This vulnerability is fixed in 2.32.0."
+       },
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2024-35195",
+       "help": {
+        "text": "Vulnerability CVE-2024-35195\nSeverity: MEDIUM\nPackage: requests\nFixed Version: 2.32.0\nLink: [CVE-2024-35195](https://avd.aquasec.com/nvd/cve-2024-35195)\nRequests is a HTTP library. Prior to 2.32.0, when making requests through a Requests `Session`, if the first request is made with `verify=False` to disable cert verification, all subsequent requests to the same host will continue to ignore cert verification regardless of changes to the value of `verify`. This behavior will continue for the lifecycle of the connection in the connection pool. This vulnerability is fixed in 2.32.0.",
+        "markdown": "**Vulnerability CVE-2024-35195**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|requests|2.32.0|[CVE-2024-35195](https://avd.aquasec.com/nvd/cve-2024-35195)|\n\nRequests is a HTTP library. Prior to 2.32.0, when making requests through a Requests `Session`, if the first request is made with `verify=False` to disable cert verification, all subsequent requests to the same host will continue to ignore cert verification regardless of changes to the value of `verify`. This behavior will continue for the lifecycle of the connection in the connection pool. This vulnerability is fixed in 2.32.0."
+       },
+       "properties": {
+        "cvssv3_baseScore": 5.6,
+        "cvssv3_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:R/S:U/C:H/I:H/A:N",
+        "precision": "very-high",
+        "security-severity": "5.6",
+        "tags": [
+         "vulnerability",
+         "security",
+         "MEDIUM"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2024-47081",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "requests: Requests vulnerable to .netrc credentials leak via malicious URLs"
+       },
+       "fullDescription": {
+        "text": "Requests is a HTTP library. Due to a URL parsing issue, Requests releases prior to 2.32.4 may leak .netrc credentials to third parties for specific maliciously-crafted URLs. Users should upgrade to version 2.32.4 to receive a fix. For older versions of Requests, use of the .netrc file can be disabled with `trust_env=False` on one's Requests Session."
+       },
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2024-47081",
+       "help": {
+        "text": "Vulnerability CVE-2024-47081\nSeverity: MEDIUM\nPackage: requests\nFixed Version: 2.32.4\nLink: [CVE-2024-47081](https://avd.aquasec.com/nvd/cve-2024-47081)\nRequests is a HTTP library. Due to a URL parsing issue, Requests releases prior to 2.32.4 may leak .netrc credentials to third parties for specific maliciously-crafted URLs. Users should upgrade to version 2.32.4 to receive a fix. For older versions of Requests, use of the .netrc file can be disabled with `trust_env=False` on one's Requests Session.",
+        "markdown": "**Vulnerability CVE-2024-47081**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|requests|2.32.4|[CVE-2024-47081](https://avd.aquasec.com/nvd/cve-2024-47081)|\n\nRequests is a HTTP library. Due to a URL parsing issue, Requests releases prior to 2.32.4 may leak .netrc credentials to third parties for specific maliciously-crafted URLs. Users should upgrade to version 2.32.4 to receive a fix. For older versions of Requests, use of the .netrc file can be disabled with `trust_env=False` on one's Requests Session."
+       },
+       "properties": {
+        "cvssv3_baseScore": 5.3,
+        "cvssv3_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N",
+        "precision": "very-high",
+        "security-severity": "5.3",
+        "tags": [
+         "vulnerability",
+         "security",
+         "MEDIUM"
+        ]
+       }
+      },
+      {
+       "id": "CVE-2026-25645",
+       "name": "LanguageSpecificPackageVulnerability",
+       "shortDescription": {
+        "text": "requests: Requests: Security bypass due to predictable temporary file creation"
+       },
+       "fullDescription": {
+        "text": "Requests is a HTTP library. Prior to version 2.33.0, the `requests.utils.extract_zipped_paths()` utility function uses a predictable filename when extracting files from zip archives into the system temporary directory. If the target file already exists, it is reused without validation. A local attacker with write access to the temp directory could pre-create a malicious file that would be loaded in place of the legitimate one. Standard usage of the Requests library is not affected by this vulnerability. Only applications that call `extract_zipped_paths()` directly are impacted. Starting in version 2.33.0, the library extracts files to a non-deterministic location. If developers are unable to upgrade, they can set `TMPDIR` in their environment to a directory with restricted write access."
+       },
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "helpUri": "https://avd.aquasec.com/nvd/cve-2026-25645",
+       "help": {
+        "text": "Vulnerability CVE-2026-25645\nSeverity: MEDIUM\nPackage: requests\nFixed Version: 2.33.0\nLink: [CVE-2026-25645](https://avd.aquasec.com/nvd/cve-2026-25645)\nRequests is a HTTP library. Prior to version 2.33.0, the `requests.utils.extract_zipped_paths()` utility function uses a predictable filename when extracting files from zip archives into the system temporary directory. If the target file already exists, it is reused without validation. A local attacker with write access to the temp directory could pre-create a malicious file that would be loaded in place of the legitimate one. Standard usage of the Requests library is not affected by this vulnerability. Only applications that call `extract_zipped_paths()` directly are impacted. Starting in version 2.33.0, the library extracts files to a non-deterministic location. If developers are unable to upgrade, they can set `TMPDIR` in their environment to a directory with restricted write access.",
+        "markdown": "**Vulnerability CVE-2026-25645**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|requests|2.33.0|[CVE-2026-25645](https://avd.aquasec.com/nvd/cve-2026-25645)|\n\nRequests is a HTTP library. Prior to version 2.33.0, the `requests.utils.extract_zipped_paths()` utility function uses a predictable filename when extracting files from zip archives into the system temporary directory. If the target file already exists, it is reused without validation. A local attacker with write access to the temp directory could pre-create a malicious file that would be loaded in place of the legitimate one. Standard usage of the Requests library is not affected by this vulnerability. Only applications that call `extract_zipped_paths()` directly are impacted. Starting in version 2.33.0, the library extracts files to a non-deterministic location. If developers are unable to upgrade, they can set `TMPDIR` in their environment to a directory with restricted write access."
+       },
+       "properties": {
+        "cvssv3_baseScore": 4.4,
+        "cvssv3_vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:N/I:H/A:N",
+        "precision": "very-high",
+        "security-severity": "4.4",
+        "tags": [
+         "vulnerability",
+         "security",
+         "MEDIUM"
+        ]
+       }
+      }
+     ],
+     "version": "0.76.1"
+    }
+   },
+   "results": [
+    {
+     "ruleId": "CVE-2026-49844",
+     "ruleIndex": 0,
+     "level": "warning",
+     "message": {
+      "text": "Package: org.apache.logging.log4j:log4j-api\nInstalled Version: 2.14.1\nVulnerability CVE-2026-49844\nSeverity: MEDIUM\nFixed Version: 2.25.5, 2.26.1\nLink: [CVE-2026-49844](https://avd.aquasec.com/nvd/cve-2026-49844)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "java-vulnerable/pom.xml",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 29,
+         "startColumn": 1,
+         "endLine": 33,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "java-vulnerable/pom.xml: org.apache.logging.log4j:log4j-api@2.14.1"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2021-44228",
+     "ruleIndex": 1,
+     "level": "error",
+     "message": {
+      "text": "Package: org.apache.logging.log4j:log4j-core\nInstalled Version: 2.14.1\nVulnerability CVE-2021-44228\nSeverity: CRITICAL\nFixed Version: 2.15.0, 2.3.1, 2.12.2\nLink: [CVE-2021-44228](https://avd.aquasec.com/nvd/cve-2021-44228)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "java-vulnerable/pom.xml",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 24,
+         "startColumn": 1,
+         "endLine": 28,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "java-vulnerable/pom.xml: org.apache.logging.log4j:log4j-core@2.14.1"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2021-45046",
+     "ruleIndex": 2,
+     "level": "error",
+     "message": {
+      "text": "Package: org.apache.logging.log4j:log4j-core\nInstalled Version: 2.14.1\nVulnerability CVE-2021-45046\nSeverity: CRITICAL\nFixed Version: 2.16.0, 2.12.2, 2.3.1\nLink: [CVE-2021-45046](https://avd.aquasec.com/nvd/cve-2021-45046)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "java-vulnerable/pom.xml",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 24,
+         "startColumn": 1,
+         "endLine": 28,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "java-vulnerable/pom.xml: org.apache.logging.log4j:log4j-core@2.14.1"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2021-45105",
+     "ruleIndex": 3,
+     "level": "error",
+     "message": {
+      "text": "Package: org.apache.logging.log4j:log4j-core\nInstalled Version: 2.14.1\nVulnerability CVE-2021-45105\nSeverity: HIGH\nFixed Version: 2.12.3, 2.17.0, 2.3.1\nLink: [CVE-2021-45105](https://avd.aquasec.com/nvd/cve-2021-45105)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "java-vulnerable/pom.xml",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 24,
+         "startColumn": 1,
+         "endLine": 28,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "java-vulnerable/pom.xml: org.apache.logging.log4j:log4j-core@2.14.1"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2021-44832",
+     "ruleIndex": 4,
+     "level": "warning",
+     "message": {
+      "text": "Package: org.apache.logging.log4j:log4j-core\nInstalled Version: 2.14.1\nVulnerability CVE-2021-44832\nSeverity: MEDIUM\nFixed Version: 2.3.2, 2.12.4, 2.17.1\nLink: [CVE-2021-44832](https://avd.aquasec.com/nvd/cve-2021-44832)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "java-vulnerable/pom.xml",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 24,
+         "startColumn": 1,
+         "endLine": 28,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "java-vulnerable/pom.xml: org.apache.logging.log4j:log4j-core@2.14.1"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2025-68161",
+     "ruleIndex": 5,
+     "level": "warning",
+     "message": {
+      "text": "Package: org.apache.logging.log4j:log4j-core\nInstalled Version: 2.14.1\nVulnerability CVE-2025-68161\nSeverity: MEDIUM\nFixed Version: 2.25.3\nLink: [CVE-2025-68161](https://avd.aquasec.com/nvd/cve-2025-68161)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "java-vulnerable/pom.xml",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 24,
+         "startColumn": 1,
+         "endLine": 28,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "java-vulnerable/pom.xml: org.apache.logging.log4j:log4j-core@2.14.1"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2026-34477",
+     "ruleIndex": 6,
+     "level": "warning",
+     "message": {
+      "text": "Package: org.apache.logging.log4j:log4j-core\nInstalled Version: 2.14.1\nVulnerability CVE-2026-34477\nSeverity: MEDIUM\nFixed Version: 2.25.4\nLink: [CVE-2026-34477](https://avd.aquasec.com/nvd/cve-2026-34477)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "java-vulnerable/pom.xml",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 24,
+         "startColumn": 1,
+         "endLine": 28,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "java-vulnerable/pom.xml: org.apache.logging.log4j:log4j-core@2.14.1"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2026-34479",
+     "ruleIndex": 7,
+     "level": "warning",
+     "message": {
+      "text": "Package: org.apache.logging.log4j:log4j-core\nInstalled Version: 2.14.1\nVulnerability CVE-2026-34479\nSeverity: MEDIUM\nFixed Version: 2.25.4\nLink: [CVE-2026-34479](https://avd.aquasec.com/nvd/cve-2026-34479)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "java-vulnerable/pom.xml",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 24,
+         "startColumn": 1,
+         "endLine": 28,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "java-vulnerable/pom.xml: org.apache.logging.log4j:log4j-core@2.14.1"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2026-34480",
+     "ruleIndex": 8,
+     "level": "warning",
+     "message": {
+      "text": "Package: org.apache.logging.log4j:log4j-core\nInstalled Version: 2.14.1\nVulnerability CVE-2026-34480\nSeverity: MEDIUM\nFixed Version: 2.25.4\nLink: [CVE-2026-34480](https://avd.aquasec.com/nvd/cve-2026-34480)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "java-vulnerable/pom.xml",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 24,
+         "startColumn": 1,
+         "endLine": 28,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "java-vulnerable/pom.xml: org.apache.logging.log4j:log4j-core@2.14.1"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2024-21272",
+     "ruleIndex": 9,
+     "level": "error",
+     "message": {
+      "text": "Package: mysql-connector-python\nInstalled Version: 8.1.0\nVulnerability CVE-2024-21272\nSeverity: HIGH\nFixed Version: 9.1.0\nLink: [CVE-2024-21272](https://avd.aquasec.com/nvd/cve-2024-21272)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "python-mixed-license/requirements.txt",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 7,
+         "startColumn": 1,
+         "endLine": 7,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "python-mixed-license/requirements.txt: mysql-connector-python@8.1.0"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2024-35195",
+     "ruleIndex": 10,
+     "level": "warning",
+     "message": {
+      "text": "Package: requests\nInstalled Version: 2.31.0\nVulnerability CVE-2024-35195\nSeverity: MEDIUM\nFixed Version: 2.32.0\nLink: [CVE-2024-35195](https://avd.aquasec.com/nvd/cve-2024-35195)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "python-mixed-license/requirements.txt",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 3,
+         "startColumn": 1,
+         "endLine": 3,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "python-mixed-license/requirements.txt: requests@2.31.0"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2024-47081",
+     "ruleIndex": 11,
+     "level": "warning",
+     "message": {
+      "text": "Package: requests\nInstalled Version: 2.31.0\nVulnerability CVE-2024-47081\nSeverity: MEDIUM\nFixed Version: 2.32.4\nLink: [CVE-2024-47081](https://avd.aquasec.com/nvd/cve-2024-47081)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "python-mixed-license/requirements.txt",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 3,
+         "startColumn": 1,
+         "endLine": 3,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "python-mixed-license/requirements.txt: requests@2.31.0"
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "CVE-2026-25645",
+     "ruleIndex": 12,
+     "level": "warning",
+     "message": {
+      "text": "Package: requests\nInstalled Version: 2.31.0\nVulnerability CVE-2026-25645\nSeverity: MEDIUM\nFixed Version: 2.33.0\nLink: [CVE-2026-25645](https://avd.aquasec.com/nvd/cve-2026-25645)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "python-mixed-license/requirements.txt",
+         "uriBaseId": "ROOTPATH"
+        },
+        "region": {
+         "startLine": 3,
+         "startColumn": 1,
+         "endLine": 3,
+         "endColumn": 1
+        }
+       },
+       "message": {
+        "text": "python-mixed-license/requirements.txt: requests@2.31.0"
+       }
+      }
+     ]
+    }
+   ],
+   "columnKind": "utf16CodeUnits"
+  }
+ ]
+}

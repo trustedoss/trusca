@@ -1,0 +1,617 @@
+{
+ "version": "2.1.0",
+ "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "name": "grype",
+     "version": "0.121.0",
+     "informationUri": "https://github.com/anchore/grype",
+     "rules": [
+      {
+       "id": "GHSA-jfh8-c2jp-5v3q-log4j-core",
+       "name": "JavaMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-jfh8-c2jp-5v3q critical vulnerability for log4j-core package"
+       },
+       "fullDescription": {
+        "text": "Remote code injection in Log4j"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-jfh8-c2jp-5v3q",
+       "help": {
+        "text": "Vulnerability GHSA-jfh8-c2jp-5v3q\nSeverity: critical\nPackage: log4j-core\nVersion: 2.14.1\nFix Version: 2.15.0\nType: java-archive\nLocation: /java-vulnerable/pom.xml\nData Namespace: github:language:java\nLink: [GHSA-jfh8-c2jp-5v3q](https://github.com/advisories/GHSA-jfh8-c2jp-5v3q)",
+        "markdown": "**Vulnerability GHSA-jfh8-c2jp-5v3q**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| critical  | log4j-core  | 2.14.1  | 2.15.0  | java-archive  | /java-vulnerable/pom.xml  | github:language:java  | [GHSA-jfh8-c2jp-5v3q](https://github.com/advisories/GHSA-jfh8-c2jp-5v3q)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+        ],
+        "security-severity": "10.0"
+       }
+      },
+      {
+       "id": "GHSA-7rjr-3q55-vv33-log4j-core",
+       "name": "JavaMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-7rjr-3q55-vv33 critical vulnerability for log4j-core package"
+       },
+       "fullDescription": {
+        "text": "Incomplete fix for Apache Log4j vulnerability"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-7rjr-3q55-vv33",
+       "help": {
+        "text": "Vulnerability GHSA-7rjr-3q55-vv33\nSeverity: critical\nPackage: log4j-core\nVersion: 2.14.1\nFix Version: 2.16.0\nType: java-archive\nLocation: /java-vulnerable/pom.xml\nData Namespace: github:language:java\nLink: [GHSA-7rjr-3q55-vv33](https://github.com/advisories/GHSA-7rjr-3q55-vv33)",
+        "markdown": "**Vulnerability GHSA-7rjr-3q55-vv33**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| critical  | log4j-core  | 2.14.1  | 2.16.0  | java-archive  | /java-vulnerable/pom.xml  | github:language:java  | [GHSA-7rjr-3q55-vv33](https://github.com/advisories/GHSA-7rjr-3q55-vv33)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+        ],
+        "security-severity": "9.0"
+       }
+      },
+      {
+       "id": "GHSA-p6xc-xr62-6r2g-log4j-core",
+       "name": "JavaMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-p6xc-xr62-6r2g high vulnerability for log4j-core package"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j2 vulnerable to Improper Input Validation and Uncontrolled Recursion"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-p6xc-xr62-6r2g",
+       "help": {
+        "text": "Vulnerability GHSA-p6xc-xr62-6r2g\nSeverity: high\nPackage: log4j-core\nVersion: 2.14.1\nFix Version: 2.17.0\nType: java-archive\nLocation: /java-vulnerable/pom.xml\nData Namespace: github:language:java\nLink: [GHSA-p6xc-xr62-6r2g](https://github.com/advisories/GHSA-p6xc-xr62-6r2g)",
+        "markdown": "**Vulnerability GHSA-p6xc-xr62-6r2g**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| high  | log4j-core  | 2.14.1  | 2.17.0  | java-archive  | /java-vulnerable/pom.xml  | github:language:java  | [GHSA-p6xc-xr62-6r2g](https://github.com/advisories/GHSA-p6xc-xr62-6r2g)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+        ],
+        "security-severity": "8.6"
+       }
+      },
+      {
+       "id": "GHSA-8489-44mv-ggj8-log4j-core",
+       "name": "JavaMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-8489-44mv-ggj8 medium vulnerability for log4j-core package"
+       },
+       "fullDescription": {
+        "text": "Improper Input Validation and Injection in Apache Log4j2"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-8489-44mv-ggj8",
+       "help": {
+        "text": "Vulnerability GHSA-8489-44mv-ggj8\nSeverity: medium\nPackage: log4j-core\nVersion: 2.14.1\nFix Version: 2.17.1\nType: java-archive\nLocation: /java-vulnerable/pom.xml\nData Namespace: github:language:java\nLink: [GHSA-8489-44mv-ggj8](https://github.com/advisories/GHSA-8489-44mv-ggj8)",
+        "markdown": "**Vulnerability GHSA-8489-44mv-ggj8**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| medium  | log4j-core  | 2.14.1  | 2.17.1  | java-archive  | /java-vulnerable/pom.xml  | github:language:java  | [GHSA-8489-44mv-ggj8](https://github.com/advisories/GHSA-8489-44mv-ggj8)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+        ],
+        "security-severity": "6.6"
+       }
+      },
+      {
+       "id": "GHSA-3pxv-7cmr-fjr4-log4j-core",
+       "name": "JavaMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-3pxv-7cmr-fjr4 medium vulnerability for log4j-core package"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j Core: Silent log event loss in XmlLayout due to unescaped XML 1.0 forbidden characters"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-3pxv-7cmr-fjr4",
+       "help": {
+        "text": "Vulnerability GHSA-3pxv-7cmr-fjr4\nSeverity: medium\nPackage: log4j-core\nVersion: 2.14.1\nFix Version: 2.25.4\nType: java-archive\nLocation: /java-vulnerable/pom.xml\nData Namespace: github:language:java\nLink: [GHSA-3pxv-7cmr-fjr4](https://github.com/advisories/GHSA-3pxv-7cmr-fjr4)",
+        "markdown": "**Vulnerability GHSA-3pxv-7cmr-fjr4**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| medium  | log4j-core  | 2.14.1  | 2.25.4  | java-archive  | /java-vulnerable/pom.xml  | github:language:java  | [GHSA-3pxv-7cmr-fjr4](https://github.com/advisories/GHSA-3pxv-7cmr-fjr4)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+        ],
+        "security-severity": "6.9"
+       }
+      },
+      {
+       "id": "GHSA-9hjg-9r4m-mvj7-requests",
+       "name": "PythonMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-9hjg-9r4m-mvj7 medium vulnerability for requests package"
+       },
+       "fullDescription": {
+        "text": "Requests vulnerable to .netrc credentials leak via malicious URLs"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-9hjg-9r4m-mvj7",
+       "help": {
+        "text": "Vulnerability GHSA-9hjg-9r4m-mvj7\nSeverity: medium\nPackage: requests\nVersion: 2.31.0\nFix Version: 2.32.4\nType: python\nLocation: /python-mixed-license/requirements.txt\nData Namespace: github:language:python\nLink: [GHSA-9hjg-9r4m-mvj7](https://github.com/advisories/GHSA-9hjg-9r4m-mvj7)",
+        "markdown": "**Vulnerability GHSA-9hjg-9r4m-mvj7**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| medium  | requests  | 2.31.0  | 2.32.4  | python  | /python-mixed-license/requirements.txt  | github:language:python  | [GHSA-9hjg-9r4m-mvj7](https://github.com/advisories/GHSA-9hjg-9r4m-mvj7)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:pypi/requests@2.31.0"
+        ],
+        "security-severity": "5.3"
+       }
+      },
+      {
+       "id": "GHSA-h383-gmxw-35v2-log4j-core",
+       "name": "JavaMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-h383-gmxw-35v2 medium vulnerability for log4j-core package"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j 1 to Log4j 2 bridge: silent log event loss in Log4j1XmlLayout due to unescaped XML 1.0 forbidden characters"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-h383-gmxw-35v2",
+       "help": {
+        "text": "Vulnerability GHSA-h383-gmxw-35v2\nSeverity: medium\nPackage: log4j-core\nVersion: 2.14.1\nFix Version: 2.25.4\nType: java-archive\nLocation: /java-vulnerable/pom.xml\nData Namespace: github:language:java\nLink: [GHSA-h383-gmxw-35v2](https://github.com/advisories/GHSA-h383-gmxw-35v2)",
+        "markdown": "**Vulnerability GHSA-h383-gmxw-35v2**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| medium  | log4j-core  | 2.14.1  | 2.25.4  | java-archive  | /java-vulnerable/pom.xml  | github:language:java  | [GHSA-h383-gmxw-35v2](https://github.com/advisories/GHSA-h383-gmxw-35v2)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+        ],
+        "security-severity": "6.9"
+       }
+      },
+      {
+       "id": "GHSA-hgjp-83m4-h4fj-mysql-connector-python",
+       "name": "PythonMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-hgjp-83m4-h4fj high vulnerability for mysql-connector-python package"
+       },
+       "fullDescription": {
+        "text": "MySQL Connector/Python connector takeover vulnerability"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-hgjp-83m4-h4fj",
+       "help": {
+        "text": "Vulnerability GHSA-hgjp-83m4-h4fj\nSeverity: high\nPackage: mysql-connector-python\nVersion: 8.1.0\nFix Version: 9.1.0\nType: python\nLocation: /python-mixed-license/requirements.txt\nData Namespace: github:language:python\nLink: [GHSA-hgjp-83m4-h4fj](https://github.com/advisories/GHSA-hgjp-83m4-h4fj)",
+        "markdown": "**Vulnerability GHSA-hgjp-83m4-h4fj**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| high  | mysql-connector-python  | 8.1.0  | 9.1.0  | python  | /python-mixed-license/requirements.txt  | github:language:python  | [GHSA-hgjp-83m4-h4fj](https://github.com/advisories/GHSA-hgjp-83m4-h4fj)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:pypi/mysql-connector-python@8.1.0"
+        ],
+        "security-severity": "7.7"
+       }
+      },
+      {
+       "id": "GHSA-qv9r-c865-cp47-log4j-api",
+       "name": "JavaMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-qv9r-c865-cp47 medium vulnerability for log4j-api package"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j API: Improper encoding of non-finite floating-point values during MapMessage JSON serialization"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-qv9r-c865-cp47",
+       "help": {
+        "text": "Vulnerability GHSA-qv9r-c865-cp47\nSeverity: medium\nPackage: log4j-api\nVersion: 2.14.1\nFix Version: 2.25.5\nType: java-archive\nLocation: /java-vulnerable/pom.xml\nData Namespace: github:language:java\nLink: [GHSA-qv9r-c865-cp47](https://github.com/advisories/GHSA-qv9r-c865-cp47)",
+        "markdown": "**Vulnerability GHSA-qv9r-c865-cp47**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| medium  | log4j-api  | 2.14.1  | 2.25.5  | java-archive  | /java-vulnerable/pom.xml  | github:language:java  | [GHSA-qv9r-c865-cp47](https://github.com/advisories/GHSA-qv9r-c865-cp47)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:maven/org.apache.logging.log4j/log4j-api@2.14.1"
+        ],
+        "security-severity": "6.3"
+       }
+      },
+      {
+       "id": "GHSA-vc5p-v9hr-52mj-log4j-core",
+       "name": "JavaMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-vc5p-v9hr-52mj medium vulnerability for log4j-core package"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j does not verify the TLS hostname in its Socket Appender"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-vc5p-v9hr-52mj",
+       "help": {
+        "text": "Vulnerability GHSA-vc5p-v9hr-52mj\nSeverity: medium\nPackage: log4j-core\nVersion: 2.14.1\nFix Version: 2.25.3\nType: java-archive\nLocation: /java-vulnerable/pom.xml\nData Namespace: github:language:java\nLink: [GHSA-vc5p-v9hr-52mj](https://github.com/advisories/GHSA-vc5p-v9hr-52mj)",
+        "markdown": "**Vulnerability GHSA-vc5p-v9hr-52mj**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| medium  | log4j-core  | 2.14.1  | 2.25.3  | java-archive  | /java-vulnerable/pom.xml  | github:language:java  | [GHSA-vc5p-v9hr-52mj](https://github.com/advisories/GHSA-vc5p-v9hr-52mj)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+        ],
+        "security-severity": "6.3"
+       }
+      },
+      {
+       "id": "GHSA-6hg6-v5c8-fphq-log4j-core",
+       "name": "JavaMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-6hg6-v5c8-fphq medium vulnerability for log4j-core package"
+       },
+       "fullDescription": {
+        "text": "Apache Log4j Core: `verifyHostName` attribute silently ignored in TLS configuration"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-6hg6-v5c8-fphq",
+       "help": {
+        "text": "Vulnerability GHSA-6hg6-v5c8-fphq\nSeverity: medium\nPackage: log4j-core\nVersion: 2.14.1\nFix Version: 2.25.4\nType: java-archive\nLocation: /java-vulnerable/pom.xml\nData Namespace: github:language:java\nLink: [GHSA-6hg6-v5c8-fphq](https://github.com/advisories/GHSA-6hg6-v5c8-fphq)",
+        "markdown": "**Vulnerability GHSA-6hg6-v5c8-fphq**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| medium  | log4j-core  | 2.14.1  | 2.25.4  | java-archive  | /java-vulnerable/pom.xml  | github:language:java  | [GHSA-6hg6-v5c8-fphq](https://github.com/advisories/GHSA-6hg6-v5c8-fphq)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+        ],
+        "security-severity": "6.3"
+       }
+      },
+      {
+       "id": "GHSA-9wx4-h78v-vm56-requests",
+       "name": "PythonMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-9wx4-h78v-vm56 medium vulnerability for requests package"
+       },
+       "fullDescription": {
+        "text": "Requests `Session` object does not verify requests after making first request with verify=False"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-9wx4-h78v-vm56",
+       "help": {
+        "text": "Vulnerability GHSA-9wx4-h78v-vm56\nSeverity: medium\nPackage: requests\nVersion: 2.31.0\nFix Version: 2.32.0\nType: python\nLocation: /python-mixed-license/requirements.txt\nData Namespace: github:language:python\nLink: [GHSA-9wx4-h78v-vm56](https://github.com/advisories/GHSA-9wx4-h78v-vm56)",
+        "markdown": "**Vulnerability GHSA-9wx4-h78v-vm56**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| medium  | requests  | 2.31.0  | 2.32.0  | python  | /python-mixed-license/requirements.txt  | github:language:python  | [GHSA-9wx4-h78v-vm56](https://github.com/advisories/GHSA-9wx4-h78v-vm56)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:pypi/requests@2.31.0"
+        ],
+        "security-severity": "5.6"
+       }
+      },
+      {
+       "id": "GHSA-gc5v-m9x4-r6x2-requests",
+       "name": "PythonMatcherExactDirectMatch",
+       "shortDescription": {
+        "text": "GHSA-gc5v-m9x4-r6x2 medium vulnerability for requests package"
+       },
+       "fullDescription": {
+        "text": "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function"
+       },
+       "helpUri": "https://github.com/advisories/GHSA-gc5v-m9x4-r6x2",
+       "help": {
+        "text": "Vulnerability GHSA-gc5v-m9x4-r6x2\nSeverity: medium\nPackage: requests\nVersion: 2.31.0\nFix Version: 2.33.0\nType: python\nLocation: /python-mixed-license/requirements.txt\nData Namespace: github:language:python\nLink: [GHSA-gc5v-m9x4-r6x2](https://github.com/advisories/GHSA-gc5v-m9x4-r6x2)",
+        "markdown": "**Vulnerability GHSA-gc5v-m9x4-r6x2**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| medium  | requests  | 2.31.0  | 2.33.0  | python  | /python-mixed-license/requirements.txt  | github:language:python  | [GHSA-gc5v-m9x4-r6x2](https://github.com/advisories/GHSA-gc5v-m9x4-r6x2)  |\n"
+       },
+       "properties": {
+        "purls": [
+         "pkg:pypi/requests@2.31.0"
+        ],
+        "security-severity": "4.4"
+       }
+      }
+     ]
+    }
+   },
+   "results": [
+    {
+     "ruleId": "GHSA-jfh8-c2jp-5v3q-log4j-core",
+     "level": "error",
+     "message": {
+      "text": "A critical vulnerability in java-archive package: log4j-core, version 2.14.1 was found at: /java-vulnerable/pom.xml"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/java-vulnerable/pom.xml"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "8d4e9a87d7b8d67163999a99887a49f1a7784422abcf5f81b252b48f7e06405e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-7rjr-3q55-vv33-log4j-core",
+     "level": "error",
+     "message": {
+      "text": "A critical vulnerability in java-archive package: log4j-core, version 2.14.1 was found at: /java-vulnerable/pom.xml"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/java-vulnerable/pom.xml"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "8d4e9a87d7b8d67163999a99887a49f1a7784422abcf5f81b252b48f7e06405e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-p6xc-xr62-6r2g-log4j-core",
+     "level": "error",
+     "message": {
+      "text": "A high vulnerability in java-archive package: log4j-core, version 2.14.1 was found at: /java-vulnerable/pom.xml"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/java-vulnerable/pom.xml"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "8d4e9a87d7b8d67163999a99887a49f1a7784422abcf5f81b252b48f7e06405e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-8489-44mv-ggj8-log4j-core",
+     "level": "warning",
+     "message": {
+      "text": "A medium vulnerability in java-archive package: log4j-core, version 2.14.1 was found at: /java-vulnerable/pom.xml"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/java-vulnerable/pom.xml"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "8d4e9a87d7b8d67163999a99887a49f1a7784422abcf5f81b252b48f7e06405e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-3pxv-7cmr-fjr4-log4j-core",
+     "level": "warning",
+     "message": {
+      "text": "A medium vulnerability in java-archive package: log4j-core, version 2.14.1 was found at: /java-vulnerable/pom.xml"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/java-vulnerable/pom.xml"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "8d4e9a87d7b8d67163999a99887a49f1a7784422abcf5f81b252b48f7e06405e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-9hjg-9r4m-mvj7-requests",
+     "level": "warning",
+     "message": {
+      "text": "A medium vulnerability in python package: requests, version 2.31.0 was found at: /python-mixed-license/requirements.txt"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/python-mixed-license/requirements.txt"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "d652866ef4c23f9004c62bf6670f6be189bd711934199018f1087f37bf1f542e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-h383-gmxw-35v2-log4j-core",
+     "level": "warning",
+     "message": {
+      "text": "A medium vulnerability in java-archive package: log4j-core, version 2.14.1 was found at: /java-vulnerable/pom.xml"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/java-vulnerable/pom.xml"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "8d4e9a87d7b8d67163999a99887a49f1a7784422abcf5f81b252b48f7e06405e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-hgjp-83m4-h4fj-mysql-connector-python",
+     "level": "error",
+     "message": {
+      "text": "A high vulnerability in python package: mysql-connector-python, version 8.1.0 was found at: /python-mixed-license/requirements.txt"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/python-mixed-license/requirements.txt"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "c179c404d50f874529e4d0341922b40ed7dd1913124effcff5c169ad56c44c10:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-qv9r-c865-cp47-log4j-api",
+     "level": "warning",
+     "message": {
+      "text": "A medium vulnerability in java-archive package: log4j-api, version 2.14.1 was found at: /java-vulnerable/pom.xml"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/java-vulnerable/pom.xml"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "79b9687f54a24282151677e920e2b5b595d30a4db558c0bc99cfa30efb459201:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-vc5p-v9hr-52mj-log4j-core",
+     "level": "warning",
+     "message": {
+      "text": "A medium vulnerability in java-archive package: log4j-core, version 2.14.1 was found at: /java-vulnerable/pom.xml"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/java-vulnerable/pom.xml"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "8d4e9a87d7b8d67163999a99887a49f1a7784422abcf5f81b252b48f7e06405e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-6hg6-v5c8-fphq-log4j-core",
+     "level": "warning",
+     "message": {
+      "text": "A medium vulnerability in java-archive package: log4j-core, version 2.14.1 was found at: /java-vulnerable/pom.xml"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/java-vulnerable/pom.xml"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "8d4e9a87d7b8d67163999a99887a49f1a7784422abcf5f81b252b48f7e06405e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-9wx4-h78v-vm56-requests",
+     "level": "warning",
+     "message": {
+      "text": "A medium vulnerability in python package: requests, version 2.31.0 was found at: /python-mixed-license/requirements.txt"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/python-mixed-license/requirements.txt"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "d652866ef4c23f9004c62bf6670f6be189bd711934199018f1087f37bf1f542e:1"
+     }
+    },
+    {
+     "ruleId": "GHSA-gc5v-m9x4-r6x2-requests",
+     "level": "warning",
+     "message": {
+      "text": "A medium vulnerability in python package: requests, version 2.31.0 was found at: /python-mixed-license/requirements.txt"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/python-mixed-license/requirements.txt"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 1,
+         "endColumn": 1
+        }
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "primaryLocationLineHash": "d652866ef4c23f9004c62bf6670f6be189bd711934199018f1087f37bf1f542e:1"
+     }
+    }
+   ]
+  }
+ ]
+}
