@@ -56,6 +56,7 @@ from tests._security_check_upload import (
     BodyProbe,
     build_body,
     designate,
+    isolate_limit_counters,
     issue_key,
     jwt_for,
     multipart_headers,
@@ -67,6 +68,7 @@ from tests._security_check_upload import (
     update_row,
     upload_client,
     upload_url,
+    wait_for_room_in_the_hour,
 )
 
 pytestmark = pytest.mark.integration
@@ -86,6 +88,18 @@ def _workspace_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # decide these tests. The guard has its own tests.
     monkeypatch.setenv("DISK_HARD_LIMIT_PCT", "100")
     return tmp_path
+
+
+@pytest.fixture
+async def one_hour_bucket(db_factory: async_sessionmaker[Any]) -> None:
+    """For tests that expect several refusals to land in ONE counter row."""
+    await wait_for_room_in_the_hour(db_factory)
+
+
+@pytest.fixture
+def private_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For tests that expect a budget to stay spent."""
+    isolate_limit_counters(monkeypatch)
 
 
 @pytest.fixture
@@ -1028,6 +1042,7 @@ async def test_the_second_judgement_ignores_objects_the_session_still_holds(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("private_limits")
 @pytest.mark.parametrize("principal", ["key", "jwt"])
 async def test_rate_limit_answers_before_the_body_and_records_once_a_minute(
     client, db_factory, world, monkeypatch, principal
@@ -1058,6 +1073,7 @@ async def test_rate_limit_answers_before_the_body_and_records_once_a_minute(
     assert (await post_upload(client, world.project.id, other)).status_code == 202
 
 
+@pytest.mark.usefixtures("private_limits")
 async def test_a_caller_who_cannot_upload_is_never_told_about_the_rate_limit(
     client, db_factory, world, monkeypatch
 ) -> None:
@@ -1066,6 +1082,16 @@ async def test_a_caller_who_cannot_upload_is_never_told_about_the_rate_limit(
         for _ in range(3):
             response = await post_upload(client, world.project.id, token)
             assert response.status_code == status, response.text
+
+
+def test_the_application_counts_with_a_fixed_window_on_fail_open_redis() -> None:
+    """What the tests with private limit counters stand in for."""
+    from limits.strategies import FixedWindowRateLimiter
+
+    from core.ratelimit import FailOpenRedisStorage, limiter
+
+    assert type(limiter.limiter) is FixedWindowRateLimiter
+    assert type(limiter.limiter.storage) is FailOpenRedisStorage
 
 
 def test_the_default_budget_is_sixty_a_minute() -> None:
@@ -1222,6 +1248,7 @@ async def test_the_document_is_never_logged(client, db_factory, world, capsys) -
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("one_hour_bucket")
 @pytest.mark.parametrize("cause", ["deactivated", "deleted"])
 async def test_invalid_issuer_401_is_counted_against_the_key(
     client, db_factory, world, cause
@@ -1260,6 +1287,7 @@ async def test_expired_revoked_and_wrong_keys_leave_no_record(
     assert await rejections_of(db_factory, api_key_id=key_id) == []
 
 
+@pytest.mark.usefixtures("one_hour_bucket")
 async def test_read_only_403_is_counted_without_a_project(client, db_factory, world) -> None:
     key_id, token = await _key(db_factory, world, breadth="read_only")
 
@@ -1270,6 +1298,7 @@ async def test_read_only_403_is_counted_without_a_project(client, db_factory, wo
     assert (row.status_code, row.rejected_count, row.project_id) == (403, 2, None)
 
 
+@pytest.mark.usefixtures("one_hour_bucket")
 async def test_a_hidden_404_never_records_the_project_asked_for(client, db_factory, world) -> None:
     key_id, token = await _key(db_factory, world)
     await post_upload(client, world.other_project.id, token)

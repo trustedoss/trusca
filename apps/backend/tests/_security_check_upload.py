@@ -11,21 +11,27 @@ server asked for the body at all.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
-from sqlalchemy import select
+from limits.storage import MemoryStorage
+from limits.strategies import FixedWindowRateLimiter
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.v1.security_checks import router
 from core.errors import install_exception_handlers
 from core.middleware import AuditContextMiddleware, RequestIDMiddleware
+from core.ratelimit import limiter
 from core.security import (
     TOKEN_TYPE_ACCESS,
     CurrentUser,
@@ -306,6 +312,74 @@ async def seed_run(
         return run.id
 
 
+# ---------------------------------------------------------------------------
+# Counting without a clock or a neighbour
+#
+# A test that counts "allowed N times" or "one row with count N" depends on two
+# things that are not the code under test.
+#
+# The limit counters. A fixed window opens at the first hit (not on a clock
+# minute) and its Redis key then expires on its own clock. It is also deleted
+# by every other pytest process on the same Redis index, because each test
+# begins with ``limiter.reset()``, and the app's storage answers "not limited"
+# when Redis is slow. Any of the three gives a caller a second budget in the
+# middle of a test.
+#
+# The rejection counters. One row per clock hour of the DATABASE, so requests
+# on both sides of an hour boundary make two rows.
+# ---------------------------------------------------------------------------
+
+
+class _StoppedClock:
+    def __init__(self, at: float) -> None:
+        self._at = at
+
+    def time(self) -> float:
+        return self._at
+
+
+def isolate_limit_counters(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Count this test's limit hits where nothing else can touch or expire them.
+
+    The same fixed-window strategy the application uses, over a private
+    in-memory store whose clock does not move, so a window opened by this test
+    stays open until the test ends. Which strategy and store the application
+    itself uses is asserted separately.
+    """
+    import limits.storage.memory
+
+    monkeypatch.setattr(limits.storage.memory, "time", _StoppedClock(time.time()))
+    monkeypatch.setattr(limiter, "_limiter", FixedWindowRateLimiter(MemoryStorage()))
+
+
+#: Longer than any one of these tests takes, shorter than the 300 s per-test
+#: timeout CI runs with.
+HOUR_MARGIN_SECONDS = 90.0
+
+
+async def wait_for_room_in_the_hour(
+    factory: async_sessionmaker[AsyncSession], margin_seconds: float = HOUR_MARGIN_SECONDS
+) -> None:
+    """Return only when the database's current hour has ``margin_seconds`` left.
+
+    Reads the clock the rejection bucket is computed from. Waits at most
+    ``margin_seconds`` plus a second, and only in the last stretch of an hour.
+    """
+    while True:
+        async with factory() as session:
+            remaining = float(
+                await session.scalar(
+                    text(
+                        "SELECT extract(epoch FROM date_trunc('hour', now(), 'UTC') "
+                        "+ interval '1 hour' - now())"
+                    )
+                )
+            )
+        if remaining >= margin_seconds:
+            return
+        await asyncio.sleep(remaining + 1)
+
+
 async def update_row(
     factory: async_sessionmaker[AsyncSession], model: type[Any], key: uuid.UUID, **values: Any
 ) -> None:
@@ -329,6 +403,7 @@ __all__ = [
     "designate",
     "field_part",
     "file_part",
+    "isolate_limit_counters",
     "issue_key",
     "jwt_for",
     "multipart_headers",
@@ -340,4 +415,5 @@ __all__ = [
     "update_row",
     "upload_client",
     "upload_url",
+    "wait_for_room_in_the_hour",
 ]

@@ -42,6 +42,7 @@ from tests._security_check_upload import (
     BodyProbe,
     build_body,
     designate,
+    isolate_limit_counters,
     issue_key,
     jwt_for,
     post_upload,
@@ -51,6 +52,7 @@ from tests._security_check_upload import (
     seed_run,
     update_row,
     upload_client,
+    wait_for_room_in_the_hour,
 )
 
 pytestmark = pytest.mark.integration
@@ -70,6 +72,18 @@ def _workspace_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
     monkeypatch.setenv("DISK_HARD_LIMIT_PCT", "100")
     return tmp_path
+
+
+@pytest.fixture
+async def one_hour_bucket(db_factory: async_sessionmaker[Any]) -> None:
+    """For tests that expect several refusals to land in ONE counter row."""
+    await wait_for_room_in_the_hour(db_factory)
+
+
+@pytest.fixture
+def private_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For tests that expect a budget to stay spent."""
+    isolate_limit_counters(monkeypatch)
 
 
 @pytest.fixture
@@ -366,6 +380,7 @@ def _budget(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
     )
 
 
+@pytest.mark.usefixtures("one_hour_bucket", "private_limits")
 @pytest.mark.parametrize("kind", ["issuer-401", "read-only-403", "hidden-404", "role-403"])
 async def test_over_the_recording_budget_the_answer_is_the_same_and_unrecorded(
     client, db_factory, world, monkeypatch, kind
@@ -399,6 +414,7 @@ async def test_over_the_recording_budget_the_answer_is_the_same_and_unrecorded(
     assert row.rejected_count == 3
 
 
+@pytest.mark.usefixtures("one_hour_bucket", "private_limits")
 async def test_the_recording_budget_is_per_principal_and_shared_across_kinds(
     client, db_factory, world, monkeypatch
 ) -> None:
@@ -421,6 +437,7 @@ async def test_the_recording_budget_is_per_principal_and_shared_across_kinds(
     assert [(r.status_code, r.rejected_count) for r in theirs] == [(403, 2)]
 
 
+@pytest.mark.usefixtures("one_hour_bucket", "private_limits")
 async def test_refusals_after_the_rate_limit_do_not_use_the_recording_budget(
     client, db_factory, world, monkeypatch
 ) -> None:
@@ -480,6 +497,7 @@ async def test_a_slow_body_is_408_counted_and_frees_its_slot(
     assert (row.status_code, row.project_id) == (408, world.project.id)
 
 
+@pytest.mark.usefixtures("private_limits")
 @pytest.mark.parametrize(
     ("caps", "second", "status"),
     [((1, 5), "jwt", 429), ((1, 5), "other-jwt", 202), ((1, 1), "other-jwt", 503)],
@@ -603,6 +621,7 @@ async def test_the_real_disk_guard_is_the_one_consulted(client, world, monkeypat
     assert response.status_code == 503, response.text
 
 
+@pytest.mark.usefixtures("private_limits")
 async def test_the_rate_limit_comes_before_the_disk_guard(client, world, monkeypatch) -> None:
     monkeypatch.setattr(upload_service, "security_check_upload_rate_limit", lambda: "1/minute")
     token = jwt_for(world.developer)
