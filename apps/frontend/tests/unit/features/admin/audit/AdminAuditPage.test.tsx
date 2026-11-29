@@ -138,6 +138,13 @@ function renderPage(initialEntry = "/admin/audit") {
   );
 }
 
+async function addFilter(id: "target_table" | "action" | "from" | "to") {
+  await userEvent.click(screen.getByTestId("admin-audit-more-filters"));
+  await userEvent.click(
+    await screen.findByTestId(`admin-audit-more-filters-option-${id}`),
+  );
+}
+
 describe("AdminAuditPage", () => {
   beforeEach(() => {
     mockedSearch.mockReset();
@@ -164,6 +171,7 @@ describe("AdminAuditPage", () => {
     await waitFor(() => {
       expect(mockedSearch).toHaveBeenCalledTimes(1);
     });
+    await addFilter("target_table");
     await userEvent.selectOptions(
       screen.getByTestId("admin-audit-target-table"),
       "scans",
@@ -207,6 +215,7 @@ describe("AdminAuditPage", () => {
     await waitFor(() => {
       expect(mockedSearch).toHaveBeenCalledTimes(1);
     });
+    await addFilter("target_table");
     await userEvent.selectOptions(
       screen.getByTestId("admin-audit-target-table"),
       "scans",
@@ -556,6 +565,7 @@ describe("AdminAuditPage", () => {
     it("offers the known actions as a select and filters by the chosen one", async () => {
       mockedSearch.mockResolvedValue(pageResponse([]));
       renderPage();
+      await addFilter("action");
       const select = screen.getByTestId("admin-audit-action");
       const values = Array.from(
         select.querySelectorAll("option"),
@@ -595,6 +605,26 @@ describe("AdminAuditPage", () => {
       expect(dataVariant(exportButton)).toBe("default");
       expect(exportButton.closest("header")).not.toBeNull();
     });
+  });
+
+  it("keeps secondary filters behind Add filter until chosen or set in the URL", async () => {
+    mockedSearch.mockResolvedValue(pageResponse([]));
+    renderPage();
+    expect(screen.queryByTestId("admin-audit-from")).toBeNull();
+    expect(screen.queryByTestId("admin-audit-target-table")).toBeNull();
+    await addFilter("from");
+    expect(screen.getByTestId("admin-audit-from")).toBeInTheDocument();
+    // Choosing it again removes the filter.
+    await addFilter("from");
+    expect(screen.queryByTestId("admin-audit-from")).toBeNull();
+  });
+
+  it("shows a secondary filter that the URL already sets", async () => {
+    mockedSearch.mockResolvedValue(pageResponse([]));
+    renderPage("/admin/audit?from=2026-01-01T00:00");
+    expect(screen.getByTestId("admin-audit-from")).toHaveValue(
+      "2026-01-01T00:00",
+    );
   });
 
   it("replaces the table with an empty state when nothing matches", async () => {

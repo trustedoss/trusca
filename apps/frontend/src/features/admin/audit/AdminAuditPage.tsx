@@ -34,12 +34,13 @@ import {
   HistoryIcon,
   SyncIcon,
 } from "@primer/octicons-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Select } from "@primer/react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
 import { EmptyState } from "@/components/EmptyState";
+import { MoreFiltersMenu } from "@/components/filters/MoreFiltersMenu";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertDescription } from "@/components/primer/alert";
 import { Button } from "@/components/primer/Button";
@@ -63,6 +64,15 @@ import {
   adminErrorMessageKey,
 } from "@/features/admin/lib/adminErrorMessage";
 import { cn } from "@/lib/utils";
+
+const EXTRA_FILTER_IDS = ["target_table", "action", "from", "to"] as const;
+type ExtraFilterId = (typeof EXTRA_FILTER_IDS)[number];
+const EXTRA_PARAM: Record<ExtraFilterId, string> = {
+  target_table: "target_table",
+  action: "action",
+  from: "from",
+  to: "to",
+};
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
 const DEFAULT_PAGE_SIZE = 50;
@@ -192,6 +202,62 @@ export function AdminAuditPage() {
   );
   const [qInput, setQInput] = useDebouncedFilterInput(qParam, commitQ);
 
+  // Secondary filters (table, action, from, to) sit behind "Add filter" so the
+  // toolbar fits one row at 1024 px. A filter that holds a value in the URL is
+  // always shown, so a shared link never hides an active constraint.
+  const [shownExtras, setShownExtras] = useState<ReadonlySet<ExtraFilterId>>(
+    () => new Set(),
+  );
+  const activeExtras = useMemo(() => {
+    const out = new Set<ExtraFilterId>(shownExtras);
+    if (targetTable !== "all") out.add("target_table");
+    if (actionParam) out.add("action");
+    if (fromParam) out.add("from");
+    if (toParam) out.add("to");
+    return out;
+  }, [shownExtras, targetTable, actionParam, fromParam, toParam]);
+  const toggleExtra = useCallback(
+    (id: string) => {
+      const key = id as ExtraFilterId;
+      if (activeExtras.has(key)) {
+        // Selecting a shown filter removes it and clears its value.
+        updateFilterParam(EXTRA_PARAM[key], null);
+        setShownExtras((prev) => {
+          const next = new Set(prev);
+          next.delete(key);
+          return next;
+        });
+      } else {
+        setShownExtras((prev) => new Set(prev).add(key));
+      }
+    },
+    [activeExtras, updateFilterParam],
+  );
+  const extraOptions = useMemo(
+    () =>
+      EXTRA_FILTER_IDS.map((id) => ({
+        id,
+        label: t(`admin.audit.filter.${id}_label`),
+      })),
+    [t],
+  );
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [moreRight, setMoreRight] = useState(false);
+  const updateScrollCue = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setMoreRight(el.scrollWidth - el.scrollLeft - el.clientWidth > 1);
+  }, []);
+  useEffect(() => {
+    updateScrollCue();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(updateScrollCue);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [updateScrollCue]);
+
   const [openEntry, setOpenEntry] = useState<AuditLogItem | null>(null);
   const { toast } = useToast();
   const [exporting, setExporting] = useState(false);
@@ -299,8 +365,8 @@ export function AdminAuditPage() {
       />
 
       <div
-        // Row 1: actor, table, action. Row 2: the two dates and the text search.
-        // Each row fits a 720 px pane, so the toolbar stops at two rows at 1024 px.
+        // One row at 1024 px: actor + diff search inline, the rest behind
+        // "Add filter" (the pane is 720 px wide after the sidebar and padding).
         className="flex flex-wrap items-end gap-3 border-b bg-card px-6 py-3"
         data-testid="admin-audit-toolbar"
       >
@@ -317,6 +383,24 @@ export function AdminAuditPage() {
             onSelect={(id) => updateFilterParam("actor", id)}
           />
         </div>
+        <div className="min-w-40 flex-1">
+          <Label
+            htmlFor="admin-audit-q"
+            className="text-xs text-muted-foreground"
+          >
+            {t("admin.audit.filter.q_label")}
+          </Label>
+          <Input
+            id="admin-audit-q"
+            data-testid="admin-audit-q"
+            value={qInput}
+            placeholder={t("admin.audit.filter.q_placeholder")}
+            onChange={(e) => setQInput(e.target.value)}
+            className="h-8"
+            maxLength={255}
+          />
+        </div>
+        {activeExtras.has("target_table") ? (
         <div className="w-36">
           <Label
             htmlFor="admin-audit-target-table"
@@ -345,6 +429,8 @@ export function AdminAuditPage() {
             ))}
           </Select>
         </div>
+        ) : null}
+        {activeExtras.has("action") ? (
         <div className="w-40">
           <Label
             htmlFor="admin-audit-action"
@@ -371,6 +457,8 @@ export function AdminAuditPage() {
             ))}
           </Select>
         </div>
+        ) : null}
+        {activeExtras.has("from") ? (
         <div className="w-48 shrink-0">
           <Label
             htmlFor="admin-audit-from"
@@ -387,6 +475,8 @@ export function AdminAuditPage() {
             className="h-8 font-mono text-xs"
           />
         </div>
+        ) : null}
+        {activeExtras.has("to") ? (
         <div className="w-48 shrink-0">
           <Label
             htmlFor="admin-audit-to"
@@ -403,23 +493,13 @@ export function AdminAuditPage() {
             className="h-8 font-mono text-xs"
           />
         </div>
-        <div className="min-w-48 flex-1">
-          <Label
-            htmlFor="admin-audit-q"
-            className="text-xs text-muted-foreground"
-          >
-            {t("admin.audit.filter.q_label")}
-          </Label>
-          <Input
-            id="admin-audit-q"
-            data-testid="admin-audit-q"
-            value={qInput}
-            placeholder={t("admin.audit.filter.q_placeholder")}
-            onChange={(e) => setQInput(e.target.value)}
-            className="h-8"
-            maxLength={255}
-          />
-        </div>
+        ) : null}
+        <MoreFiltersMenu
+          availableFilters={extraOptions}
+          activeFilterIds={activeExtras}
+          onSelect={toggleExtra}
+          testId="admin-audit-more-filters"
+        />
       </div>
 
       <div className="border-b bg-card px-6 py-2 text-xs text-muted-foreground">
@@ -433,7 +513,10 @@ export function AdminAuditPage() {
         <table>: an empty result replaces the table with an empty state, and
         harnesses wait on this attribute either way.
       */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <div
+        ref={scrollRef}
+        onScroll={updateScrollCue}
         className="flex-1 overflow-x-auto overflow-y-auto"
         data-testid="admin-audit-table"
         aria-busy={auditQuery.isLoading}
@@ -540,6 +623,15 @@ export function AdminAuditPage() {
           </tbody>
         </table>
         )}
+      </div>
+      {/* Scroll cue: the Request ID column sits past the fold at 1024 px. */}
+      {moreRight ? (
+        <div
+          aria-hidden="true"
+          data-testid="admin-audit-scroll-cue"
+          className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-card to-transparent"
+        />
+      ) : null}
       </div>
 
       <footer
