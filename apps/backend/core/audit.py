@@ -188,8 +188,10 @@ _URL_REDACT_COLUMNS = frozenset({"git_url", "ticket_url", "ci_run_url"})
 # ``scan_target`` is a free-form key that is sometimes a URL, often without a
 # scheme, and after normalization with ``//`` collapsed to ``/``. The URL
 # redactor above sees none of those as carrying a credential, so these two have
-# their own. The upload parser refuses userinfo and strips query strings first;
-# this is the layer that still holds if that is ever relaxed.
+# their own. It is a second layer, and deliberately stricter than the shared
+# upload rule (``integrations.sarif``), which accepts forms such as
+# ``token@host/path`` or ``git@host:org/repo`` and keeps a query on a value
+# without a scheme: the row may hold those, the audit diff does not.
 _SCAN_TARGET_COLUMNS = frozenset({"scan_target", "scan_target_raw"})
 
 
@@ -295,7 +297,25 @@ def mask_sensitive_columns(payload: dict[str, Any]) -> dict[str, Any]:
             out[key] = mask_scan_target(value)
         else:
             out[key] = value
+    _mask_key_promoted_from_userinfo(payload, out)
     return out
+
+
+def _mask_key_promoted_from_userinfo(payload: dict[str, Any], out: dict[str, Any]) -> None:
+    """Redact a ``scan_target`` that was built out of what preceded an ``@``.
+
+    For a container the normalized key is cut at ``@``, so ``token@host/path``
+    becomes ``docker.io/library/token``. Nothing in that string says it was a
+    credential. The value it came from does, so the two are judged together: if
+    the received value lost something before an ``@`` here and the key kept no
+    ``@``, the key is not written either.
+    """
+    raw = payload.get("scan_target_raw")
+    key = payload.get("scan_target")
+    if not isinstance(raw, str) or not isinstance(key, str) or not key or "@" in key:
+        return
+    if mask_scan_target(raw).count("***@") > raw.count("***@"):
+        out["scan_target"] = "***"
 
 
 def _hash_pii(value: Any) -> dict[str, str] | None:

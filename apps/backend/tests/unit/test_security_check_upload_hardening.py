@@ -10,8 +10,10 @@ from datetime import UTC, datetime
 import pytest
 
 import services.security_check_capacity as capacity
+import services.security_check_fields as fields_module
 from core.audit import mask_sensitive_columns
 from core.pii_mask import mask_scan_target
+from integrations.sarif import SarifError, normalize_scan_target
 from services.security_check_errors import (
     UploadInFlightLimit,
     UploadInvalidField,
@@ -20,7 +22,6 @@ from services.security_check_errors import (
     UploadTooSlow,
 )
 from services.security_check_fields import (
-    normalize_scan_target,
     parse_executed_at,
     validate_upload_fields,
 )
@@ -42,10 +43,6 @@ WITH_USERINFO = [
     f"//{SECRET}@host",
     f"user:{SECRET}@registry.example.com/app",
     f"user:{SECRET}@registry",
-    f"{SECRET}@github.com/org/repo",
-    "git@github.com:org/repo",
-    f"{SECRET}@10.0.0.1:/srv/repo",
-    f"{SECRET}@localhost/repo",
     f"./https://user:{SECRET}@host.example/app",
     f"  https://user:{SECRET}@host.example/app  ",
     f"https:\\\\user:{SECRET}@host.example\\app",
@@ -54,7 +51,6 @@ WITH_USERINFO = [
     f"mirror/https://user:{SECRET}@host.example/app",
     # ``?`` and ``#`` inside a password end the authority early.
     f"https://user:pa?{SECRET}@host.example/app",
-    f"user:pa#{SECRET}@host.example/app",
     # Removed characters must not hide the shape.
     f"https:\u202e//user:{SECRET}@host.example/app",
     f"https://user:{SECRET}@{DIGEST}x",
@@ -97,7 +93,126 @@ def test_values_without_user_information_are_accepted(value) -> None:
 
 
 def test_an_image_digest_is_still_dropped_from_the_key() -> None:
-    assert normalize_scan_target("container", f"nginx:1.27@{DIGEST}") == ("docker.io/library/nginx")
+    assert normalize_scan_target(f"nginx:1.27@{DIGEST}", check_type="container") == (
+        "docker.io/library/nginx"
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["scan_target_userinfo", "scan_target_too_long", "invalid_argument", "internal_error"],
+)
+def test_every_refusal_of_the_shared_rule_is_422_without_the_value(monkeypatch, code) -> None:
+    def refuse(raw: str, *, check_type: str) -> str:
+        # Even a message that quoted the value must not reach the caller.
+        raise SarifError(code, f"cannot normalize {raw}")
+
+    monkeypatch.setattr(fields_module, "normalize_scan_target", refuse)
+
+    with pytest.raises(UploadInvalidField) as raised:
+        validate_upload_fields({"check_type": "sast", "scan_target": SECRET})
+
+    assert raised.value.status_code == 422
+    assert raised.value.extensions == {"field": "scan_target"}
+    assert SECRET not in raised.value.detail
+
+
+def test_the_raw_column_is_bounded_only_after_the_value_is_accepted(monkeypatch) -> None:
+    calls: list[str] = []
+
+    def normalize(raw: str, *, check_type: str) -> str:
+        calls.append("normalize")
+        return "key"
+
+    def bound(raw: str) -> str:
+        calls.append("bound")
+        return "bounded"
+
+    monkeypatch.setattr(fields_module, "normalize_scan_target", normalize)
+    monkeypatch.setattr(fields_module, "bound_scan_target_raw", bound)
+
+    fields = validate_upload_fields({"check_type": "sast", "scan_target": "x"})
+
+    assert (fields.scan_target, fields.scan_target_raw) == ("key", "bounded")
+    assert calls == ["normalize", "bound"]
+
+
+# ---------------------------------------------------------------------------
+# What the shared rule accepts and the audit layer must still keep out
+# ---------------------------------------------------------------------------
+
+#: The upload accepts these (the row holds them as the shared rule says). The
+#: audit diff cannot be edited, so none of the secret may reach it.
+ACCEPTED_BY_UPLOAD_ONLY = [
+    f"{SECRET}@github.com/org/repo",
+    f"{SECRET}@github.com:org/repo",
+    f"{SECRET}@10.0.0.1:/srv/repo",
+    f"{SECRET}@localhost/repo",
+    f"{SECRET}@registry.example.com/app:1",
+    f"user:pa#{SECRET}@host.example/app",
+    f"file:///{SECRET}@host/app",
+    f"staging.example.com/app?token={SECRET}",
+    f"localhost:3000/x#{SECRET}",
+    f"ghcr.io/org/app:1?x={SECRET}",
+    f"mirror/https://host.example/app?token={SECRET}",
+]
+
+
+@pytest.mark.parametrize("check_type", ["sast", "container", "dast"])
+@pytest.mark.parametrize("value", ACCEPTED_BY_UPLOAD_ONLY)
+def test_what_the_upload_accepts_still_reaches_no_audit_diff(check_type, value) -> None:
+    fields = validate_upload_fields({"check_type": check_type, "scan_target": value})
+
+    diff = mask_sensitive_columns(
+        {"scan_target": fields.scan_target, "scan_target_raw": fields.scan_target_raw}
+    )
+
+    assert SECRET not in diff["scan_target"] + diff["scan_target_raw"], diff
+
+
+def test_git_at_host_is_accepted_and_masked_in_the_audit_diff() -> None:
+    fields = validate_upload_fields(
+        {"check_type": "sast", "scan_target": "git@github.com:org/repo"}
+    )
+
+    assert fields.scan_target == "git@github.com:org/repo"
+    diff = mask_sensitive_columns(
+        {"scan_target": fields.scan_target, "scan_target_raw": fields.scan_target_raw}
+    )
+    assert diff == {
+        "scan_target": "***@github.com:org/repo",
+        "scan_target_raw": "***@github.com:org/repo",
+    }
+
+
+def test_a_key_made_from_what_preceded_the_at_sign_is_not_audited() -> None:
+    """The audit rule alone: the key carries no sign of what it was."""
+    diff = mask_sensitive_columns(
+        {
+            "scan_target": f"docker.io/library/{SECRET}",
+            "scan_target_raw": f"{SECRET}@host.example/app",
+        }
+    )
+
+    assert diff["scan_target"] == "***"
+    assert SECRET not in diff["scan_target_raw"]
+
+
+@pytest.mark.parametrize(
+    ("key", "raw"),
+    [
+        ("docker.io/library/nginx", f"nginx:1.27@{DIGEST}"),
+        ("apps/api", "apps/api"),
+        ("docker.io/library/app", "app?x=1"),
+        ("ghcr.io/org/app", "ghcr.io/org/app:1"),
+        # Already redacted when received: nothing new was removed.
+        ("docker.io/library/app", "***@host/app"),
+    ],
+)
+def test_an_ordinary_key_stays_in_the_audit_diff(key, raw) -> None:
+    assert (
+        mask_sensitive_columns({"scan_target": key, "scan_target_raw": raw})["scan_target"] == key
+    )
 
 
 @pytest.mark.parametrize(
@@ -116,26 +231,27 @@ def test_an_image_digest_is_still_dropped_from_the_key() -> None:
             "https:/host.example/app",
         ),
         ("dast", f"//host.example/a?x={SECRET}", "//host.example/a", "/host.example/a"),
-        (
-            "dast",
-            f"staging.example.com/app?token={SECRET}",
-            "staging.example.com/app",
-            "staging.example.com/app",
-        ),
-        ("dast", f"localhost:3000/x#{SECRET}", "localhost:3000/x", "localhost:3000/x"),
         ("dast", f"https://host.example#{SECRET}", "https://host.example", "https:/host.example"),
-        (
-            "container",
-            f"ghcr.io/org/app:1?x={SECRET}",
-            "ghcr.io/org/app:1",
-            "ghcr.io/org/app",
-        ),
     ],
 )
 def test_query_and_fragment_are_cut_from_both_columns(check_type, raw, kept_raw, key) -> None:
     fields = validate_upload_fields({"check_type": check_type, "scan_target": raw})
 
     assert (fields.scan_target_raw, fields.scan_target) == (kept_raw, key)
+
+
+@pytest.mark.parametrize(
+    ("value", "kept"),
+    [
+        ("staging.example.com/app?token=t", "staging.example.com/app?token=t"),
+        ("localhost:3000/x#f", "localhost:3000/x#f"),
+    ],
+)
+def test_a_value_without_a_scheme_keeps_its_query(value, kept) -> None:
+    """Shared rule: only ``scheme:/`` and ``//`` values are URL-shaped."""
+    fields = validate_upload_fields({"check_type": "dast", "scan_target": value})
+
+    assert (fields.scan_target, fields.scan_target_raw) == (kept, kept)
 
 
 @pytest.mark.parametrize("value", ["C#/project", "src/#generated?x", "app?name", "a#b"])
@@ -151,8 +267,8 @@ def test_a_value_that_is_not_a_url_keeps_its_characters(value) -> None:
 )
 def test_normalization_stays_idempotent(value) -> None:
     for check_type in ("sast", "container"):
-        once = normalize_scan_target(check_type, value)
-        assert normalize_scan_target(check_type, once) == once
+        once = normalize_scan_target(value, check_type=check_type)
+        assert normalize_scan_target(once, check_type=check_type) == once
 
 
 def test_unsafe_characters_are_removed_from_both_columns() -> None:
@@ -165,7 +281,15 @@ def test_unsafe_characters_are_removed_from_both_columns() -> None:
 
 def test_a_huge_hostile_value_is_judged_quickly() -> None:
     started = datetime.now(tz=UTC)
-    for value in ("a" * 4096, "a." * 2048, "a:/" * 1365, "@" * 4096, "a+" * 2048):
+    for value in (
+        "a" * 4096,
+        "a." * 2048,
+        "a:/" * 1365,
+        "@" * 4096,
+        "a+" * 2048,
+        " /" * 2048,
+        "./ " * 1365,
+    ):
         try:
             validate_upload_fields({"check_type": "sast", "scan_target": value})
         except UploadInvalidField:

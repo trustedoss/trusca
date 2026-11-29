@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from integrations.sarif import normalize_scan_target
 from services import security_check_multipart as mp
 from services.security_check_errors import (
     SecurityCheckUploadError,
@@ -28,7 +29,6 @@ from services.security_check_errors import (
 )
 from services.security_check_fields import (
     KNOWN_FIELDS,
-    normalize_scan_target,
     validate_upload_fields,
 )
 from tests._security_check_upload import (
@@ -532,10 +532,10 @@ def test_normalizations() -> None:
     ],
 )
 def test_scan_target_normalization(check_type, raw, expected) -> None:
-    normalized = normalize_scan_target(check_type, raw)
+    normalized = validate_upload_fields({"check_type": check_type, "scan_target": raw}).scan_target
 
     assert normalized == expected
-    assert normalize_scan_target(check_type, normalized) == expected
+    assert normalize_scan_target(normalized, check_type=check_type) == expected
 
 
 def test_scan_target_keeps_the_received_value() -> None:

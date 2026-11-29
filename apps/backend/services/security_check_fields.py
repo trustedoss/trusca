@@ -2,9 +2,10 @@
 # Copyright 2026 TRUSCA contributors
 """Validation and normalization of the upload's form fields.
 
-Pure functions over the upload contract (version 1, sections 2.1, 2.2 and the
-``scan_target`` half of 6.3). Every value is untrusted. Vocabularies come from
-:mod:`models.security_check_vocab`; nothing here restates one.
+Pure functions over the upload contract (version 1, sections 2.1 and 2.2).
+Every value is untrusted. Vocabularies come from
+:mod:`models.security_check_vocab` and the ``scan_target`` rule (6.3) from
+:mod:`integrations.sarif`; nothing here restates either.
 
 An unknown value for a known field is refused rather than replaced by a
 default, because ``trigger`` decides whether a run can be baseline evidence.
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
+from integrations.sarif import SarifError, bound_scan_target_raw, normalize_scan_target
 from models.security_check_vocab import (
     CHECK_TYPE_VALUES,
     DEFAULT_REPORTED_OUTCOME,
@@ -47,7 +49,6 @@ KNOWN_FIELDS: frozenset[str] = frozenset(
     }
 )
 
-SCAN_TARGET_MAX_CHARS = 255
 RUN_KEY_MAX_CHARS = 255
 REF_MAX_CHARS = 255
 CI_RUN_URL_MAX_CHARS = 2048
@@ -60,41 +61,12 @@ _RFC3339 = re.compile(
     r"([0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ]([0-9]{2}:[0-9]{2}:[0-9]{2})"
     r"(\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})"
 )
-_REPEATED_SLASH = re.compile(r"/{2,}")
 
-# Control (C0, DEL, C1), bidirectional formatting and surrogate characters.
-# Removed from ``scan_target`` before it is judged or stored.
-_UNSAFE_CHARS: dict[int, None] = {
-    codepoint: None
-    for low, high in (
-        (0x0000, 0x001F),
-        (0x007F, 0x009F),
-        (0x061C, 0x061C),
-        (0x200E, 0x200F),
-        (0x202A, 0x202E),
-        (0x2066, 0x2069),
-        (0xD800, 0xDFFF),
-    )
-    for codepoint in range(low, high + 1)
+
+_SCAN_TARGET_REFUSALS = {
+    "scan_target_userinfo": "must not contain a user name or password",
+    "scan_target_too_long": "is too long",
 }
-
-# A trailing ``@sha256:<hex>`` pins an image and is not user information.
-_TRAILING_IMAGE_DIGEST = re.compile(r"@sha(?:256|512):[0-9a-fA-F]{32,}$")
-# ``scheme://`` or the collapsed ``scheme:/``, then the authority. Two or more
-# scheme characters, so a drive letter is not a scheme. The lookbehind lets a
-# match start only at the head of a token, which keeps the search linear.
-_SCHEME_AUTHORITY = re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]+:/+([^/?#]*)")
-_LEADING_PATH_PREFIX = re.compile(r"^(?:\./|/)+")
-_AUTHORITY = re.compile(r"[^/?#]*")
-_HOST = (
-    r"(?:localhost|(?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,}\.?"
-    r"|(?:[0-9]{1,3}\.){3}[0-9]{1,3}|\[[0-9A-Fa-f:.]+\])"
-)
-_HOST_AUTHORITY = re.compile(_HOST + r"(?::[^/?#]*)?")
-# A scheme-less value that starts like a web address: a host with a dot or
-# ``localhost``, an optional port, then a path.
-_BARE_HOST_PATH = re.compile(_HOST + r"(?::[0-9]+)?/")
-_QUERY_OR_FRAGMENT = re.compile(r"[?#]")
 
 
 @dataclass(frozen=True)
@@ -128,113 +100,6 @@ def _vocabulary(field: str, value: str, allowed: tuple[str, ...]) -> str:
     return value
 
 
-def _has_non_numeric_port(authority: str) -> bool:
-    host, colon, port = authority.partition(":")
-    return bool(colon) and "[" not in host and bool(port) and not port.isdigit()
-
-
-def _has_url_userinfo(value: str) -> bool:
-    """Whether the value carries ``user[:password]@`` in a URL position.
-
-    Looks at every ``scheme:/`` form, a leading ``//host``, and a scheme-less
-    start (``user:password@host``, ``token@host.tld/path``). An ``@`` later in
-    a path (``apps/@scope/pkg``) or a plain ``name@version`` is not one.
-    """
-    probe = _TRAILING_IMAGE_DIGEST.sub("", value.replace("\\", "/").strip())
-    for match in _SCHEME_AUTHORITY.finditer(probe):
-        authority = match.group(1)
-        if "@" in authority:
-            return True
-        # ``user:pa?ss@host``: the ``?`` ends the authority early and leaves
-        # something that is not a port where the port should be.
-        if _has_non_numeric_port(authority) and "@" in probe[match.end() :]:
-            return True
-
-    prefix = _LEADING_PATH_PREFIX.match(probe)
-    lead = probe[prefix.end() :] if prefix else probe
-    if _SCHEME_AUTHORITY.match(lead):
-        return False  # judged above
-    found = _AUTHORITY.match(lead)
-    authority = found.group(0) if found else ""
-    rest = lead[len(authority) :]
-    before, at, after = authority.rpartition("@")
-    if at:
-        if not before:
-            return False  # ``@scope/pkg``
-        if probe.startswith("//") or ":" in before:
-            return True
-        return _HOST_AUTHORITY.fullmatch(after) is not None and (
-            rest.startswith("/") or ":" in after
-        )
-    return (
-        rest.startswith(("?", "#"))
-        and _has_non_numeric_port(authority)
-        and "@" in rest.split("/", 1)[0]
-    )
-
-
-def _is_url_shaped(value: str) -> bool:
-    probe = value.replace("\\", "/").strip()
-    if probe.startswith("//") or _SCHEME_AUTHORITY.search(probe):
-        return True
-    prefix = _LEADING_PATH_PREFIX.match(probe)
-    return _BARE_HOST_PATH.match(probe, prefix.end() if prefix else 0) is not None
-
-
-def sanitize_scan_target(raw: str) -> str:
-    """The received value as it may be kept, or 422.
-
-    Applied before anything is stored, so neither column, nor the audit log
-    that copies them and cannot be edited, holds a credential from a URL:
-    user information is refused, and the query and fragment of a URL-shaped
-    value are cut off (that is where tokens travel).
-    """
-    value = raw.translate(_UNSAFE_CHARS)
-    if _has_url_userinfo(value):
-        raise _invalid("scan_target", "must not carry user information")
-    if _is_url_shaped(value):
-        value = _QUERY_OR_FRAGMENT.split(value, maxsplit=1)[0]
-    return value
-
-
-def normalize_scan_target(check_type: str, raw: str) -> str:
-    """Contract section 6.3. The result is the fourth column of a verdict unit."""
-    value = sanitize_scan_target(raw).strip().replace("\\", "/")
-    value = _REPEATED_SLASH.sub("/", value)
-    start = 0
-    while value.startswith("./", start):
-        start += 2
-    value = value[start:].rstrip("/")
-    if check_type == "container" and value:
-        value = _image_repository(value)
-    # Removing a prefix or suffix can expose whitespace or another prefix.
-    # Running until nothing changes keeps the function idempotent, which
-    # re-applying it to stored values relies on.
-    stripped = value.strip()
-    if stripped != value:
-        return normalize_scan_target(check_type, stripped)
-    return value
-
-
-def _image_repository(value: str) -> str:
-    """Drop tag and digest, make the registry explicit, lower-case it only."""
-    # User information was refused earlier, so ``@`` here starts a digest.
-    value = value.partition("@")[0]
-    head, slash, last = value.rpartition("/")
-    value = (head + slash + last.partition(":")[0]).rstrip("/")
-    if not value:
-        return ""
-    first, slash, rest = value.partition("/")
-    if slash and ("." in first or ":" in first or first.lower() == "localhost"):
-        registry, path = first.lower(), rest
-    else:
-        registry, path = "docker.io", value
-    # ``library/`` is Docker Hub's namespace for single-segment names.
-    if registry == "docker.io" and "/" not in path:
-        path = f"library/{path}"
-    return f"{registry}/{path}"
-
-
 def parse_executed_at(value: str) -> datetime:
     """RFC 3339 with a mandatory offset, returned in UTC.
 
@@ -257,6 +122,20 @@ def parse_executed_at(value: str) -> datetime:
     if converted < EXECUTED_AT_EARLIEST:
         raise _invalid("executed_at", "must not be earlier than 2000-01-01T00:00:00Z")
     return converted
+
+
+def _scan_target_key(raw: str, check_type: str) -> str:
+    """The shared rule (contract 6.3), with its refusals turned into 422.
+
+    The processing step applies the same function, so the upload and a later
+    re-normalization cannot disagree about a verdict unit.
+    """
+    try:
+        return normalize_scan_target(raw, check_type=check_type)
+    except SarifError as exc:
+        # Fixed wording per code: nothing the caller sent is repeated.
+        why = _SCAN_TARGET_REFUSALS.get(exc.code, "could not be normalized")
+        raise _invalid("scan_target", why) from None
 
 
 def validate_ci_run_url(value: str) -> str:
@@ -295,14 +174,10 @@ def validate_upload_fields(values: Mapping[str, str]) -> UploadFields:
     scan_target_raw = sent.get("scan_target")
     scan_target = ""
     if scan_target_raw is not None:
-        # "As received", except for what may never be stored.
-        scan_target_raw = sanitize_scan_target(scan_target_raw)
-        scan_target = normalize_scan_target(check_type, scan_target_raw)
-        if len(scan_target) > SCAN_TARGET_MAX_CHARS:
-            raise _invalid(
-                "scan_target",
-                f"must be at most {SCAN_TARGET_MAX_CHARS} characters after normalization",
-            )
+        # Normalize first: it refuses what may not be stored, and only an
+        # accepted value is bounded for the raw column.
+        scan_target = _scan_target_key(scan_target_raw, check_type)
+        scan_target_raw = bound_scan_target_raw(scan_target_raw)
 
     commit_sha = sent.get("commit_sha")
     if commit_sha is not None:
@@ -361,12 +236,9 @@ __all__ = [
     "KNOWN_FIELDS",
     "REF_MAX_CHARS",
     "RUN_KEY_MAX_CHARS",
-    "SCAN_TARGET_MAX_CHARS",
     "UploadFields",
     "has_control_characters",
-    "normalize_scan_target",
     "parse_executed_at",
-    "sanitize_scan_target",
     "validate_ci_run_url",
     "validate_upload_fields",
 ]

@@ -308,6 +308,62 @@ async def test_a_refused_scan_target_leaves_no_trace_of_the_secret(
     assert found == 0
 
 
+@pytest.mark.parametrize("check_type", ["sast", "container"])
+@pytest.mark.parametrize(
+    "template",
+    [
+        "{}@github.com/org/repo",
+        "{}@github.com:org/repo",
+        "{}@10.0.0.1:/srv/repo",
+        "{}@localhost/repo",
+        "{}@registry.example.com/app:1",
+        "user:pa#{}@host.example/app",
+        "file:///{}@host/app",
+        "staging.example.com/app?token={}",
+        "localhost:3000/x#{}",
+        "ghcr.io/org/app:1?x={}",
+        "mirror/https://host.example/app?token={}",
+    ],
+)
+async def test_an_accepted_scan_target_never_puts_its_secret_in_the_audit_row(
+    client, db_factory, world, template, check_type
+) -> None:
+    secret = "k" + uuid.uuid4().hex
+
+    response = await post_upload(
+        client,
+        world.project.id,
+        jwt_for(world.developer),
+        fields={"check_type": check_type, "scan_target": template.format(secret)},
+    )
+
+    assert response.status_code == 202, response.text
+    audited = await _all_audit_text(db_factory, response.json()["run_id"])
+    assert '"scan_target_raw"' in audited, "the audit row was not found"
+    assert secret not in audited, audited
+
+
+@pytest.mark.parametrize("check_type", ["sast", "container"])
+@pytest.mark.parametrize("unit", [" /", "./ ", " ./"])
+async def test_a_4_kib_repetition_in_scan_target_is_not_a_server_error(
+    client, db_factory, world, unit, check_type
+) -> None:
+    """R-1: a recursive normalization overflowed the stack on this (500)."""
+    value = (unit * 4096)[:4096]
+    assert len(value) == 4096
+
+    response = await post_upload(
+        client,
+        world.project.id,
+        jwt_for(world.developer),
+        fields={"check_type": check_type, "scan_target": value},
+    )
+
+    assert response.status_code == 202, response.text
+    [run] = await runs_of(db_factory, world.project.id)
+    assert len(run.scan_target) <= 255
+
+
 async def test_a_token_in_the_query_reaches_neither_column_nor_audit(
     client, db_factory, world
 ) -> None:
