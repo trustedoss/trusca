@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from .errors import SarifError
-from .text import clean_identity
+from .text import clean_identity, strip_unsafe
 
 TOOL_NAME_MAX = 128
 TOOL_FAMILY_MAX = 128
@@ -67,11 +67,6 @@ def normalize_tool_family(name: object) -> str:
     untailed = _VERSION_TAIL.sub("", lowered)
     # Looked up again: ``Semgrep OSS 1.0`` is the same tool as ``Semgrep OSS``.
     return TOOL_FAMILY_ALIASES.get(untailed, untailed)[:TOOL_FAMILY_MAX]
-
-
-def bound_scan_target_raw(raw: str) -> str:
-    """The received value as kept in ``scan_target_raw`` (4096 characters)."""
-    return clean_identity(raw)[:SCAN_TARGET_RAW_MAX]
 
 
 def _image_repository(value: str) -> str:
@@ -156,24 +151,58 @@ def _carries_userinfo(value: str) -> bool:
     return False
 
 
-def _normalize_once(value: str, check_type: str) -> str:
-    """One round of spec 6.3. Raises if the value carries userinfo."""
-    value = value.replace("\\", "/")
-    # Looked at before slashes are collapsed (``//host`` is an authority only
-    # until then) and again after, and always before the container rules, which
-    # cut at ``@`` and would hide it.
+def _inspect(value: str) -> tuple[str, bool, bool]:
+    """``(collapsed, carries userinfo, URL-shaped)`` for a backslash-free value.
+
+    Looked at before slashes are collapsed (``//host`` is an authority only
+    until then) and again after.
+    """
     uncollapsed = _trim(value)
     collapsed = _trim(_MULTI_SLASH.sub("/", value))
-    if _carries_userinfo(uncollapsed) or _carries_userinfo(collapsed):
+    userinfo = _carries_userinfo(uncollapsed) or _carries_userinfo(collapsed)
+    url_shaped = uncollapsed.startswith("//") or _SCHEME_SLASH.match(collapsed) is not None
+    return collapsed, userinfo, url_shaped
+
+
+def _without_query(value: str) -> str:
+    return value.partition("#")[0].partition("?")[0]
+
+
+def _normalize_once(value: str, check_type: str) -> str:
+    """One round of spec 6.3. Raises if the value carries userinfo."""
+    # Checked before the container rules, which cut at ``@`` and would hide it.
+    collapsed, userinfo, url_shaped = _inspect(value.replace("\\", "/"))
+    if userinfo:
         raise SarifError(
             "scan_target_userinfo", "scan_target must not contain a user name or password."
         )
-    if uncollapsed.startswith("//") or _SCHEME_SLASH.match(collapsed):
-        # A URL: its query and fragment can carry tokens.
-        collapsed = _trim(collapsed.partition("#")[0].partition("?")[0])
+    if url_shaped:
+        # A URL's query and fragment can carry tokens.
+        collapsed = _trim(_without_query(collapsed))
     if check_type == "container" and collapsed:
         collapsed = _image_repository(collapsed)
     return collapsed
+
+
+def bound_scan_target_raw(raw: str) -> str:
+    """The value kept in ``scan_target_raw``: as received, up to 4096 characters.
+
+    Control characters are removed, and a URL-shaped value (as defined for
+    :func:`normalize_scan_target`) loses its query and fragment. The caller
+    normalizes first and refuses the upload on an error. Should a value with
+    userinfo reach this function anyway, the result is ``""``.
+    """
+    if not isinstance(raw, str):
+        return ""
+    # The whole value is inspected before the cut: cutting first could drop the
+    # ``@`` and leave a password that no longer looks like one.
+    value = strip_unsafe(raw)
+    _, userinfo, url_shaped = _inspect(value.replace("\\", "/"))
+    if userinfo:
+        return ""
+    if url_shaped:
+        value = _without_query(value)
+    return value[:SCAN_TARGET_RAW_MAX]
 
 
 def normalize_scan_target(raw: str, *, check_type: str) -> str:

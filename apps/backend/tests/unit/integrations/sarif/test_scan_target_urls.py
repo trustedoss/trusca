@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from integrations.sarif import SarifError, normalize_scan_target
+from integrations.sarif import SarifError, bound_scan_target_raw, normalize_scan_target
 
 _GATES = ("sca", "container", "dast")
 _PASSWORD = "hunter2"
@@ -203,3 +203,93 @@ def test_adversarial_values_are_quick(raw: str, gate: str) -> None:
     except SarifError as exc:
         assert exc.code != "internal_error"
     assert time.perf_counter() - started < 1.0
+
+
+@pytest.mark.parametrize("raw", _WITH_USERINFO)
+def test_raw_value_never_returns_userinfo(raw: str) -> None:
+    assert bound_scan_target_raw(raw) == ""
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        # The ``@`` lies beyond the column length and beyond the identity cap.
+        f"https://u:{_PASSWORD}" + "x" * 5000 + "@host",
+        f"https://u:{_PASSWORD}" + "x" * 9000 + "@host",
+        f"u:{_PASSWORD}" + "x" * 5000 + "@host",
+    ],
+)
+def test_raw_value_is_inspected_before_it_is_cut(raw: str) -> None:
+    assert bound_scan_target_raw(raw) == ""
+
+
+@pytest.mark.parametrize(
+    ("raw", "stored"),
+    [
+        # URL-shaped: query and fragment go, everything else stays as received.
+        ("https://Host//app/?token=VALUE#frag", "https://Host//app/"),
+        ("https://host/app#VALUE", "https://host/app"),
+        ("  ./https://host/a?VALUE", "  ./https://host/a"),
+        ("//host/a?token=VALUE", "//host/a"),
+        ("./ //host/a#VALUE", "./ //host/a"),
+        ("https:\\\\host\\a?VALUE", "https:\\\\host\\a"),
+        ("https:/host/a?VALUE", "https:/host/a"),
+        ("ht\x00tps://host/a?VALUE", "https://host/a"),
+        ("https://host/" + "a" * 5000 + "?VALUE", "https://host/" + "a" * 4083),
+        # Not URL-shaped: raw.
+        ("  ./Services//API/ ", "  ./Services//API/ "),
+        ("matrix/py3.12 #2", "matrix/py3.12 #2"),
+        ("why?/dir", "why?/dir"),
+        ("C:/dir/#1", "C:/dir/#1"),
+        ("nginx:1.2" + _DIGEST, "nginx:1.2" + _DIGEST),
+        ("packages/@scope/pkg", "packages/@scope/pkg"),
+        ("a\x00b\u202e", "ab"),
+        ("a" * 5000, "a" * 4096),
+    ],
+)
+def test_raw_value_loses_only_a_url_query_and_fragment(raw: str, stored: str) -> None:
+    assert bound_scan_target_raw(raw) == stored
+    assert bound_scan_target_raw(stored) == stored
+
+
+@pytest.mark.parametrize("gate", _GATES)
+def test_raw_and_normalized_values_agree(gate: str) -> None:
+    """Re-applying the rules to the stored raw value gives the same target, and
+    the raw value is empty exactly when normalization refuses for userinfo."""
+    tokens = [
+        "https:",
+        "file:",
+        "/",
+        "/",
+        "//",
+        "u:",
+        _PASSWORD,
+        "@",
+        "host",
+        ":",
+        "443",
+        "?",
+        "#",
+        "./",
+        " ",
+        "\\",
+        "app",
+        "docker.io",
+        _DIGEST,
+        "\x01",
+    ]
+    chooser = random.Random(11)  # noqa: S311 - deterministic test data
+    compared = refused = 0
+    for _ in range(40_000):
+        raw = "".join(chooser.choice(tokens) for _ in range(chooser.randint(1, 10)))
+        stored = bound_scan_target_raw(raw)
+        try:
+            target = normalize_scan_target(raw, check_type=gate)
+        except SarifError as exc:
+            if exc.code == "scan_target_userinfo":
+                # A later round can find it where the first look did not.
+                refused += 1
+            continue
+        assert normalize_scan_target(stored, check_type=gate) == target, (raw, stored)
+        compared += 1
+    assert compared > 1000 and refused > 1000
