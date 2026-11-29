@@ -77,6 +77,7 @@ import {
   type ScanPublic,
 } from "@/lib/projectsApi";
 import { formatNumber, resolveLocale } from "@/lib/format";
+import { formatSeconds } from "@/lib/format-duration";
 import { formatRelativeToNow } from "@/lib/relativeTime";
 import RelativeTime from "@/components/RelativeTime";
 import { SavedSearchesPanel } from "@/features/dashboard/components/SavedSearchesPanel";
@@ -765,7 +766,7 @@ export function DashboardPage() {
                                 )}
                               </td>
                               <td className="px-3 text-right text-xs text-muted-foreground tabular-nums">
-                                {dur == null ? t("kpi.no_data") : `${dur}s`}
+                                {dur == null ? t("kpi.no_data") : formatSeconds(dur, i18n.language)}
                               </td>
                             </tr>
                           );
