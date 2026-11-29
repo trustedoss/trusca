@@ -249,11 +249,25 @@ describe("ApprovalsPage", () => {
     });
 
     const actionBtn = screen.getByTestId("approvals-row-action");
+    // The row button names its verb, so it does not repeat the column header.
+    expect(actionBtn).toHaveTextContent("Review");
+    expect(actionBtn).not.toHaveTextContent("Actions");
     await userEvent.click(actionBtn);
 
     await waitFor(() => {
       expect(screen.getByTestId("approvals-drawer")).toBeInTheDocument();
     });
+  });
+
+  it("date filter labels carry no format hint and the inputs no placeholder", async () => {
+    mockedList.mockResolvedValue(page([]));
+    renderPage();
+    const from = await screen.findByTestId("approval-from-dt");
+    const to = screen.getByTestId("approval-to-dt");
+    expect(from).not.toHaveAttribute("placeholder");
+    expect(to).not.toHaveAttribute("placeholder");
+    expect(screen.getByLabelText("From")).toBe(from);
+    expect(screen.getByLabelText("To")).toBe(to);
   });
 
   it("renders the empty state in place of the table, not under its headers", async () => {

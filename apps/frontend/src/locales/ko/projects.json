@@ -5,7 +5,7 @@
     "register": "프로젝트 등록"
   },
   "toolbar": {
-    "search_placeholder": "이름 또는 git URL로 검색",
+    "search_placeholder": "이름 또는 git URL 검색",
     "filter_status_label": "상태",
     "filter_status_all": "전체",
     "filter_status_all_option": "모든 상태",

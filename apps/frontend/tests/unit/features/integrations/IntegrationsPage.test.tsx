@@ -265,7 +265,7 @@ describe("IntegrationsPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers the key from the empty state, for a reader who can create one", async () => {
+  it("keeps one primary create button: the empty state is guidance only", async () => {
     mockedList.mockResolvedValueOnce(page([]));
 
     renderPage();
@@ -276,8 +276,10 @@ describe("IntegrationsPage", () => {
     // by the half that differs.
     expect(empty.textContent).not.toContain("Ask a team administrator");
 
-    // Pressed, not just present: a button wired to nothing would have passed.
-    await userEvent.click(screen.getByTestId("integrations-keys-empty-create"));
+    // The header button is the only create control; the empty state adds none.
+    expect(screen.queryByTestId("integrations-keys-empty-create")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /create api key/i })).toHaveLength(1);
+    await userEvent.click(screen.getByTestId("integrations-create-key"));
     expect(
       await screen.findByTestId("integrations-create-dialog"),
     ).toBeInTheDocument();
@@ -297,7 +299,7 @@ describe("IntegrationsPage", () => {
     expect(screen.queryByTestId("integrations-keys-empty-create")).toBeNull();
   });
 
-  it("offers the key from the empty state to a developer on a team (#136)", async () => {
+  it("a developer on a team sees the header create button, not a second one (#136)", async () => {
     loginAs(authUser({ id: "user-dev", role: "developer" }));
     mockedList.mockResolvedValueOnce(page([]));
 
@@ -306,7 +308,8 @@ describe("IntegrationsPage", () => {
     const empty = await screen.findByTestId("integrations-keys-empty");
     expect(empty.textContent).not.toContain("you belong to no team yet");
 
-    await userEvent.click(screen.getByTestId("integrations-keys-empty-create"));
+    expect(screen.queryByTestId("integrations-keys-empty-create")).toBeNull();
+    await userEvent.click(screen.getByTestId("integrations-create-key"));
     expect(
       await screen.findByTestId("integrations-create-dialog"),
     ).toBeInTheDocument();

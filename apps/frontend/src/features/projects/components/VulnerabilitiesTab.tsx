@@ -1360,7 +1360,7 @@ function VulnerabilitiesTableHeader({
           W11-C — non-sortable CVE label inherits the strip's typography
           (semibold, muted) from the parent, so the cell needs
           no extra class. */}
-      <span className="w-36" role="columnheader">
+      <span className="w-44" role="columnheader">
         {t("vulnerabilities.column.cve_id")}
       </span>
       {/* M-27 — Title column (source: list `summary`). Not sortable: the
@@ -1621,7 +1621,7 @@ function VulnerabilityRow({
           "KEV" text label (color is never the only signal); the due date
           rides on its tooltip so the 40px row stays quiet. */}
       <span
-        className="flex w-36 min-w-0 items-center gap-1.5"
+        className="flex w-44 min-w-0 items-center gap-1.5"
         role="cell"
         data-testid="vulnerability-row-cve"
         data-kev={vulnerability.kev ? "true" : "false"}

@@ -1840,7 +1840,7 @@ describe("VulnerabilitiesTab", () => {
     ).toBeInTheDocument();
     // 1184 px is the pane at 1440 px with the 256 px sidebar open.
     const track = screen.getByTestId("vulnerabilities-track");
-    expect(track.style.minWidth).toBe("1136px");
+    expect(track.style.minWidth).toBe("1168px");
     expect(parseInt(track.style.minWidth, 10)).toBeLessThanOrEqual(1184);
   });
 
@@ -1856,7 +1856,7 @@ describe("VulnerabilitiesTab", () => {
     expect(screen.getByTestId("vulnerability-row-assignee")).toBeInTheDocument();
     expect(screen.getByTestId("vulnerability-row-discovered")).toBeInTheDocument();
     expect(screen.getByTestId("vulnerabilities-track").style.minWidth).toBe(
-      "1636px",
+      "1668px",
     );
   });
 
@@ -1892,15 +1892,15 @@ describe("VulnerabilitiesTab", () => {
 
   it("computes the track floor from the visible columns", () => {
     const all = new Set(Object.keys(VULN_COLUMN_WIDTH_PX));
-    // 48 padding + 1456 of cells + 11 gutters of 12.
-    expect(vulnTrackMinWidth(all)).toBe(1636);
+    // 48 padding + 1488 of cells + 11 gutters of 12.
+    expect(vulnTrackMinWidth(all)).toBe(1668);
     const defaults = new Set(
       [...all].filter((id) => !VULN_DEFAULT_HIDDEN_COLUMNS.includes(id)),
     );
-    expect(vulnTrackMinWidth(defaults)).toBe(1136);
+    expect(vulnTrackMinWidth(defaults)).toBe(1168);
     // Only the required columns: select, CVE, severity.
     expect(vulnTrackMinWidth(new Set(["cve_id", "severity"]))).toBe(
-      48 + 16 + 144 + 96 + 2 * 12,
+      48 + 16 + 176 + 96 + 2 * 12,
     );
   });
 

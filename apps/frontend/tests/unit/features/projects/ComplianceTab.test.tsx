@@ -324,6 +324,10 @@ describe("ComplianceTab unified grid", () => {
     ).toBeInTheDocument();
     const chip = screen.getByTestId("compliance-obligation-chip");
     expect(chip).toHaveAttribute("data-kind", "source-disclosure");
+    // Truncated chips keep their full label reachable through the tooltip.
+    expect(chip.getAttribute("title")).toContain(
+      screen.getByTestId("compliance-obligation-chip-open").textContent ?? "",
+    );
 
     // Affected preview shows the chip + remaining count (1 shown, 5 total).
     expect(screen.getByText("alpha@1.0.0")).toBeInTheDocument();

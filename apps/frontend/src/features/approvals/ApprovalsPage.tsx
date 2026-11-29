@@ -345,7 +345,8 @@ export function ApprovalsPage() {
               2. The visible value is YYYY-MM-DD (ISO 8601) which is
                  locale-agnostic, so even on a fallback UI the input value
                  itself stays English.
-              3. The placeholder makes the expected format explicit. */}
+              3. Labels carry no format hint: the field order shown is the
+                 browser's, so a hint in the label would contradict it. */}
         <div className="flex flex-col gap-1">
           <Label
             htmlFor="approval-from-dt"
@@ -358,7 +359,6 @@ export function ApprovalsPage() {
             data-testid="approval-from-dt"
             type="date"
             lang={i18n.resolvedLanguage}
-            placeholder="YYYY-MM-DD"
             className="h-8 w-32 text-sm"
             value={fromDt}
             onChange={(e) => {
@@ -380,7 +380,6 @@ export function ApprovalsPage() {
             data-testid="approval-to-dt"
             type="date"
             lang={i18n.resolvedLanguage}
-            placeholder="YYYY-MM-DD"
             className="h-8 w-32 text-sm"
             value={toDt}
             onChange={(e) => {
@@ -665,9 +664,8 @@ export function ApprovalsPage() {
                             setOpenId(item.id);
                           }}
                           data-testid="approvals-row-action"
-                          aria-label={t("approvals.column.actions")}
                         >
-                          {t("approvals.column.actions")}
+                          {t("approvals.row.open")}
                         </Button>
                       </td>
                     </tr>
