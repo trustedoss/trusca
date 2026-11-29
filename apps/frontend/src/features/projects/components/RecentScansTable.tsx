@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/EmptyState";
 import RelativeTime from "@/components/RelativeTime";
 import { Button } from "@/components/primer/Button";
 import type { ScanSummary } from "@/features/projects/api/projectDetailApi";
+import { formatElapsed } from "@/lib/format-duration";
 import { cn } from "@/lib/utils";
 
 /**
@@ -43,15 +44,13 @@ export interface RecentScansTableProps {
 function formatDuration(
   started: string | null,
   completed: string | null,
+  lang: string,
 ): string {
   if (!started || !completed) return "—";
   const ms = new Date(completed).getTime() - new Date(started).getTime();
   if (!Number.isFinite(ms) || ms < 0) return "—";
   const seconds = Math.round(ms / 1000);
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  return `${minutes}m ${remainder}s`;
+  return formatElapsed(seconds, lang);
 }
 
 const STATUS_TONE: Record<string, string> = {
@@ -188,7 +187,7 @@ export function RecentScansTable({
                 </span>
               </td>
               <td className="px-3 py-2 tabular-nums">
-                {formatDuration(scan.started_at, scan.completed_at)}
+                {formatDuration(scan.started_at, scan.completed_at, i18n.language)}
               </td>
               <td className="px-3 py-2">
                 {t(`overview.recent_scans.kind.${scan.kind}`, {

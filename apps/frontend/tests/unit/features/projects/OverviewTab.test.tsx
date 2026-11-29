@@ -623,6 +623,12 @@ describe("OverviewTab", () => {
       expect(screen.getByTestId("overview-notice-group-summary")).toHaveTextContent(
         "3 notices",
       );
+      // jsdom loads no stylesheet, so assert the class: a `flex` utility on the
+      // wrapper would override the `hidden` attribute in a real browser.
+      const extra = screen.getByTestId("overview-notice-group-extra");
+      expect(extra).toHaveClass("hidden");
+      expect(extra).not.toHaveClass("flex");
+      expect(toggle).toHaveTextContent("Show 2 more");
     });
 
     it("reveals the rest when expanded and collapses again", async () => {

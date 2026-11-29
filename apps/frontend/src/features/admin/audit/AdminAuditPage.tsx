@@ -291,6 +291,12 @@ export function AdminAuditPage() {
   // objects underneath cannot shake its content.
   const auditQuery = useAdminAudit(queryParams);
   const items = auditQuery.data?.items ?? [];
+  // The observer watches the scroll region, whose box does not change when the
+  // table replaces (or is replaced by) the empty state, so re-measure then.
+  const hasRows = items.length > 0;
+  useEffect(() => {
+    updateScrollCue();
+  }, [updateScrollCue, hasRows, auditQuery.isLoading, auditQuery.isError]);
   const total = auditQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 

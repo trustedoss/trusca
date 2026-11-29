@@ -98,7 +98,7 @@ export function ProjectListToolbar({
       )}
       data-testid="project-list-toolbar"
     >
-      <div className="min-w-[10rem] flex-1">
+      <div className="min-w-[14rem] flex-1">
         <label htmlFor="project-search" className="sr-only">
           {t("toolbar.search_placeholder")}
         </label>

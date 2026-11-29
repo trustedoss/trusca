@@ -658,7 +658,7 @@ export function ApprovalsPage() {
                       <td className="sticky right-0 whitespace-nowrap bg-background pl-3 pr-6 text-right">
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="secondary"
                           onClick={(e) => {
                             e.stopPropagation();
                             setOpenId(item.id);

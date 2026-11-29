@@ -39,6 +39,7 @@ import { useScans } from "@/features/scans/useScans";
 import { useClampPage, usePageParam, useUrlEnum } from "@/hooks/useUrlState";
 import RelativeTime from "@/components/RelativeTime";
 import { type ScanPublic, type ScanStatus } from "@/lib/projectsApi";
+import { formatSeconds } from "@/lib/format-duration";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
@@ -277,7 +278,7 @@ export function ScansPage() {
                           !showActions && "pr-6",
                         )}
                       >
-                        {dur == null ? "—" : `${dur}s`}
+                        {dur == null ? "\u2014" : formatSeconds(dur, i18n.language)}
                       </td>
                       {showActions ? (
                         <td className="pl-3 pr-6 text-right">
