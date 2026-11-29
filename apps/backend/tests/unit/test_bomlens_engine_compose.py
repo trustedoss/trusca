@@ -158,8 +158,8 @@ def test_the_engine_settings_reach_the_worker_with_the_code_defaults(monkeypatch
         "${SCAN_BOMLENS_IMAGE_TIMEOUT_SECONDS:-" + str(bomlens_image_scan_timeout_seconds()) + "}"
     )
     # The one setting where compose is deliberately not the code's default: the
-    # code stays `inprocess` (a dev stack, a test, a Helm install), compose moves to
-    # the engine, and the Helm chart sets its own (env.scan.containerEngine).
+    # code stays `inprocess` (a dev stack, a test), compose moves to the engine,
+    # and the Helm chart sets its own (env.scan.containerEngine, also the engine).
     assert scan_container_engine() == "inprocess"
     assert env["SCAN_CONTAINER_ENGINE"] == "${SCAN_CONTAINER_ENGINE:-bomlens}"
 
