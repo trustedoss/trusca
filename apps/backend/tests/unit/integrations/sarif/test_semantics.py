@@ -271,12 +271,12 @@ def test_semgrep_rule_tags_mark_a_secret(tag: str) -> None:
 
 
 @pytest.mark.parametrize("name", [fx.CHECKOV, fx.GRYPE_CVE, fx.TRIVY_FS])
-def test_secret_results_keep_no_raw_input_but_the_trivy_location(name: str) -> None:
+def test_secret_results_keep_no_raw_input_from_other_sources(name: str) -> None:
     ordinary = fx.normalize(name).results
     assert all(row.raw_inputs for row in ordinary)
     secret = fx.normalize(name, gate="secret_detection").results
-    keys = {key for row in secret for key in (row.raw_inputs or {})}
-    assert keys == ({"location_message"} if name == fx.TRIVY_FS else set())
+    # ``trivy fs`` writes "<file>: <package>" there, which is not the path.
+    assert all(row.raw_inputs is None for row in secret)
 
 
 def test_similar_cwe_numbers_are_not_secrets() -> None:

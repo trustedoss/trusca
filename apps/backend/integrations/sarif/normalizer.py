@@ -17,6 +17,7 @@ result at a time:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Iterator
@@ -41,6 +42,7 @@ from .adapters import (
     ResultView,
     ToolAdapter,
     adapter_for,
+    is_semgrep_secret,
     is_snippet_gate,
 )
 from .catalog import (
@@ -67,7 +69,7 @@ from .fingerprint import (
     tool_fingerprint,
 )
 from .records import NormalizedDocument, NormalizedResult, RunSummary
-from .rules import RULE_ID_MAX, RuleIndex, clean_tags, secret_markers
+from .rules import RuleIndex, clean_tags, secret_markers
 from .severity import (
     LEVEL_SEVERITY,
     SEVERITY_RANK,
@@ -78,14 +80,13 @@ from .severity import (
     severity_from_score,
 )
 from .targets import clean_tool_name, normalize_tool_family
-from .text import as_dict, as_list, bound_identity, clean_display, clean_identity
-from .uris import UriResolver
+from .text import as_dict, as_list, bound_identity, clean_display
+from .uris import LOCATION_URI_MAX, UriResolver
 
 NORMALIZER_VERSION = 1
 SARIF_VERSION = "2.1.0"
 
 MESSAGE_MAX = 2000
-LOCATION_URI_MAX = 1024
 RESOURCE_KEY_MAX = 512
 NOTIFICATION_URIS_MAX = 50
 SECRET_MESSAGE_FALLBACK = "Secret finding (tool message removed)"  # noqa: S105
@@ -101,6 +102,9 @@ _BASELINE_ABSENT = "absent"
 
 _COMMIT = re.compile(r"[0-9a-f]{4,64}")
 _INT32_MAX = 2**31 - 1
+#: Celery's soft time limit exception, matched by name so that this module does
+#: not import the task runtime.
+_PASSTHROUGH_EXCEPTIONS = frozenset({"SoftTimeLimitExceeded", "TimeLimitExceeded"})
 
 
 @dataclass(frozen=True)
@@ -115,6 +119,9 @@ class NormalizerLimits:
     max_sarif_runs: int = 20
     #: Stored occurrence rows per SARIF run.
     max_stored_results_per_run: int = 25_000
+    #: Stored occurrence rows per document, most severe first. Reaching either
+    #: cap marks the run truncated.
+    max_stored_results_per_document: int = 100_000
     #: ``SECURITY_CHECK_RULES_MAX``
     max_rule_ids: int = 20_000
 
@@ -148,7 +155,7 @@ class _Evaluated:
     resource_value: str | None
 
 
-@dataclass
+@dataclass(slots=True)
 class _Aggregate:
     """Everything kept per fingerprint until the representative is built."""
 
@@ -331,24 +338,32 @@ class _Context:
         self.adapter = adapter
 
     def _view(self, result: dict[str, object], run: _Run) -> tuple[ResultView, dict[str, object]]:
-        rule_id, rule = run.rules.lookup(result)
+        identity, rule, traits = run.rules.lookup(result)
         locations = result.get("locations")
         first = as_dict(locations[0]) if isinstance(locations, list) and locations else {}
         physical = as_dict(first.get("physicalLocation"))
         message = as_dict(first.get("message")).get("text")
+        artifact_location = as_dict(physical.get("artifactLocation"))
+        artifact_uri = artifact_location.get("uri")
         view = ResultView(
             result=result,
-            rule_id=clean_identity(rule_id),
+            identity=identity,
             rule=rule,
+            traits=traits,
             region=as_dict(physical.get("region")),
             location_message=message if isinstance(message, str) else "",
+            artifact_uri=artifact_uri if isinstance(artifact_uri, str) else "",
         )
-        return view, as_dict(physical.get("artifactLocation"))
+        return view, artifact_location
 
     def _is_secret(self, view: ResultView) -> bool:
         if self.check_type == "secret_detection":
             return True
-        if view.rule.secret_markers[0] or self.adapter.is_secret_rule(view):
+        if view.traits.secret_tag or self.adapter.is_secret_rule(view):
+            return True
+        # Defense in depth for spellings the alias table does not list: the
+        # family (and so the fingerprint) stays as it is.
+        if self.tool_family.startswith("semgrep") and is_semgrep_secret(view):
             return True
         result_tags = as_list(as_dict(view.result.get("properties")).get("tags"))
         return secret_markers(result_tags)[0]
@@ -360,7 +375,7 @@ class _Context:
         if kind is None or state == _BASELINE_ABSENT:
             return None
         view, artifact_location = self._view(result, run)
-        location_uri = bound_identity(run.uris.resolve(artifact_location), LOCATION_URI_MAX)
+        location_uri = run.uris.resolve(artifact_location)
         start_line = _line_number(view.region.get("startLine"))
         secret = self._is_secret(view)
 
@@ -395,7 +410,7 @@ class _Context:
                 state if isinstance(state, str) and state in BASELINE_STATE_VALUES else None
             ),
             suppressed=_is_suppressed(result),
-            rule_id=bound_identity(view.rule_id, RULE_ID_MAX),
+            rule_id=view.identity.bounded,
             package=package,
             package_missing=package_missing,
             resource_key=resource_key,
@@ -403,7 +418,7 @@ class _Context:
             resource_value=resource_value,
         )
 
-    def fingerprint(self, item: _Evaluated, repeated: set[tuple[str, str, str]]) -> tuple[str, str]:
+    def fingerprint(self, item: _Evaluated, repeated: set[bytes]) -> tuple[str, str]:
         """``(fingerprint, basis)``."""
         if item.package is not None:
             digest = package_fingerprint(
@@ -415,10 +430,7 @@ class _Context:
             return digest, BASIS_PACKAGE
         if item.secret:
             basis, value = BASIS_LINE, secret_line_value(item.commit, item.start_line)
-        elif (
-            item.resource_value is not None
-            and (item.rule_id, item.location_uri, item.resource_value) not in repeated
-        ):
+        elif item.resource_value is not None and _repeat_key(item) not in repeated:
             basis, value = BASIS_RESOURCE, item.resource_value
         else:
             basis, value = BASIS_LINE, line_value(item.start_line)
@@ -460,7 +472,14 @@ class _Context:
     def _raw_inputs(self, item: _Evaluated) -> dict[str, Any] | None:
         values = self.adapter.raw_inputs(item.view)
         if item.secret:
-            values = {k: v for k, v in values.items() if k == "location_message"}
+            # Trivy puts the file path there. Anything else could quote the
+            # matched text, so only an exact copy of the path is kept.
+            view = item.view
+            # A path with an ``@`` could hold ``user:password@host`` in a
+            # form the URL scrubber does not see.
+            message = view.location_message
+            keep = message == view.artifact_uri and "@" not in message
+            values = {k: v for k, v in values.items() if k == "location_message" and keep}
         return _fit_raw_inputs(values)
 
     def build(
@@ -506,7 +525,7 @@ class _Context:
             raw_inputs=self._raw_inputs(item),
             vulnerability_ref=vulnerability_ref,
             message=self._message(item)[:MESSAGE_MAX],
-            help_uri=item.view.rule.help_uri,
+            help_uri=(item.view.rule.secret_help_uri if item.secret else item.view.rule.help_uri),
             tags=tags[:TAGS_MAX_ITEMS],
             result_kind=item.result_kind,
             baseline_state=item.baseline_state,
@@ -564,7 +583,7 @@ def _invocation_summary(runs: list[_Run]) -> tuple[bool, int | None, int, list[s
                 physical = as_dict(as_dict(location).get("physicalLocation"))
                 uri = run.uris.resolve(physical.get("artifactLocation"))
                 if uri:
-                    uris[bound_identity(uri, LOCATION_URI_MAX)] = None
+                    uris[uri] = None
     exit_code = next(iter(exit_codes)) if len(exit_codes) == 1 else None
     return failed, exit_code, min(count, _INT32_MAX), list(uris) or None
 
@@ -608,19 +627,30 @@ def _iter_results(text: str, run: _Run) -> Iterator[tuple[int, dict[str, object]
         yield position, as_dict(value)
 
 
-def _find_repeated(text: str, runs: list[_Run], context: _Context) -> set[tuple[str, str, str]]:
+def _repeat_key(item: _Evaluated) -> bytes:
+    """A fixed-size key for ``(rule, file, resource value)``.
+
+    A document decides how many distinct triples there are and each can run to
+    1.7 KB, so the strings themselves are not retained. None of them can hold
+    NUL: control characters are removed first.
+    """
+    joined = f"{item.rule_id}\x00{item.location_uri}\x00{item.resource_value}"
+    return hashlib.sha256(joined.encode("utf-8")).digest()
+
+
+def _find_repeated(text: str, runs: list[_Run], context: _Context) -> set[bytes]:
     """Spec 6.5, over the whole document.
 
     A ``(rule, file, resource value)`` seen on two different start lines.
     """
-    first_line: dict[tuple[str, str, str], int | None] = {}
-    repeated: set[tuple[str, str, str]] = set()
+    first_line: dict[bytes, int | None] = {}
+    repeated: set[bytes] = set()
     for run in runs:
         for _, result in _iter_results(text, run):
             item = context.evaluate(result, run)
             if item is None or item.resource_value is None:
                 continue
-            key = (item.rule_id, item.location_uri, item.resource_value)
+            key = _repeat_key(item)
             if key not in first_line:
                 first_line[key] = item.start_line
             elif first_line[key] != item.start_line:
@@ -643,7 +673,7 @@ def _aggregate(
     text: str,
     runs: list[_Run],
     context: _Context,
-    repeated: set[tuple[str, str, str]],
+    repeated: set[bytes],
     limits: NormalizerLimits,
     warnings: dict[str, int],
 ) -> tuple[dict[str, _Aggregate], _Totals]:
@@ -691,11 +721,13 @@ def _aggregate(
                 existing.merge(seen)
         if len(local) > limits.max_stored_results_per_run:
             totals.truncated = True
-            # Most severe first, then document order.
-            kept = sorted(
-                local, key=lambda key: (local[key].rank, local[key].suppressed, local[key].position)
-            )[: limits.max_stored_results_per_run]
+            kept = _most_severe(local, limits.max_stored_results_per_run)
             selected.update(kept)
+            # Drop what no cap has selected now, not after the last run, so
+            # twenty large runs are never all held at once. A fingerprint that
+            # only a later run selects loses this run's occurrences, which can
+            # happen only in a document already marked truncated.
+            local = {key: value for key, value in local.items() if key in selected}
         else:
             selected.update(local)
         local_by_run.append(local)
@@ -710,14 +742,28 @@ def _aggregate(
                 merged[fingerprint] = aggregate
             else:
                 existing.merge(aggregate)
+    if len(merged) > limits.max_stored_results_per_document:
+        totals.truncated = True
+        kept = _most_severe(merged, limits.max_stored_results_per_document)
+        merged = {key: merged[key] for key in kept}
     return merged, totals
+
+
+def _most_severe(aggregates: dict[str, _Aggregate], count: int) -> list[str]:
+    """Most severe first, open before suppressed, then document order."""
+
+    def order(key: str) -> tuple[int, bool, int, int]:
+        item = aggregates[key]
+        return (item.rank, item.suppressed, item.run_index, item.position)
+
+    return sorted(aggregates, key=order)[:count]
 
 
 def _materialize(
     text: str,
     runs: list[_Run],
     context: _Context,
-    repeated: set[tuple[str, str, str]],
+    repeated: set[bytes],
     aggregates: dict[str, _Aggregate],
 ) -> tuple[NormalizedResult, ...]:
     wanted: dict[tuple[int, int], str] = {
@@ -809,7 +855,8 @@ def normalize_sarif(
     """Normalize one decompressed SARIF document.
 
     ``data`` is untrusted. The only exception raised is :class:`SarifError`;
-    the caller records it as ``processing_status='failed'`` with
+    Celery time limit exceptions pass through unchanged. The caller records a
+    :class:`SarifError` as ``processing_status='failed'`` with
     ``REASON_PROCESSING_FAILED``.
     """
     if check_type not in CHECK_TYPE_VALUES:
@@ -821,6 +868,9 @@ def normalize_sarif(
     except MemoryError:
         raise SarifError("resource_limit", "The document needs too much memory.") from None
     except Exception as exc:
+        # The task's time limit must reach the task, not become a bad document.
+        if any(base.__name__ in _PASSTHROUGH_EXCEPTIONS for base in type(exc).__mro__):
+            raise
         # The original exception is not chained: its message can quote document
         # content, which would then reach a traceback in the logs.
         raise SarifError(

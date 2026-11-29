@@ -4,15 +4,52 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from urllib.parse import urlsplit
 
-from .text import as_dict, as_str, clean_identity, strip_url_userinfo
+from .text import (
+    MAX_IDENTITY_INPUT_CHARS,
+    as_dict,
+    as_str,
+    bound_identity,
+    clean_identity,
+    scrub_urls,
+    strip_leading_userinfo,
+    strip_unsafe,
+)
+
+#: Column length of ``location_uri``.
+LOCATION_URI_MAX = 1024
 
 #: ``originalUriBaseIds`` may chain through ``uriBaseId``; deeper is hostile.
 _MAX_BASE_CHAIN = 8
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]{1,31}:")
 _DEFAULT_PORTS = {"http": ":80", "https": ":443"}
+#: Whitespace, ``./``, ``/`` and ``file:`` in any order. Possessive: linear.
+_PREFIXES = re.compile(r"(?:\s|\./|/|[Ff][Ii][Ll][Ee]:)*+")
+# Exactly two slashes: three are an empty authority followed by a path.
+_AUTHORITY_END = re.compile(r"(?<![/.])//\Z")
+_QUERY_NAME = re.compile(r"(?:\A|&)([^=&]*+)")
+#: Rounds of "remove prefix, remove userinfo" before giving up.
+_MAX_SCRUB_ROUNDS = 8
+
+
+def _query_names(query: str) -> str:
+    """Sorted parameter names, values removed.
+
+    A query too long to split into a list is reduced to a digest of its names,
+    read one at a time and in document order.
+    """
+    if len(query) <= MAX_IDENTITY_INPUT_CHARS:
+        names = sorted(
+            name for name in (part.partition("=")[0] for part in query.split("&")) if name
+        )
+        return scrub_urls("&".join(names))
+    digest = hashlib.sha256()
+    for match in _QUERY_NAME.finditer(query):
+        digest.update(match.group(1).encode("utf-8") + b"&")
+    return f"~{digest.hexdigest()}"
 
 
 def normalize_dast_url(raw: str) -> str:
@@ -21,12 +58,13 @@ def normalize_dast_url(raw: str) -> str:
     Lower-case scheme and host, drop default ports and the fragment, and keep
     only the sorted query parameter names. Path case and a trailing slash stay.
     ``user:password@`` is removed as well: it is a credential, and nothing in
-    the finding identity needs it.
+    the finding identity needs it. A result too long to carry is cut and ends
+    in a digest of itself, computed after the credential and query values are
+    gone.
     """
-    url = clean_identity(raw).strip()
+    url = strip_unsafe(raw).strip()
     without_fragment = url.partition("#")[0]
     base, _, query = without_fragment.partition("?")
-    names = sorted(name for name in (part.partition("=")[0] for part in query.split("&")) if name)
     try:
         parts = urlsplit(base)
     except ValueError:
@@ -39,27 +77,60 @@ def normalize_dast_url(raw: str) -> str:
             host = host[: -len(default)]
         base = f"{scheme}://{host}{parts.path}" if scheme else f"//{host}{parts.path}"
     else:
-        base = strip_url_userinfo(base)
-    return f"{base}?{'&'.join(names)}" if names else base
+        base = _scrub_behind_prefixes(base)
+    names = _query_names(query)
+    return clean_identity(f"{base}?{names}" if names else base)
 
 
-def _relative_path(uri: str) -> str:
-    """Strip ``file:``, flip backslashes, drop leading ``./`` and ``/``."""
-    uri = uri.replace("\\", "/")
-    if uri[:7].lower() == "file://":
-        uri = uri[7:]
-    elif uri[:5].lower() == "file:":
-        uri = uri[5:]
-    elif _SCHEME.match(uri):
-        return strip_url_userinfo(uri)
-    start = 0
-    while True:
-        if uri.startswith("./", start):
-            start += 2
-        elif uri.startswith("/", start):
-            start += 1
-        else:
-            return uri[start:]
+def _scrub_behind_prefixes(value: str) -> str:
+    """Remove userinfo behind any prefixes, keeping the prefixes (DAST)."""
+    for _ in range(_MAX_SCRUB_ROUNDS):
+        prefix = _PREFIXES.match(value)
+        end = prefix.end() if prefix else 0
+        rest = value[end:]
+        scrubbed = strip_leading_userinfo(rest, authority=_is_authority(value[:end]))
+        if scrubbed == rest:
+            return value
+        value = value[:end] + scrubbed
+    return ""
+
+
+def _is_url_shaped(value: str) -> bool:
+    """Whether an absolute base is a URL (a scheme, or ``//host``)."""
+    return bool(_SCHEME.match(value)) or (value.startswith("//") and value[2:3] != "/")
+
+
+def _is_authority(prefix: str) -> bool:
+    """Whether the removed prefix ended in the ``//`` that introduces a host."""
+    return _AUTHORITY_END.search(prefix[-3:]) is not None
+
+
+def _without_query(value: str) -> str:
+    return value.partition("#")[0].partition("?")[0]
+
+
+def _relative_path(uri: str, *, url: bool = False) -> str:
+    """Strip whitespace and ``file:``/``./``/``/`` prefixes, then userinfo.
+
+    Userinfo is removed last, from what is actually stored: a prefix in front
+    of ``https://user:password@host`` must not shield it. A URL-shaped value
+    (a scheme or an authority, or ``url`` because it was resolved against such
+    a base) also loses its query and fragment, which can carry tokens. In a
+    plain file path ``?`` and ``#`` are ordinary characters and stay.
+    """
+    value = uri.strip()
+    for _ in range(_MAX_SCRUB_ROUNDS):
+        prefix = _PREFIXES.match(value)
+        end = prefix.end() if prefix else 0
+        consumed, rest = value[:end], value[end:]
+        authority = _is_authority(consumed)
+        url = url or authority or "file:" in consumed.lower() or bool(_SCHEME.match(rest))
+        scrubbed = strip_leading_userinfo(rest, authority=authority)
+        if scrubbed == rest:
+            return _without_query(rest) if url else rest
+        value = scrubbed
+    # Only a value built to defeat the loop gets here. Keep nothing of it.
+    return ""
 
 
 class UriResolver:
@@ -80,7 +151,29 @@ class UriResolver:
         self._artifacts = artifacts if isinstance(artifacts, list) else []
         self._dast = dast
         self._base_cache: dict[str, tuple[str, str]] = {}
+        self._entry_cache: dict[str, tuple[str, str]] = {}
         self._artifact_cache: dict[int, str] = {}
+
+    def _entry(self, base_id: str) -> tuple[str, str]:
+        """``(relative_segment, absolute_root)`` of one entry, computed once."""
+        cached = self._entry_cache.get(base_id)
+        if cached is not None:
+            return cached
+        raw = as_dict(self._bases.get(base_id)).get("uri")
+        uri = strip_unsafe(raw).strip().replace("\\", "/") if isinstance(raw, str) else ""
+        segment = root = ""
+        if uri.startswith("/") or _SCHEME.match(strip_leading_userinfo(uri, authority=False)):
+            # Only compared against artifact URIs, never stored.
+            root = uri if uri.endswith("/") else f"{uri}/"
+        elif uri:
+            # A segment becomes part of the path: no credential may ride along.
+            segment = strip_leading_userinfo(uri, authority=False)
+            if segment != uri:
+                # It held a credential, so it is a host and not a directory.
+                segment = _without_query(segment)
+            segment = bound_identity(segment.rstrip("/"), LOCATION_URI_MAX) + "/"
+        self._entry_cache[base_id] = (segment, root)
+        return segment, root
 
     def _base(self, base_id: str) -> tuple[str, str]:
         """``(relative_prefix, absolute_root)``; one of the two is empty."""
@@ -93,48 +186,54 @@ class UriResolver:
         current: str | None = base_id
         while current is not None and current not in seen and len(seen) < _MAX_BASE_CHAIN:
             seen.add(current)
-            entry = as_dict(self._bases.get(current))
-            uri = clean_identity(entry.get("uri")).replace("\\", "/")
-            if uri.startswith("/") or _SCHEME.match(uri):
-                root = uri if uri.endswith("/") else f"{uri}/"
+            segment, root = self._entry(current)
+            if root:
                 break
-            if uri:
-                segments.append(uri if uri.endswith("/") else f"{uri}/")
-            current = as_str(entry.get("uriBaseId"))
-        result = ("".join(reversed(segments))[:4096], root)
+            if segment:
+                segments.append(segment)
+            current = as_str(as_dict(self._bases.get(current)).get("uriBaseId"))
+        result = ("".join(reversed(segments)), root)
         self._base_cache[base_id] = result
         return result
 
     def _normalize(self, uri: str, base_id: str | None) -> str:
+        """The stored ``location_uri``, already fitted to its column."""
         if self._dast:
-            return normalize_dast_url(uri)
-        uri = uri.replace("\\", "/")
+            return bound_identity(normalize_dast_url(uri), LOCATION_URI_MAX)
+        uri = strip_unsafe(uri).strip().replace("\\", "/")
+        url = False
         if base_id is not None:
             prefix, root = self._base(base_id)
+            relative = not (uri.startswith("/") or _SCHEME.match(uri))
             if root and uri.startswith(root):
+                # What is left no longer shows that it was a URL.
+                url = _is_url_shaped(root)
                 uri = uri[len(root) :]
-            elif prefix and not (uri.startswith("/") or _SCHEME.match(uri)):
+            elif relative:
                 uri = prefix + uri
-        return _relative_path(uri)
+                # A ``file:`` root is a checkout: the rest is a plain path.
+                url = _is_url_shaped(root) and not root.lower().startswith("file:")
+        # Cut and digest only now, so a digest never covers a credential.
+        path = _relative_path(uri, url=url)
+        return bound_identity(clean_identity(path), LOCATION_URI_MAX)
 
     def resolve(self, artifact_location: object) -> str:
         """The normalized URI, or ``""`` when the location names none."""
         location = as_dict(artifact_location)
-        uri = clean_identity(location.get("uri"))
-        base_id = as_str(location.get("uriBaseId"))
+        uri = as_str(location.get("uri"))
         if uri:
-            return self._normalize(uri, base_id)
+            return self._normalize(uri, as_str(location.get("uriBaseId")))
         index = location.get("index")
         if type(index) is not int or not 0 <= index < len(self._artifacts):
             return ""
         cached = self._artifact_cache.get(index)
         if cached is None:
             target = as_dict(as_dict(self._artifacts[index]).get("location"))
-            target_uri = clean_identity(target.get("uri"))
+            target_uri = as_str(target.get("uri"))
             target_base = as_str(target.get("uriBaseId"))
             cached = self._normalize(target_uri, target_base) if target_uri else ""
             self._artifact_cache[index] = cached
         return cached
 
 
-__all__ = ["UriResolver", "normalize_dast_url"]
+__all__ = ["LOCATION_URI_MAX", "UriResolver", "normalize_dast_url"]

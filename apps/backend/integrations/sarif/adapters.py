@@ -15,22 +15,23 @@ from .fingerprint import (
     PACKAGE_KIND_PURL,
     PACKAGE_KIND_REF,
     checkov_block_header,
-    grype_vulnerability_id,
     is_block_opener,
-    normalize_vulnerability_ref,
     snippet_first_line,
     snippet_sha256,
     trivy_package_ref,
 )
-from .rules import RuleInfo
+from .rules import RuleIdentity, RuleInfo, RuleTraits
 from .severity import SEVERITY_RANK
-from .text import as_dict, clean_display, clean_identity
+from .text import as_dict, clean_display, clean_identity, scrub_urls
 from .uris import normalize_dast_url
 
-_RULE_ID_SEGMENTS = re.compile(r"[./]")
 _GRYPE_VERSION = re.compile(r", version (\S{1,512}) was found ")
 _MESSAGE_SCAN_CHARS = 8192
 _HTTP_METHOD_MAX = 32
+#: Terraform block keywords whose opener line is kept as a raw header input.
+_TERRAFORM_KEYWORDS = frozenset(
+    {"resource", "data", "module", "provider", "variable", "output", "locals", "terraform"}
+)
 
 WARNING_AMBIGUOUS_PURL = "ambiguous_purl"
 WARNING_PACKAGE_IDENTITY_MISSING = "package_identity_missing"
@@ -49,11 +50,19 @@ class ResultView:
     """The parts of one result that adapters read."""
 
     result: dict[str, object]
-    rule_id: str
+    identity: RuleIdentity
     rule: RuleInfo
+    traits: RuleTraits
     region: dict[str, object] = field(default_factory=dict)
     #: ``locations[0].message.text`` as received.
     location_message: str = ""
+    #: ``locations[0].physicalLocation.artifactLocation.uri`` as received.
+    artifact_uri: str = ""
+
+
+def is_semgrep_secret(view: ResultView) -> bool:
+    """Spec 6.8 for Semgrep: a CWE-798 tag or a ``secrets`` rule path segment."""
+    return view.traits.cwe_798 or view.identity.has_secrets_segment
 
 
 class ToolAdapter:
@@ -95,9 +104,7 @@ class GitleaksAdapter(ToolAdapter):
 
 class SemgrepAdapter(ToolAdapter):
     def is_secret_rule(self, view: ResultView) -> bool:
-        if view.rule.secret_markers[1]:
-            return True
-        return "secrets" in _RULE_ID_SEGMENTS.split(view.rule_id.lower())
+        return is_semgrep_secret(view)
 
     def uses_snippet_resource(self, check_type: str) -> bool:
         return check_type == "sast"
@@ -105,7 +112,7 @@ class SemgrepAdapter(ToolAdapter):
 
 class CheckovAdapter(ToolAdapter):
     def is_secret_rule(self, view: ResultView) -> bool:
-        return view.rule_id.upper().startswith("CKV_SECRET_")
+        return view.identity.has_checkov_secret_prefix
 
     def _header_line(self, view: ResultView) -> str:
         return snippet_first_line(as_dict(view.region.get("snippet")).get("text"))
@@ -117,13 +124,18 @@ class CheckovAdapter(ToolAdapter):
 
     def raw_inputs(self, view: ResultView) -> dict[str, object]:
         line = clean_identity(self._header_line(view))
-        return {"iac_header_line": line} if line and is_block_opener(line) else {}
+        words = line.split(maxsplit=1)
+        # Terraform only. Another language's block opener could hold anything.
+        known = checkov_block_header(line) is not None or (
+            bool(words) and words[0] in _TERRAFORM_KEYWORDS and is_block_opener(line)
+        )
+        return {"iac_header_line": scrub_urls(line)} if known else {}
 
 
 class TrivyAdapter(ToolAdapter):
     def is_secret_rule(self, view: ResultView) -> bool:
         # The "secret" tag is covered by the all-tools rule.
-        return view.rule.name == "Secret"
+        return view.traits.named_secret
 
     def tool_severity(self, rule: RuleInfo) -> str | None:
         # Trivy repeats its own severity as a rule tag. This is what keeps
@@ -131,15 +143,18 @@ class TrivyAdapter(ToolAdapter):
         found = [name for name in SEVERITY_RANK if name.upper() in rule.tag_words]
         return found[0] if found else None
 
+    def _location_message(self, view: ResultView) -> str:
+        return scrub_urls(clean_identity(view.location_message))
+
     def package_identity(self, view: ResultView) -> PackageIdentity | None:
-        package = trivy_package_ref(clean_identity(view.location_message))
-        reference = normalize_vulnerability_ref(view.rule_id)
+        package = trivy_package_ref(self._location_message(view))
+        reference = view.identity.vulnerability_ref
         if package is None or not reference:
             return None
         return PackageIdentity(PACKAGE_KIND_REF, package, reference)
 
     def raw_inputs(self, view: ResultView) -> dict[str, object]:
-        message = clean_identity(view.location_message)
+        message = self._location_message(view)
         return {"location_message": message} if message else {}
 
 
@@ -163,8 +178,7 @@ class GrypeAdapter(ToolAdapter):
             else:
                 ambiguous = True
                 value = view.rule.joined_purls
-        vulnerability_id = grype_vulnerability_id(view.rule_id, chosen[1], chosen[2])
-        reference = normalize_vulnerability_ref(vulnerability_id)
+        reference = view.identity.grype_vulnerability_ref(chosen[1], chosen[2])
         if not reference:
             return None
         return PackageIdentity(PACKAGE_KIND_PURL, value, reference, ambiguous)
@@ -226,6 +240,7 @@ __all__ = [
     "ResultView",
     "ToolAdapter",
     "adapter_for",
+    "is_semgrep_secret",
     "is_snippet_gate",
     "snippet_sha256",
 ]

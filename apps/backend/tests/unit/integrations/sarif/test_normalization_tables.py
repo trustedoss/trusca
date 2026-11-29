@@ -43,6 +43,10 @@ from . import _fixtures as fx
         ("CodeQL", "codeql"),
         ("My Tool 1.2.3", "my tool"),
         ("Trivy 0.76.1", "trivy"),
+        # The alias table is consulted again once the version tail is gone.
+        ("Semgrep OSS 1.0", "semgrep"),
+        ("OWASP ZAP 2.17.0", "zap"),
+        ("semgrep pro 1.0", "semgrep pro"),
         ("tool2", "tool2"),
         ("tool v2", "tool v2"),
         ("a\x00b‮", "ab"),

@@ -25,6 +25,7 @@ ERROR_CODES: tuple[str, ...] = (
     "tool_name_missing",
     "multiple_tool_families",
     "scan_target_too_long",
+    "scan_target_userinfo",
     "internal_error",
 )
 

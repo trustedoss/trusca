@@ -25,8 +25,11 @@ from .errors import SarifError
 
 # A string (closing quote optional, so an unterminated one is consumed in a
 # single pass instead of being rescanned from every later quote) or a
-# structural character.
-_TOKEN = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"?|[\[\]{},]', re.DOTALL)
+# structural character. The quantifiers are possessive (Python 3.11+): with
+# greedy ones the engine keeps a backtracking state per escape sequence, and a
+# string full of escapes then costs dozens of times its size in memory. Nothing
+# here ever needs to backtrack.
+_TOKEN = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"?|[\[\]{},]', re.DOTALL)
 _WHITESPACE = re.compile(r"[ \t\n\r]*")
 
 

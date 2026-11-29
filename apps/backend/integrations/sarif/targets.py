@@ -35,6 +35,22 @@ TOOL_FAMILY_ALIASES: dict[str, str] = {
 # a name made of spaces cannot cause quadratic backtracking.
 _VERSION_TAIL = re.compile(r"(?<!\s)\s+[0-9][0-9.]*$")
 _MULTI_SLASH = re.compile(r"/{2,}")
+#: A real image digest. Not userinfo, although it follows an ``@``.
+_DIGEST = re.compile(r"@(?:sha256|sha384|sha512):[0-9A-Fa-f]{32,}+(?=\Z|[/?#])", re.IGNORECASE)
+# ``scheme:/`` with any number of slashes, so that the form left after repeated
+# slashes are collapsed is still recognized. Two characters at least: ``C:/`` is
+# a drive letter.
+_SCHEME_SLASH = re.compile(r"[A-Za-z][A-Za-z0-9+.-]{1,31}:/++")
+# ``scheme://something@`` anywhere in the value: scheme, slashes, authority.
+_EMBEDDED_USERINFO = re.compile(
+    r"(?<![A-Za-z0-9+.-])([A-Za-z][A-Za-z0-9+.-]{1,31}):(/++)([^/?#]*)@"
+)
+_AUTHORITY = re.compile(r"[^/?#]*+")
+_PORT = re.compile(r"[0-9]*+")
+#: Leading slashes, whitespace and ``./`` of an image reference.
+_IMAGE_PREFIX = re.compile(r"(?:\s|\./|/)*+")
+#: Leading whitespace and ``./`` in any order, removed in one pass.
+_TARGET_PREFIX = re.compile(r"(?:\s|\./)*+")
 
 
 def clean_tool_name(name: object) -> str:
@@ -48,7 +64,9 @@ def normalize_tool_family(name: object) -> str:
     mapped = TOOL_FAMILY_ALIASES.get(lowered)
     if mapped is not None:
         return mapped
-    return _VERSION_TAIL.sub("", lowered)[:TOOL_FAMILY_MAX]
+    untailed = _VERSION_TAIL.sub("", lowered)
+    # Looked up again: ``Semgrep OSS 1.0`` is the same tool as ``Semgrep OSS``.
+    return TOOL_FAMILY_ALIASES.get(untailed, untailed)[:TOOL_FAMILY_MAX]
 
 
 def bound_scan_target_raw(raw: str) -> str:
@@ -61,7 +79,12 @@ def _image_repository(value: str) -> str:
     value = value.partition("@")[0]
     head, slash, last = value.rpartition("/")
     value = head + slash + last.partition(":")[0]
-    value = value.rstrip("/")
+    leading = _IMAGE_PREFIX.match(value)
+    value = value[leading.end() if leading else 0 :]
+    end = len(value)
+    while end and (value[end - 1] == "/" or value[end - 1].isspace()):
+        end -= 1
+    value = value[:end]
     if not value:
         return ""
     first, slash, rest = value.partition("/")
@@ -76,27 +99,114 @@ def _image_repository(value: str) -> str:
     return f"{registry}/{path}"
 
 
-def normalize_scan_target(raw: str, *, check_type: str) -> str:
-    """Spec 6.3 ``scan_target`` key.
+def _trim(value: str) -> str:
+    """Remove leading whitespace and ``./``, trailing whitespace and ``/``."""
+    prefix = _TARGET_PREFIX.match(value)
+    start = prefix.end() if prefix else 0
+    end = len(value)
+    while end > start and (value[end - 1] == "/" or value[end - 1].isspace()):
+        end -= 1
+    return value[start:end]
 
-    Raises :class:`SarifError` (``scan_target_too_long``) when the normalized
-    value exceeds 255 characters; the upload API turns that into a 422.
+
+def _is_authority_url(scheme: str, slashes: int) -> bool:
+    """Whether what follows ``scheme:`` and its slashes names a host.
+
+    ``file:`` does only with exactly two: ``file:///path`` has an empty
+    authority, and collapses to ``file:/path``.
     """
+    return scheme.lower() != "file" or slashes == 2
+
+
+def _carries_userinfo(value: str) -> bool:
+    """Whether ``value`` holds ``user:password@`` or any URL userinfo.
+
+    Recognized: ``scheme://x@`` (also with the slashes collapsed to one),
+    ``//x@``, and a leading ``user:password@`` with no scheme. ``@scope`` in a
+    path and ``@sha256:<digest>`` are not userinfo. For a URL, a host followed
+    by something that is not a port, with an ``@`` further on, is a password
+    holding ``/``, ``?`` or ``#``, and counts too.
+    """
+    value = _DIGEST.sub("", value)
+    if "@" not in value:
+        return False
+    for match in _EMBEDDED_USERINFO.finditer(value):
+        scheme_name, run, userinfo = match.groups()
+        # In a path only the ``name:password@`` shape is a credential.
+        if _is_authority_url(scheme_name, len(run)) or ":" in userinfo:
+            return True
+    scheme = _SCHEME_SLASH.match(value)
+    if scheme:
+        start = scheme.end()
+        name, _, run = scheme.group().partition(":")
+        has_authority = _is_authority_url(name, len(run))
+    else:
+        start = len(value) - len(value.lstrip("/"))
+        has_authority = start >= 2
+    segment = _AUTHORITY.match(value, start)
+    authority = segment.group() if segment else ""
+    at = authority.rfind("@")
+    if at >= 0:
+        # In an authority any ``@`` separates userinfo.
+        return has_authority or 0 <= authority.find(":") < at
+    if has_authority:
+        host, colon, port = authority.rpartition(":")
+        if colon and not host.endswith(":") and "]" not in port and not _PORT.fullmatch(port):
+            return "@" in value[start + len(authority) :]
+    return False
+
+
+def _normalize_once(value: str, check_type: str) -> str:
+    """One round of spec 6.3. Raises if the value carries userinfo."""
+    value = value.replace("\\", "/")
+    # Looked at before slashes are collapsed (``//host`` is an authority only
+    # until then) and again after, and always before the container rules, which
+    # cut at ``@`` and would hide it.
+    uncollapsed = _trim(value)
+    collapsed = _trim(_MULTI_SLASH.sub("/", value))
+    if _carries_userinfo(uncollapsed) or _carries_userinfo(collapsed):
+        raise SarifError(
+            "scan_target_userinfo", "scan_target must not contain a user name or password."
+        )
+    if uncollapsed.startswith("//") or _SCHEME_SLASH.match(collapsed):
+        # A URL: its query and fragment can carry tokens.
+        collapsed = _trim(collapsed.partition("#")[0].partition("?")[0])
+    if check_type == "container" and collapsed:
+        collapsed = _image_repository(collapsed)
+    return collapsed
+
+
+def normalize_scan_target(raw: str, *, check_type: str) -> str:
+    """Spec 6.3 ``scan_target`` key. Idempotent.
+
+    A URL-shaped value (a scheme followed by ``/``, or a leading ``//``) loses
+    its query and fragment. Plain paths and image references are unaffected.
+
+    Raises :class:`SarifError` only; the upload API turns these into a 422:
+
+    * ``scan_target_userinfo``: the value carries URL userinfo;
+    * ``scan_target_too_long``: more than 4096 characters received, or more
+      than 255 after normalization;
+    * ``invalid_argument``: not a string;
+    * ``internal_error``: no fixed point was reached.
+
+    The message never quotes the value.
+    """
+    if not isinstance(raw, str):
+        raise SarifError("invalid_argument", "scan_target must be a string.")
     if len(raw) > SCAN_TARGET_RAW_MAX:
         raise SarifError("scan_target_too_long", "scan_target is too long.")
-    value = clean_identity(raw).strip().replace("\\", "/")
-    value = _MULTI_SLASH.sub("/", value)
-    start = 0
-    while value.startswith("./", start):
-        start += 2
-    value = value[start:].rstrip("/")
-    if check_type == "container" and value:
-        value = _image_repository(value)
-    # Removing a prefix or suffix can expose whitespace again; stripping it
-    # keeps the function idempotent, which re-application relies on.
-    stripped = value.strip()
-    if stripped != value:
-        return normalize_scan_target(stripped, check_type=check_type)
+    value = clean_identity(raw)
+    # A fixed point, reached by iteration: removing a prefix or suffix can
+    # expose another. Every useful step shortens the value or is the one that
+    # adds Docker's defaults, which bounds the number of rounds.
+    for _ in range(len(value) + 3):
+        following = _normalize_once(value, check_type)
+        if following == value:
+            break
+        value = following
+    else:
+        raise SarifError("internal_error", "scan_target could not be normalized.")
     if len(value) > SCAN_TARGET_MAX:
         raise SarifError(
             "scan_target_too_long",

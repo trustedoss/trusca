@@ -15,7 +15,7 @@ import json
 import re
 from urllib.parse import unquote
 
-from .text import bound_identity, clean_identity
+from .text import MAX_IDENTITY_INPUT_CHARS, bound_identity, clean_identity, scrub_urls
 
 FINGERPRINT_VERSION = 1
 
@@ -132,6 +132,10 @@ def normalize_purl(purl: str) -> tuple[str, str, str, str] | None:
     the same function TRUSCA's own matching (stage 2b) applies to
     ``component_versions.purl_with_version``.
     """
+    # An over-long purl cannot be parsed safely: the digest that keeps it
+    # distinct would land in a part that normalization drops.
+    if len(purl) > MAX_IDENTITY_INPUT_CHARS:
+        return None
     value = clean_identity(purl).strip()
     if value[:4].lower() != "pkg:":
         return None
@@ -150,8 +154,26 @@ def normalize_purl(purl: str) -> tuple[str, str, str, str] | None:
     version = unquote(version_part)
     prefix = f"pkg:{package_type}/{namespace}/" if namespace else f"pkg:{package_type}/"
     canonical = prefix + name + (f"@{version}" if version else "")
-    canonical = clean_identity(canonical)
+    canonical = scrub_urls(clean_identity(canonical))
     return canonical, clean_identity(namespace), clean_identity(name), clean_identity(version)
+
+
+def scrub_purl_input(purl: str) -> str:
+    """A raw purl without URL userinfo, including in encoded qualifiers."""
+    head, separator, query = purl.partition("?")
+    decoded_head = unquote(head)
+    scrubbed_head = scrub_urls(decoded_head)
+    if scrubbed_head != decoded_head:
+        head = clean_identity(scrubbed_head)
+    if not separator:
+        return head
+    qualifiers = []
+    for qualifier in query.split("&"):
+        decoded = unquote(qualifier)
+        scrubbed = scrub_urls(decoded)
+        # Left exactly as received unless a credential had to be removed.
+        qualifiers.append(qualifier if scrubbed == decoded else clean_identity(scrubbed))
+    return f"{head}?{'&'.join(qualifiers)}"
 
 
 def trivy_package_ref(location_message: str) -> str | None:
@@ -217,6 +239,7 @@ __all__ = [
     "normalize_purl",
     "normalize_vulnerability_ref",
     "package_fingerprint",
+    "scrub_purl_input",
     "secret_line_value",
     "snippet_first_line",
     "snippet_sha256",

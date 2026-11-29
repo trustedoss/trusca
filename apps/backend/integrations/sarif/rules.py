@@ -10,13 +10,30 @@ a huge tag or purl list once per result would be quadratic.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from functools import cached_property
+from typing import NamedTuple
 
 from models.security_check import RAW_INPUTS_MAX_BYTES
 
-from .fingerprint import PACKAGE_VALUE_MAX, normalize_purl
-from .text import as_dict, as_list, bound_identity, clean_display, clean_identity
+from .fingerprint import (
+    PACKAGE_VALUE_MAX,
+    VULNERABILITY_REF_MAX,
+    grype_vulnerability_id,
+    normalize_purl,
+    normalize_vulnerability_ref,
+    scrub_purl_input,
+)
+from .text import (
+    MAX_IDENTITY_INPUT_CHARS,
+    as_dict,
+    as_list,
+    bound_identity,
+    clean_display,
+    clean_identity,
+    strip_unsafe,
+)
 
 RULE_ID_MAX = 255
 TAG_MAX_CHARS = 255
@@ -26,6 +43,81 @@ HELP_URI_MAX = 2048
 MAX_PURLS_PER_RULE = 100
 #: Distinct tags kept per list for display; classification scans all of them.
 MAX_TAGS_KEPT = 20
+#: Deepest hierarchical rule id (``a/b/c``) whose parents are looked up. A
+#: deeper one is treated as secret rather than left unchecked.
+MAX_RULE_ID_PARENTS = 32
+
+# A ``secrets`` segment of a dot or slash separated rule id. Searched in place:
+# splitting a long id builds thousands of strings.
+_SECRETS_SEGMENT = re.compile(r"(?:\A|[./])secrets(?:[./]|\Z)", re.IGNORECASE | re.ASCII)
+_CHECKOV_SECRET_PREFIX = "CKV_SECRET_"  # noqa: S105 - a rule id prefix
+
+
+class RuleTraits(NamedTuple):
+    """What the descriptors behind a rule id say about secrets."""
+
+    secret_tag: bool = False
+    cwe_798: bool = False
+    #: A descriptor is named ``Secret`` (Trivy).
+    named_secret: bool = False
+
+    def merged(self, other: RuleTraits) -> RuleTraits:
+        return RuleTraits(
+            self.secret_tag or other.secret_tag,
+            self.cwe_798 or other.cwe_798,
+            self.named_secret or other.named_secret,
+        )
+
+
+_NO_TRAITS = RuleTraits()
+
+
+class RuleIdentity:
+    """Everything derived from one rule id string, computed once per id.
+
+    Many results can share one id (through ``ruleIndex``), and a document
+    chooses how long it is.
+    """
+
+    def __init__(self, raw: str) -> None:
+        self.raw = raw
+        self._grype_refs: dict[tuple[str, str], str] = {}
+
+    @cached_property
+    def cleaned(self) -> str:
+        return clean_identity(self.raw)
+
+    @cached_property
+    def bounded(self) -> str:
+        """The ``rule_id`` column value."""
+        return bound_identity(self.cleaned, RULE_ID_MAX)
+
+    @cached_property
+    def has_secrets_segment(self) -> bool:
+        # Past the cap ``cleaned`` no longer holds the whole id.
+        text = self.cleaned if len(self.raw) <= MAX_IDENTITY_INPUT_CHARS else strip_unsafe(self.raw)
+        return _SECRETS_SEGMENT.search(text) is not None
+
+    @cached_property
+    def has_checkov_secret_prefix(self) -> bool:
+        head = self.cleaned[: len(_CHECKOV_SECRET_PREFIX)]
+        return head.upper() == _CHECKOV_SECRET_PREFIX
+
+    @cached_property
+    def vulnerability_ref(self) -> str:
+        """The id itself as a vulnerability reference (Trivy)."""
+        return bound_identity(normalize_vulnerability_ref(self.cleaned), VULNERABILITY_REF_MAX)
+
+    def grype_vulnerability_ref(self, namespace: str, name: str) -> str:
+        key = (namespace, name)
+        reference = self._grype_refs.get(key)
+        if reference is None:
+            vulnerability_id = grype_vulnerability_id(self.cleaned, namespace, name)
+            reference = bound_identity(
+                normalize_vulnerability_ref(vulnerability_id), VULNERABILITY_REF_MAX
+            )
+            self._grype_refs[key] = reference
+        return reference
 
 
 def secret_markers(tags: list[object]) -> tuple[bool, bool]:
@@ -93,9 +185,10 @@ class RuleInfo:
     def tag_words(self) -> frozenset[str]:
         return frozenset(tag for tag in self._raw_tags if isinstance(tag, str) and len(tag) < 16)
 
-    @property
-    def name(self) -> object:
-        return self._descriptor.get("name")
+    @cached_property
+    def traits(self) -> RuleTraits:
+        secret_tag, cwe_798 = self.secret_markers
+        return RuleTraits(secret_tag, cwe_798, self._descriptor.get("name") == "Secret")
 
     @property
     def security_severity(self) -> object:
@@ -110,15 +203,35 @@ class RuleInfo:
         text = as_dict(self._descriptor.get("shortDescription")).get("text")
         return clean_display(text, SHORT_DESCRIPTION_MAX, keep_newlines=True)
 
+    @cached_property
+    def _message_cache(self) -> dict[str, str]:
+        return {}
+
     def message_string(self, message_id: object) -> str:
+        """``messageStrings[id].text``; one string object shared by every row."""
         if not isinstance(message_id, str):
             return ""
-        entry = as_dict(as_dict(self._descriptor.get("messageStrings")).get(message_id))
-        return clean_display(entry.get("text"), SHORT_DESCRIPTION_MAX, keep_newlines=True)
+        cached = self._message_cache.get(message_id)
+        if cached is None:
+            table = as_dict(self._descriptor.get("messageStrings"))
+            if message_id not in table:
+                # Not cached: the cache stays no larger than the rule's table.
+                return ""
+            entry = as_dict(table[message_id])
+            cached = clean_display(entry.get("text"), SHORT_DESCRIPTION_MAX, keep_newlines=True)
+            self._message_cache[message_id] = cached
+        return cached
 
     @cached_property
     def help_uri(self) -> str | None:
         return clean_help_uri(self._descriptor.get("helpUri"))
+
+    @cached_property
+    def secret_help_uri(self) -> str | None:
+        """For secret results: without query or fragment, which could echo a value."""
+        if self.help_uri is None:
+            return None
+        return self.help_uri.partition("#")[0].partition("?")[0]
 
     @cached_property
     def raw_purls(self) -> list[str]:
@@ -158,7 +271,7 @@ class RuleInfo:
 
         ``None`` when it would not fit the column, decided once per rule.
         """
-        purls = self.raw_purls
+        purls = [scrub_purl_input(purl) for purl in self.raw_purls]
         if not purls:
             return None
         value: str | list[str] = purls[0] if len(purls) == 1 else purls
@@ -182,18 +295,70 @@ class RuleIndex:
             self._components.append(as_list(rules))
         self._infos: dict[tuple[int, int], RuleInfo] = {}
         self._by_id: dict[str, tuple[int, int]] = {}
+        #: Every descriptor of an id: classification reads all of them.
+        self._all_by_id: dict[str, list[tuple[int, int]]] = {}
+        self._longest_id = 0
         for component, rules in enumerate(self._components):
             for position, descriptor in enumerate(rules):
                 rule_id = as_dict(descriptor).get("id")
                 if isinstance(rule_id, str):
                     self._by_id.setdefault(rule_id, (component, position))
+                    self._all_by_id.setdefault(rule_id, []).append((component, position))
+                    self._longest_id = max(self._longest_id, len(rule_id))
+        self._identities: dict[str, RuleIdentity] = {}
+        self._traits_by_descriptor_id: dict[str, RuleTraits] = {}
+        self._traits_by_rule_id: dict[str, RuleTraits] = {}
+
+    def identity(self, rule_id: str) -> RuleIdentity:
+        """Cached for listed ids only.
+
+        A listed id is the one many results can share through ``ruleIndex``. An
+        id a result spells out itself costs no more than its own size, and
+        caching those would grow with the number of results.
+        """
+        identity = self._identities.get(rule_id)
+        if identity is None:
+            identity = RuleIdentity(rule_id)
+            if rule_id in self._by_id:
+                self._identities[rule_id] = identity
+        return identity
 
     def iter_rule_ids(self) -> Iterator[str]:
         """Stored form of every listed rule id (same bounding as results)."""
         for rule_id in self._by_id:
-            cleaned = clean_identity(rule_id)
-            if cleaned:
-                yield bound_identity(cleaned, RULE_ID_MAX)
+            identity = self.identity(rule_id)
+            if identity.cleaned:
+                yield identity.bounded
+
+    def _descriptor_id_traits(self, descriptor_id: str) -> RuleTraits:
+        """All descriptors sharing one id, OR-ed together once."""
+        keys = self._all_by_id.get(descriptor_id)
+        if keys is None:
+            return _NO_TRAITS
+        traits = self._traits_by_descriptor_id.get(descriptor_id)
+        if traits is None:
+            traits = _NO_TRAITS
+            for key in keys:
+                traits = traits.merged(self._info(key).traits)
+            self._traits_by_descriptor_id[descriptor_id] = traits
+        return traits
+
+    def _rule_id_traits(self, rule_id: str) -> RuleTraits:
+        """The id itself and, for ``parent/variant`` ids, each parent."""
+        traits = self._traits_by_rule_id.get(rule_id)
+        if traits is None:
+            traits = self._descriptor_id_traits(rule_id)
+            if rule_id.count("/") > MAX_RULE_ID_PARENTS:
+                traits = traits.merged(RuleTraits(secret_tag=True))
+            else:
+                end = rule_id.find("/")
+                # A prefix longer than every listed id cannot match one.
+                while 0 <= end <= self._longest_id:
+                    traits = traits.merged(self._descriptor_id_traits(rule_id[:end]))
+                    end = rule_id.find("/", end + 1)
+            if rule_id in self._by_id:
+                self._traits_by_rule_id[rule_id] = traits
+        return traits
 
     def _info(self, key: tuple[int, int]) -> RuleInfo:
         info = self._infos.get(key)
@@ -209,11 +374,14 @@ class RuleIndex:
             return None
         return component, position
 
-    def lookup(self, result: dict[str, object]) -> tuple[str, RuleInfo]:
-        """``(rule id, rule)`` for a result.
+    def lookup(self, result: dict[str, object]) -> tuple[RuleIdentity, RuleInfo, RuleTraits]:
+        """``(rule id, rule, secret traits)`` for a result.
 
         The id comes from ``ruleId``, then ``rule.id``, then the descriptor the
-        index points at. A result with none of these keeps an empty id.
+        index points at. A result with none of these keeps an empty id. The
+        rule is one descriptor; the traits fail closed and take in every
+        descriptor that could be meant: all with this id or a parent of it, and
+        the indexed one even when its id differs.
         """
         reference = as_dict(result.get("rule"))
         rule_id = result.get("ruleId")
@@ -226,7 +394,9 @@ class RuleIndex:
         if position is None:
             position = reference.get("index")
         key = self._by_position(component, position)
+        indexed_traits = _NO_TRAITS
         if key is not None:
+            indexed_traits = self._info(key).traits
             indexed_id = as_dict(self._components[key[0]][key[1]]).get("id")
             if not isinstance(rule_id, str):
                 rule_id = indexed_id
@@ -235,7 +405,8 @@ class RuleIndex:
         if key is None and isinstance(rule_id, str):
             key = self._by_id.get(rule_id)
         info = self._info(key) if key is not None else _EMPTY_RULE
-        return (rule_id if isinstance(rule_id, str) else ""), info
+        identity = self.identity(rule_id if isinstance(rule_id, str) else "")
+        return identity, info, indexed_traits.merged(self._rule_id_traits(identity.raw))
 
 
 __all__ = [
@@ -243,8 +414,10 @@ __all__ = [
     "MAX_PURLS_PER_RULE",
     "RULE_ID_MAX",
     "TAG_MAX_CHARS",
+    "RuleIdentity",
     "RuleIndex",
     "RuleInfo",
+    "RuleTraits",
     "clean_help_uri",
     "clean_tags",
     "secret_markers",

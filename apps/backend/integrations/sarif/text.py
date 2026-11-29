@@ -12,10 +12,11 @@ from __future__ import annotations
 import hashlib
 import re
 
-#: Longest raw string examined for an identity value (rule id, URI, purl).
-#: Beyond this the remainder is dropped before hashing. Real values are far
-#: shorter. The cap is also what keeps one huge value shared by many results
-#: (a rule id, an ``artifacts[]`` entry) from costing its full length each time.
+#: Longest part of an identity value (rule id, purl, package string) that is
+#: carried forward. A longer one keeps this much and ends in the SHA-256 of the
+#: whole original, so two values sharing a long prefix never merge. Hashing
+#: reads the whole value, so callers cache the outcome for every value that many
+#: results can share (a rule id, an ``artifacts[]`` entry, a URI base).
 MAX_IDENTITY_INPUT_CHARS = 8192
 
 _HASH_SUFFIX_LEN = 65  # "~" + 64 hex digits
@@ -38,11 +39,36 @@ _UNSAFE_ALL: dict[int, None] = {
 #: Same set, but tab and line feed survive (multi-line display text).
 _UNSAFE_KEEP_NEWLINES: dict[int, None] = {cp: None for cp in _UNSAFE_ALL if cp not in (0x09, 0x0A)}
 
-_URL_USERINFO = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]{0,31}://)[^/?#]*@")
+
+def _character_class(codepoints: dict[int, None]) -> re.Pattern[str]:
+    return re.compile("[" + "".join(f"\\U{cp:08x}" for cp in codepoints) + "]")
+
+
+_UNSAFE_PATTERN = _character_class(_UNSAFE_ALL)
+_UNSAFE_PATTERN_KEEP_NEWLINES = _character_class(_UNSAFE_KEEP_NEWLINES)
+
+# ``scheme://user:password@`` at the start of a value, and anywhere inside one.
+# The lookbehind limits attempts to the start of a scheme run, and the slash run
+# is possessive, so both stay linear. A password holding "/", "?" or "#" is not
+# valid in a URL and is not recognized (documented residual risk).
+_URL_USERINFO = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]{0,31}:/{2,}+)[^/?#]*@")
+_URL_USERINFO_ANYWHERE = re.compile(
+    r"(?<![A-Za-z0-9+.-])([A-Za-z][A-Za-z0-9+.-]{0,31}:/{2,}+)[^/?#\s]*@"
+)
+_FIRST_SEGMENT = re.compile(r"[^/?#]*+")
+#: ``name:tag@sha256:...`` is an image reference, not a credential.
+_DIGEST_PREFIXES = ("sha256:", "sha512:")
 
 
 def strip_unsafe(value: str, *, keep_newlines: bool = False) -> str:
-    """Remove control, bidi and surrogate characters."""
+    """Remove control, bidi and surrogate characters.
+
+    A clean value is returned as is: ``translate`` always builds a copy, even
+    when it removes nothing, and rows would each hold their own.
+    """
+    unsafe = _UNSAFE_PATTERN_KEEP_NEWLINES if keep_newlines else _UNSAFE_PATTERN
+    if unsafe.search(value) is None:
+        return value
     return value.translate(_UNSAFE_KEEP_NEWLINES if keep_newlines else _UNSAFE_ALL)
 
 
@@ -71,10 +97,13 @@ def clean_display(value: object, limit: int, *, keep_newlines: bool = False) -> 
 
 
 def clean_identity(value: object) -> str:
-    """Sanitized, untruncated-for-practical-purposes identity string."""
+    """Sanitized identity string, see :data:`MAX_IDENTITY_INPUT_CHARS`."""
     if not isinstance(value, str):
         return ""
-    return strip_unsafe(value[:MAX_IDENTITY_INPUT_CHARS])
+    if len(value) <= MAX_IDENTITY_INPUT_CHARS:
+        return strip_unsafe(value)
+    digest = hashlib.sha256(value.encode("utf-8", errors="surrogatepass")).hexdigest()
+    return f"{strip_unsafe(value[:MAX_IDENTITY_INPUT_CHARS])}~{digest}"
 
 
 def bound_identity(value: str, limit: int) -> str:
@@ -92,8 +121,32 @@ def bound_identity(value: str, limit: int) -> str:
 
 
 def strip_url_userinfo(value: str) -> str:
-    """Drop ``user:password@`` from a ``scheme://`` URL."""
+    """Drop ``user:password@`` from a value that starts with ``scheme://``."""
     return _URL_USERINFO.sub(r"\1", value, count=1)
+
+
+def scrub_urls(value: str) -> str:
+    """Drop the userinfo of every ``scheme://`` URL inside free text."""
+    return _URL_USERINFO_ANYWHERE.sub(r"\1", value) if "@" in value else value
+
+
+def strip_leading_userinfo(value: str, *, authority: bool) -> str:
+    """Drop userinfo from the start of a URI or path.
+
+    ``authority`` says the first segment is what a removed ``//`` or
+    ``file://`` left over, so any ``@`` in it separates userinfo. Otherwise
+    only the ``name:secret@host`` shape is removed: a path segment may hold an
+    ``@`` of its own (``@scope/package``).
+    """
+    if _URL_USERINFO.match(value):
+        return strip_url_userinfo(value)
+    segment = _FIRST_SEGMENT.match(value)
+    head = segment.group() if segment else ""
+    at = head.rfind("@")
+    if at < 0:
+        return value
+    credential = 0 <= head.find(":") < at and not head[at + 1 :].startswith(_DIGEST_PREFIXES)
+    return value[at + 1 :] if authority or credential else value
 
 
 __all__ = [
@@ -104,6 +157,8 @@ __all__ = [
     "bound_identity",
     "clean_display",
     "clean_identity",
+    "scrub_urls",
+    "strip_leading_userinfo",
     "strip_unsafe",
     "strip_url_userinfo",
 ]
