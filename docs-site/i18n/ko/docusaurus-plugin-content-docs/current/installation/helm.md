@@ -128,6 +128,7 @@ PostgreSQL과 Redis를 클러스터 내부에서 실행합니다. 빠르게 띄�
 차트는 BomLens 엔진을 기본으로 실행하므로 먼저 Kubernetes API 서버의 주소를
 알려 주어야 합니다. 주소는 `kubectl get endpoints kubernetes`로 확인합니다.
 
+<!-- docs-uat: id=helm-api-server-address kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
 kubectl get endpoints kubernetes
 ```

@@ -130,6 +130,7 @@ recommended for production data.
 The chart runs the BomLens engine by default, so give it the address of the
 Kubernetes API server first. `kubectl get endpoints kubernetes` shows it:
 
+<!-- docs-uat: id=helm-api-server-address kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
 kubectl get endpoints kubernetes
 ```
