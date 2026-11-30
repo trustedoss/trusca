@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
@@ -502,3 +503,15 @@ def test_the_stored_copy_is_handed_over_not_duplicated() -> None:
 
     assert digest.compressed is buffer
     assert sink._stored is not buffer, "the sink still holds the document"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [" " * 100_000 + "x", "a:/" * 30_000, "A" * 100_000 + ":"],
+    ids=["leading-space", "schemes", "letters"],
+)
+def test_the_audit_mask_stays_linear_on_long_input(value: str) -> None:
+    # A backtracking pattern took seconds on the leading-whitespace case.
+    started = time.perf_counter()
+    mask_scan_target(value)
+    assert time.perf_counter() - started < 1.0

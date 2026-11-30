@@ -173,17 +173,58 @@ def mask_git_url(url: str | None) -> str | None:
 
 
 _TRAILING_IMAGE_DIGEST = re.compile(r"@sha(?:256|512):[0-9a-fA-F]{32,}\s*$")
-# ``scheme://`` or the collapsed ``scheme:/``, anywhere in the value. The match
-# runs to the last ``@`` before the next slash, so a password holding ``?`` or
-# ``#`` is covered too. The lookbehind keeps the scan linear.
-_SCHEME_USERINFO = re.compile(
-    r"(?<![A-Za-z0-9+.-])([A-Za-z][A-Za-z0-9+.-]+:/+)[^/]*@"
-)
-# No scheme: whatever precedes an ``@`` in the first segment.
-_BARE_USERINFO = re.compile(
-    r"^(\s*(?:\./|/)*)(?![A-Za-z][A-Za-z0-9+.-]+:/)[^/]+@"
-)
+# ``scheme://`` or the collapsed ``scheme:/``, anywhere in the value. The
+# lookbehind and the possessive quantifiers keep the scan linear.
+_SCHEME_PREFIX = re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]++:/++")
+_SCHEME_START = re.compile(r"[A-Za-z][A-Za-z0-9+.-]++:/")
 _QUERY_OR_FRAGMENT = re.compile(r"[?#]")
+
+
+def _mask_scheme_userinfo(text: str) -> str:
+    """Mask up to the last ``@`` before the next slash after each scheme.
+
+    The match runs to the last ``@``, so a password holding ``?`` or ``#`` is
+    covered too. Written without a backtracking regex to stay linear.
+    """
+    pieces: list[str] = []
+    copied = position = 0
+    while (prefix := _SCHEME_PREFIX.search(text, position)) is not None:
+        slash = text.find("/", prefix.end())
+        at = text.rfind("@", prefix.end(), len(text) if slash < 0 else slash)
+        if at < 0:
+            position = prefix.end()
+            continue
+        pieces.append(text[copied : prefix.end()] + "***@")
+        copied = position = at + 1
+    pieces.append(text[copied:])
+    return "".join(pieces)
+
+
+def _mask_bare_userinfo(text: str) -> str:
+    """Without a scheme, mask whatever precedes an ``@`` in the first segment.
+
+    Leading whitespace, ``./`` and ``/`` are kept in front of the mask.
+    """
+    start = len(text) - len(text.lstrip())
+    while True:
+        if text.startswith("./", start):
+            start += 2
+        elif text.startswith("/", start):
+            start += 1
+        else:
+            break
+    if _SCHEME_START.match(text, start) is not None:
+        return text
+    slash = text.find("/", start)
+    at = text.rfind("@", start, len(text) if slash < 0 else slash)
+    if at < 0:
+        return text
+    if at == start:
+        # Nothing but ``@`` here. Whitespace right before it is still masked.
+        if start == 0 or not text[start - 1].isspace():
+            return text
+        start -= 1
+    return text[:start] + "***@" + text[at + 1 :]
 
 
 def mask_scan_target(value: str) -> str:
@@ -201,8 +242,7 @@ def mask_scan_target(value: str) -> str:
     if match is not None:
         value, digest = value[: match.start()], match.group(0)
     text = value.replace("\\", "/")
-    text = _SCHEME_USERINFO.sub(r"\1***@", text)
-    text = _BARE_USERINFO.sub(r"\1***@", text)
+    text = _mask_bare_userinfo(_mask_scheme_userinfo(text))
     return _QUERY_OR_FRAGMENT.split(text, maxsplit=1)[0] + digest
 
 
