@@ -108,6 +108,40 @@ def test_task_routes_does_not_route_a_non_scan_task() -> None:
     assert "trustedoss.notify" not in routes
 
 
+def test_the_security_check_queue_and_task_match_the_contract() -> None:
+    from tasks.celery_app import (
+        _SECURITY_CHECK_QUEUE,
+        _SECURITY_CHECK_TASK_NAMES,
+        create_celery_app,
+    )
+    from tasks.security_check_ingest import security_check_ingest_task
+
+    contract = _load_contract()
+    queue = str(contract["security_check_queue"])
+    names = {str(name) for name in contract["security_check_task_names"]}
+    assert _SECURITY_CHECK_QUEUE == queue
+    assert set(_SECURITY_CHECK_TASK_NAMES) == names == {security_check_ingest_task.name}
+    routes = create_celery_app().conf.task_routes
+    for name in names:
+        assert routes[name] == {"queue": queue}
+
+
+def test_the_security_check_reclaim_beat_stays_on_the_default_queue() -> None:
+    """It must not wait behind the documents it watches."""
+    from tasks.celery_app import create_celery_app
+    from tasks.security_check_reclaim import security_check_reclaim_task
+
+    app = create_celery_app()
+    assert security_check_reclaim_task.name not in app.conf.task_routes
+    [entry] = [
+        e
+        for e in app.conf.beat_schedule.values()
+        if e["task"] == security_check_reclaim_task.name
+    ]
+    assert "options" not in entry
+    assert entry["schedule"].run_every.total_seconds() == 600
+
+
 def test_scan_task_names_match_the_real_task_modules_name_kwarg() -> None:
     """Cross-checks the contract's ``scan_task_names`` against the actual
     ``@celery_app.task(name=...)`` strings the four scan-pipeline task

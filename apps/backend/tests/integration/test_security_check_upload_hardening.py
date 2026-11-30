@@ -22,6 +22,7 @@ from httpx import AsyncClient
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+import api.v1.security_checks as api_module
 import services.scan_service as scan_service
 import services.security_check_capacity as capacity
 import services.security_check_rejections as rejections_module
@@ -65,6 +66,20 @@ SECRET = "S3cr3tT0ken9f2c"
 @pytest.fixture(scope="module", autouse=True)
 def _migrate_once() -> None:
     migrate_to_head()
+
+
+@pytest.fixture(autouse=True)
+def dispatched(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, str]]:
+    """What the route publishes, captured. The real publish is exercised in
+    ``test_security_check_dispatch``; here it would only leave messages behind."""
+    sent: list[tuple[Any, str]] = []
+
+    def capture(run_id: Any, task_id: str) -> bool:
+        sent.append((run_id, task_id))
+        return True
+
+    monkeypatch.setattr(api_module, "enqueue_security_check_ingest", capture)
+    return sent
 
 
 @pytest.fixture(autouse=True)

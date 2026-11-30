@@ -22,7 +22,10 @@ see ``tasks/celery_app.py``).
 
 from __future__ import annotations
 
+import uuid
 from typing import TYPE_CHECKING
+
+import structlog
 
 if TYPE_CHECKING:
     # Importing the model here would create a heavy import-time chain
@@ -170,4 +173,28 @@ def enqueue_reachability(scan_id: str) -> str | None:
     return str(async_result.id)
 
 
-__all__ = ["enqueue_reachability", "enqueue_scan"]
+def enqueue_security_check_ingest(run_id: uuid.UUID, task_id: str) -> bool:
+    """Publish the processing task of one uploaded run. Never raises.
+
+    ``task_id`` is the one already committed in the run's ``ingest_task_id``.
+    The caller commits before it publishes, so a message that is never sent
+    leaves an id the broker does not know, and
+    ``trustedoss.security_check_reclaim`` sends it again. ``retry=False``: an
+    upload must not wait while the broker is retried.
+    """
+    from tasks.security_check_ingest import security_check_ingest_task
+
+    try:
+        security_check_ingest_task.apply_async(args=(str(run_id),), task_id=task_id, retry=False)
+    except Exception as exc:  # noqa: BLE001 - any broker fault; reclaim recovers
+        structlog.get_logger("tasks.dispatch").error(
+            "security_check.dispatch_failed",
+            run_id=str(run_id),
+            task_id=task_id,
+            error_type=type(exc).__name__,
+        )
+        return False
+    return True
+
+
+__all__ = ["enqueue_reachability", "enqueue_scan", "enqueue_security_check_ingest"]

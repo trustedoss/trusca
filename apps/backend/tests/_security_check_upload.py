@@ -290,6 +290,7 @@ async def seed_run(
     principal: uuid.UUID,
     run_key: str | None,
     status: str = "queued",
+    failure_code: str = "document_invalid",
 ) -> uuid.UUID:
     """A stored upload whose document differs from anything the tests send."""
     async with factory() as session:
@@ -304,6 +305,7 @@ async def seed_run(
             baseline_ineligible_reasons=(
                 [] if status in ("queued", "processing") else ["processing_failed"]
             ),
+            processing_failure_code=failure_code if status == "failed" else None,
             document_sha256="0" * 64,
             document_bytes=1,
         )

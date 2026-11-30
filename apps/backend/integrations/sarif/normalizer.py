@@ -81,7 +81,7 @@ from .severity import (
 )
 from .targets import clean_tool_name, normalize_tool_family
 from .text import as_dict, as_list, bound_identity, clean_display
-from .uris import LOCATION_URI_MAX, UriResolver
+from .uris import LOCATION_URI_MAX, UriResolver, scrub_uri
 
 NORMALIZER_VERSION = 1
 SARIF_VERSION = "2.1.0"
@@ -479,7 +479,12 @@ class _Context:
             # form the URL scrubber does not see.
             message = view.location_message
             keep = message == view.artifact_uri and "@" not in message
-            values = {k: v for k, v in values.items() if k == "location_message" and keep}
+            # A URI like any other stored one: the same rule applies.
+            values = {
+                k: scrub_uri(str(v))
+                for k, v in values.items()
+                if k == "location_message" and keep
+            }
         return _fit_raw_inputs(values)
 
     def build(
@@ -782,7 +787,14 @@ def _materialize(
     return tuple(rows)
 
 
-def _normalize(data: bytes, check_type: str, limits: NormalizerLimits) -> NormalizedDocument:
+def _open_document(
+    data: bytes, check_type: str, limits: NormalizerLimits
+) -> tuple[str, str, str, list[_Run], _Context]:
+    """``(text, tool_name, tool_family, runs, context)``, validated.
+
+    Shared with :mod:`.cleaned`, so the cleaned copy classifies secrets with
+    the same code as the stored rows.
+    """
     text = _decode_text(data, limits)
     json_reader.check_structure_budget(
         text, max_depth=limits.max_nesting_depth, max_nodes=limits.max_json_values
@@ -802,6 +814,11 @@ def _normalize(data: bytes, check_type: str, limits: NormalizerLimits) -> Normal
         for members, results_at in parsed
     ]
     context = _Context(check_type, tool_family, adapter_for(tool_family))
+    return text, tool_name, tool_family, runs, context
+
+
+def _normalize(data: bytes, check_type: str, limits: NormalizerLimits) -> NormalizedDocument:
+    text, tool_name, tool_family, runs, context = _open_document(data, check_type, limits)
     warnings: dict[str, int] = {}
     repeated = _find_repeated(text, runs, context)
     aggregates, totals = _aggregate(text, runs, context, repeated, limits, warnings)

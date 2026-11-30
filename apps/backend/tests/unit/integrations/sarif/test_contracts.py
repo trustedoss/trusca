@@ -169,6 +169,7 @@ def test_run_columns_are_the_ones_the_normalizer_owns() -> None:
         "processing_started_at",
         "ingest_task_id",
         "processing_error",
+        "processing_failure_code",
         "document_sha256",
         "document_bytes",
         "document_path",

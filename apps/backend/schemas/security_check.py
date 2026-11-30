@@ -54,4 +54,60 @@ class SecurityCheckUploadAccepted(BaseModel):
     status_url: str
 
 
-__all__ = ["UPLOAD_CONTRACT_VERSION", "SecurityCheckUploadAccepted"]
+class SecurityCheckRunRead(SecurityCheckUploadAccepted):
+    """``GET /v1/security-check-runs/{run_id}`` (upload contract 3.1).
+
+    The fields of the upload answer, with ``replayed`` false and
+    ``ignored_fields`` empty (neither belongs to a stored run), plus the
+    outcome of processing.
+    """
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "contract_version": 1,
+                    "run_id": "0b9a3c4e-6f7d-4f0e-9a43-6a2d3c1b8e55",
+                    "replayed": False,
+                    "processing_status": "completed",
+                    "baseline_designated": True,
+                    "baseline_ineligible_reasons": [],
+                    "ignored_fields": [],
+                    "status_url": "/v1/security-check-runs/0b9a3c4e-6f7d-4f0e-9a43-6a2d3c1b8e55",
+                    "processing_error": None,
+                    "baseline_eligible": True,
+                    "critical_count": 0,
+                    "high_count": 2,
+                    "medium_count": 5,
+                    "low_count": 1,
+                    "info_count": 0,
+                    "unknown_count": 0,
+                    "result_count": 8,
+                    "tool_notification_count": 0,
+                }
+            ]
+        }
+    )
+
+    baseline_ineligible_reasons: list[str] = Field(
+        description="Reason codes decided on arrival and, once processed, by processing."
+    )
+    processing_error: str | None = Field(description="Why a failed run failed, for people.")
+    baseline_eligible: bool | None = Field(
+        description="Null until processing ends, then decided once."
+    )
+    critical_count: int
+    high_count: int
+    medium_count: int
+    low_count: int
+    info_count: int
+    unknown_count: int
+    result_count: int
+    tool_notification_count: int
+
+
+__all__ = [
+    "UPLOAD_CONTRACT_VERSION",
+    "SecurityCheckRunRead",
+    "SecurityCheckUploadAccepted",
+]

@@ -79,9 +79,9 @@ def broker_known_task_ids() -> set[str] | None:
     value as an empty set: an empty set says the broker is holding nothing,
     which is exactly the state that licenses a reap.
     """
-    from tasks.celery_app import _SCAN_QUEUE, celery_app
+    from tasks.celery_app import _SCAN_QUEUE, _SECURITY_CHECK_QUEUE, celery_app
 
-    queues = [_SCAN_QUEUE, str(celery_app.conf.task_default_queue)]
+    queues = [_SCAN_QUEUE, str(celery_app.conf.task_default_queue), _SECURITY_CHECK_QUEUE]
     known: set[str] = set()
 
     try:

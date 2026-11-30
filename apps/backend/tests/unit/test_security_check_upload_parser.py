@@ -567,10 +567,21 @@ def test_the_router_declares_no_body_parameter() -> None:
 
     from api.v1.security_checks import router
 
-    [route] = router.routes
-    assert isinstance(route, APIRoute)
-    assert route.path == "/v1/projects/{project_id}/security-checks/sarif"
-    assert route.body_field is None
+    routes = [route for route in router.routes if isinstance(route, APIRoute)]
+    assert {(route.path, tuple(sorted(route.methods))) for route in routes} == {
+        ("/v1/projects/{project_id}/security-checks/sarif", ("POST",)),
+        ("/v1/security-check-runs/{run_id}", ("GET",)),
+    }
+    assert len(routes) == len(router.routes)
+    assert all(route.body_field is None for route in routes)
+
+
+def test_the_router_is_not_registered_in_the_application_yet() -> None:
+    """The processing queue has no consumer until the wiring step."""
+    import main
+
+    paths = {getattr(route, "path", "") for route in main.app.routes}
+    assert not any("security-check" in path for path in paths)
 
 
 def test_zlib_writes_a_stable_header() -> None:

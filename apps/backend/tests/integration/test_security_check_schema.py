@@ -291,6 +291,8 @@ VOCAB_CASES: dict[str, tuple[tuple[str, ...], Callable[[World, str | None], obje
         vocab.PROCESSING_STATUS_VALUES,
         lambda w, v: w.run(
             processing_status=v,
+            # A failed run, and only a failed run, names its cause.
+            processing_failure_code="document_invalid" if v == "failed" else None,
             baseline_eligible=False,
             baseline_ineligible_reasons=["truncated"],
         ),
@@ -341,6 +343,15 @@ VOCAB_CASES: dict[str, tuple[tuple[str, ...], Callable[[World, str | None], obje
         vocab.BASELINE_KEY_KIND_VALUES,
         lambda w, v: w.baseline_key(key_kind=v, api_key_id=w.make_api_key().id),
     ),
+    "ck_security_check_runs_processing_failure_code": (
+        vocab.PROCESSING_FAILURE_CODE_VALUES,
+        lambda w, v: w.run(
+            processing_status="queued" if v is None else "failed",
+            processing_failure_code=v,
+            baseline_eligible=None if v is None else False,
+            baseline_ineligible_reasons=[] if v is None else ["processing_failed"],
+        ),
+    ),
     # revoked_at and revoke_reason are set or cleared together.
     "ck_project_security_check_baseline_keys_revoke_reason": (
         vocab.BASELINE_KEY_REVOKE_REASON_VALUES,
@@ -352,6 +363,7 @@ VOCAB_CASES: dict[str, tuple[tuple[str, ...], Callable[[World, str | None], obje
 
 #: Constraints that admit NULL besides the listed values.
 NULLABLE_VOCAB = {
+    "ck_security_check_runs_processing_failure_code",
     "ck_security_check_runs_rules_listing",
     "ck_security_check_results_baseline_state",
     "ck_project_security_check_baseline_keys_revoke_reason",
@@ -507,6 +519,19 @@ INVARIANTS: list[tuple[str, Callable[[World], object]]] = [
     ("ck_security_check_runs_ineligible_has_reason", lambda w: w.run(baseline_eligible=False)),
     ("ck_security_check_runs_eligible_decided", lambda w: w.run(processing_status="completed")),
     ("ck_security_check_runs_counts_non_negative", lambda w: w.run(high_count=-1)),
+    # A failed run names its cause, and only a failed run does.
+    (
+        "ck_security_check_runs_failure_code_iff_failed",
+        lambda w: w.run(
+            processing_status="failed",
+            baseline_eligible=False,
+            baseline_ineligible_reasons=["processing_failed"],
+        ),
+    ),
+    (
+        "ck_security_check_runs_failure_code_iff_failed",
+        lambda w: w.run(processing_failure_code="storage_error"),
+    ),
     (
         "ck_security_check_runs_stored_within_total",
         lambda w: w.run(result_count=1, results_stored=2),
@@ -598,6 +623,7 @@ def test_valid_shapes_the_invariants_allow(world: World) -> None:
     world.run(
         baseline_eligible=False,
         processing_status="failed",
+        processing_failure_code="document_invalid",
         baseline_ineligible_reasons=["processing_failed"],
     )
     world.finding(check_type="sca", tool_family=None, package_purl="pkg:npm/a@1")

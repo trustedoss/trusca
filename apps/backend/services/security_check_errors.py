@@ -50,6 +50,17 @@ class UploadProjectNotFound(SecurityCheckUploadError):
         super().__init__("project not found")
 
 
+class RunNotFound(SecurityCheckUploadError):
+    """The status query. No such run, no access to its project, or an API key
+    asking about a run it did not upload: one body for all three."""
+
+    status_code = 404
+    title = "Run Not Found"
+
+    def __init__(self) -> None:
+        super().__init__("security check run not found")
+
+
 class UploadRoleInsufficient(SecurityCheckUploadError):
     """Order 4. The project is visible but the role is below developer."""
 

@@ -5,8 +5,10 @@
 Order inside :func:`accept_upload` (upload contract 3.2 and 3.3):
 
   1. project still there, and not archived (409);
-  2. same ``run_key`` from the same uploader: same document returns the first
-     run, a different one is 409. Otherwise the project's backlog cap (503);
+  2. same ``run_key`` from the same uploader: a different document is 409. The
+     same document returns the first run, unless that run failed because of the
+     server, in which case it is queued again (:func:`_resubmit`). Otherwise
+     the project's backlog cap (503);
   3. baseline designation and the API-stage reason codes;
   4. INSERT the ``queued`` run row, THEN write the document, THEN commit.
 
@@ -19,19 +21,17 @@ Where the document goes, for the normalizer:
 decompressed bytes of the upload, unmodified, recompressed as one gzip member,
 so ``sha256(gunzip(file)) == run.document_sha256``. It may contain secrets and
 a UTF-8 BOM. A ``.{run_id}.sarif.gz.tmp`` beside it is a write that never
-finished. Nothing here dispatches a task.
+finished. The row is committed with the id of the processing task to be sent;
+the caller publishes it after this returns (``tasks.enqueue_security_check_ingest``).
 """
 
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import math
-import os
 import time
 import uuid
 from dataclasses import dataclass
-from pathlib import Path
 
 import structlog
 from limits import parse as parse_limit
@@ -43,10 +43,14 @@ from core.audit import bind_audit_team
 from core.config import (
     security_check_max_pending_runs_per_project,
     security_check_upload_rate_limit,
-    workspace_root,
 )
 from core.ratelimit import limiter
 from models import Project, SecurityCheckRun
+from models.security_check_vocab import (
+    BASELINE_INELIGIBLE_API_REASONS,
+    BASELINE_INELIGIBLE_REASON_VALUES,
+    PROCESSING_FAILURE_SERVER_CODES,
+)
 from services.scan_service import ScanDiskFull, check_disk_guard
 from services.security_check_access import (
     UploadAccess,
@@ -63,6 +67,12 @@ from services.security_check_errors import (
     UploadRunKeyConflict,
     UploadStorageUnavailable,
 )
+from services.security_check_files import (
+    atomic_file,
+    incoming_directory,
+    incoming_document_path,
+    remove_quietly,
+)
 from services.security_check_multipart import ParsedUpload
 
 log = structlog.get_logger("security_check.upload")
@@ -76,7 +86,9 @@ _PENDING_STATUSES = ("queued", "processing")
 @dataclass(frozen=True)
 class UploadOutcome:
     run: SecurityCheckRun
-    #: True: an earlier run with the same ``run_key`` and document (HTTP 200).
+    #: True: an earlier run with the same ``run_key`` and document, left as it
+    #: was (HTTP 200). False: queued by this request, new or again (HTTP 202),
+    #: and the caller has to publish ``run.ingest_task_id``.
     replayed: bool
     ignored_fields: tuple[str, ...]
 
@@ -163,36 +175,10 @@ async def _enforce_backlog_cap(session: AsyncSession, project_id: uuid.UUID) -> 
 # ---------------------------------------------------------------------------
 
 
-def incoming_directory() -> Path:
-    """Unprocessed originals. They may hold secrets: never back this up."""
-    return Path(workspace_root()) / "security-checks" / "incoming"
-
-
-def incoming_document_path(run_id: uuid.UUID) -> Path:
-    return incoming_directory() / f"{run_id}.sarif.gz"
-
-
 def _write_document(run_id: uuid.UUID, content: bytes | bytearray) -> None:
     """Write atomically: the final name never holds a partial document."""
-    destination = incoming_document_path(run_id)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(f".{destination.name}.tmp")
-    try:
-        # Owner read/write and group read only; O_EXCL refuses a planted path.
-        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, destination)
-    except BaseException:
-        _remove_quietly(temporary)
-        raise
-
-
-def _remove_quietly(path: Path) -> None:
-    with contextlib.suppress(OSError):
-        path.unlink(missing_ok=True)
+    with atomic_file(incoming_document_path(run_id)) as handle:
+        handle.write(content)
 
 
 # ---------------------------------------------------------------------------
@@ -228,6 +214,113 @@ def _replay_or_conflict(existing: SecurityCheckRun, upload: ParsedUpload) -> Upl
     return UploadOutcome(run=existing, replayed=True, ignored_fields=upload.ignored_fields)
 
 
+def _failed_by_the_server(run: SecurityCheckRun) -> bool:
+    return (
+        run.processing_status == "failed"
+        and run.processing_failure_code in PROCESSING_FAILURE_SERVER_CODES
+    )
+
+
+def _resubmitted_reasons(stored: list[str], now: tuple[str, ...]) -> list[str]:
+    """The reason codes of a run queued again.
+
+    What was decided at first receipt stays, and what is true now is added. So
+    the run can become baseline evidence only if its key was a valid baseline
+    key then and still is.
+    """
+    first = {code for code in stored if code in BASELINE_INELIGIBLE_API_REASONS}
+    both = first | set(now)
+    return [code for code in BASELINE_INELIGIBLE_REASON_VALUES if code in both]
+
+
+async def _reload_and_release(session: AsyncSession, run: SecurityCheckRun) -> None:
+    """Read the committed row back, then end the transaction that reading
+    opened: the caller publishes next, and may wait on the broker for seconds
+    while the pool is small. The loaded attributes stay readable."""
+    await session.refresh(run)
+    await session.commit()
+
+
+async def _resubmit(
+    session: AsyncSession,
+    access: UploadAccess,
+    upload: ParsedUpload,
+    project: Project,
+    run_id: uuid.UUID,
+) -> UploadOutcome:
+    """Queue a run again that failed because of the server. Commits.
+
+    The run keeps its id, its metadata and ``received_at``: an old document
+    must not move ahead in the order key. The fields of this request are not
+    used, as with any resend (contract 3.3).
+
+    The row lock makes concurrent resends take turns: the later one finds the
+    run queued and gets it back as a replay. The original is written under the
+    same lock, so the worker that removes the old one cannot remove this one.
+    """
+    run = (
+        await session.execute(
+            select(SecurityCheckRun)
+            .where(SecurityCheckRun.id == run_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    if not _failed_by_the_server(run):
+        await session.commit()  # releases the lock; nothing was changed
+        return _replay_or_conflict(run, upload)
+
+    await _enforce_backlog_cap(session, project.id)
+    bind_audit_team(project.team_id)
+    assessment = await assess_baseline(
+        session,
+        key=access.uploader.key,
+        project=project,
+        check_type=run.check_type,
+        trigger=run.trigger,
+    )
+    stored_reasons = list(run.baseline_ineligible_reasons)
+    designated_at_first = not {"jwt_upload", "not_designated_key"} & set(stored_reasons)
+    previous_code = run.processing_failure_code
+
+    run.baseline_designation_id = assessment.designation_id if designated_at_first else None
+    run.baseline_ineligible_reasons = _resubmitted_reasons(stored_reasons, assessment.reasons)
+    run.baseline_eligible = None
+    run.processing_status = "queued"
+    run.processing_attempts = 0
+    run.processing_started_at = None
+    run.processing_error = None
+    run.processing_failure_code = None
+    run.document_path = None
+    run.ingest_task_id = str(uuid.uuid4())
+    await session.flush()
+
+    try:
+        await asyncio.to_thread(_write_document, run_id, upload.document.compressed)
+    except OSError as exc:
+        await session.rollback()
+        log.error(
+            "security_check.upload.write_failed",
+            run_id=str(run_id),
+            error_type=type(exc).__name__,
+        )
+        raise UploadStorageUnavailable() from exc
+    # If the commit fails the file stays: the lock goes with the transaction,
+    # so another request may own that path by now, and a commit that failed on
+    # the way back may have succeeded. The reclaim task removes the original of
+    # a run that is still failed.
+    await session.commit()
+
+    await _reload_and_release(session, run)
+    log.info(
+        "security_check.upload.resubmitted",
+        run_id=str(run_id),
+        project_id=str(run.project_id),
+        previous_failure_code=previous_code,
+    )
+    return UploadOutcome(run=run, replayed=False, ignored_fields=upload.ignored_fields)
+
+
 async def accept_upload(
     session: AsyncSession, access: UploadAccess, upload: ParsedUpload
 ) -> UploadOutcome:
@@ -255,6 +348,10 @@ async def accept_upload(
             session, project.id, fields.check_type, run_key_principal, fields.run_key
         )
         if existing is not None:
+            if existing.document_sha256 == upload.document.sha256 and _failed_by_the_server(
+                existing
+            ):
+                return await _resubmit(session, access, upload, project, existing.id)
             return _replay_or_conflict(existing, upload)
 
     await _enforce_backlog_cap(session, project.id)
@@ -300,6 +397,7 @@ async def accept_upload(
         baseline_designation_id=assessment.designation_id,
         baseline_ineligible_reasons=list(assessment.reasons),
         processing_status="queued",
+        ingest_task_id=str(uuid.uuid4()),
         document_sha256=upload.document.sha256,
         document_bytes=upload.document.size,
         uploaded_by_user_id=uploader.user.id,
@@ -335,11 +433,11 @@ async def accept_upload(
         await session.commit()
     except BaseException:
         # No row, so no file. BaseException covers a cancelled request.
-        _remove_quietly(incoming_document_path(run_id))
+        remove_quietly(incoming_document_path(run_id))
         await session.rollback()
         raise
 
-    await session.refresh(run)
+    await _reload_and_release(session, run)
     log.info(
         "security_check.upload.accepted",
         run_id=str(run_id),

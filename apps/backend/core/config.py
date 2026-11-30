@@ -2364,13 +2364,12 @@ def sbom_ingest_max_components() -> int:
 # ---------------------------------------------------------------------------
 # security_check SARIF upload limits (upload contract version 1, section 2.4)
 #
-# Contract defaults, returned as constants on purpose. The contract also makes
-# the two byte limits overridable by environment variable
-# (``SECURITY_CHECK_UPLOAD_MAX_BYTES``, ``SECURITY_CHECK_DOCUMENT_MAX_BYTES``).
-# The step that registers the route adds those reads together with their
-# compose, ``.env.example`` and reference-page entries, so no setting is
-# advertised for a route that does not exist yet. Callers go through these
-# functions so that change stays inside this block.
+# Contract defaults. The upload (request body) limit is still a constant: the
+# step that registers the route adds its environment override with the proxy
+# limits that have to agree with it. The decompressed-document limit and the
+# rule-list cap are read here because the processing task needs them; the API
+# and the workers must be given the same values. Callers go through these
+# functions.
 # ---------------------------------------------------------------------------
 
 
@@ -2386,11 +2385,78 @@ def security_check_upload_max_bytes() -> int:
 def security_check_document_max_bytes() -> int:
     """Ceiling on the decompressed SARIF document (decompression bomb guard).
 
-    64 MiB is about 37 times the largest real output measured when the
-    contract was frozen (1.74 MB). The API only counts these bytes; it never
-    parses the document.
+    ``SECURITY_CHECK_DOCUMENT_MAX_BYTES``. 64 MiB is about 37 times the largest
+    real output measured when the contract was frozen (1.74 MB). The API only
+    counts these bytes; it never parses the document. The worker does, and its
+    memory grows with this value, so raising it means raising the memory limit
+    of the workers that consume ``trustedoss.security_check``.
     """
-    return 64 * 1024 * 1024
+    return _int_env(
+        "SECURITY_CHECK_DOCUMENT_MAX_BYTES",
+        67108864,
+        minimum=1024,
+        maximum=268435456,
+    )
+
+
+def security_check_rules_max() -> int:
+    """``SECURITY_CHECK_RULES_MAX``: rule ids kept per run (contract 6.9).
+
+    A longer list is cut, and a ``full`` listing is lowered to ``fired_only``.
+    """
+    return _int_env("SECURITY_CHECK_RULES_MAX", 20_000, minimum=1, maximum=200_000)
+
+
+def security_check_ingest_max_attempts() -> int:
+    """``SECURITY_CHECK_INGEST_MAX_ATTEMPTS``: times a run may be picked up.
+
+    Counted and committed before the work starts, so a worker that dies still
+    leaves the attempt behind and redelivery cannot loop for ever.
+    """
+    return _int_env("SECURITY_CHECK_INGEST_MAX_ATTEMPTS", 3, minimum=1, maximum=100)
+
+
+def security_check_ingest_stale_minutes() -> int:
+    """``SECURITY_CHECK_INGEST_STALE_MINUTES``: how long a ``queued`` run may
+    sit before the reclaim task asks the broker whether its message survives."""
+    return _int_env("SECURITY_CHECK_INGEST_STALE_MINUTES", 30, minimum=1, maximum=24 * 60)
+
+
+def security_check_ingest_soft_time_limit_seconds() -> int:
+    """Soft Celery limit of the processing task. Passing it fails the run as
+    ``processing_time_limit``.
+
+    The largest document the limits allow is processed in well under a tenth of
+    this on a developer machine; the rest is headroom for a slow disk or
+    database.
+    """
+    return 600
+
+
+def security_check_ingest_hard_time_limit_seconds() -> int:
+    """SIGKILL ceiling, above the soft limit so the failure can be recorded."""
+    return 660
+
+
+def security_check_ingest_lock_timeout_seconds() -> int:
+    """Longest wait for the per-project, per-gate lock. Kept well under the soft
+    limit: waiting for another upload must not read as a slow document."""
+    return 120
+
+
+def security_check_orphan_min_age_seconds() -> int:
+    """Age below which a file in ``security-checks/incoming`` is left alone.
+
+    An upload writes its file before its row is committed, so a young file with
+    no visible row may belong to a request still in flight. An hour is far
+    longer than any request can run after the write.
+    """
+    return 3600
+
+
+def security_check_cleaned_orphan_min_age_seconds() -> int:
+    """The same for cleaned copies, which are kept evidence: a day."""
+    return 24 * 3600
 
 
 def security_check_upload_rate_limit() -> str:
@@ -2446,6 +2512,21 @@ def security_check_parser_threads() -> int:
     verification runs on.
     """
     return 4
+
+
+def security_check_dispatch_wait_seconds() -> float:
+    """Longest an upload waits for its processing task to be published.
+
+    A publish to a broker host that drops packets was measured at 78 seconds.
+    Past this wait the upload is answered; the run is stored, and a message
+    that never arrives is sent again by the reclaim task.
+    """
+    return 10.0
+
+
+def security_check_dispatch_threads() -> int:
+    """Threads that publish processing tasks, per API process."""
+    return 2
 
 
 def security_check_max_pending_runs_per_project() -> int:
