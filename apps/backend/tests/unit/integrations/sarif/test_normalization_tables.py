@@ -121,7 +121,7 @@ def test_scan_target_limit_applies_after_normalization() -> None:
 
 
 def test_scan_target_raw_is_bounded_and_clean() -> None:
-    assert bound_scan_target_raw("a\x00" + "b" * 5000) == "a" + "b" * 4095
+    assert bound_scan_target_raw("a\x00" + "b" * 5000, check_type="sca") == "a" + "b" * 4095
 
 
 @pytest.mark.parametrize(

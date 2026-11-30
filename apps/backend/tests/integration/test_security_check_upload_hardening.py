@@ -412,6 +412,30 @@ async def test_a_host_first_target_stores_no_query_anywhere(
     assert '"scan_target_raw"' in audited and secret not in audited
 
 
+@pytest.mark.parametrize(
+    "template",
+    ["app?token={}", "team/app:1.2?token={}", "/ghcr.io/org/app?sig={}", "app#{}", "?{}"],
+)
+async def test_a_container_upload_stores_no_query_in_either_column(
+    client, db_factory, world, template
+) -> None:
+    secret = "k" + uuid.uuid4().hex
+
+    response = await post_upload(
+        client,
+        world.project.id,
+        jwt_for(world.developer),
+        fields={"check_type": "container", "scan_target": template.format(secret)},
+    )
+
+    assert response.status_code == 202, response.text
+    [run] = await runs_of(db_factory, world.project.id)
+    assert secret not in run.scan_target + (run.scan_target_raw or "")
+    assert "library/library" not in run.scan_target
+    audited = await _all_audit_text(db_factory, response.json()["run_id"])
+    assert '"scan_target_raw"' in audited and secret not in audited
+
+
 @pytest.mark.parametrize("check_type", ["sast", "container"])
 @pytest.mark.parametrize("unit", [" /", "./ ", " ./"])
 async def test_a_4_kib_repetition_in_scan_target_is_not_a_server_error(

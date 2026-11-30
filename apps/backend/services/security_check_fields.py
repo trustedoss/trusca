@@ -177,7 +177,7 @@ def validate_upload_fields(values: Mapping[str, str]) -> UploadFields:
         # Normalize first: it refuses what may not be stored, and only an
         # accepted value is bounded for the raw column.
         scan_target = _scan_target_key(scan_target_raw, check_type)
-        scan_target_raw = bound_scan_target_raw(scan_target_raw)
+        scan_target_raw = bound_scan_target_raw(scan_target_raw, check_type=check_type)
 
     commit_sha = sent.get("commit_sha")
     if commit_sha is not None:

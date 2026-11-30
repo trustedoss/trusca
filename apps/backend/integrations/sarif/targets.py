@@ -54,10 +54,20 @@ _HOST_AFTER_AT = re.compile(
     rf"|{_DOMAIN}(?![A-Za-z0-9_-])"
     r"|[A-Za-z][A-Za-z0-9_-]*+:"
 )
-# A version after ``@``: two numbers around a dot, or one number that ends
-# there. ``163.com`` is neither. Anything beginning like an IPv4 address is
-# judged as a host instead.
-_VERSION_AFTER_AT = re.compile(r"[vV]?[0-9]++(?:\.[0-9]|(?![A-Za-z0-9_.]))")
+# A version after ``@``. The WHOLE token, up to ``/ ? # :``, another ``@`` or
+# the end, must be one: ``v?`` numbers joined by dots, known qualifiers, and
+# ``-`` or ``+`` suffixes whose own dotted parts are again numbers or
+# qualifiers. A dotted tail of anything else is a domain, so ``1.0.example.com``
+# and ``10.0.nip.io`` are not versions. No qualifier is a top-level domain
+# (``.GA`` is left out for that reason). Anything beginning like an IPv4
+# address is judged as a host instead.
+_QUALIFIER = r"(?i:release|final|snapshot|x|(?:sr|sp|m|rc|cr|beta|alpha|post|dev|jre)[0-9]++)"
+_VERSION_PART = rf"(?:\.(?:[0-9]++(?![A-Za-z_])|{_QUALIFIER}(?![A-Za-z0-9_])))"
+_VERSION_AFTER_AT = re.compile(
+    rf"[vV]?[0-9]++{_VERSION_PART}*+"
+    rf"(?:[-+][0-9A-Za-z_~-]++{_VERSION_PART}*+)*+"
+    r"(?=\s*+(?:[/?#:@]|\Z))"
+)
 _IPV4_PREFIX = re.compile(_IPV4)
 #: A first segment that is a host: what follows it is a web address's path.
 _HOST_SEGMENT = re.compile(
@@ -271,21 +281,25 @@ def _normalize_once(value: str, check_type: str) -> str:
         raise SarifError(
             "scan_target_userinfo", "scan_target must not contain a user name or password."
         )
-    if url_shaped:
-        # A URL's query and fragment can carry tokens.
+    if url_shaped or check_type == "container":
+        # A URL's query and fragment can carry tokens. An image reference has
+        # neither, and its key must not be built from one: cut before the
+        # registry is added, so ``?x`` is empty and not ``library/library``.
         collapsed = _trim(_without_query(collapsed))
     if check_type == "container" and collapsed:
         collapsed = _image_repository(collapsed)
     return collapsed
 
 
-def bound_scan_target_raw(raw: str) -> str:
+def bound_scan_target_raw(raw: str, *, check_type: str) -> str:
     """The value kept in ``scan_target_raw``: as received, up to 4096 characters.
 
-    Control characters are removed, and a URL-shaped value (as defined for
-    :func:`normalize_scan_target`) loses its query and fragment. The caller
-    normalizes first and refuses the upload on an error. Should a value with
-    userinfo reach this function anyway, the result is ``""``.
+    Control characters are removed. Wherever :func:`normalize_scan_target`
+    drops the query and fragment (a URL-shaped value, and every ``container``
+    value) they are dropped here too, so this column never keeps one that the
+    key lost. The caller normalizes first and refuses the upload on an error.
+    Should a value with userinfo reach this function anyway, the result is
+    ``""``.
     """
     if not isinstance(raw, str):
         return ""
@@ -295,7 +309,7 @@ def bound_scan_target_raw(raw: str) -> str:
     _, userinfo, url_shaped = _inspect(value.replace("\\", "/"))
     if userinfo:
         return ""
-    if url_shaped:
+    if url_shaped or check_type == "container":
         value = _without_query(value)
     return value[:SCAN_TARGET_RAW_MAX]
 
@@ -305,8 +319,8 @@ def normalize_scan_target(raw: str, *, check_type: str) -> str:
 
     A URL-shaped value (a scheme followed by ``/``, a leading ``//``, or a
     host as the first segment) loses its query and fragment. Plain paths and
-    file names keep them. For ``container`` the registry is made explicit, so
-    the key is host-first and never keeps a query.
+    file names keep them. A ``container`` value always loses them, before the
+    image rules; one that is only a query or fragment gives ``""``.
 
     Raises :class:`SarifError` only; the upload API turns these into a 422:
 

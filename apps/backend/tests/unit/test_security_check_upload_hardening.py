@@ -132,8 +132,8 @@ def test_the_raw_column_is_bounded_only_after_the_value_is_accepted(monkeypatch)
         calls.append("normalize")
         return "key"
 
-    def bound(raw: str) -> str:
-        calls.append("bound")
+    def bound(raw: str, *, check_type: str) -> str:
+        calls.append(f"bound:{check_type}")
         return "bounded"
 
     monkeypatch.setattr(fields_module, "normalize_scan_target", normalize)
@@ -142,7 +142,7 @@ def test_the_raw_column_is_bounded_only_after_the_value_is_accepted(monkeypatch)
     fields = validate_upload_fields({"check_type": "sast", "scan_target": "x"})
 
     assert (fields.scan_target, fields.scan_target_raw) == ("key", "bounded")
-    assert calls == ["normalize", "bound"]
+    assert calls == ["normalize", "bound:sast"]
 
 
 # ---------------------------------------------------------------------------
