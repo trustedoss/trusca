@@ -782,7 +782,14 @@ def _materialize(
     return tuple(rows)
 
 
-def _normalize(data: bytes, check_type: str, limits: NormalizerLimits) -> NormalizedDocument:
+def _open_document(
+    data: bytes, check_type: str, limits: NormalizerLimits
+) -> tuple[str, str, str, list[_Run], _Context]:
+    """``(text, tool_name, tool_family, runs, context)``, validated.
+
+    Shared with :mod:`.cleaned`, so the cleaned copy classifies secrets with
+    the same code as the stored rows.
+    """
     text = _decode_text(data, limits)
     json_reader.check_structure_budget(
         text, max_depth=limits.max_nesting_depth, max_nodes=limits.max_json_values
@@ -802,6 +809,11 @@ def _normalize(data: bytes, check_type: str, limits: NormalizerLimits) -> Normal
         for members, results_at in parsed
     ]
     context = _Context(check_type, tool_family, adapter_for(tool_family))
+    return text, tool_name, tool_family, runs, context
+
+
+def _normalize(data: bytes, check_type: str, limits: NormalizerLimits) -> NormalizedDocument:
+    text, tool_name, tool_family, runs, context = _open_document(data, check_type, limits)
     warnings: dict[str, int] = {}
     repeated = _find_repeated(text, runs, context)
     aggregates, totals = _aggregate(text, runs, context, repeated, limits, warnings)
