@@ -76,6 +76,7 @@ from .security_check_vocab import (
     CHECK_TYPE_VALUES,
     FINGERPRINT_BASIS_VALUES,
     NOT_APPLICABLE_FORBIDDEN_CHECK_TYPES,
+    PROCESSING_FAILURE_CODE_VALUES,
     PROCESSING_STATUS_VALUES,
     REPORTED_OUTCOME_VALUES,
     RESULT_KIND_VALUES,
@@ -220,6 +221,8 @@ class SecurityCheckRun(Base):
     )
     ingest_task_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     processing_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: Machine-readable cause of ``failed`` (0097). Set exactly when failed.
+    processing_failure_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     critical_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=ZERO)
     high_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=ZERO)
@@ -271,6 +274,14 @@ class SecurityCheckRun(Base):
         CheckConstraint(
             _in("processing_status", PROCESSING_STATUS_VALUES),
             name="ck_security_check_runs_processing_status",
+        ),
+        CheckConstraint(
+            _nullable_in("processing_failure_code", PROCESSING_FAILURE_CODE_VALUES),
+            name="ck_security_check_runs_processing_failure_code",
+        ),
+        CheckConstraint(
+            "(processing_status = 'failed') = (processing_failure_code IS NOT NULL)",
+            name="ck_security_check_runs_failure_code_iff_failed",
         ),
         CheckConstraint(
             "jsonb_typeof(baseline_ineligible_reasons) = 'array' AND "

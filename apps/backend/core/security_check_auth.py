@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 TRUSCA contributors
-"""Authentication for the SARIF upload only (response order 1 and 2).
+"""Authentication for the SARIF upload (response order 1 and 2) and the run
+status query.
 
 The shared dispatchers answer an invalid credential and a read-only key
 without leaving a trace. The upload contract (3.4) wants two of those counted
@@ -118,6 +119,29 @@ async def require_security_check_uploader(
     return Uploader(user=await _jwt_user(request, session))
 
 
+async def require_security_check_reader(
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+) -> Uploader:
+    """Dependency of the status query: an API key or a JWT.
+
+    The same steps as the upload, but nothing is counted: rejection records
+    are about uploads only (contract 3.4).
+    """
+    token = _bearer_token(request)
+    if token and parse_bearer(token) is not None:
+        api_key = await get_current_api_key(request, session)
+        if api_key is None:
+            raise _unauthenticated()
+        grant = KeyGrant.of(api_key)
+        principal = await synthesize_api_key_principal(session, api_key)
+        if principal is None or not principal.is_active:
+            raise _unauthenticated()
+        assert_breadth_allows(request, principal)
+        return Uploader(user=replace(principal), key=grant)
+    return Uploader(user=await _jwt_user(request, session))
+
+
 async def reauthenticate_uploader(
     request: Request, session: AsyncSession, uploader: Uploader
 ) -> Uploader:
@@ -172,6 +196,7 @@ async def still_sees_project(
 
 __all__ = [
     "reauthenticate_uploader",
+    "require_security_check_reader",
     "require_security_check_uploader",
     "still_sees_project",
 ]

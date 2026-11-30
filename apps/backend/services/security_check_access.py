@@ -33,14 +33,26 @@ from core.api_key_auth import synthesize_api_key_principal
 from core.authz import is_super_admin, super_admin_reaches
 from core.config import group_cascade_enabled
 from core.security import CurrentUser, _has_at_least
-from models import APIKey, Membership, Project, ProjectSecurityCheckBaselineKey, User
+from models import (
+    APIKey,
+    Membership,
+    Project,
+    ProjectSecurityCheckBaselineKey,
+    SecurityCheckRun,
+    User,
+)
 from models.auth import Group
 from services import group_service
-from services.security_check_errors import UploadProjectNotFound, UploadRoleInsufficient
+from services.security_check_errors import (
+    RunNotFound,
+    UploadProjectNotFound,
+    UploadRoleInsufficient,
+)
 
 log = structlog.get_logger("security_check.access")
 
 UPLOAD_MIN_ROLE = "developer"
+READ_MIN_ROLE = "viewer"
 #: Lowest role at which a person's own key may be a baseline key (spec 4.1).
 HUMAN_BASELINE_MIN_ROLE = "group_admin"
 SERVICE_ACCOUNT_BASELINE_MIN_ROLE = "developer"
@@ -160,6 +172,38 @@ async def authorize_upload(
     )
 
 
+async def authorize_run_read(
+    session: AsyncSession, reader: Uploader, run_id: uuid.UUID
+) -> SecurityCheckRun:
+    """The run, for a caller who may see it (contract 1). 404 otherwise.
+
+    An API key sees only the runs it uploaded, and only while its scope and
+    its issuer's current role still reach the project. A JWT user needs the
+    viewer role or higher on the project. Every refusal is the same 404, and
+    nothing about the run is judged before it.
+    """
+    run = (
+        await session.execute(select(SecurityCheckRun).where(SecurityCheckRun.id == run_id))
+    ).scalar_one_or_none()
+    role: str | None = None
+    if run is not None and (reader.key is None or run.api_key_id == reader.key.id):
+        project = (
+            await session.execute(select(Project).where(Project.id == run.project_id))
+        ).scalar_one_or_none()
+        if project is not None and (
+            reader.key is None or await key_scope_covers(session, reader.key, project)
+        ):
+            role = await effective_project_role(session, reader.user, project.team_id)
+    if run is None or role is None or not _has_at_least(role, READ_MIN_ROLE):
+        log.warning(
+            "security_check.run_read.not_visible",
+            actor_id=str(reader.user.id),
+            api_key_id=str(reader.key.id) if reader.key else None,
+        )
+        raise RunNotFound()
+    return run
+
+
 def key_is_live(api_key: APIKey) -> bool:
     """Not revoked and not expired, as the authentication query decides it."""
     now = datetime.now(tz=UTC)
@@ -263,6 +307,7 @@ async def assess_baseline(
 
 __all__ = [
     "HUMAN_BASELINE_MIN_ROLE",
+    "READ_MIN_ROLE",
     "SERVICE_ACCOUNT_BASELINE_MIN_ROLE",
     "UPLOAD_MIN_ROLE",
     "BaselineAssessment",
@@ -270,6 +315,7 @@ __all__ = [
     "UploadAccess",
     "Uploader",
     "assess_baseline",
+    "authorize_run_read",
     "authorize_upload",
     "can_key_upload",
     "effective_project_role",

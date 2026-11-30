@@ -29,6 +29,10 @@ _MIGRATION_PATH = (
     Path(__file__).resolve().parents[2] / "alembic" / "versions" / "0095_security_check_schema.py"
 )
 
+_FAILURE_CODE_MIGRATION = _MIGRATION_PATH.with_name(
+    "0097_security_check_processing_failure_code.py"
+)
+
 #: Each vocabulary CHECK in 0095, by constraint name, and the module tuple it
 #: must equal. A CHECK added to 0095 without a row here fails
 #: ``test_every_vocab_check_is_paired``.
@@ -55,13 +59,17 @@ EXPECTED: dict[str, tuple[str, ...]] = {
 }
 
 
-@pytest.fixture(scope="module")
-def migration() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("security_check_schema_0095", _MIGRATION_PATH)
+def _load(name: str, path: Path) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture(scope="module")
+def migration() -> ModuleType:
+    return _load("security_check_schema_0095", _MIGRATION_PATH)
 
 
 def test_every_vocab_check_is_paired(migration: ModuleType) -> None:
@@ -105,6 +113,30 @@ def test_severity_count_columns_follow_the_severity_enum(migration: ModuleType) 
     expected = {f"{severity}_count" for severity in VULN_SEVERITY_VALUES}
     assert set(SEVERITY_COUNT_COLUMNS) == expected
     assert set(migration._SEVERITY_COUNT_COLUMNS) == expected
+
+
+def test_failure_codes_of_migration_0097_match() -> None:
+    frozen = _load("security_check_failure_code_0097", _FAILURE_CODE_MIGRATION)._FAILURE_CODES
+    assert len(frozen) == len(set(frozen))
+    assert set(frozen) == set(vocab.PROCESSING_FAILURE_CODE_VALUES)
+
+
+def test_failure_codes_are_either_the_servers_or_the_documents() -> None:
+    """Every code decides what a resend does, so none may be in both or neither."""
+    server = set(vocab.PROCESSING_FAILURE_SERVER_CODES)
+    document = set(vocab.PROCESSING_FAILURE_DOCUMENT_CODES)
+    assert not server & document
+    assert server | document == set(vocab.PROCESSING_FAILURE_CODE_VALUES)
+    assert document == {"document_invalid", "processing_time_limit"}
+
+
+def test_every_server_failure_the_task_writes_has_a_message() -> None:
+    """``document_invalid`` is the one code whose message is the normalizer's."""
+    from services.security_check_ingest_service import FAILURE_MESSAGES
+
+    assert set(FAILURE_MESSAGES) == set(vocab.PROCESSING_FAILURE_CODE_VALUES) - {
+        "document_invalid"
+    }
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,10 @@ the rate limit only bounds how many start. These bound the rest:
 
 * a deadline for the whole body and a limit on silence between chunks;
 * how many uploads one principal, and this process, may have in progress;
-* a thread pool of its own for the CPU work of parsing.
+* a thread pool of its own for the CPU work of parsing;
+* another for publishing the processing task, with a limit on how long the
+  request waits, so an unreachable broker cannot take the threads that API key
+  verification runs on.
 
 All state is per API process. With several workers or pods the effective
 ceilings are these times the number of processes; they protect each process,
@@ -25,6 +28,8 @@ from contextlib import contextmanager
 from typing import TypeVar
 
 from core.config import (
+    security_check_dispatch_threads,
+    security_check_dispatch_wait_seconds,
     security_check_max_inflight_per_principal,
     security_check_max_inflight_per_process,
     security_check_parser_threads,
@@ -123,9 +128,40 @@ async def run_in_parser(function: Callable[..., _T], *args: object) -> _T:
     return await asyncio.get_running_loop().run_in_executor(parser_executor(), function, *args)
 
 
+_dispatch_executor: ThreadPoolExecutor | None = None
+
+
+def dispatch_executor() -> ThreadPoolExecutor:
+    global _dispatch_executor
+    with _executor_lock:
+        if _dispatch_executor is None:
+            _dispatch_executor = ThreadPoolExecutor(
+                max_workers=security_check_dispatch_threads(),
+                thread_name_prefix="security-check-dispatch",
+            )
+        return _dispatch_executor
+
+
+async def run_dispatch(function: Callable[..., object], *args: object) -> bool:
+    """Run a publish off the event loop. False if it did not finish in time.
+
+    A publish still waiting for a thread is then dropped; one already running
+    carries on and may yet succeed. Either way the run is stored.
+    """
+    future = asyncio.get_running_loop().run_in_executor(dispatch_executor(), function, *args)
+    try:
+        async with asyncio.timeout(security_check_dispatch_wait_seconds()):
+            await future
+    except TimeoutError:
+        return False
+    return True
+
+
 __all__ = [
     "UploadSlots",
     "bounded_chunks",
+    "dispatch_executor",
+    "run_dispatch",
     "parser_executor",
     "run_in_parser",
     "upload_slots",

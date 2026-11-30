@@ -52,6 +52,8 @@ KEY_DISPATCHERS: tuple[str, ...] = (
     # the enumeration sees no route through it today; naming it here is what
     # makes registering the router show up as a new write surface.
     "require_security_check_uploader",
+    # The security_check run status query (a read), on the same router.
+    "require_security_check_reader",
 )
 
 #: The functions that call the principal builder, by their own names. Pinned
@@ -207,11 +209,15 @@ def test_admin_routes_stay_out_of_reach_of_any_key() -> None:
 
 
 #: The functions that build a principal from a key row: the shared dependency,
-#: the upload dependency (which records its refusals between the same steps)
-#: and the upload authorization helper for code that holds a row.
+#: the upload dependency (which records its refusals between the same steps),
+#: the run status dependency (the same steps, nothing recorded: secret,
+#: revocation and expiry by ``get_current_api_key`` first, then an active
+#: issuer and ``assert_breadth_allows``) and the upload authorization helper
+#: for code that holds a row.
 KEY_SYNTHESIS_CALLERS: set[str] = {
     "get_api_key_principal",
     "_uploader_from_key_row",
+    "require_security_check_reader",
     "uploader_for_key",
 }
 
@@ -288,8 +294,17 @@ def test_registering_the_upload_router_would_show_as_a_new_key_write_route() -> 
 
     from api.v1.security_checks import router
 
-    [route] = [r for r in router.routes if isinstance(r, APIRoute)]
-    names = [
-        getattr(sub.call, "__qualname__", "") for sub in route.dependant.dependencies
-    ]
-    assert any(name.startswith(KEY_DISPATCHERS) for name in names), names
+    routes = [r for r in router.routes if isinstance(r, APIRoute)]
+    dispatchers: dict[str, str] = {}
+    for route in routes:
+        names = [
+            getattr(sub.call, "__qualname__", "") for sub in route.dependant.dependencies
+        ]
+        [dispatcher] = [name for name in names if name.startswith(KEY_DISPATCHERS)]
+        [method] = route.methods
+        dispatchers[method] = dispatcher
+    # The write is behind the upload dependency, the read behind its own.
+    assert dispatchers == {
+        "POST": "require_security_check_uploader",
+        "GET": "require_security_check_reader",
+    }

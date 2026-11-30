@@ -41,6 +41,8 @@ from core.config import (
     redis_url,
     scan_hard_time_limit_seconds,
     scan_soft_time_limit_seconds,
+    security_check_ingest_hard_time_limit_seconds,
+    security_check_ingest_soft_time_limit_seconds,
     trivy_db_refresh_task_soft_time_limit_seconds,
     trivy_db_refresh_task_time_limit_seconds,
 )
@@ -192,6 +194,10 @@ _TASK_INCLUDES = [
     # subject-scoped). Retires every stale pending row daily and notifies the
     # requester, the approver if any, and every super-admin.
     "tasks.anonymisation_expiry_sweep",
+    # security_check (SARIF uploads): the processing task, on its own queue,
+    # and the beat that sends lost runs again and removes leftover files.
+    "tasks.security_check_ingest",
+    "tasks.security_check_reclaim",
 ]
 
 # S3 (concurrency-scaling-plan-2026-08-22.md §3.2/§4, S3 row): the two queue
@@ -230,6 +236,13 @@ _ENGINE_TASK_NAMES = (
     "trustedoss.scan_container_engine",
     "trustedoss.bomlens_engine_reaper",
 )
+
+# security_check processing (decision D1-20): a queue of its own, so a document
+# of tens of megabytes waits neither behind hour-long scans nor in front of the
+# notifications and sweeps of the default queue. The workers that consume it are
+# wired in compose and Helm together with the registration of the upload route.
+_SECURITY_CHECK_QUEUE = "trustedoss.security_check"
+_SECURITY_CHECK_TASK_NAMES = ("trustedoss.security_check_ingest",)
 
 # #436: the two backup/restore task names, each given a larger explicit pair
 # below rather than the default every other task on this queue gets.
@@ -329,6 +342,10 @@ _TASK_ANNOTATIONS = [
             "time_limit": reachability_hard_time_limit_seconds(),
             "soft_time_limit": reachability_soft_time_limit_seconds(),
         },
+        "trustedoss.security_check_ingest": {
+            "time_limit": security_check_ingest_hard_time_limit_seconds(),
+            "soft_time_limit": security_check_ingest_soft_time_limit_seconds(),
+        },
         "trustedoss.backup.run": {
             "time_limit": backup_task_time_limit_seconds(),
             "soft_time_limit": backup_task_soft_time_limit_seconds(),
@@ -377,6 +394,7 @@ def _build_beat_schedule() -> dict[str, dict[str, object]]:
       - ``trustedoss.toolchain_cache_cleaner``      : every 6 hours, once per
         queue (each worker cleans its own cache mount)
       - ``trustedoss.stale_scan_reaper``            : every 30 minutes
+      - ``trustedoss.security_check_reclaim``       : every 10 minutes
       - ``trustedoss.backup.run``                   — daily at 00:00 UTC
       - ``trustedoss.vulnerability_rematch_enqueue`` — every 6h at :15
       - ``trustedoss.kev_catalog_refresh``          — daily at 01:45 UTC
@@ -475,6 +493,15 @@ def _base_beat_schedule() -> dict[str, dict[str, object]]:
         "stale-scan-reaper-half-hourly": {
             "task": "trustedoss.stale_scan_reaper",
             "schedule": _schedule(timedelta(minutes=30)),
+        },
+        # security_check: send runs whose message the broker lost, and remove
+        # leftover uploads. On the default queue, so it does not wait behind
+        # the documents it watches. Every ten minutes: the pass is one bounded
+        # SELECT and a directory listing, and until it runs a lost upload stays
+        # unprocessed with its original (which may hold secrets) on disk.
+        "security-check-reclaim-ten-minutely": {
+            "task": "trustedoss.security_check_reclaim",
+            "schedule": _schedule(timedelta(minutes=10)),
         },
         # D6 (N17): hand the audit trail to the configured collector, a batch
         # at a time. Every five minutes rather than hourly because the point
@@ -698,6 +725,7 @@ def create_celery_app() -> Celery:
         task_routes={
             **{name: {"queue": _SCAN_QUEUE} for name in _SCAN_TASK_NAMES},
             **{name: {"queue": _ENGINE_QUEUE} for name in _ENGINE_TASK_NAMES},
+            **{name: {"queue": _SECURITY_CHECK_QUEUE} for name in _SECURITY_CHECK_TASK_NAMES},
         },
         timezone="UTC",
         enable_utc=True,

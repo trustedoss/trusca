@@ -86,6 +86,40 @@ BASELINE_INELIGIBLE_REASON_VALUES: tuple[str, ...] = (
     BASELINE_INELIGIBLE_API_REASONS + BASELINE_INELIGIBLE_NORMALIZER_REASONS
 )
 
+#: Why a run ended ``failed`` (``processing_failure_code``, migration 0097),
+#: when the cause is on the server. Resending the same ``run_key`` with the same
+#: document queues such a run again (upload contract 3.3). Machine-readable so
+#: nothing has to be inferred from ``processing_error``, which is for people.
+PROCESSING_FAILURE_SERVER_CODES: tuple[str, ...] = (
+    #: The unprocessed original is gone (for example after a restore: the
+    #: backup leaves that directory out).
+    "original_missing",
+    #: The stored bytes no longer match the recorded size and SHA-256.
+    "original_corrupt",
+    #: Reading the original or writing the cleaned copy failed on every try.
+    "storage_error",
+    #: The database failed on every try.
+    "database_error",
+    #: Workers were lost (killed, out of memory, hard time limit) until the
+    #: attempt limit was reached.
+    "attempts_exhausted",
+    #: Any other error of the server's own code on the last try.
+    "internal_error",
+)
+
+#: Causes in the document itself: sending the same bytes again would fail the
+#: same way, so a resend is answered with the failed run (200).
+PROCESSING_FAILURE_DOCUMENT_CODES: tuple[str, ...] = (
+    #: The normalizer refused the document.
+    "document_invalid",
+    #: The task's soft time limit passed while processing it.
+    "processing_time_limit",
+)
+
+PROCESSING_FAILURE_CODE_VALUES: tuple[str, ...] = (
+    PROCESSING_FAILURE_SERVER_CODES + PROCESSING_FAILURE_DOCUMENT_CODES
+)
+
 #: SARIF ``result.level``.
 SARIF_LEVEL_VALUES: tuple[str, ...] = ("error", "warning", "note", "none")
 
@@ -149,6 +183,9 @@ __all__ = [
     "DEFAULT_TRIGGER",
     "FINGERPRINT_BASIS_VALUES",
     "NOT_APPLICABLE_FORBIDDEN_CHECK_TYPES",
+    "PROCESSING_FAILURE_CODE_VALUES",
+    "PROCESSING_FAILURE_DOCUMENT_CODES",
+    "PROCESSING_FAILURE_SERVER_CODES",
     "PROCESSING_STATUS_VALUES",
     "REPORTED_OUTCOME_VALUES",
     "RESULT_KIND_VALUES",

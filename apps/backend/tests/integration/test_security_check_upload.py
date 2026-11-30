@@ -82,6 +82,20 @@ def _migrate_once() -> None:
 
 
 @pytest.fixture(autouse=True)
+def dispatched(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, str]]:
+    """What the route publishes, captured. The real publish is exercised in
+    ``test_security_check_dispatch``; here it would only leave messages behind."""
+    sent: list[tuple[Any, str]] = []
+
+    def capture(run_id: Any, task_id: str) -> bool:
+        sent.append((run_id, task_id))
+        return True
+
+    monkeypatch.setattr(api_module, "enqueue_security_check_ingest", capture)
+    return sent
+
+
+@pytest.fixture(autouse=True)
 def _workspace_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
     # The disk guard reads the real host; a full developer disk must not
@@ -237,7 +251,7 @@ async def test_key_upload_commits_the_run_row_and_stores_the_document(
         "normalizer_version",
         "baseline_eligible",
         "document_path",
-        "ingest_task_id",
+        "processing_failure_code",
         "processing_started_at",
     ):
         assert getattr(run, column) is None, column
@@ -312,13 +326,25 @@ async def test_future_executed_at_becomes_the_receive_time(
     assert run.executed_at == (sent if kept else run.received_at)
 
 
-async def test_nothing_runs_without_a_task_dispatch(client, db_factory, world) -> None:
-    """Dispatch belongs to the processing step; the row stays queued."""
+async def test_a_new_run_is_published_once_with_the_committed_task_id(
+    client, db_factory, world, dispatched
+) -> None:
     _, token = await _key(db_factory, world)
-    await post_upload(client, world.project.id, token)
+    fields = {"check_type": "sast", "run_key": "k-dispatch"}
+
+    first = await post_upload(client, world.project.id, token, fields=fields)
 
     [run] = await runs_of(db_factory, world.project.id)
-    assert (run.processing_status, run.ingest_task_id) == ("queued", None)
+    assert run.processing_status == "queued"
+    uuid.UUID(run.ingest_task_id)
+    assert dispatched == [(run.id, run.ingest_task_id)]
+
+    # A replay of a run still queued publishes nothing: reclaim covers a lost
+    # message, and resending must not multiply messages.
+    again = await post_upload(client, world.project.id, token, fields=fields)
+
+    assert (first.status_code, again.status_code) == (202, 200)
+    assert dispatched == [(run.id, run.ingest_task_id)]
 
 
 # ---------------------------------------------------------------------------
@@ -742,6 +768,7 @@ async def test_resend_returns_the_first_run_and_a_new_document_conflicts(
         SecurityCheckRun,
         uuid.UUID(run_id),
         processing_status="failed",
+        processing_failure_code="document_invalid",
         baseline_eligible=False,
         baseline_ineligible_reasons=["processing_failed"],
     )

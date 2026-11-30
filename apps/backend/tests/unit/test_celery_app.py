@@ -375,6 +375,7 @@ def test_436_every_other_default_queue_task_gets_the_fallback_time_limit() -> No
             "trustedoss.trivy_db_refresh",
             "trustedoss.scan_source_engine",
             "trustedoss.scan_container_engine",
+            "trustedoss.security_check_ingest",
         }
     )
     others = [n for n in celery_app.tasks if n.startswith("trustedoss.") and n not in exceptions]
@@ -384,6 +385,24 @@ def test_436_every_other_default_queue_task_gets_the_fallback_time_limit() -> No
         cls = celery_app.tasks[name]
         assert cls.time_limit == default_task_time_limit_seconds(), name
         assert cls.soft_time_limit == default_task_soft_time_limit_seconds(), name
+
+
+def test_security_check_ingest_has_its_own_time_limit_pair() -> None:
+    """The soft limit is what fails a run as ``processing_time_limit``; the hard
+    one must leave room to record that."""
+    from core.config import (
+        security_check_ingest_hard_time_limit_seconds,
+        security_check_ingest_soft_time_limit_seconds,
+    )
+
+    _register_tasks_the_way_a_worker_would()
+
+    cls = celery_app.tasks["trustedoss.security_check_ingest"]
+    assert (cls.soft_time_limit, cls.time_limit) == (600, 660)
+    assert cls.soft_time_limit == security_check_ingest_soft_time_limit_seconds()
+    assert cls.time_limit == security_check_ingest_hard_time_limit_seconds()
+    assert _defining_module(cls.name) in _TASK_INCLUDES
+    assert cls.ignore_result is True
 
 
 def test_importing_celery_app_alone_registers_no_tasks() -> None:
