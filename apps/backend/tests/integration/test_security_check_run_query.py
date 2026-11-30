@@ -9,6 +9,7 @@ refusal is the same 404 in every state (hardening rule 1).
 from __future__ import annotations
 
 import asyncio
+import functools
 import gzip
 import uuid
 from collections.abc import AsyncIterator
@@ -23,6 +24,7 @@ from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import api.v1.security_checks as api_module
+from core.security import hash_password
 from models import APIKey, Membership, Project, User
 from schemas.security_check import SecurityCheckRunRead
 from services import security_check_ingest_service as service
@@ -78,8 +80,17 @@ class World:
     token: str
 
 
+@functools.cache
+def _one_password_hash() -> str:
+    return hash_password("Sup3rSecret!nobody-signs-in-here")
+
+
 @pytest.fixture
-async def world(db_factory: async_sessionmaker[Any]) -> World:
+async def world(db_factory: async_sessionmaker[Any], monkeypatch: pytest.MonkeyPatch) -> World:
+    # Seven people per test, and none of them signs in with a password: every
+    # request carries a token or an API key. One bcrypt hash (cost 12) serves
+    # the module instead of seven per test.
+    monkeypatch.setattr("tests._helpers.hash_password", lambda _plain: _one_password_hash())
     async with db_factory() as session:
         org = await make_organization(session)
         team = await make_team(session, organization=org)

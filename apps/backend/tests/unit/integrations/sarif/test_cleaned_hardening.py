@@ -8,6 +8,10 @@ Four properties, over documents built to break each:
 * work per result does not grow with a value many results share;
 * whatever the normalizer accepts, the cleaner accepts;
 * no credential survives in any URI the copy keeps.
+
+Measurements of size, time and memory, and the sweep over odd values, run in an
+untraced interpreter (:mod:`._untraced`): CI's coverage tracer slows them
+several times over and distorts the ratios.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from integrations.sarif import SarifError, normalize_sarif
 from integrations.sarif.cleaned import write_cleaned_sarif
 
 from . import _fixtures as fx
+from ._untraced import tracer, untraced
 
 KIB = 1024
 MIB = 1024 * 1024
@@ -76,56 +81,67 @@ def _shared_description(tool: str, gate: str, count: int) -> tuple[bytes, str]:
     return _raw(_doc([result] * count, tool=tool, rules=[rule])), gate
 
 
+#: Each is large enough that a copy growing by a few dozen bytes per item would
+#: pass both the 1 MiB floor and twice its input.
 AMPLIFIERS: dict[str, Callable[[], tuple[bytes, str]]] = {
     "secret-results-sharing-a-long-description": lambda: _shared_description(
-        "semgrep", "sast", 20_000
+        "semgrep", "sast", 4_000
     ),
     "grype-results-sharing-a-long-description": lambda: _shared_description(
-        "grype", "sca", 20_000
+        "grype", "sca", 4_000
     ),
     "grype-results-without-a-message": lambda: (
-        _raw(_doc([{}] * 200_000, tool="grype")),
+        _raw(_doc([{}] * 50_000, tool="grype")),
         "sca",
     ),
     "secret-results-without-a-message": lambda: (
-        _raw(_doc([{}] * 200_000, tool="gitleaks")),
+        _raw(_doc([{}] * 50_000, tool="gitleaks")),
         "sast",
     ),
     "secret-result-of-empty-locations": lambda: (
-        _raw(_doc([{"locations": [0] * 700_000}], tool="gitleaks")),
+        _raw(_doc([{"locations": [0] * 175_000}], tool="gitleaks")),
         "sast",
     ),
     "secret-result-of-bare-location-objects": lambda: (
-        _raw(_doc([{"locations": [{}] * 500_000}], tool="gitleaks")),
+        _raw(_doc([{"locations": [{}] * 125_000}], tool="gitleaks")),
         "sast",
     ),
     "secret-result-of-empty-suppressions": lambda: (
-        _raw(_doc([{"suppressions": [{}] * 500_000}], tool="gitleaks")),
+        _raw(_doc([{"suppressions": [{}] * 125_000}], tool="gitleaks")),
         "sast",
     ),
     "empty-notifications": lambda: (
-        _raw(_doc([], invocations=[{"toolExecutionNotifications": [{}] * 500_000}])),
+        _raw(_doc([], invocations=[{"toolExecutionNotifications": [{}] * 125_000}])),
         "sast",
     ),
     "non-object-notifications": lambda: (
-        _raw(_doc([], invocations=[{"toolExecutionNotifications": [0] * 700_000}])),
+        _raw(_doc([], invocations=[{"toolExecutionNotifications": [0] * 175_000}])),
         "sast",
     ),
-    "non-object-invocations": lambda: (_raw(_doc([], invocations=[0] * 700_000)), "sast"),
+    "non-object-invocations": lambda: (_raw(_doc([], invocations=[0] * 175_000)), "sast"),
 }
+
+
+def _sizes(data: bytes, gate: str) -> dict[str, Any]:
+    """The input's size, and the copy's or the code it was refused with."""
+    assert normalize_sarif(data, check_type=gate)
+    try:
+        size = len(cleaned_bytes(data, gate))
+    except SarifError as exc:
+        return {"input": len(data), "size": None, "refused": exc.code}
+    return {"input": len(data), "size": size, "refused": None}
+
+
+def _amplified(name: str) -> dict[str, Any]:
+    return _sizes(*AMPLIFIERS[name]())
 
 
 @pytest.mark.parametrize("name", sorted(AMPLIFIERS))
 def test_the_copy_never_outgrows_its_input_by_more_than_the_ratio(name) -> None:
-    data, gate = AMPLIFIERS[name]()
-    assert normalize_sarif(data, check_type=gate)
+    found = untraced(_amplified, name)
 
-    try:
-        size = len(cleaned_bytes(data, gate))
-    except SarifError as exc:
-        pytest.fail(f"a document of {len(data)} bytes was refused: {exc.code}")
-
-    assert size <= max(FLOOR, MAX_RATIO * len(data)), (len(data), size, size / len(data))
+    assert found["refused"] is None, f"{found['input']} bytes refused: {found['refused']}"
+    assert found["size"] <= max(FLOOR, MAX_RATIO * found["input"]), found
 
 
 def test_exceeding_the_ceiling_is_a_document_failure(monkeypatch) -> None:
@@ -169,13 +185,7 @@ def test_recorded_outputs_are_far_inside_the_ceiling(name, gate) -> None:
     assert size <= 1.1 * len(data), size / len(data)
 
 
-@pytest.mark.parametrize(
-    ("tool", "gate"),
-    [("gitleaks", "sast"), ("grype", "sca"), ("trivy", "container")],
-)
-def test_the_most_compact_legitimate_results_fit(tool, gate) -> None:
-    """The case where the replacement message weighs most: tens of thousands of
-    results holding little besides an id, a message and one location."""
+def _compact(tool: str, gate: str) -> dict[str, Any]:
     rule = {"id": "r", "name": "Secret", "shortDescription": {"text": LONG}}
     results = [
         {
@@ -183,13 +193,23 @@ def test_the_most_compact_legitimate_results_fit(tool, gate) -> None:
             "message": {"text": "x"},
             "locations": [{"physicalLocation": {"artifactLocation": {"uri": f"f{i}"}}}],
         }
-        for i in range(60_000)
+        for i in range(15_000)
     ]
-    data = _raw(_doc(results, tool=tool, rules=[rule]))
+    return _sizes(_raw(_doc(results, tool=tool, rules=[rule])), gate)
 
-    size = len(cleaned_bytes(data, gate))
 
-    assert size <= 1.5 * len(data), size / len(data)
+@pytest.mark.parametrize(
+    ("tool", "gate"),
+    [("gitleaks", "sast"), ("grype", "sca"), ("trivy", "container")],
+)
+def test_the_most_compact_legitimate_results_fit(tool, gate) -> None:
+    """The case where the replacement message weighs most: many results holding
+    little besides an id, a message and one location."""
+    found = untraced(_compact, tool, gate)
+
+    assert found["input"] > FLOOR, "the precondition: the ratio decides, not the floor"
+    assert found["refused"] is None, found
+    assert found["size"] <= 1.5 * found["input"], found
 
 
 # ---------------------------------------------------------------------------
@@ -267,11 +287,8 @@ SHARED: dict[str, Callable[[int], tuple[bytes, str]]] = {
 }
 
 
-@pytest.mark.parametrize("step", ["normalize", "clean"])
-@pytest.mark.parametrize("name", sorted(SHARED))
-def test_work_per_result_does_not_grow_with_a_shared_value(name, step) -> None:
-    """A ratio, not a time bound: 300 results over a 2 MB shared value cost
-    about what one result does, because that value is read once."""
+def _shared_timings(name: str, step: str) -> list[float]:
+    """Seconds for one result and for 300, over the same shared value."""
     one, gate = SHARED[name](1)
     many, _ = SHARED[name](300)
 
@@ -280,8 +297,15 @@ def test_work_per_result_does_not_grow_with_a_shared_value(name, step) -> None:
             return lambda: normalize_sarif(data, check_type=gate)
         return lambda: cleaned_bytes(data, gate)
 
-    base = _best_of(3, work(one))
-    scaled = _best_of(3, work(many))
+    return [_best_of(3, work(one)), _best_of(3, work(many))]
+
+
+@pytest.mark.parametrize("step", ["normalize", "clean"])
+@pytest.mark.parametrize("name", sorted(SHARED))
+def test_work_per_result_does_not_grow_with_a_shared_value(name, step) -> None:
+    """A ratio, not a time bound: 300 results over a 2 MB shared value cost
+    about what one result does, because that value is read once."""
+    base, scaled = untraced(_shared_timings, name, step)
 
     assert scaled < 4 * base + 0.05, (base, scaled, scaled / base)
 
@@ -324,6 +348,25 @@ def _allocation_peak(work: Callable[[], object]) -> int:
         tracemalloc.stop()
 
 
+def _rule_peaks(tool: str, descriptor: str) -> list[int]:
+    """``[normalizer, cleaner]`` allocation peaks."""
+    rules: list[Any] = []
+    for number in range(100_000):
+        if descriptor == "plain":
+            rules.append({})
+        elif descriptor == "with-id":
+            rules.append({"id": f"{number:x}"})
+        else:
+            rules.append({"id": f"{number:x}", "properties": {"tags": ["secret"]}})
+    data = _raw(_doc([], tool=tool, rules=rules))
+    del rules
+    discard = _Discard()
+
+    normalizer = _allocation_peak(lambda: normalize_sarif(data, check_type="sast"))
+    cleaner = _allocation_peak(lambda: write_cleaned_sarif(data, discard, check_type="sast"))
+    return [normalizer, cleaner]
+
+
 @pytest.mark.parametrize(
     ("tool", "descriptor"),
     [
@@ -338,22 +381,7 @@ def test_rules_nobody_refers_to_do_not_multiply_the_memory(tool, descriptor) -> 
     """Every descriptor is classified, results or not. Doing so must not keep
     something per descriptor: the normalizer does not, and the worker's memory
     limit is sized from its peak."""
-    rules: list[Any] = []
-    for number in range(100_000):
-        if descriptor == "plain":
-            rules.append({})
-        elif descriptor == "with-id":
-            rules.append({"id": f"{number:x}"})
-        else:
-            rules.append({"id": f"{number:x}", "properties": {"tags": ["secret"]}})
-    data = _raw(_doc([], tool=tool, rules=rules))
-    del rules
-    discard = _Discard()
-
-    normalizer = _allocation_peak(lambda: normalize_sarif(data, check_type="sast"))
-    cleaner = _allocation_peak(
-        lambda: write_cleaned_sarif(data, discard, check_type="sast")
-    )
+    normalizer, cleaner = untraced(_rule_peaks, tool, descriptor)
 
     assert cleaner < 1.25 * normalizer, (cleaner, normalizer, cleaner / normalizer)
 
@@ -363,16 +391,16 @@ _NOTICE = {"message": {"text": "m"}}
 
 MANY_OF_ONE_THING: dict[str, Callable[[], tuple[bytes, str]]] = {
     "notifications-of-one-invocation": lambda: (
-        _raw(_doc([], invocations=[{"toolExecutionNotifications": [_NOTICE] * 150_000}])),
+        _raw(_doc([], invocations=[{"toolExecutionNotifications": [_NOTICE] * 60_000}])),
         "sast",
     ),
-    "invocations": lambda: (_raw(_doc([], invocations=[{"exitCode": 1}] * 150_000)), "sast"),
+    "invocations": lambda: (_raw(_doc([], invocations=[{"exitCode": 1}] * 60_000)), "sast"),
     "artifacts": lambda: (
-        _raw(_doc([], artifacts=[{"location": {"uri": "a"}}] * 150_000)),
+        _raw(_doc([], artifacts=[{"location": {"uri": "a"}}] * 60_000)),
         "sast",
     ),
     "locations-of-one-secret-result": lambda: (
-        _raw(_doc([{"locations": [_ONE] * 80_000}], tool="gitleaks")),
+        _raw(_doc([{"locations": [_ONE] * 32_000}], tool="gitleaks")),
         "sast",
     ),
     "extension-rules": lambda: (
@@ -383,7 +411,7 @@ MANY_OF_ONE_THING: dict[str, Callable[[], tuple[bytes, str]]] = {
                     {
                         "tool": {
                             "driver": {"name": "x"},
-                            "extensions": [{"rules": [{"name": "n"}] * 150_000}],
+                            "extensions": [{"rules": [{"name": "n"}] * 60_000}],
                         },
                         "results": [],
                     }
@@ -395,16 +423,22 @@ MANY_OF_ONE_THING: dict[str, Callable[[], tuple[bytes, str]]] = {
 }
 
 
-@pytest.mark.parametrize("name", sorted(MANY_OF_ONE_THING))
-def test_many_of_one_thing_do_not_double_the_memory(name) -> None:
+def _many_peaks(name: str) -> list[int]:
+    """``[normalizer, cleaner]`` allocation peaks."""
     data, gate = MANY_OF_ONE_THING[name]()
     discard = _Discard()
 
     normalizer = _allocation_peak(lambda: normalize_sarif(data, check_type=gate))
     cleaner = _allocation_peak(lambda: write_cleaned_sarif(data, discard, check_type=gate))
+    return [normalizer, cleaner]
+
+
+@pytest.mark.parametrize("name", sorted(MANY_OF_ONE_THING))
+def test_many_of_one_thing_do_not_double_the_memory(name) -> None:
+    normalizer, cleaner = untraced(_many_peaks, name)
 
     # Measured at 1.00 to 1.01. Allocation counts do not depend on the machine's
-    # load, and encoding whole members in one piece costs 1.19 to 1.29.
+    # load, and encoding whole members in one piece costs 1.18 to 1.23.
     assert cleaner < 1.1 * normalizer, (cleaner, normalizer, cleaner / normalizer)
 
 
@@ -559,9 +593,9 @@ def _no_constant(name: str) -> None:
     raise AssertionError(f"the copy holds {name}")
 
 
-@pytest.mark.parametrize("tool", ["semgrep", "grype", "zap", "trivy", "checkov"])
-@pytest.mark.parametrize("secret", [False, True])
-def test_every_member_replaced_by_every_odd_value(tool, secret) -> None:
+def _odd_value_sweep(tool: str, secret: bool) -> list[int]:
+    """``[documents the normalizer took, documents tried]``. Fails on the first
+    one the cleaner does not handle."""
     gate = {"grype": "sca", "zap": "dast", "trivy": "container", "checkov": "iac"}.get(
         tool, "sast"
     )
@@ -576,8 +610,39 @@ def test_every_member_replaced_by_every_odd_value(tool, secret) -> None:
             compared += _check_differential(
                 _encode_weird(document), gate, f"{path} = WEIRD[{number}]"
             )
+    return [compared, total]
+
+
+@pytest.mark.parametrize("tool", ["semgrep", "grype", "zap", "trivy", "checkov"])
+@pytest.mark.parametrize("secret", [False, True])
+def test_every_member_replaced_by_every_odd_value(tool, secret) -> None:
+    compared, total = untraced(_odd_value_sweep, tool, secret)
+
     # Most mutations leave a document the normalizer takes.
-    assert compared > total * 0.9
+    assert total > 1000 and compared > total * 0.9, (compared, total)
+
+
+def test_odd_values_at_the_cleaners_branches_in_this_interpreter() -> None:
+    """A few documents of the sweep above, run here as well: its child process
+    is not counted by coverage."""
+    result = ("runs", 0, "results", 0)
+    rule = ("runs", 0, "tool", "driver", "rules", 0)
+    cases: list[tuple[tuple[Any, ...], Any]] = [
+        ((*result, "properties", "security-severity"), _INFINITE),
+        ((*result, "properties", "security-severity"), "9" * 300),
+        ((*result, "properties", "security-severity"), True),
+        ((*result, "workItemUris"), [[1], "https://w/1"]),
+        ((*result, "message"), {"id": "not-in-the-table"}),
+        ((*rule, "id"), "a/" * 100),
+        ((*rule, "id"), [1]),
+    ]
+    for secret in (False, True):
+        for path, value in cases:
+            document = _template(secret)
+            if path[-1] == "message":
+                _replace(document, (*rule, "messageStrings"), {"other": {"text": "t"}})
+            _replace(document, path, value)
+            assert _check_differential(_encode_weird(document), "sast", f"{path}")
 
 
 @pytest.mark.parametrize("name", sorted(fx.ALL_FIXTURES))
@@ -1004,3 +1069,8 @@ def test_a_skipped_character_shields_nothing_in_the_copy(character, placement, g
     assert PASSWORD not in text
     # The DAST rule keeps query parameter names and drops the values.
     assert TOKEN not in text
+
+
+def test_the_measuring_interpreter_is_not_traced() -> None:
+    """Under coverage this process is traced and the child must not be."""
+    assert untraced(tracer) is None
