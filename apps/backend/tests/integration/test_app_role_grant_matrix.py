@@ -131,6 +131,10 @@ def _is_duplicate_object_error(exc: ProgrammingError) -> bool:
     return pgcode == _DUPLICATE_OBJECT_SQLSTATE
 
 
+#: Filled by the fixture below, from the same migrated throwaway database.
+_RUN_KEY_PRINCIPAL_GRANTS: dict[str, bool] = {}
+
+
 @pytest.fixture(scope="module")
 def role_grant_matrix() -> Iterator[dict[str, list[str]]]:
     """Provision a throwaway database + the literal ``trustedoss_app`` role
@@ -235,6 +239,19 @@ def role_grant_matrix() -> Iterator[dict[str, list[str]]]:
                         if has:
                             granted.append(priv)
                     matrix[table_name] = sorted(granted)
+                # 0096 added a column to an existing table; read what the
+                # role may actually do with it.
+                _RUN_KEY_PRINCIPAL_GRANTS.clear()
+                for priv in ("SELECT", "INSERT", "UPDATE"):
+                    _RUN_KEY_PRINCIPAL_GRANTS[priv] = bool(
+                        conn.execute(
+                            text(
+                                "SELECT has_column_privilege(:role, 'security_check_runs', "
+                                "'run_key_principal', :priv)"
+                            ),
+                            {"role": _APP_ROLE, "priv": priv},
+                        ).scalar()
+                    )
         finally:
             matrix_engine.dispose()
 
@@ -343,3 +360,10 @@ def test_declared_privileges_match_actual_grants(
         "not auto-regenerated, so a silent update here would defeat the "
         "point of the test."
     )
+
+
+def test_the_app_role_can_use_run_key_principal(
+    role_grant_matrix: dict[str, list[str]],
+) -> None:
+    """Added by 0096 without a GRANT of its own: the table grant covers it."""
+    assert _RUN_KEY_PRINCIPAL_GRANTS == {"SELECT": True, "INSERT": True, "UPDATE": True}

@@ -3,7 +3,8 @@
 """
 API Key bearer authentication — Phase 5 PR #16.
 
-Two FastAPI dependencies live here:
+Two FastAPI dependencies live here (plus the principal builder they share,
+:func:`synthesize_api_key_principal`):
 
   - :func:`get_current_api_key` — resolves the bearer header to a live
     :class:`APIKey` ORM row (or returns ``None`` if the header is missing /
@@ -114,6 +115,12 @@ def _assert_breadth_allows(request: Request, principal: CurrentUser) -> None:
     )
 
 
+#: Public name for the one other caller that builds a principal itself and has
+#: to apply the same rule (the upload dependency in
+#: ``core.security_check_auth``, which also records the refusal).
+assert_breadth_allows = _assert_breadth_allows
+
+
 async def _team_id_for_project(session: AsyncSession, project_id: uuid.UUID) -> uuid.UUID | None:
     """Resolve a project's owning team_id (for scoping a project-scoped key)."""
     return (
@@ -160,29 +167,39 @@ async def get_current_api_key(
     return api_key
 
 
-async def get_api_key_principal(
-    request: Request,
-    session: AsyncSession = Depends(get_db),
-) -> CurrentUser | None:
-    """
-    Dependency: synthesize a :class:`CurrentUser` from the API key's issuer.
+def has_malformed_scope(api_key: APIKey) -> bool:
+    """A scoped key row without the id its scope names."""
+    return (api_key.scope == "project" and api_key.project_id is None) or (
+        api_key.scope == "team" and api_key.team_id is None
+    )
 
-    Returns ``None`` if no valid API key is present (so callers can fall
-    through to JWT auth). When a key is found, the returned principal:
+
+async def synthesize_api_key_principal(
+    session: AsyncSession,
+    api_key: APIKey,
+) -> CurrentUser | None:
+    """Build the principal a key row stands for, from its issuer as it is NOW.
+
+    Separated from :func:`get_api_key_principal` so that code holding a key
+    row rather than a bearer token can ask the same question the request path
+    asks (which keys can upload to a project, which keys may be designated as
+    a baseline key) without a second implementation of it.
+
+    It does NOT verify a secret, check revocation or expiry, apply the
+    read-only method rule, or bind the audit context. The request path does
+    those around this call; any other caller owns the first two checks.
+
+    Returns ``None`` when no principal can exist for the row: the issuer was
+    deleted or deactivated, or the row's scope is malformed.
+
+    The returned principal:
 
       - has ``id`` / ``email`` from the issuer's User row,
       - inherits the issuer's role and team_roles (the key cannot ESCALATE
         privilege beyond what its issuer holds — if the issuer was demoted
         the key's effective permissions fall with them at the next request),
       - does NOT have ``is_superuser`` set unless the issuer is a super_admin.
-
-    Side effect: the audit context is bound with ``user_id`` so any flush
-    triggered later in this request gets ``actor_user_id`` populated.
     """
-    api_key = await get_current_api_key(request, session)
-    if api_key is None:
-        return None
-
     if api_key.created_by_user_id is None:
         # Issuer was deleted (FK is ON DELETE SET NULL). The key is orphaned;
         # treat it as untrusted. A future op-script can purge orphans.
@@ -211,14 +228,7 @@ async def get_api_key_principal(
     # ``ck_api_keys_scope_consistency`` + the issuance-time validation make
     # this unreachable in practice, but the auth path must not fail open if
     # both are ever bypassed (direct SQL, a future code path).
-    if api_key.scope == "project" and api_key.project_id is None:
-        log.warning(
-            "api_key.malformed_scope",
-            api_key_id=str(api_key.id),
-            scope=api_key.scope,
-        )
-        return None
-    if api_key.scope == "team" and api_key.team_id is None:
+    if has_malformed_scope(api_key):
         log.warning(
             "api_key.malformed_scope",
             api_key_id=str(api_key.id),
@@ -274,6 +284,31 @@ async def get_api_key_principal(
         # is how the method check beside it already behaves.
         api_key_read_only=(api_key.permission_breadth != "read_write"),
     )
+    return principal
+
+
+async def get_api_key_principal(
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+) -> CurrentUser | None:
+    """
+    Dependency: synthesize a :class:`CurrentUser` from the API key's issuer.
+
+    Returns ``None`` if no valid API key is present (so callers can fall
+    through to JWT auth). Authentication, then
+    :func:`synthesize_api_key_principal`, then the read-only method check.
+
+    Side effect: the audit context is bound with ``user_id`` so any flush
+    triggered later in this request gets ``actor_user_id`` populated.
+    """
+    api_key = await get_current_api_key(request, session)
+    if api_key is None:
+        return None
+
+    principal = await synthesize_api_key_principal(session, api_key)
+    if principal is None:
+        return None
+
     _assert_breadth_allows(request, principal)
     # Defensive copy via dataclasses.replace — keeps the dataclass immutable
     # contract intact even if a future field is mutable.
@@ -281,11 +316,16 @@ async def get_api_key_principal(
 
     # Bind the principal into the audit context so downstream flushes carry
     # the actor.
+    bind_api_key_audit_actor(principal)
+
+    return principal
+
+
+def bind_api_key_audit_actor(principal: CurrentUser) -> None:
+    """Put the key's issuer into the audit context as the actor."""
     ctx = dict(audit_context.get() or {})
     ctx["user_id"] = str(principal.id)
     audit_context.set(ctx)
-
-    return principal
 
 
 def require_role_or_api_key(
@@ -332,7 +372,11 @@ def require_role_or_api_key(
 
 
 __all__ = [
+    "assert_breadth_allows",
+    "bind_api_key_audit_actor",
     "get_api_key_principal",
     "get_current_api_key",
+    "has_malformed_scope",
     "require_role_or_api_key",
+    "synthesize_api_key_principal",
 ]

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 TRUSCA contributors
-"""Migration 0095 (security_check stage 1 schema) against a real database.
+"""Migrations 0095 and 0096 (security_check schema) against a real database.
 
 What this pins:
 
@@ -150,6 +150,8 @@ class World:
             "document_bytes": 10,
         }
         row.update(over)
+        if row.get("run_key") is not None:
+            row.setdefault("run_key_principal", self.api_key.id)
         return self._insert(SecurityCheckRun, row)  # type: ignore[no-any-return]
 
     def finding(self, **over: Any) -> uuid.UUID:
@@ -644,12 +646,96 @@ def test_run_key_is_unique_per_project_and_gate(world: World) -> None:
     world.s.flush()
     _violates(
         world,
-        "uq_security_check_runs_run_key",
+        "uq_security_check_runs_run_key_principal",
         lambda: [
             world.run(run_key="k"),
             world.run(run_key="k"),
         ],
     )
+
+
+def test_two_uploaders_may_use_the_same_run_key(world: World) -> None:
+    world.run(run_key="k", run_key_principal=uuid.uuid4())
+    world.run(run_key="k", run_key_principal=uuid.uuid4())
+    world.s.flush()
+    world.s.rollback()
+
+
+def test_a_run_key_needs_a_principal(world: World) -> None:
+    _violates(
+        world,
+        "ck_security_check_runs_run_key_has_principal",
+        lambda: world.run(run_key="k", run_key_principal=None),
+    )
+
+
+def test_a_row_without_a_run_key_may_have_no_principal(world: World) -> None:
+    """``trusca_scan`` rows have neither."""
+    _accepts(
+        world,
+        lambda: world.run(
+            source="trusca_scan",
+            document_sha256=None,
+            document_bytes=None,
+            scan_id=world.scan.id,
+        ),
+    )
+
+
+def test_run_key_principal_has_no_foreign_key(sync_session: Session) -> None:
+    columns = [
+        column
+        for fk in sa.inspect(sync_session.connection()).get_foreign_keys("security_check_runs")
+        for column in fk["constrained_columns"]
+    ]
+    assert "api_key_id" in columns, "foreign keys were not read"
+    assert "run_key_principal" not in columns
+
+
+def test_run_key_index_is_partial_unique_and_the_old_one_is_gone(sync_session: Session) -> None:
+    indexes = {
+        index["name"]: index
+        for index in sa.inspect(sync_session.connection()).get_indexes("security_check_runs")
+    }
+    assert "uq_security_check_runs_run_key" not in indexes
+    index = indexes["uq_security_check_runs_run_key_principal"]
+    assert index["unique"] is True
+    assert index["column_names"] == [
+        "project_id",
+        "check_type",
+        "run_key_principal",
+        "run_key",
+    ]
+    assert "run_key IS NOT NULL" in index["dialect_options"]["postgresql_where"]
+
+
+@pytest.mark.parametrize("new_value", ["another", "null"])
+def test_run_key_principal_cannot_be_changed(world: World, new_value: str) -> None:
+    run_id = world.run(source="sarif_upload", run_key_principal=uuid.uuid4())
+    world.s.commit()
+    value = uuid.uuid4() if new_value == "another" else None
+
+    _violates(
+        world,
+        "tr_security_check_runs_run_key_principal_immutable",
+        lambda: world.s.execute(
+            sa.update(SecurityCheckRun)
+            .where(SecurityCheckRun.id == run_id)
+            .values(run_key_principal=value)
+        ),
+    )
+
+
+def test_other_columns_of_the_run_can_still_be_updated(world: World) -> None:
+    principal = uuid.uuid4()
+    run_id = world.run(run_key="k", run_key_principal=principal)
+    world.s.execute(
+        sa.update(SecurityCheckRun)
+        .where(SecurityCheckRun.id == run_id)
+        .values(processing_status="processing", run_key_principal=principal)
+    )
+    world.s.flush()
+    world.s.rollback()
 
 
 def test_rejection_bucket_collides_with_nulls(world: World) -> None:
@@ -794,7 +880,12 @@ def test_deleting_a_scan_nulls_the_run_scan_id(world: World) -> None:
 def test_deleting_an_api_key(world: World) -> None:
     """Designations and the key's rejection buckets go; runs stay with NULL pointers."""
     designation = world.baseline_key()
-    run_id = world.run(api_key_id=world.api_key.id, baseline_designation_id=designation)
+    run_id = world.run(
+        api_key_id=world.api_key.id,
+        baseline_designation_id=designation,
+        run_key="k",
+    )
+    key_id = world.api_key.id
     world.rejection()
     world.s.commit()
 
@@ -805,6 +896,8 @@ def test_deleting_an_api_key(world: World) -> None:
     assert _count(world.s, SecurityCheckUploadRejection, api_key_id=world.api_key.id) == 0
     assert _scalar(world.s, SecurityCheckRun, "api_key_id", run_id) is None
     assert _scalar(world.s, SecurityCheckRun, "baseline_designation_id", run_id) is None
+    # Not a foreign key: the run stays the deleted key's.
+    assert _scalar(world.s, SecurityCheckRun, "run_key_principal", run_id) == key_id
 
 
 def test_deleting_a_user(world: World) -> None:
