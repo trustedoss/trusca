@@ -172,6 +172,9 @@ def mask_git_url(url: str | None) -> str | None:
     return url
 
 
+#: Mirrors ``integrations.sarif.text.INVISIBLE_CHARS``.
+INVISIBLE_CHARS = "\u200b\u200c\u200d\u2060\ufeff"
+_INVISIBLE = re.compile(f"[{INVISIBLE_CHARS}]")
 _TRAILING_IMAGE_DIGEST = re.compile(r"@sha(?:256|512):[0-9a-fA-F]{32,}\s*$")
 # ``scheme://`` or the collapsed ``scheme:/``, anywhere in the value. The
 # lookbehind and the possessive quantifiers keep the scan linear.
@@ -237,6 +240,17 @@ def mask_scan_target(value: str) -> str:
     """
     if not value:
         return value
+    visible = _INVISIBLE.sub("", value)
+    if visible != value:
+        # Judged as it reads: a character that displays as nothing must not
+        # keep the patterns below from seeing a scheme.
+        masked = _mask_readable_scan_target(visible)
+        if masked != visible:
+            return masked
+    return _mask_readable_scan_target(value)
+
+
+def _mask_readable_scan_target(value: str) -> str:
     digest = ""
     match = _TRAILING_IMAGE_DIGEST.search(value)
     if match is not None:
@@ -268,6 +282,7 @@ def url_userinfo_is_redacted(url: str) -> bool:
 
 
 __all__ = [
+    "INVISIBLE_CHARS",
     "REDACTED_USERINFO_USERNAME",
     "mask_git_url",
     "mask_pii",

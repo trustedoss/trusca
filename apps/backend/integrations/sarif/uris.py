@@ -14,6 +14,7 @@ from .text import (
     as_str,
     bound_identity,
     clean_identity,
+    remove_invisible,
     scrub_urls,
     strip_leading_userinfo,
     strip_unsafe,
@@ -34,20 +35,9 @@ _QUERY_NAME = re.compile(r"(?:\A|&)([^=&]*+)")
 # A web scheme and at least one slash: clients read such a URL as having a
 # host however many slashes follow.
 _WEB_SCHEME = re.compile(r"(?:https?|wss?|ftp):/", re.IGNORECASE)
-# Zero-width space, non-joiner and joiner, word joiner, byte order mark. They
-# display as nothing, so a URL with one in front of or inside its scheme reads
-# as that URL. ``strip_unsafe`` keeps them: they are legitimate inside text.
-_INVISIBLE = "\u200b\u200c\u200d\u2060\ufeff"
-_INVISIBLE_RUN = re.compile(f"[{_INVISIBLE}]")
-# Everything that can stand before and around a scheme: prefixes, scheme-like
-# words and slashes. Possessive: linear.
-_SCHEME_REGION = re.compile(
-    rf"(?:[\s./\\{_INVISIBLE}]|[A-Za-z][A-Za-z0-9+.{_INVISIBLE}-]{{0,40}}+:)*+"
-)
-# The same region, cleaned, when it does lead to ``scheme:/``.
-_LEADS_TO_A_SCHEME = re.compile(
-    r"(?:\s|\./|[/\\]|[Ff][Ii][Ll][Ee]:)*+[A-Za-z][A-Za-z0-9+.-]{1,31}:[/\\]"
-)
+# ``scheme:/`` where a URI's prefixes end. Two characters at least: ``C:/`` is a
+# drive letter.
+_SCHEME_LEAD = re.compile(r"[A-Za-z][A-Za-z0-9+.-]{1,31}+:/")
 #: Rounds of "remove prefix, remove userinfo" before giving up.
 _MAX_SCRUB_ROUNDS = 8
 # A scheme other than ``file`` followed by ``//`` and a host.
@@ -84,7 +74,7 @@ def normalize_dast_url(raw: str) -> str:
     in a digest of itself, computed after the credential and query values are
     gone.
     """
-    url = strip_unsafe(raw).strip()
+    url = reveal_url(strip_unsafe(raw).strip()).strip()
     without_fragment = url.partition("#")[0]
     base, _, query = without_fragment.partition("?")
     try:
@@ -137,20 +127,32 @@ def _without_query(value: str) -> str:
     return value.partition("#")[0].partition("?")[0]
 
 
-def reveal_scheme(value: str) -> str:
-    """``value`` without invisible characters before and around its scheme.
+def _reads_as_url(value: str) -> bool:
+    """Whether ``value`` is a URL or carries userinfo, as the rules below see it:
+    ``scheme:/`` or ``//host`` behind the prefixes, a leading
+    ``name:password@``, or a ``scheme://x@`` anywhere."""
+    value = value.replace("\\", "/").strip()
+    prefix = _PREFIXES.match(value)
+    end = prefix.end() if prefix else 0
+    rest = value[end:]
+    return (
+        _is_authority(value[:end])
+        or _SCHEME_LEAD.match(rest) is not None
+        or strip_leading_userinfo(rest, authority=False) != rest
+        or scrub_urls(value) != value
+    )
 
-    Only when the start of the value is a ``scheme:/`` once they are gone, so a
-    file name keeps whatever it holds.
+
+def reveal_url(value: str) -> str:
+    """``value`` without its invisible characters, when that makes it a URL.
+
+    Wherever they stand: in front of the URL, inside its scheme, between its
+    slashes or in its host. Anything else keeps them, since a file name may.
     """
-    region = _SCHEME_REGION.match(value)
-    head = region.group() if region else ""
-    if _INVISIBLE_RUN.search(head) is None:
+    visible = remove_invisible(value)
+    if visible is value or not _reads_as_url(visible):
         return value
-    cleaned = _INVISIBLE_RUN.sub("", head)
-    if _LEADS_TO_A_SCHEME.match(cleaned) is None:
-        return value
-    return cleaned + value[len(head) :]
+    return visible
 
 
 def _scrub_uri_parts(uri: str, *, url: bool) -> tuple[str, str]:
@@ -165,7 +167,7 @@ def _scrub_uri_parts(uri: str, *, url: bool) -> tuple[str, str]:
     forms without a host and plain paths keep them: an unencoded ``?`` or ``#``
     there is usually part of a file name.
     """
-    value = reveal_scheme(uri).strip()
+    value = reveal_url(uri).strip()
     kept = ""
     for _ in range(_MAX_SCRUB_ROUNDS):
         prefix = _PREFIXES.match(value)
@@ -235,7 +237,7 @@ class UriResolver:
         raw = as_dict(self._bases.get(base_id)).get("uri")
         uri = ""
         if isinstance(raw, str):
-            uri = reveal_scheme(strip_unsafe(raw).strip().replace("\\", "/")).strip()
+            uri = reveal_url(strip_unsafe(raw).strip().replace("\\", "/")).strip()
         segment = root = ""
         if uri.startswith("/") or _SCHEME.match(strip_leading_userinfo(uri, authority=False)):
             # Only compared against artifact URIs, never stored.
@@ -287,7 +289,7 @@ class UriResolver:
         """The stored ``location_uri``, already fitted to its column."""
         if self._dast:
             return bound_identity(normalize_dast_url(uri), LOCATION_URI_MAX)
-        uri = reveal_scheme(strip_unsafe(uri).strip().replace("\\", "/")).strip()
+        uri = reveal_url(strip_unsafe(uri).strip().replace("\\", "/")).strip()
         url = False
         if base_id is not None:
             prefix, root, root_is_url = self._base(base_id)
@@ -326,6 +328,6 @@ __all__ = [
     "LOCATION_URI_MAX",
     "UriResolver",
     "normalize_dast_url",
-    "reveal_scheme",
+    "reveal_url",
     "scrub_uri",
 ]

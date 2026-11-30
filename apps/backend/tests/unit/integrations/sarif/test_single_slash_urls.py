@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+import core.pii_mask
 import integrations.sarif
 from integrations.sarif import normalize_dast_url, normalize_sarif
 from integrations.sarif.uris import scrub_uri
@@ -192,6 +193,8 @@ def test_the_dast_rule_is_unchanged(received, stored) -> None:
 def test_the_parser_sources_spell_invisible_characters_as_escapes() -> None:
     """A literal one cannot be reviewed: the line shows as empty or reordered."""
     sources = sorted(Path(integrations.sarif.__file__).parent.glob("*.py"))
+    sources.append(Path(core.pii_mask.__file__))
+    sources.append(Path(__file__).with_name("test_invisible_characters.py"))
     assert len(sources) > 5
 
     found = [

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from .errors import SarifError
-from .text import clean_identity, strip_unsafe
+from .text import clean_identity, remove_invisible, strip_unsafe
 
 TOOL_NAME_MAX = 128
 TOOL_FAMILY_MAX = 128
@@ -291,10 +291,26 @@ def _normalize_once(value: str, check_type: str) -> str:
     return collapsed
 
 
+def _as_read(value: str, check_type: str) -> str:
+    """``value`` without its invisible characters, when the rule acts on that.
+
+    It does when what remains carries userinfo (so that ``x@ho<ZWSP>st.com`` is
+    refused), is URL-shaped (so that its query goes), or names an image.
+    A plain path or name keeps them. Everything below judges and stores the
+    value this returns.
+    """
+    visible = remove_invisible(value)
+    if visible is value:
+        return value
+    _, userinfo, url_shaped = _inspect(visible.replace("\\", "/"))
+    return visible if userinfo or url_shaped or check_type == "container" else value
+
+
 def bound_scan_target_raw(raw: str, *, check_type: str) -> str:
     """The value kept in ``scan_target_raw``: as received, up to 4096 characters.
 
-    Control characters are removed. Wherever :func:`normalize_scan_target`
+    Control characters are removed, and invisible ones wherever the rule acts
+    on the value without them (:func:`_as_read`). Wherever :func:`normalize_scan_target`
     drops the query and fragment (a URL-shaped value, and every ``container``
     value) they are dropped here too, so this column never keeps one that the
     key lost. The caller normalizes first and refuses the upload on an error.
@@ -305,7 +321,7 @@ def bound_scan_target_raw(raw: str, *, check_type: str) -> str:
         return ""
     # The whole value is inspected before the cut: cutting first could drop the
     # ``@`` and leave a password that no longer looks like one.
-    value = strip_unsafe(raw)
+    value = _as_read(strip_unsafe(raw), check_type)
     _, userinfo, url_shaped = _inspect(value.replace("\\", "/"))
     if userinfo:
         return ""
@@ -336,7 +352,7 @@ def normalize_scan_target(raw: str, *, check_type: str) -> str:
         raise SarifError("invalid_argument", "scan_target must be a string.")
     if len(raw) > SCAN_TARGET_RAW_MAX:
         raise SarifError("scan_target_too_long", "scan_target is too long.")
-    value = clean_identity(raw)
+    value = _as_read(clean_identity(raw), check_type)
     # A fixed point, reached by iteration: removing a prefix or suffix can
     # expose another. Every useful step shortens the value or is the one that
     # adds Docker's defaults, which bounds the number of rounds.

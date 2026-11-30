@@ -44,6 +44,13 @@ def _character_class(codepoints: dict[int, None]) -> re.Pattern[str]:
     return re.compile("[" + "".join(f"\\U{cp:08x}" for cp in codepoints) + "]")
 
 
+#: Zero-width space, non-joiner and joiner, word joiner, byte order mark. They
+#: display as nothing, so a URL holding one reads as the URL without it.
+#: :func:`strip_unsafe` keeps them: they are legitimate in text and file names.
+#: ``core.pii_mask`` mirrors the list (a test holds the two together).
+INVISIBLE_CHARS = "\u200b\u200c\u200d\u2060\ufeff"
+_INVISIBLE_PATTERN = re.compile(f"[{INVISIBLE_CHARS}]")
+
 _UNSAFE_PATTERN = _character_class(_UNSAFE_ALL)
 _UNSAFE_PATTERN_KEEP_NEWLINES = _character_class(_UNSAFE_KEEP_NEWLINES)
 
@@ -64,6 +71,13 @@ _URL_USERINFO_ANYWHERE = re.compile(
 _FIRST_SEGMENT = re.compile(r"[^/?#]*+")
 #: ``name:tag@sha256:...`` is an image reference, not a credential.
 _DIGEST_PREFIXES = ("sha256:", "sha512:")
+
+
+def remove_invisible(value: str) -> str:
+    """``value`` as it reads. The same object when it holds none of them."""
+    if _INVISIBLE_PATTERN.search(value) is None:
+        return value
+    return _INVISIBLE_PATTERN.sub("", value)
 
 
 def strip_unsafe(value: str, *, keep_newlines: bool = False) -> str:

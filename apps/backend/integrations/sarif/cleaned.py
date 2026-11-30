@@ -92,8 +92,8 @@ from .normalizer import (
 )
 from .rules import MAX_RULE_ID_PARENTS
 from .severity import parse_security_severity
-from .text import as_dict, as_list, strip_unsafe
-from .uris import normalize_dast_url, reveal_scheme, scrub_uri
+from .text import as_dict, as_list, remove_invisible, strip_unsafe
+from .uris import normalize_dast_url, scrub_uri
 
 #: Check types that keep no document at all.
 NO_DOCUMENT_CHECK_TYPES: frozenset[str] = frozenset({"secret_detection"})
@@ -276,7 +276,7 @@ def _with(target: dict[str, Any], key: str, value: Any) -> None:
 
 def _location_uri(value: str, *, dast: bool) -> str:
     if dast:
-        return normalize_dast_url(reveal_scheme(strip_unsafe(value).replace("\\", "/")))
+        return normalize_dast_url(value.replace("\\", "/"))
     return scrub_uri(value)
 
 
@@ -287,7 +287,7 @@ def _image_reference(value: str) -> str:
     other one is taken for user information and dropped, whatever stands in it,
     and a query or fragment goes as it does for a container ``scan_target``.
     """
-    text = reveal_scheme(strip_unsafe(value)).strip()
+    text = remove_invisible(strip_unsafe(value)).strip()
     cut = 0
     at = text.find("@")
     while at >= 0:
