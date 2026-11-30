@@ -31,6 +31,12 @@ _PREFIXES = re.compile(r"(?:\s|\./|/|[Ff][Ii][Ll][Ee]:)*+")
 # Exactly two slashes: three are an empty authority followed by a path.
 _AUTHORITY_END = re.compile(r"(?<![/.])//\Z")
 _QUERY_NAME = re.compile(r"(?:\A|&)([^=&]*+)")
+# A web URL written with any number of slashes, behind the same prefixes.
+_WEB_URL = re.compile(
+    r"(?:\s|\./|/|[Ff][Ii][Ll][Ee]:)*+(?:https?|wss?|ftp):/", re.IGNORECASE
+)
+# A web URL written with any number of slashes, behind the same prefixes.
+_WEB_URL = re.compile(r"(?:\s|\./|/|[Ff][Ii][Ll][Ee]:)*+(?:https?|wss?|ftp):/", re.IGNORECASE)
 #: Rounds of "remove prefix, remove userinfo" before giving up.
 _MAX_SCRUB_ROUNDS = 8
 # A scheme other than ``file`` followed by ``//`` and a host.
@@ -120,17 +126,19 @@ def _without_query(value: str) -> str:
     return value.partition("#")[0].partition("?")[0]
 
 
-def _relative_path(uri: str, *, url: bool = False) -> str:
-    """Strip whitespace and ``file:``/``./``/``/`` prefixes, then userinfo.
+def _scrub_uri_parts(uri: str, *, url: bool) -> tuple[str, str]:
+    """``(prefixes, rest)``: userinfo removed, whatever precedes it.
 
-    Userinfo is removed last, from what is actually stored: a prefix in front
-    of ``https://user:password@host`` must not shield it. A URL with a host
-    (``scheme://host`` or ``//host``, or ``url`` because it was resolved
+    The prefixes are whitespace and ``file:``/``./``/``/`` in any order. The
+    userinfo is looked for behind all of them, in rounds, so that a prefix in
+    front of ``https://user:password@host`` does not shield it. A URL with a
+    host (``scheme://host`` or ``//host``, or ``url`` because it was resolved
     against such a base) also loses its query and fragment, which can carry
     tokens. ``file:`` URIs, ``name:`` forms without a host and plain paths keep
     them: an unencoded ``?`` or ``#`` there is usually part of a file name.
     """
     value = uri.strip()
+    kept = ""
     for _ in range(_MAX_SCRUB_ROUNDS):
         prefix = _PREFIXES.match(value)
         end = prefix.end() if prefix else 0
@@ -141,10 +149,30 @@ def _relative_path(uri: str, *, url: bool = False) -> str:
         scrubbed = strip_leading_userinfo(rest, authority=authority)
         if scrubbed == rest:
             # A kept query or a nested URL must not carry a credential either.
-            return scrub_urls(_without_query(rest) if url else rest)
+            return kept + consumed, scrub_urls(_without_query(rest) if url else rest)
+        kept += consumed
         value = scrubbed
     # Only a value built to defeat the loop gets here. Keep nothing of it.
-    return ""
+    return "", ""
+
+
+def _relative_path(uri: str, *, url: bool = False) -> str:
+    """The stored path: scrubbed, without its prefixes."""
+    return _scrub_uri_parts(uri, url=url)[1]
+
+
+def scrub_uri(uri: str) -> str:
+    """A URI that stays where it was found: scrubbed, its prefixes kept.
+
+    Backslashes become slashes first, as for ``location_uri``: enough clients
+    read ``https:`` followed by two backslashes as a URL to treat it as one.
+    For the same reason a web scheme followed by a single slash counts as a URL
+    with a host here. ``location_uri`` does not do that: it is hashed into the
+    fingerprint, so what it keeps is part of a finding's identity.
+    """
+    value = uri.replace("\\", "/")
+    prefixes, rest = _scrub_uri_parts(value, url=_WEB_URL.match(value) is not None)
+    return prefixes + rest
 
 
 class UriResolver:
@@ -265,4 +293,4 @@ class UriResolver:
         return cached
 
 
-__all__ = ["LOCATION_URI_MAX", "UriResolver", "normalize_dast_url"]
+__all__ = ["LOCATION_URI_MAX", "UriResolver", "normalize_dast_url", "scrub_uri"]

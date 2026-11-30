@@ -233,6 +233,14 @@ def _resubmitted_reasons(stored: list[str], now: tuple[str, ...]) -> list[str]:
     return [code for code in BASELINE_INELIGIBLE_REASON_VALUES if code in both]
 
 
+async def _reload_and_release(session: AsyncSession, run: SecurityCheckRun) -> None:
+    """Read the committed row back, then end the transaction that reading
+    opened: the caller publishes next, and may wait on the broker for seconds
+    while the pool is small. The loaded attributes stay readable."""
+    await session.refresh(run)
+    await session.commit()
+
+
 async def _resubmit(
     session: AsyncSession,
     access: UploadAccess,
@@ -303,7 +311,7 @@ async def _resubmit(
     # a run that is still failed.
     await session.commit()
 
-    await session.refresh(run)
+    await _reload_and_release(session, run)
     log.info(
         "security_check.upload.resubmitted",
         run_id=str(run_id),
@@ -429,7 +437,7 @@ async def accept_upload(
         await session.rollback()
         raise
 
-    await session.refresh(run)
+    await _reload_and_release(session, run)
     log.info(
         "security_check.upload.accepted",
         run_id=str(run_id),

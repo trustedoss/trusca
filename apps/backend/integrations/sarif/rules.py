@@ -298,10 +298,18 @@ class RuleIndex:
         #: Every descriptor of an id: classification reads all of them.
         self._all_by_id: dict[str, list[tuple[int, int]]] = {}
         self._longest_id = 0
+        shared: dict[str, str] = {}
         for component, rules in enumerate(self._components):
             for position, descriptor in enumerate(rules):
                 rule_id = as_dict(descriptor).get("id")
                 if isinstance(rule_id, str):
+                    # One object per distinct id. A result reaches its id
+                    # through ``ruleIndex``, and looking up an equal copy of
+                    # the dictionary key compares the two character by
+                    # character, once per result, however long the id is.
+                    first = shared.setdefault(rule_id, rule_id)
+                    if first is not rule_id:
+                        rule_id = as_dict(descriptor)["id"] = first
                     self._by_id.setdefault(rule_id, (component, position))
                     self._all_by_id.setdefault(rule_id, []).append((component, position))
                     self._longest_id = max(self._longest_id, len(rule_id))

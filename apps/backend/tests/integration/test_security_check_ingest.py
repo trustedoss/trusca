@@ -30,7 +30,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from core.db import get_sync_session_factory, sync_session_scope
-from integrations.sarif import NormalizerLimits, normalize_sarif
+from integrations.sarif import NormalizerLimits, SarifError, normalize_sarif
 from integrations.sarif.cleaned import write_cleaned_sarif
 from models import AuditLog, Project, SecurityCheckResult, SecurityFinding
 from services import security_check_files as files
@@ -770,6 +770,203 @@ def test_the_attempt_cap_is_read_when_the_task_runs(project, monkeypatch, limit)
 
     run = _assert_failed(project.id, run_id, "attempts_exhausted")
     assert run.processing_attempts == limit
+
+
+# ---------------------------------------------------------------------------
+# Whose fault: the normalizer's and the cleaner's own errors
+# ---------------------------------------------------------------------------
+
+
+def test_a_defect_inside_the_normalizer_is_the_servers_after_the_cap(
+    project, monkeypatch
+) -> None:
+    """``normalize_sarif`` wraps what it did not expect as ``internal_error``."""
+    import integrations.sarif.normalizer as normalizer
+
+    def defect(*_args: Any, **_kwargs: Any) -> Any:
+        raise KeyError("sensitive-value")
+
+    monkeypatch.setattr(normalizer, "_normalize", defect)
+    run_id = seed_upload(project.id, SEMGREP_BYTES)
+
+    for attempt in (1, 2):
+        with pytest.raises(service.AttemptFailed):
+            ingest_run(run_id)
+        assert get_run(run_id).processing_status == "processing"
+        assert get_run(run_id).processing_attempts == attempt
+
+    assert ingest_run(run_id)["failure_code"] == "internal_error"
+
+    run = _assert_failed(project.id, run_id, "internal_error")
+    assert run.processing_attempts == 3
+    # Bounded: another delivery does not start a fourth attempt.
+    assert ingest_run(run_id)["status"] == "already_terminal"
+
+
+def test_a_document_over_a_limit_stays_the_documents_fault(project, monkeypatch) -> None:
+    import integrations.sarif.normalizer as normalizer
+
+    def out_of_memory(*_args: Any, **_kwargs: Any) -> Any:
+        raise MemoryError
+
+    monkeypatch.setattr(normalizer, "_normalize", out_of_memory)
+    run_id = seed_upload(project.id, SEMGREP_BYTES)
+
+    assert ingest_run(run_id)["failure_code"] == "document_invalid"
+
+    assert _diff(processing_audits(run_id)[0])["normalizer_error_code"] == "resource_limit"
+
+
+@pytest.mark.parametrize(
+    "error", [TypeError, ValueError, KeyError, RecursionError, AssertionError, MemoryError]
+)
+def test_a_defect_that_only_the_cleaner_hits_is_not_resubmittable(
+    project, workspace, monkeypatch, error
+) -> None:
+    """Deterministic for this document: resending it would fail the same way."""
+    import integrations.sarif.cleaned as cleaned
+
+    def defect(*_args: Any, **_kwargs: Any) -> Any:
+        raise error("sensitive-value")
+
+    monkeypatch.setattr(cleaned, "_write_run", defect)
+    run_id = seed_upload(project.id, SEMGREP_BYTES)
+
+    assert ingest_run(run_id)["failure_code"] == "document_invalid"
+
+    run = _assert_failed(project.id, run_id, "document_invalid")
+    assert run.processing_attempts == 1
+    assert "sensitive-value" not in (run.processing_error or "")
+    assert workspace_files(workspace) == []
+
+
+def test_a_copy_over_its_ceiling_fails_the_run_and_leaves_no_file(
+    project, workspace, monkeypatch
+) -> None:
+    import integrations.sarif.cleaned as cleaned
+
+    monkeypatch.setattr(cleaned, "cleaned_output_limit", lambda _size: 200)
+    run_id = seed_upload(project.id, SEMGREP_BYTES)
+
+    assert ingest_run(run_id)["failure_code"] == "document_invalid"
+
+    _assert_failed(project.id, run_id, "document_invalid")
+    assert _diff(processing_audits(run_id)[0])["normalizer_error_code"] == "resource_limit"
+    assert workspace_files(workspace) == []
+
+
+# ---------------------------------------------------------------------------
+# Nothing of the document in what Celery is given to log
+# ---------------------------------------------------------------------------
+
+MARKER = "MARKER-document-content-5e1d"
+
+
+def _quoting(kind: str) -> BaseException:
+    """An error whose text quotes the document, as SQLAlchemy's does."""
+    from sqlalchemy.exc import StatementError
+
+    if kind == "database":
+        statement = "INSERT INTO t VALUES (%(message)s)"
+        error: BaseException = StatementError(
+            "boom", statement, {"message": MARKER}, Exception()
+        )
+        return error
+    if kind == "soft-limit":
+        late: BaseException = SoftTimeLimitExceeded(MARKER)
+        return late
+    if kind == "document":
+        return SarifError("invalid_structure", MARKER)
+    if kind == "missing":
+        return service.OriginalMissing(MARKER)
+    if kind == "corrupt":
+        return service.OriginalCorrupt(MARKER)
+    return RuntimeError(MARKER)
+
+
+def _everything_about(error: BaseException, formatted: str) -> str:
+    """The formatted traceback, and every exception reachable from this one."""
+    import traceback
+
+    seen: list[str] = [formatted, "".join(traceback.format_exception(error))]
+    stack: list[BaseException | None] = [error]
+    while stack:
+        current = stack.pop()
+        if current is None:
+            continue
+        seen.append(str(current) + repr(current))
+        stack += [current.__cause__, current.__context__]
+    return "\n".join(seen)
+
+
+@pytest.mark.parametrize(
+    "kind", ["database", "defect", "soft-limit", "document", "missing", "corrupt"]
+)
+@pytest.mark.parametrize("cap", [1, 3])
+def test_a_failure_while_recording_a_failure_chains_nothing(
+    project, monkeypatch, caplog, kind, cap
+) -> None:
+    monkeypatch.setenv("SECURITY_CHECK_INGEST_MAX_ATTEMPTS", str(cap))
+    run_id = seed_upload(project.id, SEMGREP_BYTES)
+
+    def original(*_args: Any, **_kwargs: Any) -> Any:
+        raise _quoting(kind)
+
+    def recording_fails(*_args: Any, **_kwargs: Any) -> Any:
+        raise _quoting("database")
+
+    monkeypatch.setattr(service, "process_claimed_run", original)
+    monkeypatch.setattr(service, "fail_run", recording_fails)
+
+    result = security_check_ingest_task.apply(args=(str(run_id),))
+
+    assert result.failed()
+    assert MARKER not in _everything_about(result.result, str(result.traceback))
+    assert MARKER not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "kind", ["database", "defect", "soft-limit", "document", "missing", "corrupt"]
+)
+def test_the_handlers_chain_nothing_even_without_the_task_boundary(
+    project, monkeypatch, kind
+) -> None:
+    """The inner layer on its own: the boundary around the task would hide a
+    handler that records the failure while still handling the original error."""
+    import tasks.security_check_ingest as task_module
+
+    monkeypatch.setenv("SECURITY_CHECK_INGEST_MAX_ATTEMPTS", "1")
+    run_id = seed_upload(project.id, SEMGREP_BYTES)
+
+    def original(*_args: Any, **_kwargs: Any) -> Any:
+        raise _quoting(kind)
+
+    def recording_fails(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("recording failed")
+
+    monkeypatch.setattr(service, "process_claimed_run", original)
+    monkeypatch.setattr(service, "fail_run", recording_fails)
+
+    with pytest.raises(RuntimeError, match="recording failed") as raised:
+        task_module._attempt(run_id)
+
+    assert raised.value.__context__ is None
+    # A document message is stored on purpose, so only the chain is judged.
+    assert MARKER not in _everything_about(raised.value, "")
+
+
+@pytest.mark.parametrize("kind", ["database", "defect", "soft-limit"])
+def test_a_failure_while_claiming_chains_nothing(project, monkeypatch, caplog, kind) -> None:
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise _quoting(kind)
+
+    monkeypatch.setattr(service, "claim_run", broken)
+
+    result = security_check_ingest_task.apply(args=(str(uuid.uuid4()),))
+
+    assert result.failed()
+    assert MARKER not in _everything_about(result.result, str(result.traceback))
+    assert MARKER not in caplog.text
 
 
 # ---------------------------------------------------------------------------

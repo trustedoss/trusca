@@ -476,4 +476,6 @@ def test_one_failing_pass_does_not_stop_the_others(monkeypatch) -> None:
     assert outcome.failed()
     assert "resent" in str(outcome.result)
     assert "sensitive-value" not in str(outcome.result)
+    assert "sensitive-value" not in str(outcome.traceback)
+    assert outcome.result.__context__ is None and outcome.result.__cause__ is None
     assert not orphan.exists()

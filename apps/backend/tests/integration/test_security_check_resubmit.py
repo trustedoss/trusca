@@ -569,6 +569,29 @@ async def test_a_pull_request_run_stays_one(client, db_factory, world) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("path", ["new-upload", "resubmission"])
+async def test_no_database_connection_is_held_while_publishing(
+    db_factory, world, monkeypatch, path
+) -> None:
+    """A publish can take the whole wait, and the pool is small."""
+    held: list[int] = []
+    async with upload_client() as (client, app):
+        if path == "resubmission":
+            await failed_with(client, world, db_factory, "storage_error")
+
+        def look(_run_id: uuid.UUID, _task_id: str) -> bool:
+            held.append(app.state.engine.pool.checkedout())
+            return True
+
+        monkeypatch.setattr(api_module, "enqueue_security_check_ingest", look)
+
+        response = await send(client, world)
+
+    assert response.status_code == 202, response.text
+    assert held == [0]
+
+
+
 async def test_a_publish_that_hangs_does_not_hold_the_upload(
     client, db_factory, world, monkeypatch
 ) -> None:

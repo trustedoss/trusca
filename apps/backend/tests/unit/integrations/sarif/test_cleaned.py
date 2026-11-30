@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from integrations.sarif import SarifError, normalize_sarif
-from integrations.sarif.cleaned import write_cleaned_sarif
+from integrations.sarif.cleaned import REPLACED_MESSAGE, write_cleaned_sarif
 
 from . import _fixtures as fx
 
@@ -214,9 +214,10 @@ def test_trivy_secret_results_lose_the_match_everywhere() -> None:
         r for r in cleaned["runs"][0]["results"] if r["ruleId"] == "stripe-secret-token"
     ]
     assert secrets
-    description = rules["stripe-secret-token"]["shortDescription"]["text"]
+    # The description stays once, on the rule; the result points at it.
+    assert rules["stripe-secret-token"]["shortDescription"]["text"]
     for result in secrets:
-        assert result["message"] == {"text": description}
+        assert result["message"] == {"text": REPLACED_MESSAGE}
         assert result["locations"][0]["physicalLocation"]["region"]["startLine"] >= 1
     assert "fullDescription" not in rules["stripe-secret-token"]
     # An ordinary rule keeps its description.
@@ -286,7 +287,7 @@ def test_a_secret_result_keeps_its_place_commit_and_suppression_state() -> None:
     assert original["partialFingerprints"]["email"] not in json.dumps(result)
 
 
-def test_grype_messages_become_the_rule_description() -> None:
+def test_grype_messages_give_way_to_the_rule_description() -> None:
     original = fx.load(fx.GRYPE_IMAGE)
     assert "/scan-root/" in original["runs"][0]["results"][0]["message"]["text"]
 
@@ -294,7 +295,8 @@ def test_grype_messages_become_the_rule_description() -> None:
 
     rules = {r["id"]: r for r in cleaned["runs"][0]["tool"]["driver"]["rules"]}
     for result in cleaned["runs"][0]["results"]:
-        assert result["message"]["text"] == rules[result["ruleId"]]["shortDescription"]["text"]
+        assert result["message"] == {"text": REPLACED_MESSAGE}
+        assert rules[result["ruleId"]]["shortDescription"]["text"]
     assert "/scan-root/" not in json.dumps(cleaned)
 
 

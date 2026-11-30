@@ -6,29 +6,59 @@ The unprocessed original may hold source lines, request headers and secret
 values, so it is deleted after processing. What is kept as evidence is this
 copy. ``secret_detection`` runs keep none, and the caller must not ask for one.
 
-Removed or replaced, on top of the contract's list where that is the safer
-direction:
+Removed or replaced. This is the contract's list, widened where that is the
+safer direction.
 
-* everywhere: ``snippet``, ``contextRegion``, embedded file ``contents``,
-  ``fixes`` (they carry replacement source), HTTP requests and responses,
+Everywhere:
+
+* ``snippet``, ``contextRegion``, embedded file ``contents``, ``fixes`` (they
+  carry replacement source), HTTP requests and responses,
   ``originalUriBaseIds``, ``fullyQualifiedName``, the ``graphs`` and
   ``threadFlowLocations`` caches and inline external property files;
-* URIs: userinfo is dropped; a URL with a host also loses query and fragment;
-  DAST and ZAP URIs follow the DAST rule (spec 6.6);
-* invocations: command line, arguments, environment, paths of the scan
-  machine, process streams and property bags; every notification message
-  becomes ``removed`` and its exception and properties are dropped;
-* secret-category results are rebuilt from an allow list, so nothing the tool
-  put anywhere else in them survives, and the descriptions of their rules
-  that quote the match (Trivy) are removed;
-* grype result and location messages (they hold absolute paths) and ZAP
-  ``attack`` and ``evidence`` properties.
+* every ``uri``, ``*Uri`` and ``*Uris`` string loses its userinfo, and one with
+  a host also its query and fragment, by the scrubber ``location_uri`` uses
+  (:mod:`.uris`). In DAST and ZAP documents ``uri`` follows the DAST rule
+  (spec 6.6) instead, which keeps the query parameter names;
+* the run's ``properties``, and ``description`` and ``properties`` of every
+  entry of ``artifacts``. Of the top level only ``version`` and ``runs`` stay.
 
-What a rule outside the secret catalogue writes into its own message stays
-(a documented residual of the contract).
+Rebuilt from a list of allowed members (anything else is gone):
 
-Only one decoded result is held at a time and output is written as it is
-produced, so the memory used on top of the decoded text is small.
+* invocations: ``executionSuccessful``, ``exitCode``, start and end time and
+  the two notification lists;
+* notifications: ``level``, the ids of ``descriptor`` and ``associatedRule``,
+  time, thread, and for each location the artifact URI and the region numbers.
+  A message that had text becomes ``removed``;
+* ``conversion``: its tool, its invocation and its log file locations;
+* secret-category results: rule reference, level, kind, baseline state and
+  suppression state (values of the SARIF vocabularies only), GUIDs of GUID
+  shape, ``security-severity``, the commit, and per location the artifact URI
+  and the region numbers. A message that had text becomes
+  :data:`REPLACED_MESSAGE`;
+* the descriptor of every secret rule, whether or not a result refers to it:
+  ``id``, ``name``, ``guid``, ``shortDescription.text``, the default level and
+  of its properties ``tags`` and ``security-severity``. Everything else,
+  ``fullDescription`` and ``help`` first, can quote what the rule matched.
+
+Also: grype result messages become :data:`REPLACED_MESSAGE` and their location
+messages are removed (they hold absolute paths); ZAP location ``attack`` and
+``evidence`` properties are removed.
+
+A replaced message points at the rule's ``shortDescription``, which the copy
+keeps once, instead of repeating it in every result.
+
+What a rule outside the secret catalogue writes into its own message, or any
+other free text of a result that is not secret (code flow messages, property
+bags), stays. That is a documented residual of the contract.
+
+Size and cost. The output never exceeds :func:`cleaned_output_limit` of the
+input; a document that would is refused as ``resource_limit``. Nothing is done
+per result that grows with a value many results share. Only one decoded result
+is held at a time and output is written as it is produced.
+
+Errors. :class:`~.errors.SarifError` for anything the document causes, defects
+of this module included: the same bytes would fail the same way again.
+``OSError`` (the writer's) and the task time limits pass through.
 """
 
 from __future__ import annotations
@@ -36,13 +66,14 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections.abc import Callable
 from typing import Any, Protocol
 
 from .catalog import PACKAGE_CHECK_TYPES
 from .errors import SarifError
 from .normalizer import (
+    _PASSTHROUGH_EXCEPTIONS,
     SARIF_VERSION,
-    SECRET_MESSAGE_FALLBACK,
     NormalizerLimits,
     _commit,
     _Context,
@@ -50,13 +81,27 @@ from .normalizer import (
     _open_document,
     _Run,
 )
-from .text import as_dict, as_list, scrub_urls
-from .uris import normalize_dast_url
+from .rules import MAX_RULE_ID_PARENTS
+from .severity import parse_security_severity
+from .text import as_dict, as_list
+from .uris import normalize_dast_url, scrub_uri
 
 #: Check types that keep no document at all.
 NO_DOCUMENT_CHECK_TYPES: frozenset[str] = frozenset({"secret_detection"})
 
+#: A notification message that had text.
 REMOVED_MESSAGE = "removed"
+#: A result message that had text and may not stay. Short on purpose: it is
+#: written once per result, and the description it points at once per rule.
+REPLACED_MESSAGE = "see the rule"
+
+#: The output may be this many times the input...
+_MAX_OUTPUT_RATIO = 2
+#: ...or this much for a small one...
+_OUTPUT_FLOOR = 1024 * 1024
+#: ...and never more than this: the largest document the configuration allows,
+#: unchanged, plus the floor.
+_OUTPUT_MAXIMUM = 256 * 1024 * 1024 + _OUTPUT_FLOOR
 
 _DROP_EVERYWHERE = frozenset(
     {
@@ -76,31 +121,10 @@ _DROP_EVERYWHERE = frozenset(
         "inlineExternalProperties",
     }
 )
-
-_DROP_FROM_INVOCATION = frozenset(
-    {
-        "commandLine",
-        "arguments",
-        "environmentVariables",
-        "workingDirectory",
-        "machine",
-        "account",
-        "responseFiles",
-        "executableLocation",
-        "stdin",
-        "stdout",
-        "stderr",
-        "stdoutStderr",
-        "properties",
-    }
-)
+#: Run members left out, besides the ones above.
+_DROP_FROM_RUN = frozenset({"properties"})
+_DROP_FROM_ARTIFACT = ("description", "properties")
 _NOTIFICATION_LISTS = ("toolExecutionNotifications", "toolConfigurationNotifications")
-_DROP_FROM_NOTIFICATION = frozenset({"exception", "properties"})
-
-#: Parts of a rule descriptor that can quote what a secret rule matched.
-_DROP_FROM_SECRET_RULE = frozenset(
-    {"fullDescription", "help", "messageStrings", "helpUri", "deprecatedNames"}
-)
 
 _REGION_NUMBERS = (
     "startLine",
@@ -113,22 +137,101 @@ _REGION_NUMBERS = (
     "byteLength",
 )
 
-_HOSTED_URL = re.compile(r"(?!file:)(?:[A-Za-z][A-Za-z0-9+.-]{1,31}:)?//(?=[^/?#])", re.IGNORECASE)
-_AUTHORITY_USERINFO = re.compile(r"\A((?:[A-Za-z][A-Za-z0-9+.-]{0,31}:)?//)[^/?#]*@")
+# SARIF 2.1.0 vocabularies.
+_LEVELS = frozenset({"none", "note", "warning", "error"})
+_KINDS = frozenset({"notApplicable", "pass", "fail", "review", "open", "informational"})
+_BASELINE_STATES = frozenset({"new", "unchanged", "updated", "absent"})
+_SUPPRESSION_KINDS = frozenset({"inSource", "external"})
+_SUPPRESSION_STATUSES = frozenset({"accepted", "underReview", "rejected"})
+
+_GUID = re.compile(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
+_UTC_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z")
+#: An id kept inside an allow-listed object.
+_SHORT_ID_MAX = 255
+_INT_MAX = 2**63 - 1
+_SCORE_CHARS = 8
 
 
 class _Writer(Protocol):
     def write(self, data: bytes, /) -> object: ...
 
 
+def cleaned_output_limit(input_bytes: int) -> int:
+    """The most the cleaned copy of a document of this size may take."""
+    return min(max(_OUTPUT_FLOOR, _MAX_OUTPUT_RATIO * input_bytes), _OUTPUT_MAXIMUM)
+
+
+class _BoundedWriter:
+    """Refuses the write that would pass the limit, before it happens."""
+
+    def __init__(self, out: _Writer, limit: int) -> None:
+        self._out = out
+        self._left = limit
+
+    def write(self, data: bytes, /) -> object:
+        if len(data) > self._left:
+            raise SarifError(
+                "resource_limit",
+                "The cleaned copy of the document would be too large to keep.",
+            )
+        self._left -= len(data)
+        return self._out.write(data)
+
+
+# ---------------------------------------------------------------------------
+# Values
+# ---------------------------------------------------------------------------
+
+
+def _is_int(value: object) -> bool:
+    return type(value) is int and -_INT_MAX <= value <= _INT_MAX
+
+
+def _one_of(allowed: frozenset[str]) -> Callable[[object], bool]:
+    return lambda value: isinstance(value, str) and value in allowed
+
+
+def _matches(pattern: re.Pattern[str]) -> Callable[[object], bool]:
+    return lambda value: isinstance(value, str) and pattern.fullmatch(value) is not None
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str)
+
+
+def _is_short_text(value: object) -> bool:
+    return isinstance(value, str) and len(value) <= _SHORT_ID_MAX
+
+
+def _is_score(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, str | int | float):
+        return False
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    if isinstance(value, str) and len(value) > _SCORE_CHARS:
+        return False
+    return parse_security_severity(value) is not None
+
+
+def _allowed(
+    source: object, rules: tuple[tuple[str, Callable[[object], bool]], ...]
+) -> dict[str, Any]:
+    """The members of ``source`` that are listed and pass their check."""
+    members = as_dict(source)
+    return {key: members[key] for key, check in rules if key in members and check(members[key])}
+
+
+def _with(target: dict[str, Any], key: str, value: Any) -> None:
+    """Set ``key`` unless the value is empty: an allow list must not make an
+    empty member out of nothing, or a small document grows."""
+    if value or value == 0:
+        target[key] = value
+
+
 def _location_uri(value: str, *, dast: bool) -> str:
     if dast:
-        return normalize_dast_url(value)
-    hosted = _HOSTED_URL.match(value.lstrip()) is not None
-    cleaned = scrub_urls(_AUTHORITY_USERINFO.sub(r"\1", value.lstrip()))
-    if hosted:
-        cleaned = cleaned.partition("#")[0].partition("?")[0]
-    return cleaned
+        return normalize_dast_url(value.replace("\\", "/"))
+    return scrub_uri(value)
 
 
 def _sanitize(value: Any, *, dast: bool) -> Any:
@@ -145,7 +248,12 @@ def _sanitize(value: Any, *, dast: bool) -> Any:
             if key == "uri" and isinstance(item, str):
                 value[key] = _location_uri(item, dast=dast)
             elif key.endswith("Uri") and isinstance(item, str):
-                value[key] = scrub_urls(_AUTHORITY_USERINFO.sub(r"\1", item))
+                value[key] = scrub_uri(item)
+            elif key.endswith("Uris") and isinstance(item, list):
+                value[key] = [
+                    scrub_uri(entry) if isinstance(entry, str) else _sanitize(entry, dast=dast)
+                    for entry in item
+                ]
             else:
                 value[key] = _sanitize(item, dast=dast)
         return value
@@ -159,87 +267,179 @@ def _sanitize(value: Any, *, dast: bool) -> Any:
     return value
 
 
-def _invocation(value: Any, *, dast: bool) -> Any:
-    if not isinstance(value, dict):
-        return _sanitize(value, dast=dast)
-    kept: dict[str, Any] = {}
-    for key, item in value.items():
-        if key in _DROP_FROM_INVOCATION:
-            continue
-        if key in _NOTIFICATION_LISTS:
-            kept[key] = [_notification(entry, dast=dast) for entry in as_list(item)]
-        else:
-            kept[key] = item
-    return _sanitize(kept, dast=dast)
-
-
-def _notification(value: Any, *, dast: bool) -> dict[str, Any]:
-    kept = {k: v for k, v in as_dict(value).items() if k not in _DROP_FROM_NOTIFICATION}
-    kept["message"] = {"text": REMOVED_MESSAGE}
+def _artifact_location(value: object, *, dast: bool) -> dict[str, Any]:
+    kept = _allowed(value, (("uri", _is_text), ("uriBaseId", _is_short_text), ("index", _is_int)))
     cleaned: dict[str, Any] = _sanitize(kept, dast=dast)
     return cleaned
 
 
-def _pick(source: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
-    return {key: source[key] for key in keys if key in source}
-
-
-def _numbers(source: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
-    return {key: source[key] for key in keys if type(source.get(key)) is int}
-
-
-def _secret_location(value: object, *, dast: bool) -> dict[str, Any]:
+def _bare_location(value: object, *, dast: bool) -> dict[str, Any]:
+    """Which file and where in it, nothing else."""
     physical = as_dict(as_dict(value).get("physicalLocation"))
-    artifact = _pick(as_dict(physical.get("artifactLocation")), ("uri", "uriBaseId", "index"))
-    return {
-        "physicalLocation": {
-            "artifactLocation": _sanitize(artifact, dast=dast),
-            "region": _numbers(as_dict(physical.get("region")), _REGION_NUMBERS),
-        }
-    }
-
-
-def _secret_result(
-    result: dict[str, Any], description: str, commit: str, *, dast: bool
-) -> dict[str, Any]:
-    """Rebuilt from an allow list: a secret can sit in any other member."""
     kept: dict[str, Any] = {}
-    for key in ("ruleId", "level", "kind", "baselineState", "guid", "correlationGuid"):
-        if isinstance(result.get(key), str):
-            kept[key] = result[key]
-    kept.update(_numbers(result, ("ruleIndex",)))
+    _with(
+        kept,
+        "artifactLocation",
+        _artifact_location(physical.get("artifactLocation"), dast=dast),
+    )
+    _with(
+        kept,
+        "region",
+        _allowed(physical.get("region"), tuple((name, _is_int) for name in _REGION_NUMBERS)),
+    )
+    return {"physicalLocation": kept} if kept else {}
+
+
+def _had_text(message: object) -> bool:
+    members = as_dict(message)
+    return "text" in members or "id" in members
+
+
+def _message_instead(source: dict[str, Any], target: dict[str, Any], text: str) -> None:
+    """A message saying something is replaced by ``text``. One that said
+    nothing stays empty, and a missing one stays missing."""
+    if "message" in source:
+        target["message"] = {"text": text} if _had_text(source["message"]) else {}
+
+
+# ---------------------------------------------------------------------------
+# Invocations and notifications
+# ---------------------------------------------------------------------------
+
+
+def _rule_pointer(value: object) -> dict[str, Any]:
+    """A ``reportingDescriptorReference``: ids only."""
+    kept = _allowed(
+        value, (("id", _is_short_text), ("index", _is_int), ("guid", _matches(_GUID)))
+    )
+    component = _allowed(as_dict(value).get("toolComponent"), (("index", _is_int),))
+    _with(kept, "toolComponent", component)
+    return kept
+
+
+def _notification(value: object, *, dast: bool) -> dict[str, Any]:
+    source = as_dict(value)
+    kept = _allowed(
+        source,
+        (
+            ("level", _one_of(_LEVELS)),
+            ("timeUtc", _matches(_UTC_TIME)),
+            ("threadId", _is_int),
+        ),
+    )
+    for key in ("descriptor", "associatedRule"):
+        _with(kept, key, _rule_pointer(source.get(key)))
+    _message_instead(source, kept, REMOVED_MESSAGE)
+    if isinstance(source.get("locations"), list):
+        kept["locations"] = [
+            _bare_location(item, dast=dast) for item in as_list(source["locations"])
+        ]
+    return kept
+
+
+def _invocation(value: object, *, dast: bool) -> dict[str, Any]:
+    source = as_dict(value)
+    kept = _allowed(
+        source,
+        (
+            ("executionSuccessful", lambda item: isinstance(item, bool)),
+            ("exitCode", _is_int),
+            ("startTimeUtc", _matches(_UTC_TIME)),
+            ("endTimeUtc", _matches(_UTC_TIME)),
+        ),
+    )
+    for key in _NOTIFICATION_LISTS:
+        if isinstance(source.get(key), list):
+            kept[key] = [_notification(item, dast=dast) for item in as_list(source[key])]
+    return kept
+
+
+def _conversion(value: object, *, dast: bool) -> dict[str, Any]:
+    source = as_dict(value)
+    kept: dict[str, Any] = {}
+    if "tool" in source:
+        kept["tool"] = _sanitize(source["tool"], dast=dast)
+    if "invocation" in source:
+        kept["invocation"] = _invocation(source["invocation"], dast=dast)
+    if isinstance(source.get("analysisToolLogFiles"), list):
+        kept["analysisToolLogFiles"] = [
+            _artifact_location(item, dast=dast)
+            for item in as_list(source["analysisToolLogFiles"])
+        ]
+    return kept
+
+
+def _artifacts(value: object, *, dast: bool) -> Any:
+    for entry in as_list(value):
+        if isinstance(entry, dict):
+            for key in _DROP_FROM_ARTIFACT:
+                entry.pop(key, None)
+            location = entry.get("location")
+            if isinstance(location, dict):
+                location.pop("description", None)
+    return _sanitize(value, dast=dast)
+
+
+# ---------------------------------------------------------------------------
+# Results
+# ---------------------------------------------------------------------------
+
+
+def _secret_result(result: dict[str, Any], commit: str, *, dast: bool) -> dict[str, Any]:
+    """Rebuilt from an allow list: a secret can sit in any other member."""
+    kept = _allowed(
+        result,
+        (
+            ("ruleId", _is_text),
+            ("ruleIndex", _is_int),
+            ("level", _one_of(_LEVELS)),
+            ("kind", _one_of(_KINDS)),
+            ("baselineState", _one_of(_BASELINE_STATES)),
+            ("guid", _matches(_GUID)),
+            ("correlationGuid", _matches(_GUID)),
+        ),
+    )
     reference = as_dict(result.get("rule"))
-    if reference:
-        rule = _pick(reference, ("id", "index"))
-        component = _numbers(as_dict(reference.get("toolComponent")), ("index",))
-        if component:
-            rule["toolComponent"] = component
-        kept["rule"] = rule
-    kept["message"] = {"text": description or SECRET_MESSAGE_FALLBACK}
-    kept["locations"] = [
-        _secret_location(item, dast=dast) for item in as_list(result.get("locations"))
-    ]
-    suppressions = [
-        _pick(item, ("kind", "status"))
-        for item in as_list(result.get("suppressions"))
-        if isinstance(item, dict)
-    ]
-    if suppressions:
-        kept["suppressions"] = suppressions
+    rule = _allowed(reference, (("id", _is_text), ("index", _is_int)))
+    _with(
+        rule,
+        "toolComponent",
+        _allowed(reference.get("toolComponent"), (("index", _is_int),)),
+    )
+    _with(kept, "rule", rule)
+    _message_instead(result, kept, REPLACED_MESSAGE)
+    if isinstance(result.get("locations"), list):
+        kept["locations"] = [
+            _bare_location(item, dast=dast) for item in as_list(result["locations"])
+        ]
+    if isinstance(result.get("suppressions"), list):
+        kept["suppressions"] = [
+            _allowed(
+                item,
+                (
+                    ("kind", _one_of(_SUPPRESSION_KINDS)),
+                    ("status", _one_of(_SUPPRESSION_STATUSES)),
+                ),
+            )
+            for item in as_list(result["suppressions"])
+            if isinstance(item, dict)
+        ]
     if commit:
         kept["partialFingerprints"] = {"commitSha": commit}
-    score = as_dict(result.get("properties")).get("security-severity")
-    if isinstance(score, str | int | float) and len(str(score)) <= 8:
-        kept["properties"] = {"security-severity": score}
+    _with(
+        kept,
+        "properties",
+        _allowed(result.get("properties"), (("security-severity", _is_score),)),
+    )
     return kept
 
 
 def _plain_result(
-    result: dict[str, Any], message_override: str | None, *, zap: bool, dast: bool
+    result: dict[str, Any], *, replace_message: bool, zap: bool, dast: bool
 ) -> dict[str, Any]:
     cleaned: dict[str, Any] = _sanitize(result, dast=dast)
-    if message_override is not None:
-        cleaned["message"] = {"text": message_override}
+    if replace_message:
+        _message_instead(cleaned, cleaned, REPLACED_MESSAGE)
         for key in ("locations", "relatedLocations"):
             for location in as_list(cleaned.get(key)):
                 if isinstance(location, dict):
@@ -253,26 +453,103 @@ def _plain_result(
     return cleaned
 
 
-def _secret_rule_ids(identity: str) -> list[str]:
-    """The id and, for ``parent/variant``, each parent."""
-    parts = identity.split("/")[:32]
-    return ["/".join(parts[: end + 1]) for end in range(len(parts))]
+# ---------------------------------------------------------------------------
+# Rules
+# ---------------------------------------------------------------------------
+
+
+def _components(tool: object) -> list[list[object]]:
+    """The rule lists of ``driver`` and then of each extension."""
+    members = as_dict(tool)
+    found = [as_list(as_dict(members.get("driver")).get("rules"))]
+    found += [as_list(as_dict(item).get("rules")) for item in as_list(members.get("extensions"))]
+    return found
+
+
+def _secret_descriptors(run: _Run, context: _Context) -> set[tuple[int, int]]:
+    """``(component, position)`` of every descriptor that is a secret rule by
+    itself, asked the way a result naming it would be."""
+    found: set[tuple[int, int]] = set()
+    for component, rules in enumerate(_components(run.members.get("tool"))):
+        for position, descriptor in enumerate(rules):
+            reference: dict[str, object] = {"index": position}
+            if component:
+                reference["toolComponent"] = {"index": component - 1}
+            probe: dict[str, object] = {"rule": reference}
+            rule_id = as_dict(descriptor).get("id")
+            if isinstance(rule_id, str):
+                probe["ruleId"] = rule_id
+            view, _ = context._view(probe, run)
+            if context._is_secret(view):
+                found.add((component, position))
+    return found
+
+
+def _with_parents(identities: set[str], listed: dict[str, str]) -> set[str]:
+    """The listed ids among ``identities`` and their ``parent/...`` prefixes.
+
+    Once per distinct id, after all results, and without ever splitting the
+    string: an id can be as long as the document. A prefix is cut only when
+    some listed id has that length.
+    """
+    lengths = {len(rule_id) for rule_id in listed}
+    found: set[str] = set()
+    for identity in identities:
+        if identity in listed:
+            found.add(listed[identity])
+        end = identity.find("/")
+        for _ in range(MAX_RULE_ID_PARENTS):
+            if end < 0:
+                break
+            if end in lengths:
+                parent = listed.get(identity[:end])
+                if parent is not None:
+                    found.add(parent)
+            end = identity.find("/", end + 1)
+    return found
+
+
+def _secret_rule(rule: dict[str, Any]) -> dict[str, Any]:
+    """A secret rule's descriptor, from an allow list."""
+    kept = _allowed(
+        rule, (("id", _is_text), ("name", _is_short_text), ("guid", _matches(_GUID)))
+    )
+    short = _allowed(rule.get("shortDescription"), (("text", _is_text),))
+    _with(kept, "shortDescription", short)
+    _with(
+        kept,
+        "defaultConfiguration",
+        _allowed(rule.get("defaultConfiguration"), (("level", _one_of(_LEVELS)),)),
+    )
+    bag = as_dict(rule.get("properties"))
+    properties = _allowed(bag, (("security-severity", _is_score),))
+    if isinstance(bag.get("tags"), list):
+        properties["tags"] = [tag for tag in as_list(bag["tags"]) if _is_short_text(tag)]
+    _with(kept, "properties", properties)
+    return kept
 
 
 def _tool(
     tool: object, secret_ids: set[str], secret_positions: set[tuple[int, int]], *, dast: bool
 ) -> Any:
-    cleaned = _sanitize(tool, dast=dast)
-    components = [as_dict(cleaned).get("driver")]
-    components += as_list(as_dict(cleaned).get("extensions"))
-    for component, descriptor_list in enumerate(components):
-        for position, rule in enumerate(as_list(as_dict(descriptor_list).get("rules"))):
+    listed: dict[str, str] = {}
+    for rules in _components(tool):
+        for rule in rules:
+            rule_id = as_dict(rule).get("id")
+            if isinstance(rule_id, str):
+                listed.setdefault(rule_id, rule_id)
+    secret = _with_parents(secret_ids, listed)
+    for component, rules in enumerate(_components(tool)):
+        for position, rule in enumerate(rules):
             if not isinstance(rule, dict):
                 continue
-            if rule.get("id") in secret_ids or (component, position) in secret_positions:
-                for key in _DROP_FROM_SECRET_RULE:
-                    rule.pop(key, None)
-    return cleaned
+            rule_id = rule.get("id")
+            if (component, position) in secret_positions or (
+                isinstance(rule_id, str) and rule_id in secret
+            ):
+                # In place: the lists are the ones inside ``tool``.
+                rules[position] = _secret_rule(rule)
+    return _sanitize(tool, dast=dast)
 
 
 def _referenced_position(result: dict[str, Any]) -> tuple[int, int] | None:
@@ -282,6 +559,11 @@ def _referenced_position(result: dict[str, Any]) -> tuple[int, int] | None:
     if type(position) is not int:
         return None
     return (component + 1 if type(component) is int else 0), position
+
+
+# ---------------------------------------------------------------------------
+# Writing
+# ---------------------------------------------------------------------------
 
 
 def _encode(value: Any) -> bytes:
@@ -307,8 +589,10 @@ def _write_member(out: _Writer, value: Any) -> None:
 def _write_run(out: _Writer, text: str, run: _Run, context: _Context, *, dast: bool) -> None:
     zap = context.tool_family == "zap"
     uri_dast = dast or zap
+    packages = context.check_type in PACKAGE_CHECK_TYPES or context.tool_family == "grype"
+    # Judged before anything is changed in place.
+    secret_positions = _secret_descriptors(run, context)
     secret_ids: set[str] = set()
-    secret_positions: set[tuple[int, int]] = set()
     out.write(b"{")
     first = True
     if run.results_at is not None:
@@ -316,43 +600,50 @@ def _write_run(out: _Writer, text: str, run: _Run, context: _Context, *, dast: b
         for position, result in _iter_results(text, run):
             view, _ = context._view(result, run)
             if context._is_secret(view):
-                secret_ids.update(_secret_rule_ids(view.identity.raw))
+                # The id only. Its parents are worked out once, afterwards.
+                secret_ids.add(view.identity.raw)
                 referenced = _referenced_position(result)
                 if referenced is not None:
                     secret_positions.add(referenced)
-                cleaned = _secret_result(
-                    result, view.rule.short_description, _commit(result), dast=uri_dast
-                )
+                cleaned = _secret_result(result, _commit(result), dast=uri_dast)
             else:
-                override = None
-                if context.check_type in PACKAGE_CHECK_TYPES or context.tool_family == "grype":
-                    override = context.adapter.message_override(view)
-                cleaned = _plain_result(result, override, zap=zap, dast=uri_dast)
+                replace = packages and context.adapter.message_override(view) is not None
+                cleaned = _plain_result(result, replace_message=replace, zap=zap, dast=uri_dast)
             if position:
                 out.write(b",")
             out.write(_encode(cleaned))
         out.write(b"]")
         first = False
     for key, value in run.members.items():
-        if key in _DROP_EVERYWHERE or key == "tool":
+        if key in _DROP_EVERYWHERE or key in _DROP_FROM_RUN or key == "tool":
             continue
         if key == "invocations":
             cleaned_value: Any = [_invocation(item, dast=uri_dast) for item in as_list(value)]
         elif key == "conversion":
-            conversion = dict(as_dict(value))
-            if "invocation" in conversion:
-                conversion["invocation"] = _invocation(conversion["invocation"], dast=uri_dast)
-            cleaned_value = _sanitize(conversion, dast=uri_dast)
+            cleaned_value = _conversion(value, dast=uri_dast)
+        elif key == "artifacts":
+            cleaned_value = _artifacts(value, dast=uri_dast)
         else:
             cleaned_value = _sanitize({key: value}, dast=uri_dast).get(key)
         out.write((b"" if first else b",") + _encode(key) + b":")
         _write_member(out, cleaned_value)
         first = False
     if "tool" in run.members:
-        # Last, because which rules are secret rules is known only now.
+        # Last, because which rules the results made secret is known only now.
         tool = _tool(run.members["tool"], secret_ids, secret_positions, dast=uri_dast)
         out.write((b"" if first else b",") + b'"tool":' + _encode(tool))
     out.write(b"}")
+
+
+def _write(data: bytes, out: _Writer, check_type: str, limits: NormalizerLimits) -> None:
+    text, _, _, runs, context = _open_document(data, check_type, limits)
+    bounded = _BoundedWriter(out, cleaned_output_limit(len(data)))
+    bounded.write(b'{"version":' + _encode(SARIF_VERSION) + b',"runs":[')
+    for index, run in enumerate(runs):
+        if index:
+            bounded.write(b",")
+        _write_run(bounded, text, run, context, dast=check_type == "dast")
+    bounded.write(b"]}")
 
 
 def write_cleaned_sarif(
@@ -360,20 +651,35 @@ def write_cleaned_sarif(
 ) -> None:
     """Write the cleaned copy of ``data`` (decompressed bytes) to ``out``.
 
-    Call it only for a document :func:`.normalize_sarif` accepted. Errors are
-    not wrapped: unlike a normalization failure, anything raised here is the
-    server's problem (a full disk, or a defect in this module). Their messages
-    may quote document content, so a caller logs the type only.
+    Call it only for a document :func:`.normalize_sarif` accepted. Raises
+    :class:`~.errors.SarifError` for whatever the document causes: too large a
+    copy (``resource_limit``) or anything this module did not expect
+    (``cleaned_copy_failed``). ``OSError`` and the task time limits pass
+    through. Part of the output may have been written when it raises, so the
+    caller writes to a file it discards on failure.
     """
     if check_type in NO_DOCUMENT_CHECK_TYPES:
         raise SarifError("invalid_argument", "This check type keeps no document.")
-    text, _, _, runs, context = _open_document(data, check_type, limits or NormalizerLimits())
-    out.write(b'{"version":' + _encode(SARIF_VERSION) + b',"runs":[')
-    for index, run in enumerate(runs):
-        if index:
-            out.write(b",")
-        _write_run(out, text, run, context, dast=check_type == "dast")
-    out.write(b"]}")
+    try:
+        _write(data, out, check_type, limits or NormalizerLimits())
+    except (SarifError, OSError):
+        raise
+    except MemoryError:
+        raise SarifError("resource_limit", "The document needs too much memory.") from None
+    except Exception as exc:
+        if any(base.__name__ in _PASSTHROUGH_EXCEPTIONS for base in type(exc).__mro__):
+            raise
+        # Not chained: the original message can quote the document.
+        raise SarifError(
+            "cleaned_copy_failed",
+            f"The cleaned copy of the document could not be made ({type(exc).__name__}).",
+        ) from None
 
 
-__all__ = ["NO_DOCUMENT_CHECK_TYPES", "REMOVED_MESSAGE", "write_cleaned_sarif"]
+__all__ = [
+    "NO_DOCUMENT_CHECK_TYPES",
+    "REMOVED_MESSAGE",
+    "REPLACED_MESSAGE",
+    "cleaned_output_limit",
+    "write_cleaned_sarif",
+]
