@@ -17,6 +17,7 @@ import io
 import json
 import random
 import time
+import tracemalloc
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -312,6 +313,106 @@ def test_descriptors_with_one_id_share_one_string() -> None:
         {"rule": {"index": 0, "toolComponent": {"index": 0}}},
     ):
         assert index.lookup(result)[0].raw is listed()[0]
+
+
+def _allocation_peak(work: Callable[[], object]) -> int:
+    tracemalloc.start()
+    try:
+        work()
+        return tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+
+@pytest.mark.parametrize(
+    ("tool", "descriptor"),
+    [
+        ("x", "plain"),
+        ("x", "with-id"),
+        ("gitleaks", "with-id"),
+        ("semgrep", "with-id"),
+        ("x", "secret-tag"),
+    ],
+)
+def test_rules_nobody_refers_to_do_not_multiply_the_memory(tool, descriptor) -> None:
+    """Every descriptor is classified, results or not. Doing so must not keep
+    something per descriptor: the normalizer does not, and the worker's memory
+    limit is sized from its peak."""
+    rules: list[Any] = []
+    for number in range(100_000):
+        if descriptor == "plain":
+            rules.append({})
+        elif descriptor == "with-id":
+            rules.append({"id": f"{number:x}"})
+        else:
+            rules.append({"id": f"{number:x}", "properties": {"tags": ["secret"]}})
+    data = _raw(_doc([], tool=tool, rules=rules))
+    del rules
+    discard = _Discard()
+
+    normalizer = _allocation_peak(lambda: normalize_sarif(data, check_type="sast"))
+    cleaner = _allocation_peak(
+        lambda: write_cleaned_sarif(data, discard, check_type="sast")
+    )
+
+    assert cleaner < 1.25 * normalizer, (cleaner, normalizer, cleaner / normalizer)
+
+
+_ONE = {"physicalLocation": {"artifactLocation": {"uri": "a"}, "region": {"startLine": 1}}}
+_NOTICE = {"message": {"text": "m"}}
+
+MANY_OF_ONE_THING: dict[str, Callable[[], tuple[bytes, str]]] = {
+    "notifications-of-one-invocation": lambda: (
+        _raw(_doc([], invocations=[{"toolExecutionNotifications": [_NOTICE] * 150_000}])),
+        "sast",
+    ),
+    "invocations": lambda: (_raw(_doc([], invocations=[{"exitCode": 1}] * 150_000)), "sast"),
+    "artifacts": lambda: (
+        _raw(_doc([], artifacts=[{"location": {"uri": "a"}}] * 150_000)),
+        "sast",
+    ),
+    "locations-of-one-secret-result": lambda: (
+        _raw(_doc([{"locations": [_ONE] * 80_000}], tool="gitleaks")),
+        "sast",
+    ),
+    "extension-rules": lambda: (
+        _raw(
+            {
+                "version": "2.1.0",
+                "runs": [
+                    {
+                        "tool": {
+                            "driver": {"name": "x"},
+                            "extensions": [{"rules": [{"name": "n"}] * 150_000}],
+                        },
+                        "results": [],
+                    }
+                ],
+            }
+        ),
+        "sast",
+    ),
+}
+
+
+@pytest.mark.parametrize("name", sorted(MANY_OF_ONE_THING))
+def test_many_of_one_thing_do_not_double_the_memory(name) -> None:
+    data, gate = MANY_OF_ONE_THING[name]()
+    discard = _Discard()
+
+    normalizer = _allocation_peak(lambda: normalize_sarif(data, check_type=gate))
+    cleaner = _allocation_peak(lambda: write_cleaned_sarif(data, discard, check_type=gate))
+
+    # Measured at 1.00 to 1.01. Allocation counts do not depend on the machine's
+    # load, and encoding whole members in one piece costs 1.19 to 1.29.
+    assert cleaner < 1.1 * normalizer, (cleaner, normalizer, cleaner / normalizer)
+
+
+class _Discard:
+    """A writer that keeps nothing, so only the cleaner's own memory counts."""
+
+    def write(self, data: bytes) -> None:
+        return None
 
 
 # ---------------------------------------------------------------------------

@@ -54,7 +54,9 @@ bags), stays. That is a documented residual of the contract.
 Size and cost. The output never exceeds :func:`cleaned_output_limit` of the
 input; a document that would is refused as ``resource_limit``. Nothing is done
 per result that grows with a value many results share. Only one decoded result
-is held at a time and output is written as it is produced.
+is held at a time. Members are cleaned and lists rebuilt in place, large
+values are written member by member, and nothing is kept per rule descriptor,
+so the peak stays near the normalizer's.
 
 Errors. :class:`~.errors.SarifError` for anything the document causes, defects
 of this module included: the same bytes would fail the same way again.
@@ -69,6 +71,7 @@ import re
 from collections.abc import Callable
 from typing import Any, Protocol
 
+from .adapters import ResultView
 from .catalog import PACKAGE_CHECK_TYPES
 from .errors import SarifError
 from .normalizer import (
@@ -146,6 +149,13 @@ _SUPPRESSION_STATUSES = frozenset({"accepted", "underReview", "rejected"})
 
 _GUID = re.compile(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
 _UTC_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z")
+#: Output is handed on in blocks of this size.
+_BLOCK_BYTES = 64 * 1024
+#: How far into a value the writer goes before encoding what is left in one
+#: piece. A run member: list, invocation, notification list, notification.
+_MEMBER_DEPTH = 4
+#: The same for one result: its members, then the entries of each.
+_RESULT_DEPTH = 2
 #: An id kept inside an allow-listed object.
 _SHORT_ID_MAX = 255
 _INT_MAX = 2**63 - 1
@@ -162,11 +172,16 @@ def cleaned_output_limit(input_bytes: int) -> int:
 
 
 class _BoundedWriter:
-    """Refuses the write that would pass the limit, before it happens."""
+    """Refuses the write that would pass the limit, before it happens.
+
+    Gathers small pieces into blocks, since a large value is written member by
+    member and the file behind may compress.
+    """
 
     def __init__(self, out: _Writer, limit: int) -> None:
         self._out = out
         self._left = limit
+        self._pending = bytearray()
 
     def write(self, data: bytes, /) -> object:
         if len(data) > self._left:
@@ -175,7 +190,15 @@ class _BoundedWriter:
                 "The cleaned copy of the document would be too large to keep.",
             )
         self._left -= len(data)
-        return self._out.write(data)
+        self._pending += data
+        if len(self._pending) >= _BLOCK_BYTES:
+            self.flush()
+        return len(data)
+
+    def flush(self) -> None:
+        if self._pending:
+            self._out.write(bytes(self._pending))
+            self._pending.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -221,6 +244,17 @@ def _allowed(
     return {key: members[key] for key, check in rules if key in members and check(members[key])}
 
 
+def _rebuild(items: list[Any], build: Callable[[Any], Any]) -> list[Any]:
+    """``[build(item) for item in items]`` in the same list.
+
+    Each original is freed as its replacement is made. A second list would hold
+    every one of both, and one of these can be as long as the document.
+    """
+    for index, item in enumerate(items):
+        items[index] = build(item)
+    return items
+
+
 def _with(target: dict[str, Any], key: str, value: Any) -> None:
     """Set ``key`` unless the value is empty: an allow list must not make an
     empty member out of nothing, or a small document grows."""
@@ -250,10 +284,12 @@ def _sanitize(value: Any, *, dast: bool) -> Any:
             elif key.endswith("Uri") and isinstance(item, str):
                 value[key] = scrub_uri(item)
             elif key.endswith("Uris") and isinstance(item, list):
-                value[key] = [
-                    scrub_uri(entry) if isinstance(entry, str) else _sanitize(entry, dast=dast)
-                    for entry in item
-                ]
+                _rebuild(
+                    item,
+                    lambda entry: scrub_uri(entry)
+                    if isinstance(entry, str)
+                    else _sanitize(entry, dast=dast),
+                )
             else:
                 value[key] = _sanitize(item, dast=dast)
         return value
@@ -331,9 +367,9 @@ def _notification(value: object, *, dast: bool) -> dict[str, Any]:
         _with(kept, key, _rule_pointer(source.get(key)))
     _message_instead(source, kept, REMOVED_MESSAGE)
     if isinstance(source.get("locations"), list):
-        kept["locations"] = [
-            _bare_location(item, dast=dast) for item in as_list(source["locations"])
-        ]
+        kept["locations"] = _rebuild(
+            as_list(source["locations"]), lambda item: _bare_location(item, dast=dast)
+        )
     return kept
 
 
@@ -350,7 +386,9 @@ def _invocation(value: object, *, dast: bool) -> dict[str, Any]:
     )
     for key in _NOTIFICATION_LISTS:
         if isinstance(source.get(key), list):
-            kept[key] = [_notification(item, dast=dast) for item in as_list(source[key])]
+            kept[key] = _rebuild(
+                as_list(source[key]), lambda item: _notification(item, dast=dast)
+            )
     return kept
 
 
@@ -362,10 +400,10 @@ def _conversion(value: object, *, dast: bool) -> dict[str, Any]:
     if "invocation" in source:
         kept["invocation"] = _invocation(source["invocation"], dast=dast)
     if isinstance(source.get("analysisToolLogFiles"), list):
-        kept["analysisToolLogFiles"] = [
-            _artifact_location(item, dast=dast)
-            for item in as_list(source["analysisToolLogFiles"])
-        ]
+        kept["analysisToolLogFiles"] = _rebuild(
+            as_list(source["analysisToolLogFiles"]),
+            lambda item: _artifact_location(item, dast=dast),
+        )
     return kept
 
 
@@ -409,21 +447,22 @@ def _secret_result(result: dict[str, Any], commit: str, *, dast: bool) -> dict[s
     _with(kept, "rule", rule)
     _message_instead(result, kept, REPLACED_MESSAGE)
     if isinstance(result.get("locations"), list):
-        kept["locations"] = [
-            _bare_location(item, dast=dast) for item in as_list(result["locations"])
-        ]
+        kept["locations"] = _rebuild(
+            as_list(result["locations"]), lambda item: _bare_location(item, dast=dast)
+        )
     if isinstance(result.get("suppressions"), list):
-        kept["suppressions"] = [
-            _allowed(
+        suppressions = as_list(result["suppressions"])
+        suppressions[:] = (item for item in suppressions if isinstance(item, dict))
+        kept["suppressions"] = _rebuild(
+            suppressions,
+            lambda item: _allowed(
                 item,
                 (
                     ("kind", _one_of(_SUPPRESSION_KINDS)),
                     ("status", _one_of(_SUPPRESSION_STATUSES)),
                 ),
-            )
-            for item in as_list(result["suppressions"])
-            if isinstance(item, dict)
-        ]
+            ),
+        )
     if commit:
         kept["partialFingerprints"] = {"commitSha": commit}
     _with(
@@ -466,23 +505,17 @@ def _components(tool: object) -> list[list[object]]:
     return found
 
 
-def _secret_descriptors(run: _Run, context: _Context) -> set[tuple[int, int]]:
-    """``(component, position)`` of every descriptor that is a secret rule by
+def _descriptor_judge(run: _Run, context: _Context) -> Callable[[int, int], bool]:
+    """Whether the descriptor at ``(component, position)`` is a secret rule by
     itself, asked the way a result naming it would be."""
-    found: set[tuple[int, int]] = set()
-    for component, rules in enumerate(_components(run.members.get("tool"))):
-        for position, descriptor in enumerate(rules):
-            reference: dict[str, object] = {"index": position}
-            if component:
-                reference["toolComponent"] = {"index": component - 1}
-            probe: dict[str, object] = {"rule": reference}
-            rule_id = as_dict(descriptor).get("id")
-            if isinstance(rule_id, str):
-                probe["ruleId"] = rule_id
-            view, _ = context._view(probe, run)
-            if context._is_secret(view):
-                found.add((component, position))
-    return found
+    classify = run.rules.descriptor_classifier()
+
+    def is_secret(component: int, position: int) -> bool:
+        identity, info, traits = classify(component, position)
+        view = ResultView(result={}, identity=identity, rule=info, traits=traits)
+        return context._is_secret(view)
+
+    return is_secret
 
 
 def _with_parents(identities: set[str], listed: dict[str, str]) -> set[str]:
@@ -530,22 +563,33 @@ def _secret_rule(rule: dict[str, Any]) -> dict[str, Any]:
 
 
 def _tool(
-    tool: object, secret_ids: set[str], secret_positions: set[tuple[int, int]], *, dast: bool
+    tool: object,
+    secret_ids: set[str],
+    secret_positions: set[tuple[int, int]],
+    is_secret: Callable[[int, int], bool],
+    *,
+    dast: bool,
 ) -> Any:
-    listed: dict[str, str] = {}
-    for rules in _components(tool):
-        for rule in rules:
-            rule_id = as_dict(rule).get("id")
-            if isinstance(rule_id, str):
-                listed.setdefault(rule_id, rule_id)
-    secret = _with_parents(secret_ids, listed)
+    """``secret_ids`` and ``secret_positions`` are what the results made
+    secret; ``is_secret`` adds the descriptors that are secret by themselves."""
+    secret: set[str] = set()
+    if secret_ids:
+        listed: dict[str, str] = {}
+        for rules in _components(tool):
+            for rule in rules:
+                rule_id = as_dict(rule).get("id")
+                if isinstance(rule_id, str):
+                    listed.setdefault(rule_id, rule_id)
+        secret = _with_parents(secret_ids, listed)
     for component, rules in enumerate(_components(tool)):
         for position, rule in enumerate(rules):
             if not isinstance(rule, dict):
                 continue
             rule_id = rule.get("id")
-            if (component, position) in secret_positions or (
-                isinstance(rule_id, str) and rule_id in secret
+            if (
+                is_secret(component, position)
+                or (component, position) in secret_positions
+                or (isinstance(rule_id, str) and rule_id in secret)
             ):
                 # In place: the lists are the ones inside ``tool``.
                 rules[position] = _secret_rule(rule)
@@ -566,32 +610,41 @@ def _referenced_position(result: dict[str, Any]) -> tuple[int, int] | None:
 # ---------------------------------------------------------------------------
 
 
+_ENCODER = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
 def _encode(value: Any) -> bytes:
     # ``replace`` covers lone surrogates, which JSON escapes can produce.
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode(
-        "utf-8", "replace"
-    )
+    return _ENCODER.encode(value).encode("utf-8", "replace")
 
 
-def _write_member(out: _Writer, value: Any) -> None:
-    """A large array goes out element by element, not as one string."""
-    if not isinstance(value, list):
+def _write_value(out: _Writer, value: Any, depth: int) -> None:
+    """Write ``value`` member by member down to ``depth``.
+
+    Encoding a large object in one piece builds a string for every token and
+    then the whole text, beside the object itself.
+    """
+    if depth > 0 and isinstance(value, dict) and value:
+        for index, (key, item) in enumerate(value.items()):
+            out.write((b"," if index else b"{") + _encode(key) + b":")
+            _write_value(out, item, depth - 1)
+        out.write(b"}")
+    elif depth > 0 and isinstance(value, list) and value:
+        out.write(b"[")
+        for index, item in enumerate(value):
+            if index:
+                out.write(b",")
+            _write_value(out, item, depth - 1)
+        out.write(b"]")
+    else:
         out.write(_encode(value))
-        return
-    out.write(b"[")
-    for index, item in enumerate(value):
-        if index:
-            out.write(b",")
-        out.write(_encode(item))
-    out.write(b"]")
 
 
 def _write_run(out: _Writer, text: str, run: _Run, context: _Context, *, dast: bool) -> None:
     zap = context.tool_family == "zap"
     uri_dast = dast or zap
     packages = context.check_type in PACKAGE_CHECK_TYPES or context.tool_family == "grype"
-    # Judged before anything is changed in place.
-    secret_positions = _secret_descriptors(run, context)
+    secret_positions: set[tuple[int, int]] = set()
     secret_ids: set[str] = set()
     out.write(b"{")
     first = True
@@ -611,14 +664,16 @@ def _write_run(out: _Writer, text: str, run: _Run, context: _Context, *, dast: b
                 cleaned = _plain_result(result, replace_message=replace, zap=zap, dast=uri_dast)
             if position:
                 out.write(b",")
-            out.write(_encode(cleaned))
+            _write_value(out, cleaned, _RESULT_DEPTH)
         out.write(b"]")
         first = False
     for key, value in run.members.items():
         if key in _DROP_EVERYWHERE or key in _DROP_FROM_RUN or key == "tool":
             continue
         if key == "invocations":
-            cleaned_value: Any = [_invocation(item, dast=uri_dast) for item in as_list(value)]
+            cleaned_value: Any = _rebuild(
+                as_list(value), lambda item: _invocation(item, dast=uri_dast)
+            )
         elif key == "conversion":
             cleaned_value = _conversion(value, dast=uri_dast)
         elif key == "artifacts":
@@ -626,12 +681,20 @@ def _write_run(out: _Writer, text: str, run: _Run, context: _Context, *, dast: b
         else:
             cleaned_value = _sanitize({key: value}, dast=uri_dast).get(key)
         out.write((b"" if first else b",") + _encode(key) + b":")
-        _write_member(out, cleaned_value)
+        _write_value(out, cleaned_value, _MEMBER_DEPTH)
         first = False
     if "tool" in run.members:
         # Last, because which rules the results made secret is known only now.
-        tool = _tool(run.members["tool"], secret_ids, secret_positions, dast=uri_dast)
-        out.write((b"" if first else b",") + b'"tool":' + _encode(tool))
+        # The descriptors are untouched until here, as their judge needs.
+        tool = _tool(
+            run.members["tool"],
+            secret_ids,
+            secret_positions,
+            _descriptor_judge(run, context),
+            dast=uri_dast,
+        )
+        out.write((b"" if first else b",") + b'"tool":')
+        _write_value(out, tool, _MEMBER_DEPTH)
     out.write(b"}")
 
 
@@ -644,6 +707,7 @@ def _write(data: bytes, out: _Writer, check_type: str, limits: NormalizerLimits)
             bounded.write(b",")
         _write_run(bounded, text, run, context, dast=check_type == "dast")
     bounded.write(b"]}")
+    bounded.flush()
 
 
 def write_cleaned_sarif(

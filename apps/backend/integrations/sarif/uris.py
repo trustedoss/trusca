@@ -32,10 +32,6 @@ _PREFIXES = re.compile(r"(?:\s|\./|/|[Ff][Ii][Ll][Ee]:)*+")
 _AUTHORITY_END = re.compile(r"(?<![/.])//\Z")
 _QUERY_NAME = re.compile(r"(?:\A|&)([^=&]*+)")
 # A web URL written with any number of slashes, behind the same prefixes.
-_WEB_URL = re.compile(
-    r"(?:\s|\./|/|[Ff][Ii][Ll][Ee]:)*+(?:https?|wss?|ftp):/", re.IGNORECASE
-)
-# A web URL written with any number of slashes, behind the same prefixes.
 _WEB_URL = re.compile(r"(?:\s|\./|/|[Ff][Ii][Ll][Ee]:)*+(?:https?|wss?|ftp):/", re.IGNORECASE)
 #: Rounds of "remove prefix, remove userinfo" before giving up.
 _MAX_SCRUB_ROUNDS = 8

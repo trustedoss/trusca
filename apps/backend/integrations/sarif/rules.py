@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from functools import cached_property
 from typing import NamedTuple
 
@@ -367,6 +367,45 @@ class RuleIndex:
             if rule_id in self._by_id:
                 self._traits_by_rule_id[rule_id] = traits
         return traits
+
+    def descriptor_classifier(
+        self,
+    ) -> Callable[[int, int], tuple[RuleIdentity, RuleInfo, RuleTraits]]:
+        """:meth:`lookup` for a result that names one descriptor and nothing
+        else, for asking about **every** descriptor.
+
+        ``lookup`` caches what it reads, which suits the rules results refer to.
+        Asked about each of millions of descriptors it would keep several
+        objects for every one. Here only the ids that carry a trait are kept.
+        """
+        flagged: dict[str, RuleTraits] = {}
+        for rule_id, keys in self._all_by_id.items():
+            traits = _NO_TRAITS
+            for component, position in keys:
+                traits = traits.merged(
+                    RuleInfo(as_dict(self._components[component][position])).traits
+                )
+            if traits != _NO_TRAITS:
+                flagged[rule_id] = traits
+        lengths = {len(rule_id) for rule_id in flagged}
+
+        def classify(component: int, position: int) -> tuple[RuleIdentity, RuleInfo, RuleTraits]:
+            descriptor = as_dict(self._components[component][position])
+            info = RuleInfo(descriptor)
+            listed = descriptor.get("id")
+            rule_id = listed if isinstance(listed, str) else ""
+            traits = info.traits.merged(flagged.get(rule_id, _NO_TRAITS))
+            if rule_id.count("/") > MAX_RULE_ID_PARENTS:
+                traits = traits.merged(RuleTraits(secret_tag=True))
+            elif flagged:
+                end = rule_id.find("/")
+                while end >= 0:
+                    if end in lengths:
+                        traits = traits.merged(flagged.get(rule_id[:end], _NO_TRAITS))
+                    end = rule_id.find("/", end + 1)
+            return RuleIdentity(rule_id), info, traits
+
+        return classify
 
     def _info(self, key: tuple[int, int]) -> RuleInfo:
         info = self._infos.get(key)
