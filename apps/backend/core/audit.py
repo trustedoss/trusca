@@ -188,10 +188,9 @@ _URL_REDACT_COLUMNS = frozenset({"git_url", "ticket_url", "ci_run_url"})
 # ``scan_target`` is a free-form key that is sometimes a URL, often without a
 # scheme, and after normalization with ``//`` collapsed to ``/``. The URL
 # redactor above sees none of those as carrying a credential, so these two have
-# their own. It is a second layer, and deliberately stricter than the shared
-# upload rule (``integrations.sarif``), which accepts forms such as
-# ``token@host/path`` or ``git@host:org/repo`` and keeps a query on a value
-# without a scheme: the row may hold those, the audit diff does not.
+# their own. It is a second layer behind the shared upload rule
+# (``integrations.sarif``), and stricter than it: some forms the rule accepts,
+# such as a dot-less name after ``@``, may stay in the row but not in the diff.
 _SCAN_TARGET_COLUMNS = frozenset({"scan_target", "scan_target_raw"})
 
 
