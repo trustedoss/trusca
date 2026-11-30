@@ -610,6 +610,26 @@ def test_random_mutations_of_recorded_outputs(name) -> None:
         _check_differential(_encode_weird(document), gate, f"{name} #{iteration}")
 
 
+@pytest.mark.parametrize(
+    "error", [TypeError, ValueError, KeyError, RecursionError, AssertionError, MemoryError]
+)
+def test_what_the_cleaner_did_not_expect_is_reported_as_its_own_fault(
+    monkeypatch, error
+) -> None:
+    import integrations.sarif.cleaned as cleaned
+
+    def defect(*_args: Any, **_kwargs: Any) -> Any:
+        raise error("sensitive-value")
+
+    monkeypatch.setattr(cleaned, "_write_run", defect)
+
+    with pytest.raises(SarifError) as raised:
+        cleaned_bytes((fx.FIXTURES / fx.SEMGREP).read_bytes(), "sast")
+
+    assert raised.value.code == "internal_error"
+    assert "sensitive-value" not in raised.value.message
+
+
 # ---------------------------------------------------------------------------
 # M3: credentials in URIs
 # ---------------------------------------------------------------------------
@@ -839,3 +859,148 @@ def test_a_secret_rule_without_results_loses_its_free_text(tool, rule, where) ->
     driver = cleaned["runs"][0]["tool"]
     first = (driver["driver"] if where == "driver" else driver["extensions"][0])["rules"][0]
     assert first["id"] == rule["id"] and first["shortDescription"] == {"text": "A key"}
+
+
+# ---------------------------------------------------------------------------
+# What was scanned: four run properties
+# ---------------------------------------------------------------------------
+
+IDENTITY_KEYS = ("imageName", "imageID", "repoDigests", "repoTags")
+
+
+def _run_properties(properties: Any) -> Any:
+    cleaned = json.loads(
+        cleaned_bytes(_raw(_doc([], tool="trivy", properties=properties)), "container")
+    )
+    return cleaned["runs"][0].get("properties")
+
+
+def test_the_scanned_image_of_a_recorded_trivy_run_is_kept() -> None:
+    original = fx.load(fx.TRIVY_IMAGE)["runs"][0]["properties"]
+    assert set(IDENTITY_KEYS) <= set(original), "the precondition: the fixture has them"
+
+    cleaned = json.loads(cleaned_bytes((fx.FIXTURES / fx.TRIVY_IMAGE).read_bytes(), "container"))
+
+    assert cleaned["runs"][0]["properties"] == {key: original[key] for key in IDENTITY_KEYS}
+
+
+def test_no_other_run_property_is_kept() -> None:
+    kept = _run_properties(
+        {
+            "imageName": "app:1",
+            "imageId": CANARY,
+            "ImageName": CANARY,
+            "os": {"name": CANARY},
+            "env": CANARY,
+        }
+    )
+
+    assert kept == {"imageName": "app:1"}
+
+
+DIGEST = "sha256:" + "ab" * 32
+
+#: ``(received, kept)``
+REFERENCES = [
+    ("registry.example:5000/team/app:1.2", "registry.example:5000/team/app:1.2"),
+    (f"app@{DIGEST}", f"app@{DIGEST}"),
+    (f"app:1.2@{DIGEST}", f"app:1.2@{DIGEST}"),
+    (f"registry.example/app@{DIGEST}", f"registry.example/app@{DIGEST}"),
+    (DIGEST, DIGEST),
+    (f"user:{PASSWORD}@registry.example/app:1", "registry.example/app:1"),
+    (f"{PASSWORD}@registry.example/app:1", "registry.example/app:1"),
+    (f"user:{PASSWORD}@registry.example/app@{DIGEST}", f"registry.example/app@{DIGEST}"),
+    (f"user:pa/{PASSWORD}@registry.example/app", "registry.example/app"),
+    (f"user:pa?{PASSWORD}@registry.example/app", "registry.example/app"),
+    (f"https://user:{PASSWORD}@registry.example/app", "registry.example/app"),
+    (f"https:/user:{PASSWORD}@registry.example/app", "registry.example/app"),
+    (f"\ufeffhttps:/user:{PASSWORD}@registry.example/app", "registry.example/app"),
+    (f"https:/\t/user:{PASSWORD}@registry.example/app", "registry.example/app"),
+    (f"registry.example/app?token={TOKEN}", "registry.example/app"),
+    (f"https://registry.example/app#token={TOKEN}", "https://registry.example/app"),
+    (f"app@sha256:{PASSWORD}", f"sha256:{PASSWORD}"),
+]
+
+
+@pytest.mark.parametrize("key", IDENTITY_KEYS)
+@pytest.mark.parametrize(("received", "kept"), REFERENCES[:-1])
+def test_a_reference_keeps_no_credential(key, received, kept) -> None:
+    is_list = key.startswith("repo")
+
+    found = _run_properties({key: [received] if is_list else received})
+
+    assert found == {key: [kept] if is_list else kept}
+
+
+def test_only_a_real_digest_may_follow_an_at_sign() -> None:
+    """``@sha256:`` followed by something else is not a digest."""
+    found = _run_properties({"imageName": f"user:{PASSWORD}@sha256:nothex/app"})
+
+    assert PASSWORD not in json.dumps(found)
+
+
+@pytest.mark.parametrize(
+    ("properties", "kept"),
+    [
+        ({"imageName": ["a"]}, None),
+        ({"imageName": {"a": CANARY}}, None),
+        ({"imageName": 7}, None),
+        ({"imageID": None}, None),
+        ({"repoTags": "a:1"}, None),
+        ({"repoTags": {"a": 1}}, None),
+        ({"repoTags": [1, None, {"a": CANARY}, ["b"], "a:1"]}, {"repoTags": ["a:1"]}),
+        ({"repoTags": []}, None),
+        ({"imageName": ""}, None),
+        ({"imageName": "a" * 1025}, None),
+        ({"imageName": "a" * 1024}, {"imageName": "a" * 1024}),
+        ({"repoDigests": ["a" * 1025, "b"]}, {"repoDigests": ["b"]}),
+        (
+            {"repoTags": [f"a:{n}" for n in range(500)]},
+            {"repoTags": [f"a:{n}" for n in range(100)]},
+        ),
+        ("not an object", None),
+        (["imageName"], None),
+    ],
+)
+def test_run_properties_are_type_and_size_checked(properties, kept) -> None:
+    assert _run_properties(properties) == kept
+
+
+# ---------------------------------------------------------------------------
+# Characters a URL reader skips
+# ---------------------------------------------------------------------------
+
+INVISIBLE = {
+    "tab": "\t",
+    "newline": "\n",
+    "return": "\r",
+    "bom": "\ufeff",
+    "zero-width-space": "\u200b",
+    "zero-width-non-joiner": "\u200c",
+    "zero-width-joiner": "\u200d",
+    "word-joiner": "\u2060",
+    "bidi-override": "\u202e",
+}
+
+PLACEMENTS: dict[str, Callable[[str], str]] = {
+    "before": lambda c: f"{c}https:/user:{PASSWORD}@host.example/x?token={TOKEN}",
+    "behind-prefixes": lambda c: f"./{c}./https:/user:{PASSWORD}@host.example/x?token={TOKEN}",
+    "after-the-colon": lambda c: f"https:{c}/user:{PASSWORD}@host.example/x?token={TOKEN}",
+    "after-one-slash": lambda c: f"https:/{c}/user:{PASSWORD}@host.example/x?token={TOKEN}",
+    "after-two-slashes": lambda c: f"https://{c}user:{PASSWORD}@host.example/x?token={TOKEN}",
+    "two-slashes-before": lambda c: f"{c}https://host.example/x?token={TOKEN}",
+    "another-scheme": lambda c: f"{c}ssh:/user:{PASSWORD}@host.example/x",
+}
+
+
+@pytest.mark.parametrize("gate", ["sast", "dast"])
+@pytest.mark.parametrize("placement", sorted(PLACEMENTS))
+@pytest.mark.parametrize("character", sorted(INVISIBLE))
+def test_a_skipped_character_shields_nothing_in_the_copy(character, placement, gate) -> None:
+    uri = PLACEMENTS[placement](INVISIBLE[character])
+
+    text = cleaned_bytes(_raw(_everywhere(uri)), gate).decode()
+
+    assert PASSWORD not in text
+    # The DAST rule keeps query parameter names and drops the values.
+    assert TOKEN not in text

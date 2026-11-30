@@ -301,3 +301,121 @@ def test_key_order_does_not_change_the_output() -> None:
     assert normalize_sarif(json.dumps(flipped).encode(), check_type="sast") == fx.normalize(
         fx.SEMGREP
     )
+
+
+#: ``(rows, SHA-256 of the sorted (fingerprint, location_uri) pairs)`` of every
+#: recorded tool output, as the normalizer of fingerprint version 1 first
+#: produced them. A change here moves the identity of findings from real tools:
+#: that is a fingerprint rule change (contract section 9), not a fix to make by
+#: updating this table.
+RECORDED_IDENTITIES: dict[str, tuple[int, str]] = {
+    "checkov-3.4.11_secrets_config_empty.sarif": (
+        0,
+        "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    ),
+    "checkov-3.4.11_terraform_base.sarif": (
+        21,
+        "8d6ebbda94b4a4f4b961e16dd13bb2425abeb192083c0cdc222c5b0616ae49c7",
+    ),
+    "checkov-3.4.11_terraform_line-shift.sarif": (
+        21,
+        "8d6ebbda94b4a4f4b961e16dd13bb2425abeb192083c0cdc222c5b0616ae49c7",
+    ),
+    "gitleaks-8.30.1_dir_main-line-shift.sarif": (
+        2,
+        "29a4a1f49000c2dca12bd36a91c107b1e4a2a2cb2107cd1bc7c875a52ef7528d",
+    ),
+    "gitleaks-8.30.1_git_empty.sarif": (
+        0,
+        "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    ),
+    "gitleaks-8.30.1_git_main-after-squash.sarif": (
+        2,
+        "cb4877930dbc9cac1e6f6d442716354a40d57e8a603c3e0c0ba43a4d7e09890b",
+    ),
+    "gitleaks-8.30.1_git_main-line-shift.sarif": (
+        4,
+        "4be2e271977f738bc003736a4703b0c8c887845e3500484f835e49a7ad560fae",
+    ),
+    "gitleaks-8.30.1_git_main-squash-line-move.sarif": (
+        1,
+        "3f5710454c5adf2dff8d173879999d907619243564be3914ef8a11071d8b35d2",
+    ),
+    "gitleaks-8.30.1_git_main-value-swap.sarif": (
+        5,
+        "e1588e4bc604618deeb869010a4af45bfa273c56ef7b84b4cb390bd4045b4800",
+    ),
+    "gitleaks-8.30.1_git_pr-branch-line-move.sarif": (
+        1,
+        "a69c2808360c44765ba9c7284e5f3f63fdad5adfb171ee9aea78f5e81c8e96bf",
+    ),
+    "gitleaks-8.30.1_git_pr-branch.sarif": (
+        2,
+        "d6fc9269dadee50d40ba25c27ed43d76aba34f3a089a4b12677e96e805c519a2",
+    ),
+    "grype-0.121.0_dir_empty.sarif": (
+        0,
+        "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    ),
+    "grype-0.121.0_dir_samples_by-cve.sarif": (
+        13,
+        "420735c9e7217a26d1c2292db3bfed5dff4801dc9b0251e310b7d6698bd0c73d",
+    ),
+    "grype-0.121.0_dir_samples_nofilter.sarif": (
+        13,
+        "73debcda65233b07920702f4671e0824e60a371a68015a68789f758914fff4a6",
+    ),
+    "grype-0.121.0_image_nofilter.trimmed.sarif": (
+        110,
+        "c3ae08609957eb3bc9b5453d2fe756f37e02f65d323b2cf4f1ea1c9e78d16eda",
+    ),
+    "semgrep-1.187.0_p-python_base.sarif": (
+        4,
+        "2ec02ab248a26b666636687f05049826852272392c7d26afbbe124f16fec6826",
+    ),
+    "semgrep-1.187.0_p-python_line-shift.sarif": (
+        4,
+        "6160acf49cd41b774785335e05d7647d317b66f24fcac9255952f289268cca05",
+    ),
+    "semgrep-1.187.0_p-python_parse-error.sarif": (
+        4,
+        "6160acf49cd41b774785335e05d7647d317b66f24fcac9255952f289268cca05",
+    ),
+    "semgrep-1.187.0_p-secrets_base.sarif": (
+        0,
+        "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    ),
+    "trivy-0.76.1_fs_empty.sarif": (
+        0,
+        "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    ),
+    "trivy-0.76.1_fs_samples_nofilter.sarif": (
+        13,
+        "1a16d2e0971926efd566f0ad7f82499b257a4328b5b518fecc8fae6e95923159",
+    ),
+    "trivy-0.76.1_image_default-scanners_direct.trimmed.sarif": (
+        139,
+        "f61bea8ecd5eff0f67e268780537802e50791cd07fd25a37a8dfc4e290baa341",
+    ),
+    "zap-2.17.0_af-sarif-json_baseline.sarif.json": (
+        16,
+        "cd85c2edc4cf70e12f493ead16343f09b7e3975e586e7a8f221193cb3fc81312",
+    ),
+    "zap-2.17.0_af-sarif-json_empty.sarif.json": (
+        0,
+        "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    ),
+}
+
+
+@pytest.mark.parametrize("name", sorted(fx.ALL_FIXTURES))
+def test_the_identities_of_recorded_outputs_do_not_move(name: str) -> None:
+    rows = fx.normalize(name).results
+    identity = sorted((row.fingerprint, row.location_uri or "") for row in rows)
+    digest = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+
+    assert (len(identity), digest) == RECORDED_IDENTITIES[name]
+
+
+def test_every_recorded_output_has_its_identities_recorded() -> None:
+    assert set(RECORDED_IDENTITIES) == set(fx.ALL_FIXTURES)

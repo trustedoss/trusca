@@ -16,6 +16,7 @@ import hashlib
 import time
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +24,7 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient, Response
+from sqlalchemy import and_, delete
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import api.v1.security_checks as api_module
@@ -626,6 +628,47 @@ async def test_a_broker_failure_still_answers_202_and_reclaim_can_send_it(
     client, db_factory, world, monkeypatch
 ) -> None:
     """The real publish helper, with the task's own publish raising."""
+    # What other modules can leave behind: more lost runs than one pass sends,
+    # all older than this one.
+    async with older_lost_runs(db_factory, count=201):
+        await _broker_failure_then_reclaim(client, db_factory, world, monkeypatch)
+
+
+@asynccontextmanager
+async def older_lost_runs(db_factory: Any, *, count: int) -> AsyncIterator[None]:
+    """``count`` lost runs of another project, older than any made now."""
+    async with db_factory() as session:
+        project = await make_project(
+            session, team=await make_team(session, organization=await make_organization(session))
+        )
+        old = datetime(2020, 1, 1, tzinfo=UTC)
+        session.add_all(
+            SecurityCheckRun(
+                project_id=project.id,
+                check_type="sast",
+                source="sarif_upload",
+                document_sha256="0" * 64,
+                document_bytes=1,
+                received_at=old,
+                updated_at=old,
+            )
+            for _ in range(count)
+        )
+        await session.commit()
+    try:
+        yield
+    finally:
+        # Leave none of it for the next test.
+        async with db_factory() as session:
+            await session.execute(
+                delete(SecurityCheckRun).where(SecurityCheckRun.project_id == project.id)
+            )
+            await session.commit()
+
+
+async def _broker_failure_then_reclaim(
+    client: AsyncClient, db_factory: Any, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import tasks
     import tasks.security_check_reclaim as reclaim
     from tasks.security_check_ingest import security_check_ingest_task
@@ -650,6 +693,14 @@ async def test_a_broker_failure_still_answers_202_and_reclaim_can_send_it(
 
     sent: list[tuple[uuid.UUID, str]] = []
     monkeypatch.setattr(reclaim, "broker_known_task_ids", set)
+    # A pass looks at every pending run in the database, oldest first, and
+    # sends a limited number. Keep it to this test's project.
+    stale = reclaim._stale
+    monkeypatch.setattr(
+        reclaim,
+        "_stale",
+        lambda: and_(stale(), SecurityCheckRun.project_id == world.project.id),
+    )
 
     def capture(target: uuid.UUID, task_id: str) -> bool:
         sent.append((target, task_id))
@@ -659,4 +710,4 @@ async def test_a_broker_failure_still_answers_202_and_reclaim_can_send_it(
     age_run(run_id, minutes=31)
     reclaim.resend_lost_runs()
 
-    assert (run_id, get_run(run_id).ingest_task_id) in sent
+    assert sent == [(run_id, get_run(run_id).ingest_task_id)]

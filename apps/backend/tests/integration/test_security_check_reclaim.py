@@ -155,6 +155,8 @@ def test_a_publish_the_broker_refuses_returns_quickly_and_says_so(
 
 
 def test_a_lost_queued_run_is_sent_again_under_a_new_committed_id(project, broker) -> None:
+    # What a scan or notification test can leave on the same broker.
+    broker.lpush("trustedoss.default", '{"headers": {"id": "somebody-elses-message"}}')
     run_id = _lost(project.id)
     old = get_run(run_id).ingest_task_id
 
@@ -162,7 +164,8 @@ def test_a_lost_queued_run_is_sent_again_under_a_new_committed_id(project, broke
 
     run = get_run(run_id)
     assert run.ingest_task_id != old
-    assert broker_known_task_ids() == {run.ingest_task_id}
+    # The inventory covers every queue of the broker; others may hold messages.
+    assert run.ingest_task_id in _known() and old not in _known()
     assert (run.processing_status, run.processing_attempts) == ("queued", 0)
     # And the next pass leaves it alone: the broker holds it now.
     age_run(run_id, minutes=31)

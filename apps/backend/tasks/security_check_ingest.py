@@ -9,13 +9,13 @@ the default queue. Time limits are set in ``tasks.celery_app``.
 This module decides what a failure means; the work is in
 :mod:`services.security_check_ingest_service`.
 
-* The document is at fault (the normalizer refused it, the cleaned copy could
-  not be made of it, or the soft time limit passed): the run fails at once.
-  Resending the same bytes is answered with the failed run.
+* The document is at fault (the normalizer or the cleaned copy refused it,
+  for example over a limit, or the soft time limit passed): the run fails at
+  once. Resending the same bytes is answered with the failed run.
 * The original is missing or damaged: the run fails at once, as a server-side
   cause, so the same upload may be sent again.
 * Anything else (storage, database, a defect here, including one the
-  normalizer reports as ``internal_error``): the run stays
+  normalizer or the cleaned copy reports as ``internal_error``): the run stays
   ``processing`` and the reclaim task sends it again. On the last permitted
   attempt it fails with the matching server-side code. Resending such a run
   queues it again with a fresh set of attempts, at the price of an upload.
@@ -91,8 +91,9 @@ def _process(run_id: uuid.UUID) -> str | _Failure | _Retryable:
         return _Failure("processing_time_limit")
     except SarifError as exc:
         if exc.code == "internal_error":
-            # The normalizer met something it did not expect: a defect of
-            # ours until shown otherwise, so it gets the server's treatment.
+            # The normalizer or the cleaned copy met something it did not
+            # expect: a defect of ours until shown otherwise, so it gets the
+            # server's treatment.
             return _Retryable("internal_error", "SarifError", None)
         # ``exc.message`` is written to be stored and shown (it quotes nothing
         # from the document except tool names).

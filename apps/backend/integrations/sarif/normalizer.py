@@ -81,7 +81,7 @@ from .severity import (
 )
 from .targets import clean_tool_name, normalize_tool_family
 from .text import as_dict, as_list, bound_identity, clean_display
-from .uris import LOCATION_URI_MAX, UriResolver
+from .uris import LOCATION_URI_MAX, UriResolver, scrub_uri
 
 NORMALIZER_VERSION = 1
 SARIF_VERSION = "2.1.0"
@@ -479,7 +479,12 @@ class _Context:
             # form the URL scrubber does not see.
             message = view.location_message
             keep = message == view.artifact_uri and "@" not in message
-            values = {k: v for k, v in values.items() if k == "location_message" and keep}
+            # A URI like any other stored one: the same rule applies.
+            values = {
+                k: scrub_uri(str(v))
+                for k, v in values.items()
+                if k == "location_message" and keep
+            }
         return _fit_raw_inputs(values)
 
     def build(

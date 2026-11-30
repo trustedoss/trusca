@@ -27,8 +27,6 @@ ERROR_CODES: tuple[str, ...] = (
     "scan_target_too_long",
     "scan_target_userinfo",
     "internal_error",
-    # The cleaned copy of a normalized document could not be made.
-    "cleaned_copy_failed",
 )
 
 

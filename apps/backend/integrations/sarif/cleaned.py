@@ -19,8 +19,13 @@ Everywhere:
   a host also its query and fragment, by the scrubber ``location_uri`` uses
   (:mod:`.uris`). In DAST and ZAP documents ``uri`` follows the DAST rule
   (spec 6.6) instead, which keeps the query parameter names;
-* the run's ``properties``, and ``description`` and ``properties`` of every
-  entry of ``artifacts``. Of the top level only ``version`` and ``runs`` stay.
+* the run's ``properties`` except the four that say what was scanned
+  (``imageName``, ``imageID``, ``repoDigests``, ``repoTags``): strings, or
+  lists of at most 100 strings, of at most 1024 characters, read as image
+  references (nothing before an ``@`` that does not introduce a digest, no
+  query or fragment, and the URI rule above);
+* ``description`` and ``properties`` of every entry of ``artifacts``. Of the
+  top level only ``version`` and ``runs`` stay.
 
 Rebuilt from a list of allowed members (anything else is gone):
 
@@ -58,9 +63,10 @@ is held at a time. Members are cleaned and lists rebuilt in place, large
 values are written member by member, and nothing is kept per rule descriptor,
 so the peak stays near the normalizer's.
 
-Errors. :class:`~.errors.SarifError` for anything the document causes, defects
-of this module included: the same bytes would fail the same way again.
-``OSError`` (the writer's) and the task time limits pass through.
+Errors. :class:`~.errors.SarifError`. A deliberate refusal keeps its own
+code (the ceiling is ``resource_limit``) and is the document's. Anything
+unexpected, running out of memory included, is ``internal_error``, as from the
+normalizer. ``OSError`` (the writer's) and the task time limits pass through.
 """
 
 from __future__ import annotations
@@ -86,8 +92,8 @@ from .normalizer import (
 )
 from .rules import MAX_RULE_ID_PARENTS
 from .severity import parse_security_severity
-from .text import as_dict, as_list
-from .uris import normalize_dast_url, scrub_uri
+from .text import as_dict, as_list, strip_unsafe
+from .uris import normalize_dast_url, reveal_scheme, scrub_uri
 
 #: Check types that keep no document at all.
 NO_DOCUMENT_CHECK_TYPES: frozenset[str] = frozenset({"secret_detection"})
@@ -124,8 +130,14 @@ _DROP_EVERYWHERE = frozenset(
         "inlineExternalProperties",
     }
 )
-#: Run members left out, besides the ones above.
-_DROP_FROM_RUN = frozenset({"properties"})
+#: The run properties that say what was scanned (Trivy). The rest of a run's
+#: property bag is left out.
+_SCANNED_TEXT_KEYS = ("imageName", "imageID")
+_SCANNED_LIST_KEYS = ("repoDigests", "repoTags")
+_REFERENCE_MAX_CHARS = 1024
+_REFERENCE_MAX_ENTRIES = 100
+#: What may follow an ``@`` in an image reference.
+_IMAGE_DIGEST = re.compile(r"sha(?:256|384|512):[0-9A-Fa-f]{32,}+(?=[?#]|\Z)")
 _DROP_FROM_ARTIFACT = ("description", "properties")
 _NOTIFICATION_LISTS = ("toolExecutionNotifications", "toolConfigurationNotifications")
 
@@ -264,8 +276,50 @@ def _with(target: dict[str, Any], key: str, value: Any) -> None:
 
 def _location_uri(value: str, *, dast: bool) -> str:
     if dast:
-        return normalize_dast_url(value.replace("\\", "/"))
+        return normalize_dast_url(reveal_scheme(strip_unsafe(value).replace("\\", "/")))
     return scrub_uri(value)
+
+
+def _image_reference(value: str) -> str:
+    """An image reference with nothing that could be a credential.
+
+    The only ``@`` a reference has introduces its digest. Anything up to any
+    other one is taken for user information and dropped, whatever stands in it,
+    and a query or fragment goes as it does for a container ``scan_target``.
+    """
+    text = reveal_scheme(strip_unsafe(value)).strip()
+    cut = 0
+    at = text.find("@")
+    while at >= 0:
+        if _IMAGE_DIGEST.match(text, at + 1) is None:
+            cut = at + 1
+        at = text.find("@", at + 1)
+    return scrub_uri(text[cut:]).partition("#")[0].partition("?")[0]
+
+
+def _reference(value: object) -> str:
+    """``value`` cleaned, or ``""`` when it is not a reference we keep."""
+    if not isinstance(value, str) or len(value) > _REFERENCE_MAX_CHARS:
+        return ""
+    return _image_reference(value)
+
+
+def _scanned(properties: object) -> dict[str, Any]:
+    """What of a run's property bag says what was scanned."""
+    members = as_dict(properties)
+    kept: dict[str, Any] = {}
+    for key in _SCANNED_TEXT_KEYS:
+        _with(kept, key, _reference(members.get(key)))
+    for key in _SCANNED_LIST_KEYS:
+        entries: list[str] = []
+        for entry in as_list(members.get(key)):
+            reference = _reference(entry)
+            if reference:
+                entries.append(reference)
+                if len(entries) >= _REFERENCE_MAX_ENTRIES:
+                    break
+        _with(kept, key, entries)
+    return kept
 
 
 def _sanitize(value: Any, *, dast: bool) -> Any:
@@ -668,10 +722,14 @@ def _write_run(out: _Writer, text: str, run: _Run, context: _Context, *, dast: b
         out.write(b"]")
         first = False
     for key, value in run.members.items():
-        if key in _DROP_EVERYWHERE or key in _DROP_FROM_RUN or key == "tool":
+        if key in _DROP_EVERYWHERE or key == "tool":
             continue
-        if key == "invocations":
-            cleaned_value: Any = _rebuild(
+        if key == "properties":
+            cleaned_value: Any = _scanned(value)
+            if not cleaned_value:
+                continue
+        elif key == "invocations":
+            cleaned_value = _rebuild(
                 as_list(value), lambda item: _invocation(item, dast=uri_dast)
             )
         elif key == "conversion":
@@ -716,11 +774,12 @@ def write_cleaned_sarif(
     """Write the cleaned copy of ``data`` (decompressed bytes) to ``out``.
 
     Call it only for a document :func:`.normalize_sarif` accepted. Raises
-    :class:`~.errors.SarifError` for whatever the document causes: too large a
-    copy (``resource_limit``) or anything this module did not expect
-    (``cleaned_copy_failed``). ``OSError`` and the task time limits pass
-    through. Part of the output may have been written when it raises, so the
-    caller writes to a file it discards on failure.
+    :class:`~.errors.SarifError`: a deliberate refusal such as too large a copy
+    (``resource_limit``), or ``internal_error`` for anything this module did
+    not expect, which the caller treats as it treats the normalizer's.
+    ``OSError`` and the task time limits pass through. Part of the output may
+    have been written when it raises, so the caller writes to a file it
+    discards on failure.
     """
     if check_type in NO_DOCUMENT_CHECK_TYPES:
         raise SarifError("invalid_argument", "This check type keeps no document.")
@@ -728,14 +787,14 @@ def write_cleaned_sarif(
         _write(data, out, check_type, limits or NormalizerLimits())
     except (SarifError, OSError):
         raise
-    except MemoryError:
-        raise SarifError("resource_limit", "The document needs too much memory.") from None
     except Exception as exc:
+        # ``MemoryError`` included: the normalizer accepted this document, so
+        # failing here is not yet a statement about it.
         if any(base.__name__ in _PASSTHROUGH_EXCEPTIONS for base in type(exc).__mro__):
             raise
         # Not chained: the original message can quote the document.
         raise SarifError(
-            "cleaned_copy_failed",
+            "internal_error",
             f"The cleaned copy of the document could not be made ({type(exc).__name__}).",
         ) from None
 

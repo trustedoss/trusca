@@ -820,10 +820,11 @@ def test_a_document_over_a_limit_stays_the_documents_fault(project, monkeypatch)
 @pytest.mark.parametrize(
     "error", [TypeError, ValueError, KeyError, RecursionError, AssertionError, MemoryError]
 )
-def test_a_defect_that_only_the_cleaner_hits_is_not_resubmittable(
+def test_a_defect_in_the_cleaned_copy_step_is_the_servers_after_the_cap(
     project, workspace, monkeypatch, error
 ) -> None:
-    """Deterministic for this document: resending it would fail the same way."""
+    """As for the normalizer's ``internal_error``: the attempt cap bounds it,
+    and the same upload may be sent again."""
     import integrations.sarif.cleaned as cleaned
 
     def defect(*_args: Any, **_kwargs: Any) -> Any:
@@ -832,12 +833,21 @@ def test_a_defect_that_only_the_cleaner_hits_is_not_resubmittable(
     monkeypatch.setattr(cleaned, "_write_run", defect)
     run_id = seed_upload(project.id, SEMGREP_BYTES)
 
-    assert ingest_run(run_id)["failure_code"] == "document_invalid"
+    for attempt in (1, 2):
+        with pytest.raises(service.AttemptFailed) as raised:
+            ingest_run(run_id)
+        assert "sensitive-value" not in str(raised.value)
+        run = get_run(run_id)
+        assert (run.processing_status, run.processing_attempts) == ("processing", attempt)
+        assert original_exists(run_id)
 
-    run = _assert_failed(project.id, run_id, "document_invalid")
-    assert run.processing_attempts == 1
+    assert ingest_run(run_id)["failure_code"] == "internal_error"
+
+    run = _assert_failed(project.id, run_id, "internal_error")
+    assert run.processing_attempts == 3
     assert "sensitive-value" not in (run.processing_error or "")
     assert workspace_files(workspace) == []
+    assert ingest_run(run_id)["status"] == "already_terminal"
 
 
 def test_a_copy_over_its_ceiling_fails_the_run_and_leaves_no_file(
