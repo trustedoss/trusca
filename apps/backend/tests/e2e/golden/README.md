@@ -14,7 +14,11 @@ output content vs a baseline** is what surfaces that drift.
 - `run_golden.py` — stdlib-only harness (HTTP drive + zip + normalised capture +
   baseline diff/update). Runnable anywhere (host / container / CI).
 - `test_golden_fixtures.py` — pytest wrapper, marker `golden` (nightly only).
-- `baselines/<fixture>.json` — committed normalised snapshots.
+- `baselines/<fixture>.json` - committed normalised snapshots of the
+  in-process engine.
+- `baselines-bomlens/<fixture>.json` - the same for the BomLens engine, with the
+  engine name and degraded stages. `GOLDEN_ENGINE` (`inprocess`, the default
+  here, or `bomlens`) picks the folder.
 - `container_images.json` - the container images of the engine comparison
   run, pinned by digest (no baselines).
 
@@ -41,7 +45,8 @@ separated subset of baselines; an unknown name is an error), `GOLDEN_STRICT`
 
 ## Nightly
 `.github/workflows/golden-nightly.yml` runs one ephemeral stack per shard, with
-`GOLDEN_STRICT=1`. The shard list in that file is the set of baselines the
+`GOLDEN_STRICT=1`: daily with the BomLens engine, weekly with the in-process one
+(dispatch input `engine`). The shard list in that file is the set of baselines the
 nightly compares; `tests/unit/test_golden_gate_contract.py` keeps it in step
 with `baselines/` and `fixtures/`, and names the baselines still waiting for a
 fixture. Regenerate baselines only there: dispatch with `update_baselines=true`

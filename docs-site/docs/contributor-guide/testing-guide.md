@@ -655,7 +655,11 @@ is not ours.
 `golden-nightly.yml` scans the fixtures in `apps/backend/tests/e2e/golden/`
 with the real tools and diffs the result against committed baselines,
 including every vulnerability finding (`id|component@version|severity`) and
-the gate verdict. Those findings come from the Trivy database, which gains
+the gate verdict. The daily run scans with the BomLens engine, the one a
+Compose installation runs (baselines in `baselines-bomlens/`). A weekly run
+scans with the in-process engine that air-gapped installations keep
+(`baselines/`). A dispatch picks one with `-f engine=bomlens` (the default) or
+`-f engine=inprocess`. Those findings come from the Trivy database, which gains
 advisories every day, so the nightly does not read the live one.
 `apps/backend/tests/e2e/golden/trivy-db.lock.json` records the sha256 of a
 database tarball kept in this repository's GitHub Actions cache (key
@@ -669,7 +673,9 @@ stops reporting a component still does.
 
 Only the golden workflow does this. The product's own database download and
 weekly refresh are unchanged, and a shadow run (`shadow=true`) keeps the live
-database because the BomLens engine rejects an old one.
+database because the BomLens engine rejects an old one. For the same reason a
+BomLens gate run sets `UpdatedAt` in the seeded copy's `metadata.json` to the
+time of the run; the database file itself stays the pinned one.
 
 To move to a newer database, for example to cover a matcher change that
 needs recent advisories:
@@ -679,8 +685,10 @@ gh workflow run golden-nightly.yml --ref main -f refresh_trivy_db=true
 ```
 
 The `trivy-db snapshot` job downloads the current upstream database, saves it
-in the Actions cache under its sha256, and every shard regenerates its
-baselines against it. Download the `golden-trivy-db-lock` and
+in the Actions cache under its sha256, and every shard regenerates the
+selected engine's baselines against it. For the other engine, commit the new
+lock on a branch and dispatch `update_baselines=true` with that `engine` on it.
+Download the `golden-trivy-db-lock` and
 `golden-baselines-*` artifacts and commit them in one pull request. Review the
 baseline diff as you would any other: new findings should be new advisories,
 not lost ones. Never commit a new lock without the baselines recorded against
@@ -712,7 +720,8 @@ place. The same step applies whenever a lock reaches `main` from a refresh
 dispatched on another branch.
 
 At the end of every shard, the gate compares the database the worker
-actually used with the `db_updated_at` in the lock and fails if they differ.
+actually used with the one it seeded (the lock's `db_updated_at`, or the
+restamped value in a BomLens run) and fails if they differ.
 This check catches a worker that downloaded a database of its own.
 
 ## Design gates — colour and pixels

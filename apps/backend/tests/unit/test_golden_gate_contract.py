@@ -64,6 +64,69 @@ def test_every_baseline_belongs_to_a_shard() -> None:
     assert _baselines() == set(_shard_names())
 
 
+def test_bomlens_baselines_cover_the_same_names() -> None:
+    folder = rg.baseline_dir("bomlens")
+    assert {p.stem for p in folder.glob("*.json")} == set(_shard_names())
+
+
+@pytest.mark.parametrize(
+    "path", sorted(rg.baseline_dir("bomlens").glob("*.json")), ids=lambda p: p.stem
+)
+def test_a_bomlens_baseline_was_recorded_on_bomlens(path: Path) -> None:
+    # Without the engine record, a run dispatched in-process could match it.
+    assert json.loads(path.read_text())["engine"] == "bomlens"
+
+
+def test_an_in_process_baseline_has_no_engine_record() -> None:
+    for path in rg.baseline_dir("inprocess").glob("*.json"):
+        assert "engine" not in json.loads(path.read_text()), path.name
+
+
+def test_an_unknown_engine_is_an_error() -> None:
+    with pytest.raises(ValueError, match="bomlen"):
+        rg.baseline_dir("bomlen")
+
+
+def test_engine_fields_record_the_engine_that_ran() -> None:
+    row = {
+        "metadata": {
+            "scan_engine": {"name": "bomlens"},
+            "stage_outcomes": {"scancode": {"reason": "timeout"}},
+        }
+    }
+    assert rg.engine_fields(row) == {
+        "engine": "bomlens",
+        "stage_outcomes": {"scancode": "timeout"},
+    }
+    assert rg.engine_fields({"metadata": {}}) == {}
+
+
+def test_the_two_schedules_pick_their_engine() -> None:
+    workflow = yaml.safe_load(WORKFLOW.read_text())
+    triggers = workflow.get("on", workflow.get(True))
+    daily, weekly = [s["cron"] for s in triggers["schedule"]]
+    assert daily == "0 18 * * *"
+    engine = workflow["jobs"]["golden"]["env"]["GOLDEN_ENGINE"]
+    # The in-process choice is keyed on the weekly cron's exact text; any
+    # other schedule falls through to bomlens.
+    assert f"github.event.schedule == '{weekly}'" in engine
+    assert daily not in engine
+    assert engine.endswith("&& 'inprocess' || 'bomlens' }}")
+    assert triggers["workflow_dispatch"]["inputs"]["engine"]["default"] == "bomlens"
+    alert = workflow["jobs"]["nightly-alert"]["steps"][-1]["with"]
+    for key in ("label", "title"):
+        assert f"github.event.schedule == '{weekly}'" in alert[key]
+
+
+def test_the_engine_is_switched_before_the_gate_compares() -> None:
+    names = [s.get("name", "") for s in _golden_job()["steps"]]
+    switch = names.index("Switch the stack to the BomLens engine")
+    assert names.index("Shadow pass 1: in-process engine") < switch
+    assert switch < names.index("Golden drift gate (real engine)")
+    assert switch < names.index("Regenerate baselines (review the diff before committing)")
+    assert switch < names.index("Shadow pass 2: BomLens engine")
+
+
 def test_container_images_stay_out_of_the_gate_and_its_names() -> None:
     # The engine comparison run's images (job golden-containers) have no
     # baseline and no shard; their captures land in the same folders as the
@@ -179,7 +242,12 @@ class TestPinnedTrivyDatabase:
         steps = {s.get("name"): s for s in _golden_job()["steps"]}
         step = steps["Trivy database the scans read"]
         assert "steps.trivydb-verify.outcome == 'success'" in step["if"]
-        assert step["env"]["PINNED_UPDATED_AT"] == "${{ steps.trivydb-verify.outputs.updated_at }}"
+        assert step["env"]["PINNED_UPDATED_AT"] == "${{ steps.trivydb-seed.outputs.updated_at }}"
+        seed = steps["Seed the worker's Trivy cache"]
+        # The seed step restamps UpdatedAt for BomLens only, from the verified value.
+        assert seed["env"]["PINNED_UPDATED_AT"] == "${{ steps.trivydb-verify.outputs.updated_at }}"
+        assert 'if [ "$GOLDEN_ENGINE" = "bomlens" ]; then' in seed["run"]
+        assert 'echo "updated_at=$updated"' in seed["run"]
         check = [ln for ln in step["run"].splitlines() if "check_trivy_db.py" in ln]
         # Its exit status must reach the step: no `|| true` swallowing it.
         assert check and not any("||" in ln for ln in check), check

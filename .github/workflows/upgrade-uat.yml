@@ -19,11 +19,21 @@ name: Upgrade UAT (previous release to HEAD)
 #   4. build the backend from this checkout and start it on the SAME volume
 #   5. assert the revision advanced to this tree's head
 #   6. read the pre-upgrade rows back, and write a new one
+#   7. run scripts/upgrade.sh and check what it provides for the BomLens engine:
+#      the volume names in .env, the egress network, and a running worker-engine
+#      and docker-socket-proxy (scripts/ci/assert-engine-upgrade.sh)
 #
-# Scope: the backend owns the schema, so the backend is what gets upgraded.
-# The workers and frontend stay on the previous release's images and are
-# stopped for the upgrade half rather than being run against a schema they do
-# not know. Post-upgrade coverage is therefore API-level, not a fresh scan.
+# Scope: the backend owns the schema, so steps 4 to 6 upgrade the backend alone.
+# The previous release's workers and frontend are stopped there rather than run
+# against a schema they do not know. Step 7 brings the whole stack up with the
+# backend and worker built from this checkout (the frontend stays the previous
+# release's), served from a registry on the runner so that upgrade.sh's own
+# `pull` works. No scan runs after the upgrade: coverage is API-level and
+# service state. A real engine scan is golden-nightly's job.
+#
+# upgrade.sh starts here with the previous release's containers removed.
+# docker-compose 1.29 fails to recreate a container on the runner's Docker
+# Engine (KeyError 'ContainerConfig').
 #
 # The seed and verify halves live in scripts/ci/upgrade-smoke.sh so the two
 # sides cannot drift. Its calls mirror install-uat.yml's smoke deliberately;
@@ -38,7 +48,11 @@ on:
       - "apps/backend/alembic/**"
       - "apps/backend/models/**"
       - "scripts/upgrade.sh"
+      - "scripts/lib/**"
       - "scripts/ci/upgrade-smoke.sh"
+      - "scripts/ci/assert-engine-upgrade.sh"
+      - "docker-compose.yml"
+      - "docker-compose.smoke.yml"
       - ".github/workflows/upgrade-uat.yml"
   schedule:
     - cron: "23 2 * * 4" # Thursdays 02:23 UTC
@@ -97,7 +111,7 @@ jobs:
   upgrade-uat:
     name: upgrade ${{ needs.resolve-from-tag.outputs.tag }} to HEAD
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     needs: resolve-from-tag
     env:
       # Mock scanning so the seed's scan finishes in seconds; the real
@@ -297,6 +311,68 @@ jobs:
       - name: Verify the pre-upgrade data through the new code
         run: scripts/ci/upgrade-smoke.sh verify http://localhost:8000 "${RUNNER_TEMP}/upgrade-state.json"
 
+      # ---------------------------------------------------------------------
+      # Phase 3 - the operator's upgrade.sh, and the engine it has to provide
+      # ---------------------------------------------------------------------
+      - name: Build the worker and publish this checkout to a local registry
+        env:
+          PREVIOUS_TAG: ${{ needs.resolve-from-tag.outputs.tag }}
+          IMAGE_TAG: ${{ env.UPGRADE_IMAGE_TAG }}
+        run: |
+          set -euo pipefail
+          # The previous release's containers go, so that `up` creates fresh
+          # ones, and its worker image goes to make room for the build.
+          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml \
+            stop backend worker-scan worker-default beat frontend
+          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml \
+            rm -f backend worker-scan worker-default beat frontend
+          docker image rm "${IMAGE_REGISTRY}/trusca-backend-worker:${PREVIOUS_TAG}"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker build \
+            --file apps/backend/Dockerfile.worker \
+            --tag "${IMAGE_REGISTRY}/trusca-backend-worker:${UPGRADE_IMAGE_TAG}" \
+            apps/backend
+          docker run -d --name local-registry -p 127.0.0.1:5000:5000 registry:2.8.3
+          docker tag "${IMAGE_REGISTRY}/trusca-frontend:${PREVIOUS_TAG}" \
+            "${IMAGE_REGISTRY}/trusca-frontend:${UPGRADE_IMAGE_TAG}"
+          for name in trusca-backend trusca-backend-worker trusca-frontend; do
+            docker tag "${IMAGE_REGISTRY}/${name}:${UPGRADE_IMAGE_TAG}" \
+              "localhost:5000/trustedoss/${name}:${UPGRADE_IMAGE_TAG}"
+            docker push --quiet "localhost:5000/trustedoss/${name}:${UPGRADE_IMAGE_TAG}"
+          done
+          df -h /
+
+      - name: Write the operator's .env and check there is no engine state yet
+        run: |
+          set -euo pipefail
+          # An .env from an install that predates the engine: no volume names,
+          # no engine choice. upgrade.sh appends the rest from .env.example.
+          printf 'APP_ENV=%s\nSECRET_KEY=%s\n' "$APP_ENV" "$SECRET_KEY" > .env
+          scripts/ci/assert-engine-upgrade.sh before
+
+      - name: Run scripts/upgrade.sh
+        env:
+          IMAGE_REGISTRY: localhost:5000/trustedoss
+          IMAGE_TAG: ${{ env.UPGRADE_IMAGE_TAG }}
+          COMPOSE_FILE: docker-compose.yml:docker-compose.smoke.yml
+          # Empty, so the compose file's own default applies, as it does for an
+          # operator who never set an engine. The job-level `inprocess` was
+          # for the mock scan of the previous release.
+          SCAN_ENGINE: ""
+          SCAN_CONTAINER_ENGINE: ""
+        run: bash scripts/upgrade.sh
+
+      - name: Assert upgrade.sh provided the BomLens engine
+        run: |
+          set -euo pipefail
+          scripts/ci/assert-engine-upgrade.sh after
+          engine="$(docker exec "$(docker ps -q --filter label=com.docker.compose.service=backend)" \
+            printenv SCAN_ENGINE)"
+          if [ "$engine" != "bomlens" ]; then
+            echo "::error::after the upgrade the backend dispatches with SCAN_ENGINE=${engine}"
+            exit 1
+          fi
+
       - name: Dump compose logs on failure
         if: failure()
         run: |
@@ -305,4 +381,7 @@ jobs:
 
       - name: Tear down
         if: always()
-        run: docker-compose -f docker-compose.yml -f docker-compose.smoke.yml down -v || true
+        run: |
+          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml down -v || true
+          docker network rm trustedoss-scan-egress || true
+          docker rm -f local-registry || true
