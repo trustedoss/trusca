@@ -69,8 +69,9 @@ def normalize_dast_url(raw: str) -> str:
 
     Lower-case scheme and host, drop default ports and the fragment, and keep
     only the sorted query parameter names. Path case and a trailing slash stay.
-    ``user:password@`` is removed as well: it is a credential, and nothing in
-    the finding identity needs it. A result too long to carry is cut and ends
+    ``user:password@`` is removed as well, from the URL itself and from a URL
+    written inside its path: it is a credential, and nothing in the finding
+    identity needs it. A result too long to carry is cut and ends
     in a digest of itself, computed after the credential and query values are
     gone.
     """
@@ -90,6 +91,8 @@ def normalize_dast_url(raw: str) -> str:
         base = f"{scheme}://{host}{parts.path}" if scheme else f"//{host}{parts.path}"
     else:
         base = _scrub_behind_prefixes(base)
+    # A URL inside the path (a proxy or redirect route) can carry one too.
+    base = scrub_urls(base)
     names = _query_names(query)
     return clean_identity(f"{base}?{names}" if names else base)
 

@@ -1256,3 +1256,35 @@ def test_message_strings_and_result_tags(project) -> None:
         ("rule-tag", "own-0"),
         ("rule-tag", "own-1"),
     }
+
+
+def test_a_password_in_a_url_inside_a_dast_path_is_not_stored(project, workspace) -> None:
+    def embed(password: str) -> bytes:
+        def change(loaded: dict[str, Any]) -> None:
+            for result in loaded["runs"][0]["results"]:
+                location = result["locations"][0]["physicalLocation"]["artifactLocation"]
+                path, mark, query = location["uri"].partition("?")
+                nested = f"/to/https://svc:{password}@inner.example.com/cb"
+                location["uri"] = path + nested + mark + query
+
+        return changed(fx.ZAP, change)
+
+    first = seed_upload(project.id, embed("Sup3rS3cret"), check_type="dast")
+    ingest_run(first)
+
+    rows = results_of(first)
+    assert rows
+    for row in rows:
+        assert row.location_uri is not None and row.resource_key is not None
+        for value in (row.location_uri, row.resource_key):
+            assert "/to/https://inner.example.com/cb" in value
+    path = get_run(first).document_path
+    assert path is not None
+    cleaned = gzip.decompress((workspace / "security-checks" / path).read_bytes())
+    assert b"inner.example.com/cb" in cleaned
+    assert b"Sup3rS3cret" not in cleaned
+
+    # The password is no part of the identity either.
+    second = seed_upload(project.id, embed("other"), check_type="dast")
+    ingest_run(second)
+    assert {r.fingerprint for r in results_of(second)} == {r.fingerprint for r in rows}
