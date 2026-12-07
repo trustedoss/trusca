@@ -213,7 +213,8 @@ _SCAN_TARGET_COLUMNS = frozenset({"scan_target", "scan_target_raw"})
 # records anything a person decided. Run rows and baseline key designations in
 # the same family stay audited.
 #
-# ``security_check_results`` and ``security_findings`` (D1-5): one upload
+# ``security_check_results``, ``security_check_rules`` and
+# ``security_findings`` (D1-5): one upload
 # writes tens of thousands of rows, and what came in is already proven by the
 # run row's counts and ``document_sha256``, which stay audited. When stage 2
 # gives findings a state, a person's change of it has to be audited again.
@@ -225,6 +226,7 @@ _NON_AUDITED_TABLES = frozenset(
         "audit_export_cursors",
         "security_check_upload_rejections",
         "security_check_results",
+        "security_check_rules",
         "security_findings",
     }
 )

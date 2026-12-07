@@ -19,9 +19,12 @@ from sqlalchemy.dialects.postgresql import JSONB
 from models.security_check import SecurityCheckResult, SecurityCheckRun, SecurityFinding
 
 from .fingerprint import BASIS_PACKAGE
+from .rules import RuleText
 
 #: Result fields that are not columns of ``security_check_results``.
-_NON_COLUMN_RESULT_FIELDS = frozenset({"severity_source"})
+_NON_COLUMN_RESULT_FIELDS = frozenset(
+    {"severity_source", "help_uri", "rule_info", "message_info"}
+)
 
 #: Result fields the finding layer stores too (values of the latest
 #: observation). ``tool_family`` is derived, see ``finding_tool_family``.
@@ -100,6 +103,15 @@ class NormalizedResult:
     occurrence_count: int
     #: Evidence for the severity (no column in stage 1).
     severity_source: str
+    #: The rule row holding ``help_uri`` and the rule's share of ``tags``.
+    rule_info: RuleText | None
+    #: Set when ``message`` is the description of a rule row.
+    message_info: RuleText | None
+
+    @property
+    def rule_texts(self) -> tuple[RuleText, ...]:
+        """The ``security_check_rules`` rows this occurrence points at."""
+        return tuple(item for item in (self.rule_info, self.message_info) if item)
 
     @property
     def finding_tool_family(self) -> str | None:
@@ -109,14 +121,20 @@ class NormalizedResult:
     def result_columns(self) -> dict[str, Any]:
         """Insert values for ``security_check_results``.
 
-        The caller adds ``run_id``, ``project_id``, ``check_type`` and
-        ``finding_id``.
+        The caller adds ``run_id``, ``project_id``, ``check_type``,
+        ``finding_id``, ``rule_info_id`` and ``message_rule_id``. What the rule
+        row holds is left out here.
         """
         values = {
             item.name: getattr(self, item.name)
             for item in fields(self)
             if item.name not in _NON_COLUMN_RESULT_FIELDS
         }
+        if self.message_info is not None:
+            values["message"] = None
+        if self.rule_info is not None:
+            # The rule's tags come first in ``tags``.
+            values["tags"] = self.tags[len(self.rule_info.tags) :]
         return _sql_nulls(values, SecurityCheckResult)
 
     def finding_columns(self) -> dict[str, Any]:

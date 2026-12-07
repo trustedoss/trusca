@@ -41,6 +41,7 @@ from models import (
     ProjectSecurityCheckSetting,
     Scan,
     SecurityCheckResult,
+    SecurityCheckRule,
     SecurityCheckRun,
     SecurityCheckUploadRejection,
     SecurityFinding,
@@ -55,6 +56,7 @@ pytestmark = pytest.mark.integration
 TABLES = (
     "security_check_runs",
     "security_check_results",
+    "security_check_rules",
     "security_findings",
     "security_check_upload_rejections",
     "project_security_check_settings",
@@ -192,6 +194,16 @@ class World:
         }
         row.update(over)
         return self._insert(SecurityCheckResult, row)  # type: ignore[no-any-return]
+
+    def rule(self, **over: Any) -> uuid.UUID:
+        row: dict[str, Any] = {
+            "project_id": self.project.id,
+            "check_type": "sast",
+            "content_sha256": uuid.uuid4().hex * 2,
+            "description": "d",
+        }
+        row.update(over)
+        return self._insert(SecurityCheckRule, row)  # type: ignore[no-any-return]
 
     def rejection(self, **over: Any) -> uuid.UUID:
         bucket = datetime.now(tz=UTC).replace(minute=0, second=0, microsecond=0)
@@ -498,6 +510,40 @@ def test_declaration_needs_a_reason(world: World, reason: str) -> None:
 
 NOW = datetime.now(tz=UTC)
 
+
+@pytest.mark.parametrize("column", ["rule_info_id", "message_rule_id"])
+@pytest.mark.parametrize("other", ["project", "check_type"])
+def test_occurrence_cannot_use_another_scopes_rule(world: World, column: str, other: str) -> None:
+    over: dict[str, Any] = (
+        {"project_id": world.other_project.id} if other == "project" else {"check_type": "iac"}
+    )
+    foreign = world.rule(**over)
+    values: dict[str, Any] = {column: foreign}
+    if column == "message_rule_id":
+        values["message"] = None
+    constraint = "rule_info" if column == "rule_info_id" else "message_rule"
+    with pytest.raises(IntegrityError, match=f"fk_security_check_results_{constraint}"):
+        world.result(**values)
+
+
+def test_a_rule_still_in_use_cannot_be_deleted(world: World) -> None:
+    rule_id = world.rule()
+    world.result(rule_info_id=rule_id)
+    world.s.commit()
+    with pytest.raises(IntegrityError, match="fk_security_check_results_rule_info"):
+        world.s.execute(sa.delete(SecurityCheckRule).where(SecurityCheckRule.id == rule_id))
+    world.s.rollback()
+
+
+def test_one_rule_row_per_content_in_a_scope(world: World) -> None:
+    digest = "b" * 64
+    world.rule(content_sha256=digest)
+    world.rule(content_sha256=digest, check_type="iac")
+    world.rule(content_sha256=digest, project_id=world.other_project.id)
+    with pytest.raises(IntegrityError, match="uq_security_check_rules_content"):
+        world.rule(content_sha256=digest)
+
+
 INVARIANTS: list[tuple[str, Callable[[World], object]]] = [
     ("ck_security_check_runs_commit_sha", lambda w: w.run(commit_sha="ABC" + "0" * 37)),
     ("ck_security_check_runs_commit_sha", lambda w: w.run(commit_sha="a" * 39)),
@@ -569,6 +615,14 @@ INVARIANTS: list[tuple[str, Callable[[World], object]]] = [
         lambda w: w.result(secret_category=True, snippet_sha256=HEX64),
     ),
     ("ck_security_check_results_occurrence_count", lambda w: w.result(occurrence_count=0)),
+    ("ck_security_check_results_one_message", lambda w: w.result(message=None)),
+    (
+        "ck_security_check_results_one_message",
+        lambda w: w.result(message_rule_id=w.rule()),
+    ),
+    ("ck_security_check_rules_check_type", lambda w: w.rule(check_type="fuzz")),
+    ("ck_security_check_rules_content_sha256", lambda w: w.rule(content_sha256="x")),
+    ("ck_security_check_rules_tags", lambda w: w.rule(tags=[str(i) for i in range(21)])),
     (
         "ck_security_check_upload_rejections_one_principal",
         lambda w: w.rejection(user_id=w.user.id),
@@ -956,10 +1010,17 @@ def test_deleting_a_user(world: World) -> None:
     assert _count(world.s, SecurityCheckUploadRejection, user_id=user.id) == 0
 
 
-def test_deleting_a_project_cascades_to_all_six_tables(world: World) -> None:
+def test_deleting_a_project_cascades_to_all_seven_tables(world: World) -> None:
     run_id = world.run()
     finding_id = world.finding()
-    world.result(run_id=run_id, finding_id=finding_id)
+    rule_id = world.rule()
+    world.result(
+        run_id=run_id,
+        finding_id=finding_id,
+        rule_info_id=rule_id,
+        message=None,
+        message_rule_id=rule_id,
+    )
     world.setting()
     world.baseline_key()
     world.rejection(status_code=403, project_id=world.project.id)
@@ -972,6 +1033,7 @@ def test_deleting_a_project_cascades_to_all_six_tables(world: World) -> None:
     for model in (
         SecurityCheckRun,
         SecurityCheckResult,
+        SecurityCheckRule,
         SecurityFinding,
         ProjectSecurityCheckSetting,
         ProjectSecurityCheckBaselineKey,

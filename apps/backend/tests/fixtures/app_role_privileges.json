@@ -266,6 +266,11 @@
       "SELECT",
       "UPDATE"
     ],
+    "security_check_rules": [
+      "DELETE",
+      "INSERT",
+      "SELECT"
+    ],
     "security_check_runs": [
       "DELETE",
       "INSERT",

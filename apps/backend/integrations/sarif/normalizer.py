@@ -69,7 +69,7 @@ from .fingerprint import (
     tool_fingerprint,
 )
 from .records import NormalizedDocument, NormalizedResult, RunSummary
-from .rules import RuleIndex, clean_tags, secret_markers
+from .rules import RuleIndex, RuleText, clean_tags, secret_markers
 from .severity import (
     LEVEL_SEVERITY,
     SEVERITY_RANK,
@@ -456,18 +456,29 @@ class _Context:
             return severity, SOURCE_TOOL, level, score
         return LEVEL_SEVERITY[level], level_source, level, score
 
-    def _message(self, item: _Evaluated) -> str:
+    def _message(self, item: _Evaluated, rule: RuleText | None) -> tuple[str, RuleText | None]:
+        """``(message, the rule row it is the description of)``."""
         view = item.view
+        from_string = ""
         if item.secret:
             # Never ``message`` or ``fullDescription``: both can quote the
             # matched line (Trivy puts the variable name in the latter).
-            return view.rule.short_description or SECRET_MESSAGE_FALLBACK
-        override = self.adapter.message_override(view)
-        if override is not None:
-            return override
-        message = as_dict(view.result.get("message"))
-        text = clean_display(message.get("text"), MESSAGE_MAX, keep_newlines=True)
-        return text or view.rule.message_string(message.get("id")) or view.rule.short_description
+            text = view.rule.short_description or SECRET_MESSAGE_FALLBACK
+        else:
+            override = self.adapter.message_override(view)
+            if override is not None:
+                text = override
+            else:
+                message = as_dict(view.result.get("message"))
+                text = clean_display(message.get("text"), MESSAGE_MAX, keep_newlines=True)
+                if not text:
+                    from_string = view.rule.message_string(message.get("id"))
+                    text = from_string or view.rule.short_description
+        if rule is not None and text and text == rule.description:
+            return text, rule
+        if from_string:
+            return text, view.rule.message_text(from_string)
+        return text, None
 
     def _raw_inputs(self, item: _Evaluated) -> dict[str, Any] | None:
         values = self.adapter.raw_inputs(item.view)
@@ -497,6 +508,8 @@ class _Context:
                 as_list(as_dict(item.view.result.get("properties")).get("tags"))
             )
             tags = list(dict.fromkeys(tags + result_tags))
+        rule = item.view.rule.secret_stored if item.secret else item.view.rule.stored
+        message, message_info = self._message(item, rule)
         package = item.package
         vulnerability_ref = None
         purl = None
@@ -529,8 +542,8 @@ class _Context:
             package_ref=package_ref,
             raw_inputs=self._raw_inputs(item),
             vulnerability_ref=vulnerability_ref,
-            message=self._message(item)[:MESSAGE_MAX],
-            help_uri=(item.view.rule.secret_help_uri if item.secret else item.view.rule.help_uri),
+            message=message[:MESSAGE_MAX],
+            help_uri=rule.help_uri if rule else None,
             tags=tags[:TAGS_MAX_ITEMS],
             result_kind=item.result_kind,
             baseline_state=item.baseline_state,
@@ -538,6 +551,8 @@ class _Context:
             secret_category=item.secret,
             occurrence_count=aggregate.count,
             severity_source=source,
+            rule_info=rule,
+            message_info=message_info,
         )
 
 

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from integrations.sarif import NormalizedDocument, normalize_sarif
 from models import Project, SecurityCheckResult, SecurityCheckRun, SecurityFinding
+from services.security_check_ingest_service import store_rules
 from tests._db_required import migrate_to_head
 from tests.integration.test_security_check_schema import World
 from tests.unit.integrations.sarif import _fixtures as fx
@@ -49,6 +50,7 @@ def _persist(world: World, document: NormalizedDocument, gate: str) -> uuid.UUID
     now = datetime.now(tz=UTC)
     findings: list[dict[str, object]] = []
     results: list[dict[str, object]] = []
+    rule_ids = store_rules(world.s, world.project.id, gate, document.results)
     for row in document.results:
         finding_id = uuid.uuid4()
         findings.append(
@@ -67,6 +69,12 @@ def _persist(world: World, document: NormalizedDocument, gate: str) -> uuid.UUID
                 "finding_id": finding_id,
                 "project_id": world.project.id,
                 "check_type": gate,
+                "rule_info_id": (
+                    rule_ids[row.rule_info.content_sha256] if row.rule_info else None
+                ),
+                "message_rule_id": (
+                    rule_ids[row.message_info.content_sha256] if row.message_info else None
+                ),
                 **row.result_columns(),
             }
         )

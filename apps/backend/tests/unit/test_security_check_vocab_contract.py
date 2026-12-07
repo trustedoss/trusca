@@ -121,6 +121,12 @@ def test_failure_codes_of_migration_0097_match() -> None:
     assert set(frozen) == set(vocab.PROCESSING_FAILURE_CODE_VALUES)
 
 
+def test_check_types_of_migration_0099_match() -> None:
+    path = _MIGRATION_PATH.with_name("0099_security_check_rule_table.py")
+    migration = _load("security_check_rules_0099", path)
+    assert migration._CHECK_TYPES == vocab.CHECK_TYPE_VALUES
+
+
 def test_failure_codes_are_either_the_servers_or_the_documents() -> None:
     """Every code decides what a resend does, so none may be in both or neither."""
     server = set(vocab.PROCESSING_FAILURE_SERVER_CODES)

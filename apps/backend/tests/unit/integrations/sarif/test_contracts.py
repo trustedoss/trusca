@@ -20,6 +20,7 @@ from models.security_check import (
     SEVERITY_COUNT_COLUMNS,
     TAGS_MAX_ITEMS,
     SecurityCheckResult,
+    SecurityCheckRule,
     SecurityCheckRun,
     SecurityFinding,
 )
@@ -115,7 +116,16 @@ def test_result_kinds() -> None:
 
 def test_result_columns_cover_the_table() -> None:
     row = fx.normalize(fx.TRIVY_FS).results[0]
-    supplied_by_caller = {"id", "run_id", "project_id", "check_type", "finding_id", "created_at"}
+    supplied_by_caller = {
+        "id",
+        "run_id",
+        "project_id",
+        "check_type",
+        "finding_id",
+        "rule_info_id",
+        "message_rule_id",
+        "created_at",
+    }
     assert set(row.result_columns()) == _columns(SecurityCheckResult) - supplied_by_caller
 
 
@@ -197,7 +207,9 @@ def test_run_columns_are_the_ones_the_normalizer_owns() -> None:
         (SecurityCheckResult, "vulnerability_ref", fingerprint.VULNERABILITY_REF_MAX),
         (SecurityFinding, "vulnerability_ref", fingerprint.VULNERABILITY_REF_MAX),
         (SecurityCheckResult, "message", normalizer.MESSAGE_MAX),
-        (SecurityCheckResult, "help_uri", rules.HELP_URI_MAX),
+        (SecurityCheckRule, "help_uri", rules.HELP_URI_MAX),
+        (SecurityCheckRule, "description", rules.SHORT_DESCRIPTION_MAX),
+        (SecurityCheckRule, "description", normalizer.MESSAGE_MAX),
         (SecurityCheckResult, "rule_tool_family", targets.TOOL_FAMILY_MAX),
         (SecurityFinding, "tool_family", targets.TOOL_FAMILY_MAX),
         (SecurityCheckRun, "tool_family", targets.TOOL_FAMILY_MAX),

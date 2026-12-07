@@ -9,9 +9,11 @@ a huge tag or purl list once per result would be quadratic.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from functools import cached_property
 from typing import NamedTuple
 
@@ -162,6 +164,20 @@ def clean_help_uri(value: object) -> str | None:
     return uri
 
 
+@dataclass(frozen=True)
+class RuleText:
+    """One ``security_check_rules`` row. Shared by every result of a rule."""
+
+    description: str | None
+    help_uri: str | None
+    tags: tuple[str, ...] = ()
+
+    @cached_property
+    def content_sha256(self) -> str:
+        content = json.dumps([self.description, self.help_uri, self.tags], ensure_ascii=False)
+        return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
 class RuleInfo:
     """One ``reportingDescriptor``. Every accessor is computed at most once."""
 
@@ -232,6 +248,31 @@ class RuleInfo:
         if self.help_uri is None:
             return None
         return self.help_uri.partition("#")[0].partition("?")[0]
+
+    def _stored(self, help_uri: str | None) -> RuleText | None:
+        description = self.short_description or None
+        if description is None and help_uri is None and not self.tags:
+            return None
+        return RuleText(description, help_uri, tuple(self.tags))
+
+    @cached_property
+    def stored(self) -> RuleText | None:
+        return self._stored(self.help_uri)
+
+    @cached_property
+    def secret_stored(self) -> RuleText | None:
+        return self._stored(self.secret_help_uri)
+
+    @cached_property
+    def _message_texts(self) -> dict[str, RuleText]:
+        return {}
+
+    def message_text(self, text: str) -> RuleText:
+        """A ``messageStrings`` entry as a row of its own: description only."""
+        row = self._message_texts.get(text)
+        if row is None:
+            row = self._message_texts[text] = RuleText(text, None)
+        return row
 
     @cached_property
     def raw_purls(self) -> list[str]:
@@ -464,6 +505,7 @@ __all__ = [
     "RuleIdentity",
     "RuleIndex",
     "RuleInfo",
+    "RuleText",
     "RuleTraits",
     "clean_help_uri",
     "clean_tags",
