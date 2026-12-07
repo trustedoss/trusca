@@ -4,8 +4,7 @@
 removed.
 
 They live under their own root (``SECURITY_CHECK_STORAGE_PATH``), not in the
-scan workspace. Only the API and workers that never run code from a scanned
-project should have it.
+scan workspace.
 
 Two kinds, both gzip, both written to a temporary name and renamed so the final
 name never holds a partial file:
@@ -182,9 +181,16 @@ def open_stored_file(path: Path) -> Iterator[IO[bytes]]:
         raise
     finally:
         os.close(directory)
-    with os.fdopen(descriptor, "rb") as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+    # Before ``fdopen``, which refuses a directory itself and leaves the
+    # descriptor open.
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise UnsafeStoredFile()
+        handle = os.fdopen(descriptor, "rb")
+    except BaseException:
+        os.close(descriptor)
+        raise
+    with handle:
         yield handle
 
 

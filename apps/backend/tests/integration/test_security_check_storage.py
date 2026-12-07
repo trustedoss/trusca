@@ -172,6 +172,37 @@ def test_a_fifo_in_place_of_the_copy_is_rejected_without_waiting(project, roots)
         _read(run, sha256=hashlib.sha256(b"").hexdigest())
 
 
+def _open_descriptors() -> int:
+    return len(os.listdir("/dev/fd"))
+
+
+def test_a_directory_in_place_of_the_copy_is_rejected_and_closed(project, roots) -> None:
+    run = _completed(project.id)
+    stored = roots / "storage" / run.document_path
+    stored.unlink()
+    stored.mkdir()
+    before = _open_descriptors()
+
+    for _ in range(5):
+        with pytest.raises(files.CleanedCopyRejected):
+            _read(run)
+
+    assert _open_descriptors() == before
+
+
+def test_processing_reports_a_directory_in_place_of_the_original(project) -> None:
+    run_id = seed_upload(project.id, DOCUMENT, write_file=False)
+    files.incoming_document_path(run_id).mkdir(parents=True)
+
+    ingest_run(run_id)
+
+    run = get_run(run_id)
+    assert (run.processing_status, run.processing_failure_code) == (
+        "failed",
+        "original_corrupt",
+    )
+
+
 def test_the_configured_root_may_itself_be_a_link(project, roots, monkeypatch) -> None:
     run = _completed(project.id)
     alias = roots / "alias"

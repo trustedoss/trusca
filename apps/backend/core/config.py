@@ -2385,11 +2385,10 @@ def security_check_upload_max_bytes() -> int:
 def security_check_storage_root() -> str:
     """``SECURITY_CHECK_STORAGE_PATH``: root of the uploaded security check files.
 
-    Separate from the scan workspace, which workers that build scanned projects
-    can write. The API and the workers processing uploads must share it. The
-    default is not writable by the image's user unless something is mounted
-    there, so a deployment without the volume refuses uploads instead of
-    keeping them in a container layer.
+    Separate from the scan workspace. The API and the workers processing uploads
+    must share it. The default is not writable by the image's user unless
+    something is mounted there, so a deployment without the volume refuses
+    uploads instead of keeping them in a container layer.
     """
     return os.getenv("SECURITY_CHECK_STORAGE_PATH") or "/var/lib/trustedoss/security-checks"
 
