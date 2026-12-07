@@ -146,7 +146,7 @@ The examples above name a release tag. A tag can be moved or deleted, so pin
 the commit itself for maximum reproducibility:
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@176bc3f0632bf0cf209c443da308e3d863dfde44
+- uses: trustedoss/trusca/actions/scan@6310f482718a8150717d8ac185eb71007938c6c2
 ```
 
 ---

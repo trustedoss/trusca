@@ -358,7 +358,7 @@ EPSS는 모든 CVE에 점수를 매기지 않아 동기화가 정상이어도 �
 재현성이 필요하면 커밋 자체에 고정하세요.
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@176bc3f0632bf0cf209c443da308e3d863dfde44  # v0.24.0
+- uses: trustedoss/trusca/actions/scan@6310f482718a8150717d8ac185eb71007938c6c2  # v0.24.0
 ```
 
 ## ref가 하는 일 {#how-the-ref-becomes-a-retention-key}
