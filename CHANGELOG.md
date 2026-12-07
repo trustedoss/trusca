@@ -20,6 +20,22 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   docker-compose 1.29 the containers otherwise received the text
   `$DATABASE_URL`, and a fresh install never became healthy. Rolling back needs
   an emptied schema; see the upgrade guide.
+- **The BomLens engine under Docker Compose needs Docker Engine 26 (Docker API
+  1.45) or newer.** The engine refuses to run on an older daemon. Upgrade
+  Docker first, or keep the in-process engine as described below.
+- **The Helm chart adds a backup volume.** `helm upgrade` creates a 50Gi PVC
+  mounted at `BACKUPS_ROOT`; its access mode and storage class follow
+  `workspace.persistence` unless you set `backups.persistence`. With
+  `workspace.persistence.existingClaim`, set
+  `backups.persistence.storageClassName` yourself.
+- **Upgrade workers with or before the API.** Notifications now carry new task
+  arguments (migration 0094 adds the matching columns), and an older worker
+  drops tasks it does not understand. `scripts/upgrade.sh` moves every service
+  together; on Kubernetes, roll the workers first or in the same release.
+- **The engine worker has the reach of the Docker daemon under Compose.** Its
+  Docker API proxy does not inspect container-create requests. On a shared
+  host, use a dedicated host or a rootless daemon, or keep the in-process
+  engine.
 - **The BomLens engine is now the default scan engine under Docker Compose.**
   `docker-compose.yml` sets `SCAN_ENGINE` and `SCAN_CONTAINER_ENGINE` to
   `bomlens`, and `worker-engine` and `docker-socket-proxy` start with the stack
@@ -107,6 +123,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   set it to `0` to turn the cleaner off, or set `TOOLCHAIN_CACHE_ROOTS` to the
   directories the cleaner may remove.
 
+### Added
+
+- Gate policy reads and writes return an `ETag`, and `PUT` honours `If-Match`
+  and `If-None-Match: *`, so one editor does not silently overwrite another.
+  Requests without either header behave as before (#588).
+- The audit search, CSV export and team-scoped read accept
+  `action_match=exact`; the default is still a substring match (#652).
+- Optional `worker-scan` NetworkPolicy, ServiceMonitor and image digests in the
+  Helm chart (#580).
+
 ### Changed
 
 - **New look across the whole web interface.** Every screen now uses the same
@@ -122,6 +148,42 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   come from `@primer/react`, `@primer/primitives` and `@primer/octicons-react`
   (pinned versions). The shadcn components, `lucide-react` and four unused
   Radix packages are removed.
+- **Names instead of IDs.** The intake form, the API key dialog and the audit
+  actor filter let you pick by name, the approval drawer shows names, and
+  restoring a backup asks for confirmation in a dialog.
+- **Notification switches save on change**, and new notifications are shown in
+  the reader's language.
+- **Layout.** The project list has real columns, Overview notices are grouped
+  behind one summary line, VEX export and import share one menu, and the
+  sidebar starts as an icon rail below 1280 px.
+- **BomLens engine images and `bomlens-runner` updated from 1.13.5 to 1.15.7.**
+
+### Fixed
+
+- Helm installs had nowhere to write backups; the chart now mounts a backup
+  volume (#572).
+- A re-scan reopened a component approval that was already decided although its
+  license set had not changed (#584).
+- The audit export sent one batch every five minutes; a run now clears the
+  backlog (#585). It also no longer skips rows written by transactions that
+  stayed open longer than the export lag (#595).
+- The SLA sweep catches up on a missed run, up to seven days back (#586).
+- The private CA guide now sets the certificate variables in
+  `docker-compose.override.yml`; values placed only in `.env` do not reach the
+  containers (#589).
+- Documented `docker-compose` commands named the removed `worker` service
+  (#593).
+- The audit page's Action filter also returned other actions containing the
+  chosen name (#652).
+
+### Security
+
+- `python-jose` (an advisory with no fixed release) and the unmaintained
+  `passlib` are replaced by PyJWT and `bcrypt`. Existing password hashes and
+  sessions keep working. A token without an `exp` claim is now refused; every
+  token the portal issues has one (#590).
+- Worker image packages updated for published advisories, including the .NET
+  SDK, `dnspython`, PHP, `libpam` and `zlib1g`.
 
 ## [0.23.1] - 2026-10-24
 
