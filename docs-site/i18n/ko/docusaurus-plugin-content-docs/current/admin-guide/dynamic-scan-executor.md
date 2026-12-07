@@ -197,6 +197,8 @@ Docker API로는 권한 있는(privileged) 컨테이너를 만들 수 있습니�
 
 `worker-engine`은 `docker-compose.yml`의 필터링 프록시를 거쳐 Docker에 접근하며, 원시 소켓은 받지 않습니다. 프록시는 컨테이너와 이미지 호출에만 응답하고 `exec`, 볼륨, 네트워크, swarm, 시스템, 빌드 호출은 거부합니다. 컨테이너 생성 요청의 본문은 검사하지 않으며, 앞 절의 제한은 워커가 적용합니다. 엔진은 워크스페이스 볼륨의 일부를 `volume-subpath`로 마운트하므로, Docker API 1.45(Docker Engine 26)보다 오래된 데몬에서는 실행하지 않습니다.
 
+프록시가 컨테이너 생성 요청을 그대로 전달하므로, 엔진 워커 프로세스를 장악한 사람은 호스트에 접근하는 설정을 포함해 어떤 컨테이너든 시작할 수 있습니다. 스캔 대상 저장소의 코드는 이 워커에서 실행되지 않지만, 이 워커의 권한은 Docker 데몬과 같다고 보아야 합니다. 다른 서비스나 팀과 함께 쓰는 호스트라면 포털을 전용 호스트나 rootless 모드의 Docker 데몬에서 실행하거나, [기존 방식 엔진을 유지](#engine-turn-off)하십시오. 설치 스크립트는 rootless 모드를 구성하지 않으며, 이 모드에서의 엔진 동작은 시험하지 않았습니다.
+
 <!-- docs-uat: id=dynamic-scan-executor-engine-proxy kind=shell ctx=host tier=manual waiver=env-config-snippet-not-a-command -->
 ```bash
 # 한 번만: 1단계가 패키지 레지스트리에 접근할 네트워크

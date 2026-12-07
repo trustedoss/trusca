@@ -197,6 +197,8 @@ The engine worker does not run the in-process pipeline: a source scan goes to it
 
 `worker-engine` reaches Docker through the filtered proxy in `docker-compose.yml`, never through the raw socket. The proxy answers container and image calls only and refuses `exec`, volumes, networks, swarm, system and build calls. It does not inspect the body of a container-create request; the limits in the previous sections are applied by the worker. The engine mounts parts of the workspace volume with `volume-subpath` and refuses to run on a Docker API older than 1.45 (Docker Engine 26).
 
+Because the proxy lets a container-create request through as it is, whoever takes control of the engine worker process can start a container with any setting, including one that has access to the host. Code from a scanned repository does not run on that worker, but treat it as having the same reach as the Docker daemon. On a host that is shared with other services or teams, either run the portal on a dedicated host or a Docker daemon in rootless mode, or [keep the in-process engine](#engine-turn-off). The installer does not set up rootless mode, and the engine is not tested on it.
+
 <!-- docs-uat: id=dynamic-scan-executor-engine-proxy kind=shell ctx=host tier=manual waiver=env-config-snippet-not-a-command -->
 ```bash
 # Once: the network stage 1 reaches the package registries on, with
