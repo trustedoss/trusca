@@ -395,28 +395,40 @@ without the isolation it relies on, at render time and with the reason.
 */}}
 {{- define "trustedoss.engine.validate" -}}
 {{- $engines := list .Values.env.scan.engine .Values.env.scan.containerEngine -}}
+{{- $missing := list -}}
 {{- if and (has "bomlens" $engines) (not .Values.worker.engine.enabled) -}}
-{{- fail "env.scan.engine or env.scan.containerEngine is bomlens but worker.engine.enabled is false: scans queued for the engine would wait for a worker that does not exist, and a project with a queued scan does not start another" -}}
+{{- $missing = append $missing "env.scan.engine or env.scan.containerEngine is bomlens but worker.engine.enabled is false: scans queued for the engine would wait for a worker that does not exist, and a project with a queued scan does not start another" -}}
 {{- end -}}
 {{- if .Values.worker.engine.enabled -}}
 {{- if not .Values.workspace.persistence.enabled -}}
-{{- fail "worker.engine.enabled needs workspace.persistence.enabled: the engine's Jobs mount the same workspace as the worker, on any node, which an emptyDir cannot give them" -}}
+{{- $missing = append $missing "worker.engine.enabled needs workspace.persistence.enabled: the engine's Jobs mount the same workspace as the worker, on any node, which an emptyDir cannot give them" -}}
 {{- end -}}
 {{- if not .Values.trivyCache.persistence.enabled -}}
-{{- fail "worker.engine.enabled needs trivyCache.persistence.enabled: stage 2 reads the worker's Trivy database from the Jobs' own pods" -}}
+{{- $missing = append $missing "worker.engine.enabled needs trivyCache.persistence.enabled: stage 2 reads the worker's Trivy database from the Jobs' own pods" -}}
 {{- end -}}
 {{- if not .Values.networkPolicy.enabled -}}
-{{- fail "worker.engine.enabled needs networkPolicy.enabled (on a CNI that enforces it): it is what leaves the engine's plan and stage 2 Jobs without a network" -}}
+{{- $missing = append $missing "worker.engine.enabled needs networkPolicy.enabled (on a CNI that enforces it): it is what leaves the engine's plan and stage 2 Jobs without a network" -}}
 {{- end -}}
 {{- if not .Values.networkPolicy.workerEngine.apiServerEgress -}}
-{{- fail "networkPolicy.workerEngine.apiServerEgress is required with worker.engine.enabled: the engine worker creates Jobs through the Kubernetes API and the chart cannot derive where the API server is (kubectl get endpoints kubernetes)" -}}
+{{- $missing = append $missing "networkPolicy.workerEngine.apiServerEgress is required with worker.engine.enabled: the engine worker creates Jobs through the Kubernetes API and the chart cannot derive where the API server is (kubectl get endpoints kubernetes)" -}}
+{{- end -}}
+{{- range .Values.networkPolicy.workerEngine.apiServerEgress -}}
+{{- if not (and .to .ports) -}}
+{{- $missing = append $missing "every networkPolicy.workerEngine.apiServerEgress rule needs both `to` and `ports`: a rule without them allows egress to everywhere" -}}
+{{- end -}}
+{{- end -}}
+{{- if and (has "bomlens" $engines) (not (int .Values.worker.engine.replicaCount)) -}}
+{{- $missing = append $missing "worker.engine.replicaCount is 0 while an engine is bomlens: queued scans would wait for a worker that does not run" -}}
 {{- end -}}
 {{- if and (or (not .Values.postgres.bundled) (not .Values.redis.bundled)) (not .Values.networkPolicy.workerEngine.externalDatastoreEgress) -}}
-{{- fail "networkPolicy.workerEngine.externalDatastoreEgress is required when postgres.bundled or redis.bundled is false" -}}
+{{- $missing = append $missing "networkPolicy.workerEngine.externalDatastoreEgress is required when postgres.bundled or redis.bundled is false" -}}
 {{- end -}}
 {{- if and .Values.worker.engine.credentials.existingSecret .Values.worker.engine.credentials.data -}}
-{{- fail "worker.engine.credentials: give existingSecret or data, not both" -}}
+{{- $missing = append $missing "worker.engine.credentials: give existingSecret or data, not both" -}}
 {{- end -}}
+{{- end -}}
+{{- if $missing -}}
+{{- fail (printf "the BomLens scan engine cannot run with this values file. Fix: %s. Or keep the in-process engine: set env.scan.engine=inprocess, env.scan.containerEngine=inprocess and worker.engine.enabled=false (see the administrator guide, section engine-helm)." (join "; " $missing)) -}}
 {{- end -}}
 {{- end -}}
 

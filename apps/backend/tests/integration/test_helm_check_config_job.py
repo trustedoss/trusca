@@ -25,6 +25,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.integration._helm_pins import INPROCESS_ENGINE_SET
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CHART_DIR = REPO_ROOT / "charts" / "trustedoss"
 
@@ -41,6 +43,7 @@ _BASE_SET = [
     "postgres.auth.password=ci-golden-pw",
     "--set",
     "ingress.host=trustedoss.ci-golden.example.com",
+    *INPROCESS_ENGINE_SET,
 ]
 
 
@@ -86,9 +89,7 @@ def test_check_config_job_runs_before_migrate() -> None:
     check_config = _helm_show_only("templates/job-check-config.yaml")
     migrate = _helm_show_only("templates/job-migrate.yaml")
 
-    check_config_weight = int(
-        check_config["metadata"]["annotations"]["helm.sh/hook-weight"]
-    )
+    check_config_weight = int(check_config["metadata"]["annotations"]["helm.sh/hook-weight"])
     migrate_weight = int(migrate["metadata"]["annotations"]["helm.sh/hook-weight"])
 
     assert check_config_weight < migrate_weight, (

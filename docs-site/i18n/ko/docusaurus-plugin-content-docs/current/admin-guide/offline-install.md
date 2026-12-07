@@ -287,6 +287,22 @@ install` 전에 여섯 개 이미지를 그 레지스트리로 올려야 합니�
 레지스트리를 가리키게 되는데, 이는 [사설 레지스트리](./private-registries.md)
 문서가 컨테이너 스캔 자격증명 경로에서 설명하는 것과 같은 방식입니다.
 
+Helm 차트는 BomLens 엔진을 기본으로 실행하고 엔진 이미지는 ghcr.io에서 받으므로
+([BomLens 엔진 이미지](#bomlens-engine-images) 참고), 망 분리 Helm 설치는 기존
+방식(in-process) 엔진으로 고정해야 합니다. 값 세 개를 모두 설정하십시오.
+
+```yaml
+env:
+  scan:
+    engine: inprocess
+    containerEngine: inprocess
+worker:
+  engine:
+    enabled: false
+```
+
+설정하지 않으면 차트의 엔진 요구 사항이 적용되어, 충족하기 전까지 설치가 거부됩니다.
+
 ## 알려진 한계
 
 - **`.sha256` 사이드카는 필수이고 선택이 아닙니다.** `install.sh --offline`은

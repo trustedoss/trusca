@@ -32,6 +32,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.integration._helm_pins import INPROCESS_ENGINE_SET
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CHART_DIR = REPO_ROOT / "charts" / "trustedoss"
 
@@ -50,6 +52,7 @@ _REQUIRED_SET = [
     "postgres.auth.password=ci-golden-pw",
     "--set",
     "ingress.host=trustedoss.ci-golden.example.com",
+    *INPROCESS_ENGINE_SET,
 ]
 
 _EXTERNAL_DATASTORES = [
@@ -418,9 +421,7 @@ def _rules_with_pod_component(policy: dict[str, Any], component: str) -> list[di
         rule
         for rule in policy["spec"]["egress"]
         for peer in rule.get("to", [])
-        if (peer.get("podSelector") or {}).get("matchLabels", {}).get(
-            "app.kubernetes.io/component"
-        )
+        if (peer.get("podSelector") or {}).get("matchLabels", {}).get("app.kubernetes.io/component")
         == component
         and "namespaceSelector" not in peer
     ]
@@ -518,7 +519,7 @@ def test_networkpolicy_extra_egress_is_appended() -> None:
 
 def test_networkpolicy_with_external_datastores_requires_explicit_rules() -> None:
     stderr = _render_fails("--set", "networkPolicy.enabled=true", *_EXTERNAL_DATASTORES)
-    assert "externalDatastoreEgress is required" in stderr
+    assert "networkPolicy.workerScan.externalDatastoreEgress is required" in stderr
 
 
 def test_networkpolicy_with_external_datastores_uses_the_given_rules_only() -> None:
@@ -540,9 +541,7 @@ def test_networkpolicy_with_external_datastores_uses_the_given_rules_only() -> N
 
 
 def test_metrics_enabled_sets_the_backend_switch() -> None:
-    configmap = _find(
-        _render("--set", "metrics.enabled=true"), "ConfigMap", f"{_FULLNAME}-env"
-    )
+    configmap = _find(_render("--set", "metrics.enabled=true"), "ConfigMap", f"{_FULLNAME}-env")
     assert configmap["data"]["METRICS_ENABLED"] == "true"
 
 
@@ -563,9 +562,9 @@ def test_servicemonitor_targets_the_backend_service_port_and_path() -> None:
     monitor = _find(docs, "ServiceMonitor", f"{_FULLNAME}-backend")
     service = _find(docs, "Service", f"{_FULLNAME}-backend")
     assert monitor["metadata"]["labels"]["release"] == "prometheus"
-    assert monitor["spec"]["selector"]["matchLabels"].items() <= service["metadata"][
-        "labels"
-    ].items()
+    assert (
+        monitor["spec"]["selector"]["matchLabels"].items() <= service["metadata"]["labels"].items()
+    )
     port_names = {p["name"] for p in service["spec"]["ports"]}
     (endpoint,) = monitor["spec"]["endpoints"]
     assert endpoint["port"] in port_names

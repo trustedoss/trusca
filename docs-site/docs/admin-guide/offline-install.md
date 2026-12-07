@@ -297,6 +297,23 @@ registry, `docker push`) before `helm install` - the chart's own
 [Private registries](./private-registries.md) documents for the container
 scan credential path.
 
+The Helm chart runs the BomLens engine by default, and its images come from
+ghcr.io (see [BomLens engine images](#bomlens-engine-images)), so an air-gapped
+Helm install must pin the in-process engine. Set all three values:
+
+```yaml
+env:
+  scan:
+    engine: inprocess
+    containerEngine: inprocess
+worker:
+  engine:
+    enabled: false
+```
+
+Without them the chart's engine requirements apply and the install is refused
+until they are met.
+
 ## Known limits
 
 - **The `.sha256` sidecar is required, not optional.** `install.sh --offline`

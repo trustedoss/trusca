@@ -104,14 +104,20 @@ jobs:
       - name: Lint chart
         run: helm lint "${CHART_DIR}"
 
-      - name: Render templates (smoke test, default + external datastores)
+      - name: Render templates (smoke test, default engine, external datastores, in-process engine)
         run: |
           set -euo pipefail
+          # The BomLens engine is the default; it needs a NetworkPolicy and a
+          # route to the API server.
+          api_egress='[{"to":[{"ipBlock":{"cidr":"10.0.0.1/32"}}],"ports":[{"port":6443,"protocol":"TCP"}]}]'
+          datastore_egress='[{"to":[{"ipBlock":{"cidr":"10.1.0.0/24"}}],"ports":[{"port":5432,"protocol":"TCP"},{"port":6379,"protocol":"TCP"}]}]'
           helm template trustedoss "${CHART_DIR}" \
             --set env.secret.secretKey=ci-smoke-secret-key-0123456789abcdef \
             --set env.secret.apiKeyHmacSecret=ci-smoke-hmac-key-abcdef0123456789 \
             --set env.secret.githubAppEncryptionKey=ci-smoke-github-app-key-YWJjZGVmMDEyMzQ1Njc4OQ== \
             --set postgres.auth.password=ci-smoke-pw \
+            --set networkPolicy.enabled=true \
+            --set-json "networkPolicy.workerEngine.apiServerEgress=${api_egress}" \
             --set ingress.host=trustedoss.ci.example.com > /dev/null
           helm template trustedoss "${CHART_DIR}" \
             --set postgres.bundled=false \
@@ -121,6 +127,20 @@ jobs:
             --set env.secret.secretKey=ci-smoke-secret-key-0123456789abcdef \
             --set env.secret.apiKeyHmacSecret=ci-smoke-hmac-key-abcdef0123456789 \
             --set env.secret.githubAppEncryptionKey=ci-smoke-github-app-key-YWJjZGVmMDEyMzQ1Njc4OQ== \
+            --set networkPolicy.enabled=true \
+            --set-json "networkPolicy.workerEngine.apiServerEgress=${api_egress}" \
+            --set-json "networkPolicy.workerEngine.externalDatastoreEgress=${datastore_egress}" \
+            --set-json "networkPolicy.workerScan.externalDatastoreEgress=${datastore_egress}" \
+            --set ingress.host=trustedoss.ci.example.com > /dev/null
+          # The way back that the refusal message names.
+          helm template trustedoss "${CHART_DIR}" \
+            --set env.scan.engine=inprocess \
+            --set env.scan.containerEngine=inprocess \
+            --set worker.engine.enabled=false \
+            --set env.secret.secretKey=ci-smoke-secret-key-0123456789abcdef \
+            --set env.secret.apiKeyHmacSecret=ci-smoke-hmac-key-abcdef0123456789 \
+            --set env.secret.githubAppEncryptionKey=ci-smoke-github-app-key-YWJjZGVmMDEyMzQ1Njc4OQ== \
+            --set postgres.auth.password=ci-smoke-pw \
             --set ingress.host=trustedoss.ci.example.com > /dev/null
 
       - name: Log in to GitHub Container Registry

@@ -123,11 +123,11 @@ On a graceful scan finish the executor removes its sidecar. On a hard `SIGKILL` 
 
 ## Scan engine {#scan-engine}
 
-:::info The BomLens engine is the default under compose
-Under `docker-compose.yml` the BomLens engine runs source and container image scans, and `inprocess` is the way back: set `SCAN_ENGINE=inprocess` and `SCAN_CONTAINER_ENGINE=inprocess` (see [Turn the engine off](#engine-turn-off)). The Helm chart keeps the in-process engine until you turn the engine on there (see [Turn on the engine (Helm)](#engine-helm)). An air-gapped install keeps the in-process engine too, because the engine pulls its images from ghcr.io when a scan needs them.
+:::info The BomLens engine is the default under compose and Helm
+Under `docker-compose.yml` and in the Helm chart the BomLens engine runs source and container image scans, and `inprocess` is the way back. On compose, set `SCAN_ENGINE=inprocess` and `SCAN_CONTAINER_ENGINE=inprocess` (see [Turn the engine off](#engine-turn-off)). On Helm, set three values (see [The engine on Helm](#engine-helm)). An air-gapped install keeps the in-process engine, because the engine pulls its images from ghcr.io when a scan needs them.
 :::
 
-`SCAN_EXECUTOR` above decides where cdxgen runs. `SCAN_ENGINE` decides which engine produces the scan result at all: `inprocess` (the default in the code, the Helm chart and the demo; compose sets `bomlens`) is the worker's own pipeline of build preparation, cdxgen, scancode and Trivy; `bomlens` hands SBOM generation, licence detection and vulnerability matching to the BomLens image, and TRUSCA keeps everything it does with the result (persistence, signing, licence policy, approvals, the build gate, notifications). `SCAN_EXECUTOR` has no effect on a BomLens scan.
+`SCAN_EXECUTOR` above decides where cdxgen runs. `SCAN_ENGINE` decides which engine produces the scan result at all: `inprocess` (the default in the code and the demo; `docker-compose.yml` and the Helm chart set `bomlens`) is the worker's own pipeline of build preparation, cdxgen, scancode and Trivy; `bomlens` hands SBOM generation, licence detection and vulnerability matching to the BomLens image, and TRUSCA keeps everything it does with the result (persistence, signing, licence policy, approvals, the build gate, notifications). `SCAN_EXECUTOR` has no effect on a BomLens scan.
 
 `SCAN_ENGINE` covers source scans. Container image scans have their own setting, `SCAN_CONTAINER_ENGINE`, with the same two values, so you can move one scan kind to the engine, compare the results, and move the other later. See [Container image scans on the engine](#engine-container-scans).
 
@@ -185,7 +185,7 @@ The Docker API can start a privileged container, so only one worker can reach it
 
 | Worker | Queues | Docker API | Runs |
 |---|---|---|---|
-| `worker-engine` (started with the stack under compose) | `trustedoss.engine` only | through `docker-socket-proxy` | the BomLens source and container scan tasks and the engine-container reaper |
+| `worker-engine` (started with the stack under compose, and by the Helm chart by default) | `trustedoss.engine` only | through `docker-socket-proxy` | the BomLens source and container scan tasks and the engine-container reaper |
 | `worker-scan` | `trustedoss.scan`, `trustedoss.default` | none | in-process scans (build preparation, cdxgen, scancode, Trivy), in-process container scans, SBOM scans, reachability (govulncheck) |
 | `worker-default` | `trustedoss.default` | none | notifications, backups, retention, catalog refreshes |
 
@@ -250,27 +250,21 @@ The scope filter settings carry over: with `SCAN_SCOPE_FILTER_NON_DEPLOYABLE_ENA
 The engine's containers run as root inside the container. With the daemon's `userns-remap` setting, or a rootless Docker daemon, that root is an unprivileged user on the host, which limits what a container escape could reach. Both are daemon settings outside TRUSCA; turn one on where the host allows it.
 :::
 
-### Turn on the engine (Helm) {#engine-helm}
+### The engine on Helm (default) {#engine-helm}
 
-The chart runs the same engine on Kubernetes. Instead of the Docker API, the engine worker creates one Job of one Pod for each engine container in its own namespace, through the Kubernetes API with its own ServiceAccount token.
+The chart runs the same engine on Kubernetes, and it is on by default: `env.scan.engine` and `env.scan.containerEngine` are `bomlens` and `worker.engine.enabled` is `true`. Instead of the Docker API, the engine worker creates one Job of one Pod for each engine container in its own namespace, through the Kubernetes API with its own ServiceAccount token.
 
-Before you turn it on:
+Because the engine needs isolation the chart cannot create by itself, the chart refuses to render until the values below are in place. The refusal is one message that lists everything missing at once, ends with the way back to the in-process engine, and points to this section.
 
-- **Shared storage.** The workspace and the Trivy database must be on persistent claims (`workspace.persistence.enabled` and `trivyCache.persistence.enabled`) that several pods can mount at once (`ReadWriteMany`, the chart's default). The Jobs run on any node and mount the same claims the worker does, each by the sub-path it needs. An `emptyDir` cannot be shared, so the chart refuses to render. On NFS-backed storage that squashes root, stage 1's ownership changes can fail; check a scan on your storage before you rely on it.
-- **A CNI that enforces NetworkPolicy** (Calico, Cilium and others), and `networkPolicy.enabled: true`. The Jobs that must have no network (the execution plan, stage 2, the source restore) are selected by the label the runner puts on them and get no ingress and no egress. On a cluster that does not enforce NetworkPolicy the policies are accepted and do nothing, so those Jobs are not isolated. The chart cannot tell, so this is yours to check.
-- **Pod Security `baseline` or looser for the namespace.** Stage 1 runs as root with `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID` and `SETUID` after every other capability is dropped, which `restricted` refuses. The Jobs are created in the engine worker's namespace, which is the namespace of the release. Give each TRUSCA installation its own namespace.
+- **Shared storage.** The workspace and the Trivy database must be on persistent claims (`workspace.persistence.enabled` and `trivyCache.persistence.enabled`, both on by default) that several pods can mount at once (`ReadWriteMany`, the chart's default access mode). The Jobs run on any node and mount the same claims the worker does, each by the sub-path it needs. An `emptyDir` cannot be shared. On NFS-backed storage that squashes root, stage 1's ownership changes can fail; check a scan on your storage before you rely on it.
+- **A NetworkPolicy and a CNI that enforces it** (Calico, Cilium and others): `networkPolicy.enabled: true`. The Jobs that must have no network (the execution plan, stage 2, the source restore) are selected by the label the runner puts on them and get no ingress and no egress. On a cluster whose CNI does not enforce NetworkPolicy the policies are accepted and do nothing, so those Jobs are not isolated. The chart cannot tell, so this is yours to check.
 - **A route to the Kubernetes API.** The chart cannot know where the API server is, so `networkPolicy.workerEngine.apiServerEgress` is required. `kubectl get endpoints kubernetes` shows the address and port.
+- **Pod Security `baseline` or looser for the namespace.** Stage 1 runs as root with `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID` and `SETUID` after every other capability is dropped, which `restricted` refuses. The Jobs are created in the engine worker's namespace, which is the namespace of the release. Give each TRUSCA installation its own namespace.
+- **External PostgreSQL or Redis.** The chart cannot tell where an external datastore lives, so with `postgres.bundled: false` or `redis.bundled: false` it needs two lists of rules: `networkPolicy.workerScan.externalDatastoreEgress` (for `worker-scan`) and `networkPolicy.workerEngine.externalDatastoreEgress` (for the engine worker). Both are required.
 
-Turn it on, and point the scans at it, in your values:
+A minimal values block:
 
 ```yaml
-worker:
-  engine:
-    enabled: true
-env:
-  scan:
-    engine: bomlens
-    containerEngine: bomlens
 networkPolicy:
   enabled: true
   workerEngine:
@@ -283,7 +277,68 @@ networkPolicy:
             protocol: TCP
 ```
 
-`env.scan.engine` and `env.scan.containerEngine` are refused unless `worker.engine.enabled` is true: a scan queued for the engine waits for the engine worker, and a project with a queued scan does not start another.
+With an external PostgreSQL and Redis, add the datastore rules to both workers:
+
+```yaml
+networkPolicy:
+  workerScan:
+    externalDatastoreEgress: &datastores
+      - to:
+          - ipBlock:
+              cidr: 10.20.0.5/32      # PostgreSQL
+        ports:
+          - port: 5432
+            protocol: TCP
+      - to:
+          - ipBlock:
+              cidr: 10.20.0.6/32      # Redis
+        ports:
+          - port: 6379
+            protocol: TCP
+  workerEngine:
+    externalDatastoreEgress: *datastores
+```
+
+Anything missing is reported in one render, for example `networkPolicy.workerEngine.apiServerEgress is required with worker.engine.enabled`, followed by `Or keep the in-process engine: set env.scan.engine=inprocess, env.scan.containerEngine=inprocess and worker.engine.enabled=false`.
+
+:::caution Turning on networkPolicy also restricts worker-scan
+`networkPolicy.enabled: true` switches on two sets of policies: the engine's, and the one for `worker-scan` (see [Network policy for the scan worker](../installation/helm.md#network-policy)). `worker-scan` may then reach only DNS, the datastores and the public internet on a few ports, and every private range is excluded. SMTP relays, webhook and ticket hosts, internal Git servers and internal package mirrors on private addresses are blocked until you add them to `networkPolicy.workerScan.extraEgress`. Review the egress your install depends on before you upgrade.
+:::
+
+#### Limits of the engine worker's permissions
+
+The engine worker's Role allows `create`, `get`, `list` and `delete` on Jobs, `get`, `list` and `delete` on Pods, and `get` on Pod logs (`templates/rbac-worker-engine.yaml`). Kubernetes RBAC cannot narrow that to particular Jobs by name, and it cannot limit which ServiceAccount or volumes a Pod it creates may use. A process that controls the engine worker can therefore create a Pod in the same namespace that mounts any Secret there, including the release's own (`SECRET_KEY`, the database password), and read it back through the Pod log. This needs no `secrets` permission.
+
+The engine worker does not run code from the scanned repository, which is why that code cannot reach this path by itself; the exposure is a compromise of the worker process. Two measures reduce it:
+
+- Restrict what an engine Job's Pod may contain with a `ValidatingAdmissionPolicy` (or your admission controller), for example by allowing only the ServiceAccount, the volumes and the images the engine uses. The chart does not install one.
+- Give TRUSCA its own namespace, so a Pod created through this path cannot mount Secrets that belong to other workloads. This does not protect the release's own Secrets, which live in the same namespace; the admission policy does.
+
+:::warning NetworkPolicy has no effect on a CNI that does not enforce it
+`networkPolicy.enabled: true` only creates the policy objects. On a CNI that does not enforce NetworkPolicy (for example a default flannel install) the Jobs that must have no network, the execution plan and stage 2, are not isolated, and the chart cannot detect this. Before you rely on the engine, confirm that your CNI enforces NetworkPolicy, and test it: start a scan, and from one of the no-network Jobs try to open a connection to somewhere outside the cluster. It must fail. The `engine-kind` workflow in the repository runs such a network check on a throwaway cluster.
+:::
+
+#### Keep the in-process engine
+
+To run the in-process engine on Helm, set these three values together. Setting an engine to `bomlens` while `worker.engine.enabled` is `false` is refused, because those scans would wait for a worker that does not exist:
+
+```yaml
+env:
+  scan:
+    engine: inprocess
+    containerEngine: inprocess
+worker:
+  engine:
+    enabled: false
+```
+
+With them, none of the engine requirements above apply, and the `worker-engine` Deployment, its Role, ServiceAccount and NetworkPolicies are not rendered. An air-gapped install must use them, because the engine images come from ghcr.io (see [Offline install](./offline-install.md#bomlens-engine-images)).
+
+#### Upgrade and rollback
+
+`helm upgrade` on an existing release fails until you supply the values above or the three fallback values. `--reuse-values` does not avoid this: the new defaults are not in the old values, so the same checks apply. Supply the values on the upgrade, and upgrade while no scan is running, because scans queued before the upgrade finish on the engine they were queued for.
+
+To go back, change the engine values first and upgrade again: set `env.scan.engine` and `env.scan.containerEngine` to `inprocess`, let queued engine scans finish or cancel them, then set `worker.engine.enabled: false`. Do not use `helm rollback` for this. It removes the engine worker and leaves queued engine scans with no consumer, and a project with a queued scan does not start another.
 
 What the chart creates for it:
 
@@ -296,7 +351,7 @@ The engine has no network name to set here: `SCAN_BOMLENS_NETWORK` is a Docker s
 
 **Proxy credentials.** A proxy address with a login can only be handed to a Job as a reference into a Secret. Give `worker.engine.credentials.existingSecret`, or `worker.engine.credentials.data` for the chart to create one, with a key named after each variable (`HTTPS_PROXY`). With neither, a worker whose environment holds a proxy address with a login refuses to run a scan rather than start Pods that point at a Secret that does not exist. A proxy address without a login needs nothing.
 
-The Jobs' own settings are under `worker.engine.jobs` (pull secrets, node selector, priority class, `fsGroup`) and become the `SCAN_ENGINE_K8S_*` variables in the environment reference. Turn the engine off the same way as on compose: set both engines back to `inprocess` first, let the queued engine scans finish or cancel them, then set `worker.engine.enabled: false`.
+The Jobs' own settings are under `worker.engine.jobs` (pull secrets, node selector, priority class, `fsGroup`) and become the `SCAN_ENGINE_K8S_*` variables in the environment reference. To turn the engine off, see [Upgrade and rollback](#engine-helm) above.
 
 <!-- docs-uat: id=dynamic-scan-executor-engine-helm-verify kind=manual tier=manual -->
 To check it on a cluster: `kubectl -n <namespace> get deployment <release>-trustedoss-worker-engine`, run a scan, and watch `kubectl -n <namespace> get jobs -l app.kubernetes.io/part-of=bomlens-engine`: each engine container appears as a Job and is gone within about ten minutes of ending. The `engine-kind` workflow in the repository does this on a throwaway cluster, with a source scan, an image scan, and checks of the network and the token.
@@ -369,8 +424,8 @@ These mirror the **Dynamic scan executor** section of `.env.example`. All are re
 | Key | Default | Description |
 |---|---|---|
 | `SCAN_EXECUTOR` | `inprocess` | `inprocess` runs cdxgen as a worker subprocess; `local_docker` launches a per-environment sidecar over the Docker socket (on-prem only). |
-| `SCAN_ENGINE` | `inprocess` | `bomlens` runs source scans on the BomLens engine (see [Scan engine](#scan-engine)). `docker-compose.yml` sets `bomlens`; the code, the Helm chart and the demo default to `inprocess`. |
-| `SCAN_CONTAINER_ENGINE` | `inprocess` | `bomlens` runs container image scans on the BomLens engine (see [Container image scans on the engine](#engine-container-scans)). Any other value reads as `inprocess`. `docker-compose.yml` sets `bomlens`. |
+| `SCAN_ENGINE` | `inprocess` | `bomlens` runs source scans on the BomLens engine (see [Scan engine](#scan-engine)). `docker-compose.yml` and the Helm chart set `bomlens`; the code and the demo default to `inprocess`. |
+| `SCAN_CONTAINER_ENGINE` | `inprocess` | `bomlens` runs container image scans on the BomLens engine (see [Container image scans on the engine](#engine-container-scans)). Any other value reads as `inprocess`. `docker-compose.yml` and the Helm chart set `bomlens`. |
 | `SCAN_BOMLENS_IMAGE_TIMEOUT_SECONDS` | `1800` | Time limit of one BomLens image scan. A scan past it is stopped and fails. |
 | `SCAN_BOMLENS_IMAGE` | pinned in the release | BomLens image for the plan and stage 2. An override must be `repo:tag@sha256:...` with a tag other than `latest`. |
 | `SCAN_BOMLENS_DEEP_LICENSE_IMAGE` | pinned in the release | BomLens variant with scancode, used for stage 2 when `SCANCODE_ENABLED` is on. Same pinning rule. |

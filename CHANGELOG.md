@@ -12,8 +12,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - **The BomLens engine is now the default scan engine under Docker Compose.**
   `docker-compose.yml` sets `SCAN_ENGINE` and `SCAN_CONTAINER_ENGINE` to
   `bomlens`, and `worker-engine` and `docker-socket-proxy` start with the stack
-  instead of behind the `bomlens-engine` profile. The code, the Helm chart and
-  the demo keep `inprocess`. `scripts/install.sh` and `scripts/upgrade.sh` write
+  instead of behind the `bomlens-engine` profile. The code and the demo
+  keep `inprocess`; the Helm chart changes too (see the next note). `scripts/install.sh` and `scripts/upgrade.sh` write
   `SCAN_WORKSPACE_VOLUME` and `SCAN_TRIVY_CACHE_VOLUME` into `.env` when they are
   empty and create the `trustedoss-scan-egress` network; if you run
   `docker-compose` without them, set the two volumes (`<project>_workspace`,
@@ -28,6 +28,27 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   one with `TRIVY_DB_BOOTSTRAP_ON_START=false`) is kept on `inprocess` by the
   scripts. Scans queued before the upgrade finish on the engine they were queued
   for, so upgrade while no scan is running.
+- **The BomLens engine is now the default scan engine in the Helm chart.**
+  `env.scan.engine` and `env.scan.containerEngine` are `bomlens` and
+  `worker.engine.enabled` is `true`. `helm upgrade` on an existing release (also
+  with `--reuse-values`) fails until you supply what the engine needs, in one
+  message that lists everything missing: `networkPolicy.enabled=true` on a CNI that
+  enforces it, `networkPolicy.workerEngine.apiServerEgress` (from
+  `kubectl get endpoints kubernetes`), workspace and Trivy cache persistence on
+  `ReadWriteMany` storage, and with an external PostgreSQL or Redis both
+  `networkPolicy.workerScan.externalDatastoreEgress` and
+  `networkPolicy.workerEngine.externalDatastoreEgress`. To keep the in-process
+  engine, set `env.scan.engine=inprocess`, `env.scan.containerEngine=inprocess` and
+  `worker.engine.enabled=false`; air-gapped installs must do this, because the
+  engine images come from ghcr.io. The namespace needs Pod Security `baseline` or
+  looser (stage 1 runs as root with `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID` and
+  `SETUID`). The chart cannot check that the CNI enforces NetworkPolicy; without
+  enforcement the engine's no-network Jobs are not isolated. Turning on
+  `networkPolicy.enabled` also enables the worker-scan NetworkPolicy, so SMTP,
+  webhook, internal Git and internal mirror traffic is blocked until you add it to
+  `networkPolicy.workerScan.extraEgress`. To go back, change the engine values and
+  upgrade; `helm rollback` removes the engine worker and leaves queued engine scans
+  with no consumer. See the administrator guide, "The engine on Helm".
 - **The BomLens engine runs through the `bomlens-runner` package.**
   TRUSCA's own runner and plan reader are gone; the engine's containers are
   run, checked and removed by the package BomLens publishes. What changes for
