@@ -95,7 +95,11 @@ def _create_rules() -> None:
 def _change_results() -> None:
     op.drop_column(_RESULTS, "help_uri")
     op.alter_column(_RESULTS, "message", existing_type=sa.String(2000), nullable=True)
-    for column, name in (("rule_info_id", "rule_info"), ("message_rule_id", "message_rule")):
+    # Index predicates are literals: nothing is formatted into SQL.
+    for column, name, predicate in (
+        ("rule_info_id", "rule_info", sa.text("rule_info_id IS NOT NULL")),
+        ("message_rule_id", "message_rule", sa.text("message_rule_id IS NOT NULL")),
+    ):
         op.add_column(_RESULTS, sa.Column(column, sa.UUID(as_uuid=True), nullable=True))
         # NO ACTION, not RESTRICT: deleting a project removes both sides in one
         # statement.
@@ -110,7 +114,7 @@ def _change_results() -> None:
             f"ix_{_RESULTS}_{column}",
             _RESULTS,
             [column],
-            postgresql_where=sa.text(f"{column} IS NOT NULL"),
+            postgresql_where=predicate,
         )
     op.create_check_constraint(
         f"ck_{_RESULTS}_one_message", _RESULTS, "num_nonnulls(message, message_rule_id) = 1"
