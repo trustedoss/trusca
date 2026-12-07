@@ -75,14 +75,14 @@ Upgrade complete
 
 ## 롤백
 
-마이그레이션은 forward-only이므로, 되돌리려면 업그레이드 전의 데이터베이스로 이전 릴리스를 다시 실행해야 합니다. 그 백업은 `upgrade.sh`가 만들어 둡니다. 아래 `0.23.1`은 업그레이드 전에 쓰던 버전으로 바꿔 실행합니다. 업그레이드 뒤에 예약 백업이 실행됐다면 `backup`에는 가장 최근 디렉터리 대신 `upgrade.sh`가 출력한 디렉터리를 지정합니다.
+마이그레이션은 forward-only이므로, 되돌리려면 업그레이드 전의 데이터베이스로 이전 릴리스를 다시 실행해야 합니다. 그 백업은 `upgrade.sh`가 만들어 둡니다. 아래 `<previous-version>`은 업그레이드 전에 쓰던 버전(예: `0.23.1`)으로 바꿔 실행합니다. 업그레이드 뒤에 예약 백업이 실행됐다면 `backup`에는 가장 최근 디렉터리 대신 `upgrade.sh`가 출력한 디렉터리를 지정합니다.
 
 ```bash
 backup="$(ls -td backups/* | head -1)"
 docker-compose -f docker-compose.yml stop
 docker-compose -f docker-compose.yml rm -f
-git checkout v0.23.1
-sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=0.23.1/' .env
+git checkout v<previous-version>
+sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<previous-version>/' .env
 docker-compose -f docker-compose.yml up -d postgres redis
 sleep 15
 docker-compose -f docker-compose.yml exec -T postgres \

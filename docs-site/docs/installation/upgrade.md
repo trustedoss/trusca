@@ -75,14 +75,14 @@ Upgrade complete
 
 ## Rollback
 
-Migrations are forward-only, so going back means running the previous release again with the database it had before the upgrade. `upgrade.sh` took that backup. Run the following, replacing `0.23.1` with the release you came from. If a scheduled backup has run since the upgrade, set `backup` to the directory `upgrade.sh` printed instead of the newest one.
+Migrations are forward-only, so going back means running the previous release again with the database it had before the upgrade. `upgrade.sh` took that backup. Run the following, replacing `<previous-version>` with the release you came from, for example `0.23.1`. If a scheduled backup has run since the upgrade, set `backup` to the directory `upgrade.sh` printed instead of the newest one.
 
 ```bash
 backup="$(ls -td backups/* | head -1)"
 docker-compose -f docker-compose.yml stop
 docker-compose -f docker-compose.yml rm -f
-git checkout v0.23.1
-sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=0.23.1/' .env
+git checkout v<previous-version>
+sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<previous-version>/' .env
 docker-compose -f docker-compose.yml up -d postgres redis
 sleep 15
 docker-compose -f docker-compose.yml exec -T postgres \
