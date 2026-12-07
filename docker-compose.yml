@@ -82,13 +82,11 @@ x-backend-env: &backend-env
   # NOT expand a NESTED default: `${DATABASE_URL_APP:-${DATABASE_URL}}` leaves a
   # stray trailing `}` when DATABASE_URL_APP is set (L1), so the runtime got the
   # app DSN with a broken `.../trustedoss}` database name and could not connect.
-  # The single-brace default form `${A:-$B}` expands cleanly under BOTH V1 and
-  # V2 when A is set (verified with 1.29.2 + the V2 plugin), so the L1 runtime
-  # now receives the exact trustedoss_app DSN install.sh wrote. Semantics are
-  # otherwise unchanged: L1 (DATABASE_URL_APP set) -> app DSN in the container
-  # (owner creds never leak to the runtime); single-role installs still resolve
-  # via DATABASE_URL. See install-uat.yml `install-uat-l1` for the end-to-end
-  # gate that exercises this under V1.
+  # The single-brace form parses under both. V1 does not expand `$B` inside it,
+  # though: with DATABASE_URL_APP unset the containers get the text
+  # "$DATABASE_URL". install.sh and upgrade.sh therefore always write
+  # DATABASE_URL_APP (the owner DSN on a single-role install, the app role's on
+  # an L1 install, where the owner credentials never reach the runtime).
   DATABASE_URL_APP: ${DATABASE_URL_APP:-$DATABASE_URL}
   DATABASE_URL: ${DATABASE_URL_APP:-$DATABASE_URL}
   # H1 — plumb the migration toggle INTO the container. The backend entrypoint

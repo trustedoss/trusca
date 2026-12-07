@@ -8,7 +8,7 @@ sidebar_position: 2
 
 # Upgrade
 
-The `scripts/upgrade.sh` wrapper performs an **in-place** upgrade of a running install. It always takes a pre-upgrade backup before touching anything, and it leans on `docker-compose pull` + `up -d` so only services whose image hash changed get recreated.
+The `scripts/upgrade.sh` wrapper performs an **in-place** upgrade of a running install. It always takes a pre-upgrade backup before touching anything, then pulls the new images, removes the containers and creates them again. Named volumes, which hold the data, are kept.
 
 :::note Audience
 Operators with `sudo` on the host that runs the portal. Familiarity with `docker-compose ps` / `logs`.
@@ -19,14 +19,14 @@ Operators with `sudo` on the host that runs the portal. Familiarity with `docker
 - **Forward-only Alembic migrations.** TRUSCA does not support `alembic downgrade`. To revert, restore the pre-upgrade backup (see [Rollback](#rollback)).
 - **Minor / patch upgrades** within the same major version are always supported in place. **Major upgrades** (e.g., 2.x → 3.x) are documented in dedicated release notes; do not run `scripts/upgrade.sh` blindly across major versions.
 - **Upgrade workers with or before the API.** A newer API or beat can queue tasks with arguments an older worker does not accept, and those tasks are dropped. `scripts/upgrade.sh` moves every service together. On Kubernetes, roll the worker deployments first or in the same release.
-- **Downtime expectation:** the portal is briefly unavailable while `docker-compose up -d` recreates services whose image changed. Typical window is under 30 seconds.
+- **Downtime expectation:** the portal is unavailable while the containers are removed and created again, including PostgreSQL and Redis. Expect about a minute, plus the time new migrations take.
 
 ## Prerequisites
 
 - A previous successful install (i.e. `docker-compose -f docker-compose.yml ps` shows healthy services).
 - `docker-compose` (V1) on PATH.
 - At least 5 GB free disk for the new image layers and the pre-upgrade backup.
-- The intended `IMAGE_TAG` is in `.env` (or the wizard accepts the default `0.11.0`). If you maintain a private registry, `IMAGE_TAG` should match the manifest published there.
+- You know the release you are moving to. If you maintain a private registry, its images must be published there under that version.
 
 ## Step 1 — Inspect the upgrade window
 
@@ -40,7 +40,12 @@ Every row should be `Up (healthy)`. If any row is restarting or unhealthy, fix t
 
 ## Step 2 — Run the upgrade wrapper
 
+Check out the release, set its version in `.env`, then run the wrapper. `upgrade.sh` does not change `IMAGE_TAG` for you; without this step it keeps running the old images.
+
 ```bash
+git fetch --tags
+git checkout v<new-version>
+sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<new-version>/' .env
 bash scripts/upgrade.sh
 ```
 
@@ -48,7 +53,7 @@ Flow:
 
 1. **Pre-upgrade backup** — `bash scripts/backup.sh` (mandatory, no flag to skip).
 2. **`docker-compose pull`** — fetches the new images.
-3. **`docker-compose up -d`** — recreates only services whose image hash changed.
+3. **`docker-compose stop`, `rm -f`, `up -d`**: creates every container again. docker-compose 1.29 cannot recreate an existing container on Docker Engine 26 or later. `rm` is run without `-v`, so volumes stay.
 4. **`alembic upgrade head`** — applies any new migrations.
 5. **Health probe** — polls `/health` for up to 60 seconds.
 
@@ -70,25 +75,37 @@ Upgrade complete
 
 ## Rollback
 
-If the upgrade left the portal broken, restore the pre-upgrade backup:
+Migrations are forward-only, so going back means running the previous release again with the database it had before the upgrade. `upgrade.sh` took that backup. Run the following, replacing `0.23.1` with the release you came from. If a scheduled backup has run since the upgrade, set `backup` to the directory `upgrade.sh` printed instead of the newest one.
 
 ```bash
-bash scripts/restore.sh "$(ls -td backups/* | head -1)"
+backup="$(ls -td backups/* | head -1)"
+docker-compose -f docker-compose.yml stop
+docker-compose -f docker-compose.yml rm -f
+git checkout v0.23.1
+sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=0.23.1/' .env
+docker-compose -f docker-compose.yml up -d postgres redis
+sleep 15
+docker-compose -f docker-compose.yml exec -T postgres \
+  psql -U trustedoss -d trustedoss -v ON_ERROR_STOP=1 \
+  -c 'DROP SCHEMA public CASCADE' \
+  -c 'CREATE SCHEMA public' \
+  -c 'GRANT USAGE ON SCHEMA public TO PUBLIC'
+bash scripts/restore.sh "$backup"
 ```
+
+The schema has to be emptied first. A dump restored over a newer schema cannot drop the tables that newer ones depend on: `restore.sh` prints SQL errors, still reports success, and leaves a mix of both.
 
 `scripts/restore.sh` will:
 
 1. Confirm the destructive action interactively (type **y**).
-2. Stop application containers (`backend`, `frontend`, `worker-scan`, `worker-default`, `beat`). PostgreSQL and Redis stay up so the dump can stream straight in.
+2. Stop and remove the application containers. PostgreSQL and Redis stay up so the dump can stream straight in.
 3. Restore the PostgreSQL dump (`postgres.sql.gz`).
 4. Restore the workspace tarball (`workspace.tar.gz`) if present.
-5. Restart the application containers.
+5. Start the stack.
 6. Verify the Alembic head matches the backup's `manifest.json`.
 
-If `manifest.json` is missing or the head does not match, the script prints a warning and you should run `alembic upgrade head` manually.
-
 :::warning Data loss
-`restore.sh` **replaces** the live database content and the `WORKSPACE_HOST_PATH` directory. There is no undo. Make sure the backup you point at is the right one (`ls -td backups/*` prints newest first).
+These commands **replace** the live database content, and `restore.sh` also replaces the `WORKSPACE_HOST_PATH` directory when the backup has a workspace archive. Anything written after the backup is lost. Never add `-v` to `rm` or `down`; it deletes volumes.
 :::
 
 ## Skipping versions
@@ -116,6 +133,10 @@ Scans now record the ecosystem the scanner reports. Two consequences, both limit
 Deployments that only ever scanned Alpine images are unaffected — those values were already correct.
 
 ## Common issues
+
+### `KeyError: 'ContainerConfig'`
+
+docker-compose 1.29 raises this when it recreates a container on Docker Engine 26 or later. The wrapper up to 0.23.1 stops there, with some services on the old version. Check out the new release and run `bash scripts/upgrade.sh` again. When you run `docker-compose up -d` by hand after changing the configuration, run `docker-compose stop` and `docker-compose rm -f` first.
 
 ### `alembic upgrade head` fails with a constraint violation
 

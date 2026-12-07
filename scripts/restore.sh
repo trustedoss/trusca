@@ -93,7 +93,10 @@ fi
 # ---------------------------------------------------------------------------
 title "Stopping application containers"
 # S3: worker split into worker-scan / worker-default (concurrency-scaling-plan-2026-08-22.md §3.2/§4).
-docker-compose -f docker-compose.yml stop backend frontend worker-scan worker-default beat 2>/dev/null || true
+docker-compose -f docker-compose.yml stop backend frontend worker-scan worker-default beat worker-engine 2>/dev/null || true
+# Removed too, so the `up -d` below creates them fresh: docker-compose 1.29
+# cannot recreate a container on Docker Engine 26 or later. Volumes stay.
+docker-compose -f docker-compose.yml rm -f backend frontend worker-scan worker-default beat worker-engine 2>/dev/null || true
 ok "application stopped"
 
 # ---------------------------------------------------------------------------

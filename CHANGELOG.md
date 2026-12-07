@@ -9,6 +9,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Upgrade notes
 
+- **Check out the new release before you run `scripts/upgrade.sh`.** The wrapper
+  in 0.23.1 and earlier stops at `docker-compose up -d` with
+  `KeyError: 'ContainerConfig'` under docker-compose 1.29 and Docker Engine 26
+  or later, leaving part of the stack on the old version. The new one removes the
+  containers and creates them again, so PostgreSQL and Redis restart too. Named
+  volumes are kept. A single-role `.env` also gets `DATABASE_URL_APP`: under
+  docker-compose 1.29 the containers otherwise received the text
+  `$DATABASE_URL`, and a fresh install never became healthy. Rolling back needs
+  an emptied schema; see the upgrade guide.
 - **The BomLens engine is now the default scan engine under Docker Compose.**
   `docker-compose.yml` sets `SCAN_ENGINE` and `SCAN_CONTAINER_ENGINE` to
   `bomlens`, and `worker-engine` and `docker-socket-proxy` start with the stack
