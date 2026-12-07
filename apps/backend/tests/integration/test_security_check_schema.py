@@ -524,6 +524,7 @@ def test_occurrence_cannot_use_another_scopes_rule(world: World, column: str, ot
     constraint = "rule_info" if column == "rule_info_id" else "message_rule"
     with pytest.raises(IntegrityError, match=f"fk_security_check_results_{constraint}"):
         world.result(**values)
+        world.s.execute(sa.text("SET CONSTRAINTS ALL IMMEDIATE"))
 
 
 def test_a_rule_still_in_use_cannot_be_deleted(world: World) -> None:
@@ -532,6 +533,7 @@ def test_a_rule_still_in_use_cannot_be_deleted(world: World) -> None:
     world.s.commit()
     with pytest.raises(IntegrityError, match="fk_security_check_results_rule_info"):
         world.s.execute(sa.delete(SecurityCheckRule).where(SecurityCheckRule.id == rule_id))
+        world.s.commit()
     world.s.rollback()
 
 
@@ -1008,6 +1010,31 @@ def test_deleting_a_user(world: World) -> None:
     for column in ("key_minted_by_user_id", "designated_by_user_id", "revoked_by_user_id"):
         assert _scalar(world.s, ProjectSecurityCheckBaselineKey, column, designation) is None
     assert _count(world.s, SecurityCheckUploadRejection, user_id=user.id) == 0
+
+
+def test_deleting_a_project_works_when_rules_are_removed_first(world: World) -> None:
+    """PostgreSQL runs the cascades of one parent in trigger name order, and the
+    names carry OIDs compared as text, so the order differs between databases.
+    Put the rule cascade first, inside a transaction that is rolled back."""
+    rule_id = world.rule()
+    world.result(rule_info_id=rule_id, message=None, message_rule_id=rule_id)
+    world.s.commit()
+    trigger = world.s.execute(
+        sa.text(
+            "SELECT t.tgname FROM pg_trigger t JOIN pg_constraint c ON c.oid = t.tgconstraint "
+            "WHERE t.tgrelid = 'projects'::regclass AND t.tgtype & 8 > 0 "
+            "AND c.conrelid = 'security_check_rules'::regclass"
+        )
+    ).scalar_one()
+    try:
+        world.s.execute(sa.text(f'ALTER TRIGGER "{trigger}" ON projects RENAME TO "RI_0_first"'))
+        world.s.execute(sa.delete(Project).where(Project.id == world.project.id))
+        # The deferred checks, which a commit would run.
+        world.s.execute(sa.text("SET CONSTRAINTS ALL IMMEDIATE"))
+        assert _count(world.s, SecurityCheckResult, project_id=world.project.id) == 0
+        assert _count(world.s, SecurityCheckRule, project_id=world.project.id) == 0
+    finally:
+        world.s.rollback()
 
 
 def test_deleting_a_project_cascades_to_all_seven_tables(world: World) -> None:

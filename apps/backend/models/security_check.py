@@ -665,6 +665,8 @@ class SecurityCheckResult(Base):
                 "security_check_rules.check_type",
             ],
             name="fk_security_check_results_rule_info",
+            deferrable=True,
+            initially="DEFERRED",
         ),
         ForeignKeyConstraint(
             ["message_rule_id", "project_id", "check_type"],
@@ -674,6 +676,8 @@ class SecurityCheckResult(Base):
                 "security_check_rules.check_type",
             ],
             name="fk_security_check_results_message_rule",
+            deferrable=True,
+            initially="DEFERRED",
         ),
         CheckConstraint(
             "num_nonnulls(message, message_rule_id) = 1",

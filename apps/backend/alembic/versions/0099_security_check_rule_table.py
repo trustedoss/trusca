@@ -101,14 +101,17 @@ def _change_results() -> None:
         ("message_rule_id", "message_rule", sa.text("message_rule_id IS NOT NULL")),
     ):
         op.add_column(_RESULTS, sa.Column(column, sa.UUID(as_uuid=True), nullable=True))
-        # NO ACTION, not RESTRICT: deleting a project removes both sides in one
-        # statement.
+        # Checked at commit. Deleting a project removes both sides, and an
+        # immediate check fails when the rules happen to be removed first
+        # (cascade order follows trigger names, which differ between databases).
         op.create_foreign_key(
             f"fk_{_RESULTS}_{name}",
             _RESULTS,
             _RULES,
             [column, "project_id", "check_type"],
             ["id", "project_id", "check_type"],
+            deferrable=True,
+            initially="DEFERRED",
         )
         op.create_index(
             f"ix_{_RESULTS}_{column}",
