@@ -53,7 +53,8 @@ def _migrate_once() -> None:
 
 @pytest.fixture(autouse=True)
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
+    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path / "workspace"))
+    monkeypatch.setenv("SECURITY_CHECK_STORAGE_PATH", str(tmp_path / "security-checks"))
     return tmp_path
 
 

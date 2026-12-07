@@ -12,7 +12,7 @@ long backlog, so only a run whose ``ingest_task_id`` the broker does not hold
 is sent again. When the broker cannot be read nothing is sent. This task never
 fails a run: the processing task enforces the attempt cap.
 
-**Remove files nobody needs.** In ``security-checks/incoming`` (originals that
+**Remove files nobody needs.** In ``incoming/`` (originals that
 may hold secrets): files without a run row, once old enough that no upload can
 still be writing them; originals of finished runs, left by a crash between the
 commit and the delete; unfinished temporary files. Cleaned copies are removed,
@@ -233,7 +233,7 @@ def _remove_under_lock(candidate: _Candidate, still_unneeded: Any) -> bool:
 
 
 def sweep_incoming() -> int:
-    """Files removed from ``security-checks/incoming``."""
+    """Files removed from ``incoming/``."""
     found = list(_candidates(files.incoming_directory(), time.time()))
     if not found:
         return 0

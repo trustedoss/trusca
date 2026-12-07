@@ -2382,6 +2382,18 @@ def security_check_upload_max_bytes() -> int:
     return 10 * 1024 * 1024
 
 
+def security_check_storage_root() -> str:
+    """``SECURITY_CHECK_STORAGE_PATH``: root of the uploaded security check files.
+
+    Separate from the scan workspace, which workers that build scanned projects
+    can write. The API and the workers processing uploads must share it. The
+    default is not writable by the image's user unless something is mounted
+    there, so a deployment without the volume refuses uploads instead of
+    keeping them in a container layer.
+    """
+    return os.getenv("SECURITY_CHECK_STORAGE_PATH") or "/var/lib/trustedoss/security-checks"
+
+
 def security_check_document_max_bytes() -> int:
     """Ceiling on the decompressed SARIF document (decompression bomb guard).
 
@@ -2445,7 +2457,7 @@ def security_check_ingest_lock_timeout_seconds() -> int:
 
 
 def security_check_orphan_min_age_seconds() -> int:
-    """Age below which a file in ``security-checks/incoming`` is left alone.
+    """Age below which a file in ``incoming/`` is left alone.
 
     An upload writes its file before its row is committed, so a young file with
     no visible row may belong to a request still in flight. An hour is far

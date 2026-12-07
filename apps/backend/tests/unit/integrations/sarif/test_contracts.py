@@ -173,6 +173,7 @@ def test_run_columns_are_the_ones_the_normalizer_owns() -> None:
         "document_sha256",
         "document_bytes",
         "document_path",
+        "cleaned_document_sha256",
         "uploaded_by_user_id",
         "api_key_id",
         "created_at",

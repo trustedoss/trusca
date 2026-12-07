@@ -84,7 +84,8 @@ def dispatched(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, str]]:
 
 @pytest.fixture(autouse=True)
 def _workspace_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
+    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path / "workspace"))
+    monkeypatch.setenv("SECURITY_CHECK_STORAGE_PATH", str(tmp_path / "security-checks"))
     monkeypatch.setenv("DISK_HARD_LIMIT_PCT", "100")
     return tmp_path
 

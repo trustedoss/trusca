@@ -242,6 +242,9 @@ class SecurityCheckRun(Base):
     document_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     document_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     document_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: SHA-256 of the file ``document_path`` names. ``document_sha256`` is that
+    #: of the uploaded document.
+    cleaned_document_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     normalizer_version: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
 
     uploaded_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -315,6 +318,14 @@ class SecurityCheckRun(Base):
             name="ck_security_check_runs_commit_sha",
         ),
         CheckConstraint(_sha256("document_sha256"), name="ck_security_check_runs_document_sha256"),
+        CheckConstraint(
+            _sha256("cleaned_document_sha256"),
+            name="ck_security_check_runs_cleaned_document_sha256",
+        ),
+        CheckConstraint(
+            "(document_path IS NULL) = (cleaned_document_sha256 IS NULL)",
+            name="ck_security_check_runs_cleaned_copy_has_sha256",
+        ),
         CheckConstraint(
             "document_bytes IS NULL OR document_bytes >= 0",
             name="ck_security_check_runs_document_bytes",

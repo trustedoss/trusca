@@ -64,7 +64,8 @@ def _migrate_once() -> None:
 
 @pytest.fixture(autouse=True)
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
+    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path / "workspace"))
+    monkeypatch.setenv("SECURITY_CHECK_STORAGE_PATH", str(tmp_path / "security-checks"))
     return tmp_path
 
 
@@ -144,8 +145,8 @@ def test_the_task_commits_rows_audit_and_cleaned_copy(project, workspace) -> Non
     assert _diff(audit)["document_sha256"] == run.document_sha256
     assert _diff(audit)["task_id"] == run.ingest_task_id is not None
 
-    assert run.document_path == f"security-checks/{project.id}/{run_id}.sarif.gz"
-    stored = workspace / run.document_path
+    assert run.document_path == f"{project.id}/{run_id}.sarif.gz"
+    stored = workspace / "security-checks" / run.document_path
     assert stored.stat().st_mode & 0o777 & ~0o640 == 0
     cleaned = json.loads(gzip.decompress(stored.read_bytes()))
     assert len(cleaned["runs"][0]["results"]) == run.result_count
@@ -169,7 +170,8 @@ def test_every_recorded_tool_output_is_processed(project, workspace, name, gate)
         assert workspace_files(workspace) == []
     else:
         assert run.document_path is not None
-        json.loads(gzip.decompress((workspace / run.document_path).read_bytes()))
+        stored = workspace / "security-checks" / run.document_path
+        json.loads(gzip.decompress(stored.read_bytes()))
     # JSON null would pass for NULL in Python and fail the array CHECKs later.
     with sync_session_scope() as session:
         for table, column, key in (
