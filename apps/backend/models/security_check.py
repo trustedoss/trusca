@@ -76,6 +76,7 @@ from .security_check_vocab import (
     CHECK_TYPE_VALUES,
     FINGERPRINT_BASIS_VALUES,
     NOT_APPLICABLE_FORBIDDEN_CHECK_TYPES,
+    PROCESSING_FAILURE_CODE_VALUES,
     PROCESSING_STATUS_VALUES,
     REPORTED_OUTCOME_VALUES,
     RESULT_KIND_VALUES,
@@ -170,6 +171,10 @@ class SecurityCheckRun(Base):
     commit_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ci_run_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     run_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    #: Whose ``run_key`` it is: the API key id, or the user id for a JWT upload.
+    #: No foreign key on purpose, so deleting either cannot change it, and the
+    #: database refuses an UPDATE (0096). NULL for ``trusca_scan`` rows.
+    run_key_principal: Mapped[uuid.UUID | None] = mapped_column(UUID_PK, nullable=True)
     reported_outcome: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default=text("'unknown'")
     )
@@ -216,6 +221,8 @@ class SecurityCheckRun(Base):
     )
     ingest_task_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     processing_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: Machine-readable cause of ``failed`` (0097). Set exactly when failed.
+    processing_failure_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     critical_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=ZERO)
     high_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=ZERO)
@@ -267,6 +274,14 @@ class SecurityCheckRun(Base):
         CheckConstraint(
             _in("processing_status", PROCESSING_STATUS_VALUES),
             name="ck_security_check_runs_processing_status",
+        ),
+        CheckConstraint(
+            _nullable_in("processing_failure_code", PROCESSING_FAILURE_CODE_VALUES),
+            name="ck_security_check_runs_processing_failure_code",
+        ),
+        CheckConstraint(
+            "(processing_status = 'failed') = (processing_failure_code IS NOT NULL)",
+            name="ck_security_check_runs_failure_code_iff_failed",
         ),
         CheckConstraint(
             "jsonb_typeof(baseline_ineligible_reasons) = 'array' AND "
@@ -364,11 +379,16 @@ class SecurityCheckRun(Base):
             "received_at",
             postgresql_where=text("processing_status IN ('queued', 'processing')"),
         ),
-        # Replay detection (spec 3.3).
+        CheckConstraint(
+            "run_key IS NULL OR run_key_principal IS NOT NULL",
+            name="ck_security_check_runs_run_key_has_principal",
+        ),
+        # Replay detection (spec 3.3), per uploader.
         Index(
-            "uq_security_check_runs_run_key",
+            "uq_security_check_runs_run_key_principal",
             "project_id",
             "check_type",
+            "run_key_principal",
             "run_key",
             unique=True,
             postgresql_where=text("run_key IS NOT NULL"),

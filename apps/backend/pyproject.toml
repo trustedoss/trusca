@@ -33,6 +33,7 @@ ignore = ["S101"]  # assert in tests is fine
 "api/**" = ["B008", "S105", "S106"]
 "core/security.py" = ["B008", "S105", "S106"]
 "core/api_key_auth.py" = ["B008", "S105", "S106"]
+"core/security_check_auth.py" = ["B008"]
 "schemas/**" = ["S105", "S106"]
 
 [tool.mypy]

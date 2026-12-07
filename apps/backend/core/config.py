@@ -2361,6 +2361,193 @@ def sbom_ingest_max_components() -> int:
     return int(os.getenv("SBOM_INGEST_MAX_COMPONENTS", "50000"))
 
 
+# ---------------------------------------------------------------------------
+# security_check SARIF upload limits (upload contract version 1, section 2.4)
+#
+# Contract defaults. The upload (request body) limit is still a constant: the
+# step that registers the route adds its environment override with the proxy
+# limits that have to agree with it. The decompressed-document limit and the
+# rule-list cap are read here because the processing task needs them; the API
+# and the workers must be given the same values. Callers go through these
+# functions.
+# ---------------------------------------------------------------------------
+
+
+def security_check_upload_max_bytes() -> int:
+    """Ceiling on the upload request body, declared and actually read.
+
+    10 MiB is the gzip file limit of GitHub Code scanning, so a document that
+    fits there fits here.
+    """
+    return 10 * 1024 * 1024
+
+
+def security_check_document_max_bytes() -> int:
+    """Ceiling on the decompressed SARIF document (decompression bomb guard).
+
+    ``SECURITY_CHECK_DOCUMENT_MAX_BYTES``. 64 MiB is about 37 times the largest
+    real output measured when the contract was frozen (1.74 MB). The API only
+    counts these bytes; it never parses the document. The worker does, and its
+    memory grows with this value, so raising it means raising the memory limit
+    of the workers that consume ``trustedoss.security_check``.
+    """
+    return _int_env(
+        "SECURITY_CHECK_DOCUMENT_MAX_BYTES",
+        67108864,
+        minimum=1024,
+        maximum=268435456,
+    )
+
+
+def security_check_rules_max() -> int:
+    """``SECURITY_CHECK_RULES_MAX``: rule ids kept per run (contract 6.9).
+
+    A longer list is cut, and a ``full`` listing is lowered to ``fired_only``.
+    """
+    return _int_env("SECURITY_CHECK_RULES_MAX", 20_000, minimum=1, maximum=200_000)
+
+
+def security_check_ingest_max_attempts() -> int:
+    """``SECURITY_CHECK_INGEST_MAX_ATTEMPTS``: times a run may be picked up.
+
+    Counted and committed before the work starts, so a worker that dies still
+    leaves the attempt behind and redelivery cannot loop for ever.
+    """
+    return _int_env("SECURITY_CHECK_INGEST_MAX_ATTEMPTS", 3, minimum=1, maximum=100)
+
+
+def security_check_ingest_stale_minutes() -> int:
+    """``SECURITY_CHECK_INGEST_STALE_MINUTES``: how long a ``queued`` run may
+    sit before the reclaim task asks the broker whether its message survives."""
+    return _int_env("SECURITY_CHECK_INGEST_STALE_MINUTES", 30, minimum=1, maximum=24 * 60)
+
+
+def security_check_ingest_soft_time_limit_seconds() -> int:
+    """Soft Celery limit of the processing task. Passing it fails the run as
+    ``processing_time_limit``.
+
+    The largest document the limits allow is processed in well under a tenth of
+    this on a developer machine; the rest is headroom for a slow disk or
+    database.
+    """
+    return 600
+
+
+def security_check_ingest_hard_time_limit_seconds() -> int:
+    """SIGKILL ceiling, above the soft limit so the failure can be recorded."""
+    return 660
+
+
+def security_check_ingest_lock_timeout_seconds() -> int:
+    """Longest wait for the per-project, per-gate lock. Kept well under the soft
+    limit: waiting for another upload must not read as a slow document."""
+    return 120
+
+
+def security_check_orphan_min_age_seconds() -> int:
+    """Age below which a file in ``security-checks/incoming`` is left alone.
+
+    An upload writes its file before its row is committed, so a young file with
+    no visible row may belong to a request still in flight. An hour is far
+    longer than any request can run after the write.
+    """
+    return 3600
+
+
+def security_check_cleaned_orphan_min_age_seconds() -> int:
+    """The same for cleaned copies, which are kept evidence: a day."""
+    return 24 * 3600
+
+
+def security_check_upload_rate_limit() -> str:
+    """Uploads per API key, or per user for a JWT (limits-library syntax).
+
+    Six gates times about ten concurrent pipelines. A bucket of its own,
+    separate from the scan-trigger budget.
+    """
+    return "60/minute"
+
+
+# The values below bound what a caller can make the upload route hold or write.
+# They are not part of the contract's size table and have no environment
+# variable; like the ones above, callers read them through the function so a
+# later override stays here.
+
+
+def security_check_upload_deadline_seconds() -> float:
+    """Longest time the whole request body may take to arrive.
+
+    10 MiB in two minutes is under 90 KB/s, far below any CI runner.
+    """
+    return 120.0
+
+
+def security_check_upload_idle_timeout_seconds() -> float:
+    """Longest silence between two body chunks."""
+    return 30.0
+
+
+def security_check_max_inflight_per_principal() -> int:
+    """Uploads one API key or user may have in progress, per API process.
+
+    One pipeline sends at most one document per gate at a time. Must stay
+    below the process-wide cap so one principal cannot take every slot.
+    """
+    return 6
+
+
+def security_check_max_inflight_per_process() -> int:
+    """Uploads in progress per API process.
+
+    Each holds at most one recompressed document (bounded by the request
+    limit, about 15 MiB at worst), so this bounds that memory near 360 MiB.
+    """
+    return 24
+
+
+def security_check_parser_threads() -> int:
+    """Threads of the pool that decompresses, hashes and checks upload bodies.
+
+    A pool of its own, so uploads cannot occupy the shared one that API key
+    verification runs on.
+    """
+    return 4
+
+
+def security_check_dispatch_wait_seconds() -> float:
+    """Longest an upload waits for its processing task to be published.
+
+    A publish to a broker host that drops packets was measured at 78 seconds.
+    Past this wait the upload is answered; the run is stored, and a message
+    that never arrives is sent again by the reclaim task.
+    """
+    return 10.0
+
+
+def security_check_dispatch_threads() -> int:
+    """Threads that publish processing tasks, per API process."""
+    return 2
+
+
+def security_check_max_pending_runs_per_project() -> int:
+    """Uploaded runs of one project that may wait for processing at once.
+
+    Each keeps an unprocessed document on disk. Six gates times about ten
+    concurrent pipelines is 60, so 200 is reached only when processing stalls.
+    """
+    return 200
+
+
+def security_check_rejection_record_rate_limit() -> str:
+    """How often one principal's 401, 403 and 404 refusals reach the database.
+
+    They are answered before the upload rate limit, so without a budget of
+    their own each such request is a database write. Over the budget the
+    response is unchanged and the counter stops being exact.
+    """
+    return "20/minute"
+
+
 def workspace_root() -> str:
     """Root directory under which per-scan workspaces live."""
     return os.getenv("WORKSPACE_HOST_PATH", "/tmp/trustedoss")  # noqa: S108

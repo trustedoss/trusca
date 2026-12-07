@@ -30,6 +30,11 @@ reach a state-derived 409:
   - gate policy write × stale If-Match / If-None-Match on a row
                                        → GatePolicyForbidden / GatePolicyScopeNotFound
                                           (not GatePolicyConflict)
+  - sarif upload      × archived project, run_key reuse
+                                       → UploadProjectNotFound /
+                                          UploadRoleInsufficient (not
+                                          UploadProjectArchived /
+                                          UploadRunKeyConflict)
   - gate policy read  × team with no row, for a stranger
                                        → GatePolicyScopeNotFound (not the
                                           "not set" answer a member gets)
@@ -58,6 +63,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -850,3 +856,102 @@ async def test_gate_policy_read_of_a_rowless_team_is_none_for_a_member(
     )
 
     assert await get_team_policy(db_session, actor, team_id=team_id) is None
+
+
+# ---------------------------------------------------------------------------
+# SARIF upload x archived project / run_key reuse (security_check, P1-3a)
+#
+# Two 409 surfaces: security-check-project-archived and
+# security-check-run-key-conflict. The ordering lives in the route handler
+# (authorize, then read the body, then authorize again, then state), so the
+# unregistered router is mounted on a test app. The second authorization is
+# the one next to the 409s, so two cases lose access while the body arrives.
+# The full actor list is in tests/integration/test_security_check_upload.py.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("state", ["archived", "run-key-conflict"])
+@pytest.mark.parametrize(
+    ("actor_kind", "when", "status"),
+    [
+        ("outsider", "before", 404),
+        ("viewer", "before", 403),
+        ("member-removed", "during-body", 404),
+        ("member-demoted", "during-body", 403),
+        ("member", "before", 409),
+    ],
+)
+async def test_sarif_upload_permission_beats_both_409s(
+    db_session: AsyncSession,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    state: str,
+    actor_kind: str,
+    when: str,
+    status: int,
+) -> None:
+    from datetime import UTC, datetime
+
+    from sqlalchemy import delete, update
+
+    from models import Membership, Project
+    from tests._security_check_upload import (
+        SARIF,
+        BodyProbe,
+        build_body,
+        jwt_for,
+        post_upload,
+        seed_run,
+        upload_client,
+    )
+
+    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
+    monkeypatch.setenv("DISK_HARD_LIMIT_PCT", "100")
+    org = await make_organization(db_session)
+    team = await make_team(db_session, organization=org)
+    elsewhere = await make_team(db_session, organization=org)
+    project = await make_project(db_session, team=team)
+    caller = await make_user(db_session)
+    where, role = {
+        "outsider": (elsewhere, "group_admin"),
+        "viewer": (team, "viewer"),
+    }.get(actor_kind, (team, "developer"))
+    await make_membership(db_session, user=caller, team=where, role=role)
+    project_id, caller_id = project.id, caller.id
+    caller_token = jwt_for(caller)
+    fields = {"check_type": "sast", "run_key": "k"}
+    # A run_key belongs to its uploader: the stored run is the caller's own,
+    # from when (for some of these actors) they could still upload.
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    await seed_run(factory, project_id=project_id, principal=caller_id, run_key="k")
+    if state == "archived":
+        await db_session.execute(
+            update(Project).where(Project.id == project_id).values(archived_at=datetime.now(tz=UTC))
+        )
+        await db_session.commit()
+
+    async with upload_client() as (client, _app):
+
+        async def lose_access() -> None:
+            mine = Membership.user_id == caller_id
+            if actor_kind == "member-removed":
+                await db_session.execute(delete(Membership).where(mine))
+            else:
+                await db_session.execute(update(Membership).where(mine).values(role="viewer"))
+            await db_session.commit()
+
+        probe = BodyProbe(
+            build_body(fields, SARIF.replace(b'"t"', b'"u"')),
+            on_start=lose_access if when == "during-body" else None,
+        )
+        response = await post_upload(client, project_id, caller_token, probe)
+
+    assert probe.errors == []
+    assert response.status_code == status, response.text
+    if status == 409:
+        slug = "project-archived" if state == "archived" else "run-key-conflict"
+        assert response.json()["type"].endswith(slug)
+    else:
+        assert "run_id" not in response.json()
+        assert "archived" not in response.text
+        assert "run-key" not in response.text

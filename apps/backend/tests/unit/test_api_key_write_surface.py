@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 #: The routes that accept a `tos_` key and change something. A read-only key
 #: is refused all of them.
 #:
@@ -46,6 +48,12 @@ KEY_DISPATCHERS: tuple[str, ...] = (
     "_principal_from_jwt_or_api_key",
     "_principal_for_anchor",
     "snapshot_anchor",
+    # The SARIF upload's own dependency. Its router is not registered yet, so
+    # the enumeration sees no route through it today; naming it here is what
+    # makes registering the router show up as a new write surface.
+    "require_security_check_uploader",
+    # The security_check run status query (a read), on the same router.
+    "require_security_check_reader",
 )
 
 #: The functions that call the principal builder, by their own names. Pinned
@@ -64,13 +72,26 @@ KEY_PRINCIPAL_CALLERS: set[str] = {
 }
 
 
-def test_the_list_of_key_dispatchers_matches_the_code() -> None:
-    """Every function that turns a key into a principal is named above.
+def _callers_of(tree: Any, name: str) -> set[str]:
+    """Functions that call ``name``, whether as ``name()`` or ``module.name()``."""
+    import ast
 
-    Without this, the enumeration below is only as complete as somebody's
-    memory, and the thing it is guarding is whether an API key can reach the
-    admin surface.
-    """
+    callers: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef):
+            continue
+        for inner in ast.walk(node):
+            if not isinstance(inner, ast.Call):
+                continue
+            called = inner.func
+            if (isinstance(called, ast.Name) and called.id == name) or (
+                isinstance(called, ast.Attribute) and called.attr == name
+            ):
+                callers.add(node.name)
+    return callers
+
+
+def _backend_callers_of(name: str) -> set[str]:
     import ast
     from pathlib import Path
 
@@ -79,14 +100,18 @@ def test_the_list_of_key_dispatchers_matches_the_code() -> None:
     for source in backend.rglob("*.py"):
         if ".venv" in source.parts or "tests" in source.parts:
             continue
-        tree = ast.parse(source.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef):
-                continue
-            for inner in ast.walk(node):
-                called = getattr(inner, "func", None)
-                if isinstance(called, ast.Name) and called.id == "get_api_key_principal":
-                    callers.add(node.name)
+        callers |= _callers_of(ast.parse(source.read_text(encoding="utf-8")), name)
+    return callers
+
+
+def test_the_list_of_key_dispatchers_matches_the_code() -> None:
+    """Every function that turns a key into a principal is named above.
+
+    Without this, the enumeration below is only as complete as somebody's
+    memory, and the thing it is guarding is whether an API key can reach the
+    admin surface.
+    """
+    callers = _backend_callers_of("get_api_key_principal")
 
     assert callers == KEY_PRINCIPAL_CALLERS, (
         "the set of functions that resolve an API key changed. Add the new "
@@ -181,3 +206,105 @@ def test_admin_routes_stay_out_of_reach_of_any_key() -> None:
     assert admin_reachable == set(), (
         f"an API key can now reach admin routes: {sorted(admin_reachable)}"
     )
+
+
+#: The functions that build a principal from a key row: the shared dependency,
+#: the upload dependency (which records its refusals between the same steps),
+#: the run status dependency (the same steps, nothing recorded: secret,
+#: revocation and expiry by ``get_current_api_key`` first, then an active
+#: issuer and ``assert_breadth_allows``) and the upload authorization helper
+#: for code that holds a row.
+KEY_SYNTHESIS_CALLERS: set[str] = {
+    "get_api_key_principal",
+    "_uploader_from_key_row",
+    "require_security_check_reader",
+    "uploader_for_key",
+}
+
+
+def test_the_callers_of_principal_synthesis_are_known() -> None:
+    """``synthesize_api_key_principal`` checks no secret, revocation, expiry or
+    method. A new caller has to say how it covers those."""
+    assert _backend_callers_of("synthesize_api_key_principal") == KEY_SYNTHESIS_CALLERS
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "synthesize_api_key_principal(s, k)",
+        "api_key_auth.synthesize_api_key_principal(s, k)",
+        "core.api_key_auth.synthesize_api_key_principal(s, k)",
+    ],
+)
+def test_a_call_through_the_module_is_counted_too(call: str) -> None:
+    import ast
+
+    tree = ast.parse(f"async def sneaky(s, k):\n    return await {call}\n")
+
+    assert _callers_of(tree, "synthesize_api_key_principal") == {"sneaky"}
+
+
+async def test_synthesis_judges_the_scope_with_the_shared_predicate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The upload path asks ``has_malformed_scope`` to decide what to record,
+    so synthesis must refuse by that same predicate."""
+    import uuid
+    from types import SimpleNamespace
+
+    import core.api_key_auth as auth
+
+    # Complete enough to become a principal if the predicate were ignored.
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        email="issuer@example.com",
+        is_active=True,
+        memberships=[],
+        is_superuser=False,
+    )
+    result = SimpleNamespace(scalar_one_or_none=lambda: user)
+
+    class _Session:
+        async def execute(self, _statement: Any) -> Any:
+            return result
+
+    asked: list[Any] = []
+
+    def predicate(api_key: Any) -> bool:
+        asked.append(api_key)
+        return True
+
+    monkeypatch.setattr(auth, "has_malformed_scope", predicate)
+    row = SimpleNamespace(
+        id=uuid.uuid4(),
+        scope="org",
+        created_by_user_id=user.id,
+        key_prefix="tos_x",
+        team_id=None,
+        project_id=None,
+        permission_breadth="read_write",
+    )
+
+    assert await auth.synthesize_api_key_principal(_Session(), row) is None  # type: ignore[arg-type]
+    assert asked == [row]
+
+
+def test_registering_the_upload_router_would_show_as_a_new_key_write_route() -> None:
+    from fastapi.routing import APIRoute
+
+    from api.v1.security_checks import router
+
+    routes = [r for r in router.routes if isinstance(r, APIRoute)]
+    dispatchers: dict[str, str] = {}
+    for route in routes:
+        names = [
+            getattr(sub.call, "__qualname__", "") for sub in route.dependant.dependencies
+        ]
+        [dispatcher] = [name for name in names if name.startswith(KEY_DISPATCHERS)]
+        [method] = route.methods
+        dispatchers[method] = dispatcher
+    # The write is behind the upload dependency, the read behind its own.
+    assert dispatchers == {
+        "POST": "require_security_check_uploader",
+        "GET": "require_security_check_reader",
+    }

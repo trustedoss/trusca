@@ -37,7 +37,7 @@ from sqlalchemy import event, inspect
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import InstanceState, Session
 
-from core.pii_mask import mask_git_url
+from core.pii_mask import mask_git_url, mask_scan_target
 
 # Context variable populated by the request middleware / auth dependency.
 # Keys: user_id (str | None), team_id (str | None), request_id (str | None),
@@ -179,7 +179,19 @@ _PII_COLUMNS = frozenset(
 # forbids UPDATE by trigger, so a token that lands here cannot be removed
 # afterwards. Each layer is asserted on its own, so neither is a dead branch
 # nobody would notice the loss of.
-_URL_REDACT_COLUMNS = frozenset({"git_url", "ticket_url"})
+# ``ci_run_url`` (security_check_runs) is the same two-layer case: the upload
+# parser refuses userinfo, and this keeps a relaxed check from writing a
+# credential into a row nobody can edit.
+_URL_REDACT_COLUMNS = frozenset({"git_url", "ticket_url", "ci_run_url"})
+
+
+# ``scan_target`` is a free-form key that is sometimes a URL, often without a
+# scheme, and after normalization with ``//`` collapsed to ``/``. The URL
+# redactor above sees none of those as carrying a credential, so these two have
+# their own. It is a second layer behind the shared upload rule
+# (``integrations.sarif``), and stricter than it: some forms the rule accepts,
+# such as a dot-less name after ``@``, may stay in the row but not in the diff.
+_SCAN_TARGET_COLUMNS = frozenset({"scan_target", "scan_target_raw"})
 
 
 # Tables we never audit. `audit_logs` itself would otherwise recurse, and
@@ -194,8 +206,27 @@ _URL_REDACT_COLUMNS = frozenset({"git_url", "ticket_url"})
 # cursor again. A deployment where nobody did anything all weekend would still
 # hand its collector a row every five minutes, all of them about the export.
 # The position of an export is bookkeeping, not something anybody did.
+#
+# ``security_check_upload_rejections`` (D1-5) is a counter: one row per refusal
+# kind and hour, bumped by every refused upload. A CI job stuck in a retry loop
+# would otherwise write one immutable audit row per attempt, none of which
+# records anything a person decided. Run rows and baseline key designations in
+# the same family stay audited.
+#
+# ``security_check_results`` and ``security_findings`` (D1-5): one upload
+# writes tens of thousands of rows, and what came in is already proven by the
+# run row's counts and ``document_sha256``, which stay audited. When stage 2
+# gives findings a state, a person's change of it has to be audited again.
 _NON_AUDITED_TABLES = frozenset(
-    {"audit_logs", "alembic_version", "report_downloads", "audit_export_cursors"}
+    {
+        "audit_logs",
+        "alembic_version",
+        "report_downloads",
+        "audit_export_cursors",
+        "security_check_upload_rejections",
+        "security_check_results",
+        "security_findings",
+    }
 )
 
 
@@ -268,9 +299,29 @@ def mask_sensitive_columns(payload: dict[str, Any]) -> dict[str, Any]:
             out[key] = _hash_pii(value)
         elif key in _URL_REDACT_COLUMNS and isinstance(value, str):
             out[key] = mask_git_url(value)
+        elif key in _SCAN_TARGET_COLUMNS and isinstance(value, str):
+            out[key] = mask_scan_target(value)
         else:
             out[key] = value
+    _mask_key_promoted_from_userinfo(payload, out)
     return out
+
+
+def _mask_key_promoted_from_userinfo(payload: dict[str, Any], out: dict[str, Any]) -> None:
+    """Redact a ``scan_target`` that was built out of what preceded an ``@``.
+
+    For a container the normalized key is cut at ``@``, so ``token@host/path``
+    becomes ``docker.io/library/token``. Nothing in that string says it was a
+    credential. The value it came from does, so the two are judged together: if
+    the received value lost something before an ``@`` here and the key kept no
+    ``@``, the key is not written either.
+    """
+    raw = payload.get("scan_target_raw")
+    key = payload.get("scan_target")
+    if not isinstance(raw, str) or not isinstance(key, str) or not key or "@" in key:
+        return
+    if mask_scan_target(raw).count("***@") > raw.count("***@"):
+        out["scan_target"] = "***"
 
 
 def _hash_pii(value: Any) -> dict[str, str] | None:

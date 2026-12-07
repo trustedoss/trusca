@@ -22,6 +22,7 @@ inbound payloads BEFORE they hit the ORM. Phase 3 will fold this helper into
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -171,6 +172,94 @@ def mask_git_url(url: str | None) -> str | None:
     return url
 
 
+#: Mirrors ``integrations.sarif.text.INVISIBLE_CHARS``.
+INVISIBLE_CHARS = "\u200b\u200c\u200d\u2060\ufeff"
+_INVISIBLE = re.compile(f"[{INVISIBLE_CHARS}]")
+_TRAILING_IMAGE_DIGEST = re.compile(r"@sha(?:256|512):[0-9a-fA-F]{32,}\s*$")
+# ``scheme://`` or the collapsed ``scheme:/``, anywhere in the value. The
+# lookbehind and the possessive quantifiers keep the scan linear.
+_SCHEME_PREFIX = re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]++:/++")
+_SCHEME_START = re.compile(r"[A-Za-z][A-Za-z0-9+.-]++:/")
+_QUERY_OR_FRAGMENT = re.compile(r"[?#]")
+
+
+def _mask_scheme_userinfo(text: str) -> str:
+    """Mask up to the last ``@`` before the next slash after each scheme.
+
+    The match runs to the last ``@``, so a password holding ``?`` or ``#`` is
+    covered too. Written without a backtracking regex to stay linear.
+    """
+    pieces: list[str] = []
+    copied = position = 0
+    while (prefix := _SCHEME_PREFIX.search(text, position)) is not None:
+        slash = text.find("/", prefix.end())
+        at = text.rfind("@", prefix.end(), len(text) if slash < 0 else slash)
+        if at < 0:
+            position = prefix.end()
+            continue
+        pieces.append(text[copied : prefix.end()] + "***@")
+        copied = position = at + 1
+    pieces.append(text[copied:])
+    return "".join(pieces)
+
+
+def _mask_bare_userinfo(text: str) -> str:
+    """Without a scheme, mask whatever precedes an ``@`` in the first segment.
+
+    Leading whitespace, ``./`` and ``/`` are kept in front of the mask.
+    """
+    start = len(text) - len(text.lstrip())
+    while True:
+        if text.startswith("./", start):
+            start += 2
+        elif text.startswith("/", start):
+            start += 1
+        else:
+            break
+    if _SCHEME_START.match(text, start) is not None:
+        return text
+    slash = text.find("/", start)
+    at = text.rfind("@", start, len(text) if slash < 0 else slash)
+    if at < 0:
+        return text
+    if at == start:
+        # Nothing but ``@`` here. Whitespace right before it is still masked.
+        if start == 0 or not text[start - 1].isspace():
+            return text
+        start -= 1
+    return text[:start] + "***@" + text[at + 1 :]
+
+
+def mask_scan_target(value: str) -> str:
+    """Redact a ``scan_target`` before it is written where it cannot be edited.
+
+    Errs toward removing too much. A value such as ``name@1.0`` loses its name
+    and a path holding ``#`` is cut there; the row itself keeps the exact value,
+    and an audit diff that shows less is recoverable where a stored secret is
+    not. A trailing image digest is not userinfo and is kept.
+    """
+    if not value:
+        return value
+    visible = _INVISIBLE.sub("", value)
+    if visible != value:
+        # Judged as it reads: a character that displays as nothing must not
+        # keep the patterns below from seeing a scheme.
+        masked = _mask_readable_scan_target(visible)
+        if masked != visible:
+            return masked
+    return _mask_readable_scan_target(value)
+
+
+def _mask_readable_scan_target(value: str) -> str:
+    digest = ""
+    match = _TRAILING_IMAGE_DIGEST.search(value)
+    if match is not None:
+        value, digest = value[: match.start()], match.group(0)
+    text = value.replace("\\", "/")
+    text = _mask_bare_userinfo(_mask_scheme_userinfo(text))
+    return _QUERY_OR_FRAGMENT.split(text, maxsplit=1)[0] + digest
+
+
 def url_userinfo_is_redacted(url: str) -> bool:
     """Return True iff ``url`` carries the redaction marker as its userinfo.
 
@@ -193,6 +282,7 @@ def url_userinfo_is_redacted(url: str) -> bool:
 
 
 __all__ = [
+    "INVISIBLE_CHARS",
     "REDACTED_USERINFO_USERNAME",
     "mask_git_url",
     "mask_pii",
