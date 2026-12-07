@@ -1,0 +1,46 @@
+{
+  "components": {
+    "count": 5,
+    "nix_spurious": 0,
+    "purls": [
+      "pkg:pypi/certifi@2026.11.20",
+      "pkg:pypi/charset-normalizer@3.5.3",
+      "pkg:pypi/idna@3.21",
+      "pkg:pypi/requests@2.31.0",
+      "pkg:pypi/urllib3@2.8.0"
+    ]
+  },
+  "engine": "bomlens",
+  "gate": {
+    "critical_cve": 0,
+    "forbidden_license": 0,
+    "gate": "pass"
+  },
+  "licenses": [
+    "Apache-2.0|allowed|declared",
+    "BSD-3-Clause|allowed|declared",
+    "MIT|allowed|declared",
+    "MPL-2.0|conditional|concluded"
+  ],
+  "notice": {
+    "csp": true,
+    "html_ok": true,
+    "text_ok": true
+  },
+  "report_pdf_ok": true,
+  "sbom": {
+    "cyclonedx-json": true,
+    "cyclonedx-xml": true,
+    "spdx-json": true,
+    "spdx-tv": true
+  },
+  "scan_status": "succeeded",
+  "source_tree_root_entries": 2,
+  "stage_outcomes": {},
+  "vulnerabilities": [
+    "CVE-2024-35195|requests@2.31.0|medium",
+    "CVE-2024-47081|requests@2.31.0|medium",
+    "CVE-2026-25645|requests@2.31.0|medium"
+  ],
+  "vulnerabilities_count": 3
+}

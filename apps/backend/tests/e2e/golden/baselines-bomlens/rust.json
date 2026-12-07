@@ -1,0 +1,42 @@
+{
+  "components": {
+    "count": 8,
+    "nix_spurious": 0,
+    "purls": [
+      "pkg:cargo/baseline-rust-fixture@1.0.0",
+      "pkg:cargo/proc-macro2@1.0.107",
+      "pkg:cargo/quote@1.0.47",
+      "pkg:cargo/serde@1.0.229",
+      "pkg:cargo/serde_core@1.0.229",
+      "pkg:cargo/serde_derive@1.0.229",
+      "pkg:cargo/syn@3.0.6",
+      "pkg:cargo/unicode-ident@1.0.26"
+    ]
+  },
+  "engine": "bomlens",
+  "gate": {
+    "critical_cve": 0,
+    "forbidden_license": 0,
+    "gate": "pass"
+  },
+  "licenses": [
+    "MIT|allowed|concluded"
+  ],
+  "notice": {
+    "csp": true,
+    "html_ok": true,
+    "text_ok": true
+  },
+  "report_pdf_ok": true,
+  "sbom": {
+    "cyclonedx-json": true,
+    "cyclonedx-xml": true,
+    "spdx-json": true,
+    "spdx-tv": true
+  },
+  "scan_status": "succeeded",
+  "source_tree_root_entries": 3,
+  "stage_outcomes": {},
+  "vulnerabilities": [],
+  "vulnerabilities_count": 0
+}

@@ -1,0 +1,49 @@
+{
+  "components": {
+    "count": 7,
+    "nix_spurious": 0,
+    "purls": [
+      "pkg:gem/bundler@1.17.2",
+      "pkg:gem/mustermann@3.0.4",
+      "pkg:gem/rack-protection@3.1.0",
+      "pkg:gem/rack@2.2.24",
+      "pkg:gem/ruby2_keywords@0.0.5",
+      "pkg:gem/sinatra@3.1.0",
+      "pkg:gem/tilt@2.9.0"
+    ]
+  },
+  "engine": "bomlens",
+  "gate": {
+    "critical_cve": 1,
+    "forbidden_license": 0,
+    "gate": "fail"
+  },
+  "licenses": [
+    "BSD-2-Clause|allowed|concluded",
+    "MIT|allowed|concluded"
+  ],
+  "notice": {
+    "csp": true,
+    "html_ok": true,
+    "text_ok": true
+  },
+  "report_pdf_ok": true,
+  "sbom": {
+    "cyclonedx-json": true,
+    "cyclonedx-xml": true,
+    "spdx-json": true,
+    "spdx-tv": true
+  },
+  "scan_status": "succeeded",
+  "source_tree_root_entries": 2,
+  "stage_outcomes": {},
+  "vulnerabilities": [
+    "CVE-2016-7954|bundler@1.17.2|critical",
+    "CVE-2019-3881|bundler@1.17.2|high",
+    "CVE-2020-36327|bundler@1.17.2|high",
+    "CVE-2021-43809|bundler@1.17.2|medium",
+    "CVE-2024-21510|sinatra@3.1.0|medium",
+    "CVE-2025-61921|sinatra@3.1.0|high"
+  ],
+  "vulnerabilities_count": 6
+}
