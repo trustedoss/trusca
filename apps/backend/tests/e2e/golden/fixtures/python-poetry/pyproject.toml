@@ -7,6 +7,12 @@ authors = ["TRUSCA contributors"]
 [tool.poetry.dependencies]
 python = "^3.9"
 requests = "2.31.0"
+# What requests pulls in, pinned: an engine that resolves them would otherwise
+# take the newest release of the day.
+certifi = "2026.5.20"
+charset-normalizer = "2.0.12"
+idna = "3.16"
+urllib3 = "1.26.20"
 
 [build-system]
 requires = ["poetry-core"]

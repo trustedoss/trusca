@@ -87,7 +87,7 @@ class TestWorkflow:
             s for s in _steps()
             if s.get("name", "").startswith(("Shadow", "Upload shadow"))
         ]
-        assert len(shadow_steps) >= 8, [s["name"] for s in shadow_steps]
+        assert len(shadow_steps) >= 6, [s["name"] for s in shadow_steps]
         for step in shadow_steps:
             assert "env.SHADOW == 'true'" in step["if"], step["name"]
 
@@ -99,7 +99,7 @@ class TestWorkflow:
 
     def test_the_switch_layers_the_overlay_on_the_nightly_stack(self) -> None:
         job_files = _workflow()["jobs"]["golden"]["env"]["COMPOSE_FILE"]
-        switch = _step("Shadow: switch the stack")
+        switch = _step("Switch the stack")
         assert switch["env"]["COMPOSE_FILE"] == (
             job_files + ":apps/backend/tests/e2e/golden/compose.bomlens.yml"
         )
@@ -196,7 +196,7 @@ class TestOverlay:
         assert mine["env_file"] == [
             "${GOLDEN_ENGINE_ENV_FILE:?set by golden-nightly.yml; see the header of this file}"
         ]
-        switch = _step("Shadow: switch the stack")["run"]
+        switch = _step("Switch the stack")["run"]
         assert "{{range .Config.Env}}" in switch
         assert '> "$GOLDEN_ENGINE_ENV_FILE"' in switch
 
@@ -302,7 +302,10 @@ class TestShadowCapture:
         # Every page of findings is read: the baseline records each one.
         assert api.vuln_calls == 2
         assert len(got["vulnerabilities"]) == len(VULN_ROWS)
-        assert set(got) == set(json.loads((rg.BASELINE_DIR / "node.json").read_text()))
+        # SCAN_ROW ran on BomLens, so the capture also names its engine.
+        assert got["engine"] == "bomlens"
+        baseline = json.loads((rg.BASELINE_DIR / "node.json").read_text())
+        assert set(got) - {"engine", "stage_outcomes"} == set(baseline)
 
     def test_shadow_main_records_a_missing_fixture_and_never_fails(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path

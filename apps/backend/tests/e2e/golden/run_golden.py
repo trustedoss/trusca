@@ -43,7 +43,20 @@ DEFAULT_API = os.getenv("GOLDEN_API", "http://localhost:8000")
 DEFAULT_EMAIL = os.getenv("GOLDEN_EMAIL", "e2e-admin@trustedoss.dev")
 DEFAULT_PASSWORD = os.getenv("GOLDEN_PASSWORD", "E2eAdminPass2026")
 DEFAULT_TEAM = os.getenv("GOLDEN_TEAM", "")
-BASELINE_DIR = Path(__file__).resolve().parent / "baselines"
+
+#: Baseline folder per scan engine. The engines report different things, so
+#: each is compared only with its own output.
+BASELINE_FOLDERS = {"inprocess": "baselines", "bomlens": "baselines-bomlens"}
+
+
+def baseline_dir(engine: str) -> Path:
+    """The baseline folder of ``engine``; an unknown engine is an error."""
+    if engine not in BASELINE_FOLDERS:
+        raise ValueError(f"GOLDEN_ENGINE={engine!r}: use one of {sorted(BASELINE_FOLDERS)}")
+    return Path(__file__).resolve().parent / BASELINE_FOLDERS[engine]
+
+
+BASELINE_DIR = baseline_dir(os.getenv("GOLDEN_ENGINE") or "inprocess")
 POLL_TIMEOUT_S = int(os.getenv("GOLDEN_POLL_TIMEOUT", "240"))
 
 
@@ -188,7 +201,30 @@ def scan_fixture(api, token, team, name, src: Path, *, shadow: bool = False) -> 
     if shadow:
         # Shadow runs only: the baseline diff never sees this key.
         got["shadow"] = _shadow_capture(api, token, pid, scan, time.time() - started)
+    else:
+        got.update(engine_fields(scan))
     return got
+
+
+def engine_fields(scan: dict) -> dict:
+    """The engine that ran and the stages it degraded, for the baseline diff.
+
+    The in-process pipeline writes no engine record and adds nothing, so a
+    BomLens run that was in fact dispatched in-process differs from its
+    baseline on ``engine`` even where both engines find the same packages.
+    """
+    meta = _as_dict(scan.get("metadata"))
+    name = _as_dict(meta.get("scan_engine")).get("name")
+    if not name:
+        return {}
+    return {"engine": name, "stage_outcomes": _stage_reasons(meta)}
+
+
+def _stage_reasons(meta: dict) -> dict:
+    return {
+        str(k): (v.get("reason") if isinstance(v, dict) else v)
+        for k, v in sorted(_as_dict(meta.get("stage_outcomes")).items())
+    }
 
 
 def scan_image(api, token, team, name, image_ref: str) -> dict:
@@ -334,7 +370,6 @@ def shadow_fields(scan: dict, rows: list[dict] | None, wall_seconds: float) -> d
         )
     meta = _as_dict(scan.get("metadata"))
     engine = _as_dict(meta.get("scan_engine"))
-    outcomes = _as_dict(meta.get("stage_outcomes"))
     error = scan.get("error_message")
     timings = meta.get("stage_timings")
     return {
@@ -350,10 +385,7 @@ def shadow_fields(scan: dict, rows: list[dict] | None, wall_seconds: float) -> d
             "engine_image_digest": engine.get("image_digest"),
             "started_at": scan.get("started_at"),
             "completed_at": scan.get("completed_at"),
-            "stage_outcomes": {
-                str(k): (v.get("reason") if isinstance(v, dict) else v)
-                for k, v in sorted(outcomes.items())
-            },
+            "stage_outcomes": _stage_reasons(meta),
             "scancode_skipped": meta.get("scancode_skipped"),
             # As stored: {stage: {"started_at", "ended_at"}}.
             "stage_timings": timings if isinstance(timings, dict) else None,

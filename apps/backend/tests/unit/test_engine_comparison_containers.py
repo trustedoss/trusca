@@ -123,7 +123,7 @@ class TestJob:
         # engine isolated and on the same Trivy database must be in both.
         source = next(
             s["run"] for s in _load(WORKFLOW)["jobs"]["golden"]["steps"]
-            if s.get("name", "").startswith("Shadow: switch the stack")
+            if s.get("name", "").startswith("Switch the stack")
         )
         mine = _step("Comparison: switch the stack")["run"]
         for line in (

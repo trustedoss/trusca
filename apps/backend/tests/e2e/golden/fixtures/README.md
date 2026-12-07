@@ -25,7 +25,7 @@ they are only valid when the worker image's scancode runs. Check the nightly's
 | `node` | npm | 1 |
 | `node-yarn` | yarn | 1 |
 | `python-pip` | pip | 5 |
-| `python-poetry` | poetry manifest only | 1 |
+| `python-poetry` | poetry manifest only | 5 |
 | `maven` | maven | 8 |
 | `gradle`, `gradle-kts` | gradle | 7 |
 | `go` | go modules | 1 |

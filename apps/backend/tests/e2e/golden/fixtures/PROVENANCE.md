@@ -20,14 +20,14 @@ written by hand, and no dependency source or `node_modules` is stored.
 | `gradle`, `gradle-kts` | guava 32.1.3-jre | none | - |
 | `node-yarn` | lodash 4.17.21 | `yarn.lock` (Yarn 4 format) | yarn 4.13.0, `install --mode=update-lockfile` |
 | `multi-component` | express 4.18.2, commons-lang3 3.12.0 | `package-lock.json` | npm 10.8.2, `install --package-lock-only` |
-| `python-poetry` | requests 2.31.0 | none, on purpose | - |
+| `python-poetry` | requests 2.31.0 and its four dependencies | none, on purpose | - |
 | `ruby` | sinatra 3.1.0 | `Gemfile.lock` | bundler 1.17.2 on ruby 2.6.10, `bundle lock` |
 | `rust` | serde 1 with `derive` | `Cargo.lock` | cargo 1.96.1, `cargo generate-lockfile` |
 | `scancode-mixed-policy` | lodash 4.17.21 | `package-lock.json` | npm 10.8.2 |
 
-`python-poetry` has no lockfile because its baseline lists one component
-(`requests`); a `poetry.lock` would add its transitive dependencies and change
-what the fixture tests.
+`python-poetry` has no lockfile: it tests reading a Poetry manifest alone. The
+packages `requests` pulls in are pinned in the manifest, because the BomLens
+engine resolves them and took the newest releases while they were unpinned.
 
 `python-pip` pins all five packages, transitive ones included. It pinned only
 `requests` before, and two other packages moved between runs.
