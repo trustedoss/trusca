@@ -70,7 +70,8 @@ def _migrate_once() -> None:
 
 @pytest.fixture(autouse=True)
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
+    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path / "workspace"))
+    monkeypatch.setenv("SECURITY_CHECK_STORAGE_PATH", str(tmp_path / "security-checks"))
     monkeypatch.setenv("DISK_HARD_LIMIT_PCT", "100")
     return tmp_path
 
@@ -284,7 +285,7 @@ async def test_upload_lose_the_original_resend_and_complete(
     assert (run.processing_status, run.processing_attempts) == ("completed", 1)
     assert results_of(run_id)
     assert not original_exists(run_id)
-    assert (workspace / run.document_path).exists()
+    assert (workspace / "security-checks" / run.document_path).exists()
     # Third send: completed now, so a replay.
     assert (await send(client, world)).status_code == 200
 

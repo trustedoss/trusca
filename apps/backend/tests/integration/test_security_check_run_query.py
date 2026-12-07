@@ -59,7 +59,8 @@ def _migrate_once() -> None:
 
 @pytest.fixture(autouse=True)
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
+    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path / "workspace"))
+    monkeypatch.setenv("SECURITY_CHECK_STORAGE_PATH", str(tmp_path / "security-checks"))
     monkeypatch.setenv("DISK_HARD_LIMIT_PCT", "100")
     monkeypatch.setattr(api_module, "enqueue_security_check_ingest", lambda *_a: True)
     return tmp_path

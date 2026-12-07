@@ -17,7 +17,7 @@ writes a file. A failed write rolls the row back. A failed commit removes the
 file.
 
 Where the document goes, for the normalizer:
-``{workspace}/security-checks/incoming/{run_id}.sarif.gz``. It is the
+``{storage root}/incoming/{run_id}.sarif.gz``. It is the
 decompressed bytes of the upload, unmodified, recompressed as one gzip member,
 so ``sha256(gunzip(file)) == run.document_sha256``. It may contain secrets and
 a UTF-8 BOM. A ``.{run_id}.sarif.gz.tmp`` beside it is a write that never
@@ -292,6 +292,7 @@ async def _resubmit(
     run.processing_error = None
     run.processing_failure_code = None
     run.document_path = None
+    run.cleaned_document_sha256 = None
     run.ingest_task_id = str(uuid.uuid4())
     await session.flush()
 

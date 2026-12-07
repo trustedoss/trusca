@@ -213,11 +213,14 @@ def read_original(run: SecurityCheckRun) -> bytes:
     if expected is None or run.document_sha256 is None:
         raise OriginalCorrupt()
     try:
-        with gzip.open(files.incoming_document_path(run.id), "rb") as handle:
+        with (
+            files.open_stored_file(files.incoming_document_path(run.id)) as stored,
+            gzip.GzipFile(fileobj=stored, mode="rb") as handle,
+        ):
             data = handle.read(expected + 1)
     except FileNotFoundError:
         raise OriginalMissing() from None
-    except (gzip.BadGzipFile, EOFError, zlib.error):
+    except (files.UnsafeStoredFile, gzip.BadGzipFile, EOFError, zlib.error):
         # ``BadGzipFile`` is an ``OSError``: it must be caught here.
         raise OriginalCorrupt() from None
     if len(data) != expected or hashlib.sha256(data).hexdigest() != run.document_sha256:
@@ -321,6 +324,7 @@ def _mark_failed(
         baseline_eligible=False,
         baseline_ineligible_reasons=[*api_reasons, REASON_PROCESSING_FAILED],
         document_path=None,
+        cleaned_document_sha256=None,
     )
     # A failed run keeps no evidence. Under the row lock, like every removal.
     files.remove_cleaned_copy(run.project_id, run.id)
@@ -432,14 +436,19 @@ def _limits() -> NormalizerLimits:
     )
 
 
-def _write_cleaned_copy(run: SecurityCheckRun, data: bytes) -> str | None:
-    """``document_path`` of the cleaned copy, or None for gates keeping none."""
+def _write_cleaned_copy(run: SecurityCheckRun, data: bytes) -> tuple[str | None, str | None]:
+    """``(document_path, cleaned_document_sha256)``, both None for gates keeping
+    no copy."""
     if run.check_type in NO_DOCUMENT_CHECK_TYPES:
-        return None
+        return None, None
     destination = files.cleaned_document_path(run.project_id, run.id)
-    with files.atomic_gzip_file(destination) as out:
+    digest = hashlib.sha256()
+    with files.atomic_gzip_file(destination, digest) as out:
         write_cleaned_sarif(data, out, check_type=run.check_type, limits=_limits())
-    return files.cleaned_document_relative_path(run.project_id, run.id)
+    return (
+        files.cleaned_document_relative_path(run.project_id, run.id),
+        digest.hexdigest(),
+    )
 
 
 def _newer_than_stored(
@@ -609,6 +618,7 @@ def _complete(
     run: SecurityCheckRun,
     document: NormalizedDocument,
     document_path: str | None,
+    cleaned_document_sha256: str | None,
 ) -> None:
     api_reasons = [
         code for code in run.baseline_ineligible_reasons
@@ -633,6 +643,7 @@ def _complete(
         baseline_eligible=eligible,
         baseline_ineligible_reasons=reasons,
         document_path=document_path,
+        cleaned_document_sha256=cleaned_document_sha256,
     )
     _add_audit(session, run, previous_status=previous)
     session.commit()
@@ -662,10 +673,10 @@ def process_claimed_run(run_id: uuid.UUID) -> str:
             return "skipped"
         data = read_original(run)
         document = normalize_sarif(data, check_type=run.check_type, limits=_limits())
-        document_path = _write_cleaned_copy(run, data)
+        document_path, cleaned_sha256 = _write_cleaned_copy(run, data)
         # The text of a large document is not needed while rows are written.
         del data
-        _complete(session, run, document, document_path)
+        _complete(session, run, document, document_path, cleaned_sha256)
     discard_original(run_id)
     return "completed"
 

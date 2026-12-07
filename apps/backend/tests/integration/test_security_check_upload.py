@@ -97,7 +97,8 @@ def dispatched(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, str]]:
 
 @pytest.fixture(autouse=True)
 def _workspace_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
+    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path / "workspace"))
+    monkeypatch.setenv("SECURITY_CHECK_STORAGE_PATH", str(tmp_path / "security-checks"))
     # The disk guard reads the real host; a full developer disk must not
     # decide these tests. The guard has its own tests.
     monkeypatch.setenv("DISK_HARD_LIMIT_PCT", "100")
@@ -251,6 +252,7 @@ async def test_key_upload_commits_the_run_row_and_stores_the_document(
         "normalizer_version",
         "baseline_eligible",
         "document_path",
+        "cleaned_document_sha256",
         "processing_failure_code",
         "processing_started_at",
     ):
