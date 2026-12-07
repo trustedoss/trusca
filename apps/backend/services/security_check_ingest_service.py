@@ -86,6 +86,7 @@ from models import (
     AuditLog,
     Project,
     SecurityCheckResult,
+    SecurityCheckRule,
     SecurityCheckRun,
     SecurityFinding,
 )
@@ -545,6 +546,50 @@ def _finding_upsert(run: SecurityCheckRun, columns: Sequence[str]) -> Any:
     ).returning(current.id, current.fingerprint)
 
 
+def store_rules(
+    session: Session,
+    project_id: uuid.UUID,
+    check_type: str,
+    results: Sequence[NormalizedResult],
+) -> dict[str, uuid.UUID]:
+    """Insert the rule rows not stored yet; ``content_sha256`` to id for all.
+
+    The caller holds the judgment lock, so no other writer of this project and
+    gate can insert or remove one between the two statements.
+    """
+    wanted = {item.content_sha256: item for result in results for item in result.rule_texts}
+    hashes = list(wanted)
+    ids: dict[str, uuid.UUID] = {}
+    for start in range(0, len(hashes), BATCH_SIZE):
+        batch = hashes[start : start + BATCH_SIZE]
+        session.execute(
+            pg_insert(SecurityCheckRule).on_conflict_do_nothing(
+                constraint="uq_security_check_rules_content"
+            ),
+            [
+                {
+                    "id": uuid.uuid4(),
+                    "project_id": project_id,
+                    "check_type": check_type,
+                    "content_sha256": key,
+                    "description": wanted[key].description,
+                    "help_uri": wanted[key].help_uri,
+                    "tags": list(wanted[key].tags),
+                }
+                for key in batch
+            ],
+        )
+        found = session.execute(
+            select(SecurityCheckRule.content_sha256, SecurityCheckRule.id).where(
+                SecurityCheckRule.project_id == project_id,
+                SecurityCheckRule.check_type == check_type,
+                SecurityCheckRule.content_sha256.in_(batch),
+            )
+        )
+        ids.update({key: rule_id for key, rule_id in found})
+    return ids
+
+
 def persist_results(
     session: Session,
     run: SecurityCheckRun,
@@ -566,6 +611,7 @@ def persist_results(
     )
     counted_again: list[uuid.UUID] = []
     scope = {"project_id": run.project_id, "check_type": run.check_type}
+    rule_ids = store_rules(session, run.project_id, run.check_type, results)
     for start in range(0, len(results), BATCH_SIZE):
         batch = results[start : start + BATCH_SIZE]
         finding_rows: list[dict[str, Any]] = []
@@ -600,6 +646,14 @@ def persist_results(
                     **scope,
                     "run_id": run.id,
                     "finding_id": finding_ids[result.fingerprint],
+                    "rule_info_id": (
+                        rule_ids[result.rule_info.content_sha256] if result.rule_info else None
+                    ),
+                    "message_rule_id": (
+                        rule_ids[result.message_info.content_sha256]
+                        if result.message_info
+                        else None
+                    ),
                 }
                 for result in batch
             ],
@@ -699,4 +753,5 @@ __all__ = [
     "persist_results",
     "process_claimed_run",
     "read_original",
+    "store_rules",
 ]

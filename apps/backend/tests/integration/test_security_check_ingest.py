@@ -32,7 +32,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from core.db import get_sync_session_factory, sync_session_scope
 from integrations.sarif import NormalizerLimits, SarifError, normalize_sarif
 from integrations.sarif.cleaned import write_cleaned_sarif
-from models import AuditLog, Project, SecurityCheckResult, SecurityFinding
+from models import (
+    AuditLog,
+    Project,
+    SecurityCheckResult,
+    SecurityCheckRule,
+    SecurityFinding,
+)
 from services import security_check_files as files
 from services import security_check_ingest_service as service
 from tasks.security_check_ingest import security_check_ingest_task
@@ -93,6 +99,34 @@ def changed(name: str, change: Any) -> bytes:
 
 
 SEMGREP_BYTES = document(fx.SEMGREP)
+
+
+def _effective(run_id: uuid.UUID) -> dict[str, tuple[str, str | None, list[str]]]:
+    """``(message, help_uri, tags)`` per fingerprint, joined in the database."""
+    with sync_session_scope() as session:
+        rows = session.execute(
+            text(
+                "SELECT r.fingerprint, coalesce(r.message, m.description), i.help_uri, "
+                "coalesce(i.tags, '[]'::jsonb) || r.tags "
+                "FROM security_check_results r "
+                "LEFT JOIN security_check_rules i ON i.id = r.rule_info_id "
+                "LEFT JOIN security_check_rules m ON m.id = r.message_rule_id "
+                "WHERE r.run_id = :run"
+            ),
+            {"run": run_id},
+        ).all()
+    return {row[0]: (row[1], row[2], row[3]) for row in rows}
+
+
+def _rules_of(project_id: uuid.UUID) -> list[SecurityCheckRule]:
+    with sync_session_scope() as session:
+        rows = list(
+            session.execute(
+                select(SecurityCheckRule).where(SecurityCheckRule.project_id == project_id)
+            ).scalars()
+        )
+        session.expunge_all()
+    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -165,6 +199,10 @@ def test_every_recorded_tool_output_is_processed(project, workspace, name, gate)
     run = get_run(run_id)
     assert run.results_stored == len(results_of(run_id)) == len(expected.results)
     assert not original_exists(run_id)
+    # What a reader gets back through the rule rows is what was normalized.
+    assert _effective(run_id) == {
+        row.fingerprint: (row.message, row.help_uri, row.tags) for row in expected.results
+    }
     if gate == "secret_detection":
         assert run.document_path is None
         assert workspace_files(workspace) == []
@@ -1113,3 +1151,140 @@ def test_processing_writes_exactly_one_audit_row(project) -> None:
             .where(AuditLog.created_at > (before or BASE))
         ).scalars().all()
     assert new == ["security_check_runs"]
+
+
+# ---------------------------------------------------------------------------
+# Rule rows
+# ---------------------------------------------------------------------------
+
+
+def _many_files(loaded: dict[str, Any], copies: int) -> None:
+    results = loaded["runs"][0]["results"]
+    clones = []
+    for copy in range(copies):
+        for result in results:
+            clone = json.loads(json.dumps(result))
+            location = clone["locations"][0]["physicalLocation"]["artifactLocation"]
+            location["uri"] = f"copy{copy}/{location['uri']}"
+            clones.append(clone)
+    loaded["runs"][0]["results"] = clones
+
+
+def test_rule_information_is_stored_once_across_results_and_runs(project) -> None:
+    raw = fx.load(fx.SEMGREP)["runs"][0]
+    fired = {result["ruleId"] for result in raw["results"]}
+    described = {rule["id"]: rule for rule in raw["tool"]["driver"]["rules"]}
+    data = changed(fx.SEMGREP, lambda loaded: _many_files(loaded, 5))
+
+    first = seed_upload(project.id, data)
+    ingest_run(first)
+    rules = _rules_of(project.id)
+    assert len(results_of(first)) > len(rules) == len(fired)
+    assert {rule.help_uri for rule in rules} == {
+        described[rule_id].get("helpUri") for rule_id in fired
+    }
+    assert {r.rule_info_id for r in results_of(first)} == {rule.id for rule in rules}
+    # Nothing of the rule is copied onto the occurrence.
+    assert all(r.tags == [] for r in results_of(first))
+
+    second = seed_upload(project.id, data)
+    assert ingest_run(second)["status"] == "completed"
+    assert {rule.id for rule in _rules_of(project.id)} == {rule.id for rule in rules}
+    assert {r.rule_info_id for r in results_of(second)} == {rule.id for rule in rules}
+
+
+def test_a_message_taken_from_the_rule_is_not_copied(project) -> None:
+    data = document(fx.GITLEAKS_SWAP)
+    run_id = seed_upload(project.id, data, check_type="secret_detection")
+    ingest_run(run_id)
+    rows = results_of(run_id)
+    assert rows
+    assert all(r.message is None and r.message_rule_id == r.rule_info_id for r in rows)
+
+
+def test_a_changed_rule_text_keeps_what_older_runs_saw(project) -> None:
+    def reword(loaded: dict[str, Any]) -> None:
+        for rule in loaded["runs"][0]["tool"]["driver"]["rules"]:
+            rule["helpUri"] = "https://example.com/new"
+
+    first = seed_upload(project.id, SEMGREP_BYTES)
+    ingest_run(first)
+    before = _effective(first)
+    second = seed_upload(project.id, changed(fx.SEMGREP, reword))
+    ingest_run(second)
+
+    assert _effective(first) == before
+    assert {value[1] for value in _effective(second).values()} == {"https://example.com/new"}
+
+
+def test_message_strings_and_result_tags(project) -> None:
+    """No recorded tool output uses ``messageStrings``, so this one is built."""
+    results = [
+        {
+            "ruleId": "r",
+            "message": {"id": "default"},
+            "properties": {"tags": ["rule-tag", f"own-{n % 2}"]},
+            "locations": [
+                {"physicalLocation": {"artifactLocation": {"uri": f"f{n}.py"}}}
+            ],
+        }
+        for n in range(4)
+    ]
+    rule = {
+        "id": "r",
+        "shortDescription": {"text": "short"},
+        "messageStrings": {"default": {"text": "from the table"}},
+        "properties": {"tags": ["rule-tag"]},
+    }
+    data = fx.encode(
+        {
+            "version": "2.1.0",
+            "runs": [{"tool": {"driver": {"name": "x", "rules": [rule]}}, "results": results}],
+        }
+    )
+    run_id = seed_upload(project.id, data)
+    ingest_run(run_id)
+
+    rules = {rule.description: rule for rule in _rules_of(project.id)}
+    assert set(rules) == {"short", "from the table"}
+    assert (rules["from the table"].tags, rules["from the table"].help_uri) == ([], None)
+    rows = results_of(run_id)
+    assert {r.message_rule_id for r in rows} == {rules["from the table"].id}
+    assert {r.rule_info_id for r in rows} == {rules["short"].id}
+    assert sorted(r.tags for r in rows) == [["own-0"], ["own-0"], ["own-1"], ["own-1"]]
+    assert {tuple(value[2]) for value in _effective(run_id).values()} == {
+        ("rule-tag", "own-0"),
+        ("rule-tag", "own-1"),
+    }
+
+
+def test_a_password_in_a_url_inside_a_dast_path_is_not_stored(project, workspace) -> None:
+    def embed(password: str) -> bytes:
+        def change(loaded: dict[str, Any]) -> None:
+            for result in loaded["runs"][0]["results"]:
+                location = result["locations"][0]["physicalLocation"]["artifactLocation"]
+                path, mark, query = location["uri"].partition("?")
+                nested = f"/to/https://svc:{password}@inner.example.com/cb"
+                location["uri"] = path + nested + mark + query
+
+        return changed(fx.ZAP, change)
+
+    first = seed_upload(project.id, embed("Sup3rS3cret"), check_type="dast")
+    ingest_run(first)
+
+    rows = results_of(first)
+    assert rows
+    for row in rows:
+        assert row.location_uri is not None and row.resource_key is not None
+        for value in (row.location_uri, row.resource_key):
+            assert "/to/https://inner.example.com/cb" in value
+    path = get_run(first).document_path
+    assert path is not None
+    cleaned = gzip.decompress((workspace / "security-checks" / path).read_bytes())
+    assert b"inner.example.com/cb" in cleaned
+    assert b"Sup3rS3cret" not in cleaned
+
+    # The password is no part of the identity either.
+    second = seed_upload(project.id, embed("other"), check_type="dast")
+    ingest_run(second)
+    assert {r.fingerprint for r in results_of(second)} == {r.fingerprint for r in rows}

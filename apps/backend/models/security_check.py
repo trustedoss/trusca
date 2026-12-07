@@ -527,6 +527,58 @@ class SecurityFinding(Base):
 
 
 # ---------------------------------------------------------------------------
+# security_check_rules
+# ---------------------------------------------------------------------------
+
+
+class SecurityCheckRule(Base):
+    """What a tool's rule says about itself, stored once per project and gate.
+
+    Content-addressed and never updated: a rule whose text changes with a tool
+    version gets a new row, so older occurrences keep what they were reported
+    with. Rows no occurrence points at are left for the retention task, which
+    must take the same ``(project_id, check_type)`` lock as ingestion.
+    """
+
+    __tablename__ = "security_check_rules"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID_PK, primary_key=True, default=uuid.uuid4, server_default=GEN_UUID
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID_PK, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    check_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    help_uri: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=EMPTY_JSONB_ARR)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=NOW
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            _in("check_type", CHECK_TYPE_VALUES), name="ck_security_check_rules_check_type"
+        ),
+        CheckConstraint(_sha256("content_sha256"), name="ck_security_check_rules_content_sha256"),
+        CheckConstraint(
+            "CASE WHEN jsonb_typeof(tags) = 'array' "
+            f"THEN jsonb_array_length(tags) <= {TAGS_MAX_ITEMS} ELSE false END",
+            name="ck_security_check_rules_tags",
+        ),
+        # Leads with project_id, so it also serves the projects FK.
+        UniqueConstraint(
+            "project_id", "check_type", "content_sha256", name="uq_security_check_rules_content"
+        ),
+        # The composite FKs from security_check_results point here.
+        UniqueConstraint(
+            "id", "project_id", "check_type", name="uq_security_check_rules_id_project_check_type"
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
 # security_check_results
 # ---------------------------------------------------------------------------
 
@@ -564,9 +616,14 @@ class SecurityCheckResult(Base):
     package_ref: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     raw_inputs: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     vulnerability_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    #: Plain text only; secret-category results carry the rule description.
-    message: Mapped[str] = mapped_column(String(2000), nullable=False)
-    help_uri: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    #: Plain text only. NULL when the text comes from the rule; then
+    #: ``message_rule_id`` names the row whose ``description`` it is.
+    #: Secret-category results carry the rule description.
+    message: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    message_rule_id: Mapped[uuid.UUID | None] = mapped_column(UUID_PK, nullable=True)
+    #: The rule's description, tags and help URI, stored once.
+    rule_info_id: Mapped[uuid.UUID | None] = mapped_column(UUID_PK, nullable=True)
+    #: Only the tags the result adds to those of its rule.
     tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=EMPTY_JSONB_ARR)
     result_kind: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default=text("'fail'")
@@ -599,6 +656,32 @@ class SecurityCheckResult(Base):
             ],
             ondelete="CASCADE",
             name="fk_security_check_results_finding",
+        ),
+        ForeignKeyConstraint(
+            ["rule_info_id", "project_id", "check_type"],
+            [
+                "security_check_rules.id",
+                "security_check_rules.project_id",
+                "security_check_rules.check_type",
+            ],
+            name="fk_security_check_results_rule_info",
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+        ForeignKeyConstraint(
+            ["message_rule_id", "project_id", "check_type"],
+            [
+                "security_check_rules.id",
+                "security_check_rules.project_id",
+                "security_check_rules.check_type",
+            ],
+            name="fk_security_check_results_message_rule",
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+        CheckConstraint(
+            "num_nonnulls(message, message_rule_id) = 1",
+            name="ck_security_check_results_one_message",
         ),
         CheckConstraint(
             _in("check_type", CHECK_TYPE_VALUES), name="ck_security_check_results_check_type"
@@ -653,6 +736,16 @@ class SecurityCheckResult(Base):
             "fingerprint",
         ),
         Index("ix_security_check_results_finding_id", "finding_id"),
+        Index(
+            "ix_security_check_results_rule_info_id",
+            "rule_info_id",
+            postgresql_where=text("rule_info_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_security_check_results_message_rule_id",
+            "message_rule_id",
+            postgresql_where=text("message_rule_id IS NOT NULL"),
+        ),
     )
 
 
@@ -870,6 +963,7 @@ __all__ = [
     "ProjectSecurityCheckBaselineKey",
     "ProjectSecurityCheckSetting",
     "SecurityCheckResult",
+    "SecurityCheckRule",
     "SecurityCheckRun",
     "SecurityCheckUploadRejection",
     "SecurityFinding",

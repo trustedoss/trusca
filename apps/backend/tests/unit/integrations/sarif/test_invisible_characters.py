@@ -118,21 +118,16 @@ KEEPS_THEM_IN_WHAT_IS_LEFT = {
 URI_FUNCTIONS = ("dast_url", "dast_stored", "sast_stored", "copy")
 #: Where the secret stays with no invisible character involved, so there is
 #: nothing to compare. An artifact URI without a scheme is a file path, in which
-#: ``name@dir`` is a name (contract 6.1) and, outside DAST, so is ``?``. The
-#: DAST rule also leaves a URL nested in a path as it is.
-KEPT_WITHOUT_ANY_INSERTION = (
-    {
-        (function, base)
-        for function in URI_FUNCTIONS
-        for base in ("bare-at-host", "bare-at-ip", "bare-at-localhost", "scp")
-    }
-    | {
-        (function, base)
-        for function in ("sast_stored", "copy")
-        for base in ("bare-query", "ip-query")
-    }
-    | {(function, "nested-cred") for function in ("dast_url", "dast_stored")}
-)
+#: ``name@dir`` is a name (contract 6.1) and, outside DAST, so is ``?``.
+KEPT_WITHOUT_ANY_INSERTION = {
+    (function, base)
+    for function in URI_FUNCTIONS
+    for base in ("bare-at-host", "bare-at-ip", "bare-at-localhost", "scp")
+} | {
+    (function, base)
+    for function in ("sast_stored", "copy")
+    for base in ("bare-query", "ip-query")
+}
 
 
 def _variants(base: str) -> Iterator[str]:
