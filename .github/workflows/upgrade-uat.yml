@@ -31,9 +31,11 @@ name: Upgrade UAT (previous release to HEAD)
 # `pull` works. No scan runs after the upgrade: coverage is API-level and
 # service state. A real engine scan is golden-nightly's job.
 #
-# upgrade.sh starts here with the previous release's containers removed.
-# docker-compose 1.29 fails to recreate a container on the runner's Docker
-# Engine (KeyError 'ContainerConfig').
+# upgrade.sh runs with those containers still there, and with docker-compose.yml
+# alone, as an operator runs it. Both matter: docker-compose 1.29 cannot recreate
+# a container on the runner's Docker Engine (KeyError 'ContainerConfig'), and the
+# smoke overlay's DSN override would hide how docker-compose.yml resolves the
+# database URL under it.
 #
 # The seed and verify halves live in scripts/ci/upgrade-smoke.sh so the two
 # sides cannot drift. Its calls mirror install-uat.yml's smoke deliberately;
@@ -320,13 +322,6 @@ jobs:
           IMAGE_TAG: ${{ env.UPGRADE_IMAGE_TAG }}
         run: |
           set -euo pipefail
-          # The previous release's containers go, so that `up` creates fresh
-          # ones, and its worker image goes to make room for the build.
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml \
-            stop backend worker-scan worker-default beat frontend
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml \
-            rm -f backend worker-scan worker-default beat frontend
-          docker image rm "${IMAGE_REGISTRY}/trusca-backend-worker:${PREVIOUS_TAG}"
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           docker build \
             --file apps/backend/Dockerfile.worker \
@@ -343,18 +338,32 @@ jobs:
           df -h /
 
       - name: Write the operator's .env and check there is no engine state yet
+        env:
+          IMAGE_TAG: ${{ needs.resolve-from-tag.outputs.tag }}
         run: |
           set -euo pipefail
+          # The previous release's workers and frontend run again, so upgrade.sh
+          # meets a whole running stack.
+          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml \
+            start worker-scan worker-default beat frontend
+          for service in postgres redis backend worker-scan worker-default beat frontend; do
+            if [ -z "$(docker ps -q --filter "label=com.docker.compose.service=${service}")" ]; then
+              echo "::error::${service} is not running before the upgrade"
+              exit 1
+            fi
+          done
           # An .env from an install that predates the engine: no volume names,
-          # no engine choice. upgrade.sh appends the rest from .env.example.
-          printf 'APP_ENV=%s\nSECRET_KEY=%s\n' "$APP_ENV" "$SECRET_KEY" > .env
+          # no engine choice, and no DATABASE_URL_APP, as a single-role install
+          # has it. upgrade.sh appends the rest from .env.example.
+          printf 'APP_ENV=%s\nSECRET_KEY=%s\nDATABASE_URL=%s\n' \
+            "$APP_ENV" "$SECRET_KEY" "$DATABASE_URL" > .env
           scripts/ci/assert-engine-upgrade.sh before
 
       - name: Run scripts/upgrade.sh
         env:
           IMAGE_REGISTRY: localhost:5000/trustedoss
           IMAGE_TAG: ${{ env.UPGRADE_IMAGE_TAG }}
-          COMPOSE_FILE: docker-compose.yml:docker-compose.smoke.yml
+          COMPOSE_FILE: docker-compose.yml
           # Empty, so the compose file's own default applies, as it does for an
           # operator who never set an engine. The job-level `inprocess` was
           # for the mock scan of the previous release.
@@ -370,6 +379,22 @@ jobs:
             printenv SCAN_ENGINE)"
           if [ "$engine" != "bomlens" ]; then
             echo "::error::after the upgrade the backend dispatches with SCAN_ENGINE=${engine}"
+            exit 1
+          fi
+          # Every service is up, and the rows the previous release wrote are
+          # still in the database the new containers use.
+          for service in traefik postgres redis backend worker-scan worker-default beat frontend; do
+            if [ -z "$(docker ps -q --filter "label=com.docker.compose.service=${service}")" ]; then
+              echo "::error::${service} is not running after the upgrade"
+              exit 1
+            fi
+          done
+          project="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["project_id"])' \
+            "${RUNNER_TEMP}/upgrade-state.json")"
+          found="$(docker exec "$(docker ps -q --filter label=com.docker.compose.service=postgres)" \
+            psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -tAc "select count(*) from projects where id = '${project}'")"
+          if [ "$found" != "1" ]; then
+            echo "::error::the project seeded before the upgrade is gone (count=${found})"
             exit 1
           fi
 

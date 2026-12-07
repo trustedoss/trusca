@@ -572,6 +572,13 @@ if app_password:
     text = upsert(text, "POSTGRES_APP_USER", app_user)
     text = upsert(text, "POSTGRES_APP_PASSWORD", app_password)
     text = upsert(text, "DATABASE_URL_APP", app_dsn)
+else:
+    # Single role: name the runtime DSN anyway (scripts/lib/runtime_dsn.sh says
+    # why). A value for another role is the operator's own and stays.
+    owner_prefix = owner_dsn.split("//", 1)[0] + "//" + quote(pg_user, safe="") + ":"
+    cur_app_dsn = get("DATABASE_URL_APP")
+    if not cur_app_dsn or cur_app_dsn.startswith(owner_prefix):
+        text = upsert(text, "DATABASE_URL_APP", owner_dsn)
 
 env.write_text(text)
 print("L1" if app_password else "single-role")

@@ -12,7 +12,7 @@
 #      DT artefacts are detected.
 #   3. Pull the new images defined in docker-compose.yml.
 #   4. Purge removed DT task names from the broker (NACK-loop guard).
-#   5. up -d  — Compose recreates only services whose image hash changed.
+#   5. stop, rm, up -d - every container is created fresh; named volumes stay.
 #   6. Run alembic upgrade head.
 #   7. Wait for /health to return 200.
 #
@@ -195,6 +195,9 @@ title "Environment sync"
 # shellcheck source=scripts/lib/env_sync.sh
 source "$ROOT_DIR/scripts/lib/env_sync.sh"
 env_append_only_sync .env.example .env
+# shellcheck source=scripts/lib/runtime_dsn.sh
+source "$ROOT_DIR/scripts/lib/runtime_dsn.sh"
+runtime_dsn_prepare
 ok "env sync complete (existing values preserved)"
 
 # ---------------------------------------------------------------------------
@@ -459,6 +462,13 @@ note "The portal will be briefly unavailable (typically <30s)."
 # shellcheck source=scripts/lib/engine_env.sh
 source "$ROOT_DIR/scripts/lib/engine_env.sh"
 engine_env_prepare
+# docker-compose 1.29 cannot recreate an existing container on Docker Engine 26
+# or later (KeyError: 'ContainerConfig'): `up -d` stops halfway through. Remove
+# the containers first so every one is created fresh. Data lives in named
+# volumes, which `rm` without -v leaves alone. Never add -v here, and never use
+# `down -v`. This also clears what an interrupted earlier upgrade left behind.
+docker-compose "${COMPOSE_ARGS[@]}" stop
+docker-compose "${COMPOSE_ARGS[@]}" rm -f
 docker-compose "${COMPOSE_ARGS[@]}" up -d
 ok "containers running"
 
