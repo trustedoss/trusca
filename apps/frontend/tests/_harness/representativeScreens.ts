@@ -150,6 +150,14 @@ const VISITS: Record<AuthenticatedScreenId, VisitScreen> = {
     // its own to wait for.
     await page.getByTestId("settings-form").waitFor({ state: "visible" });
   },
+  "project-detail-devsecops": async (page, { projectId }) => {
+    await page.goto(`/projects/${projectId}?tab=devsecops`);
+    const portal = new PortalPage(page);
+    await portal.expectProjectDetailMounted();
+    // Only rendered once the summary has loaded.
+    await page.getByTestId("devsecops-posture").waitFor({ state: "visible" });
+    await expectRegionStable(page, "project-detail-tabs");
+  },
   policies: async (page) => {
     await page.goto("/policies");
     await waitSettled(page, "policies-list");

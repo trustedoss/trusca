@@ -26,6 +26,7 @@ export const AUTHENTICATED_SCREEN_IDS = [
   "policies",
   "integrations",
   "notifications",
+  "project-detail-devsecops",
 ] as const;
 
 export type AuthenticatedScreenId = (typeof AUTHENTICATED_SCREEN_IDS)[number];
