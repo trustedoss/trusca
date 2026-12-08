@@ -102,7 +102,8 @@ Pass the key in the `Authorization` header as a Bearer token:
 
 <!-- docs-uat: id=apikeys-use-curl kind=shell ctx=host tier=nightly waiver=example-host-and-placeholder-bearer-token -->
 ```bash
-curl -sS -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS \
   https://trustedoss.example.com/v1/projects
 ```
 
@@ -161,7 +162,7 @@ See [Webhooks](../ci-integration/webhooks.md) for the webhook flow.
 After issuing a key:
 
 <!-- docs-uat: id=apikeys-verify-curl kind=manual tier=manual -->
-1. `curl -sS -H "Authorization: Bearer <key>" .../v1/projects` returns 200 with the team's projects.
+1. `printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" | curl -q -K - -sS .../v1/projects` returns 200 with the team's projects.
 <!-- docs-uat: id=apikeys-verify-audit-row kind=manual tier=manual -->
 2. The audit log records a `target_table=api_keys&action=create` row with the prefix. The Admin UI cannot filter on `target_table=api_keys` — `api_keys` is not in the `AuditTargetTable` whitelist (see [Audit log → Filter-visible vs raw-row tables](./audit-log.md#what-gets-logged)). Use raw SQL to verify:
 

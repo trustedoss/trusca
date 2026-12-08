@@ -179,9 +179,9 @@ A container scan reads an image reference, not the repository. A project with no
 
 <!-- docs-uat: id=scans-api-start-source kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/scans" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"kind": "source"}' | jq .
 ```
@@ -190,17 +190,18 @@ The response carries the scan UUID. Poll:
 
 <!-- docs-uat: id=scans-api-poll-status kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS "https://trustedoss.example.com/v1/scans/${SCAN_ID}" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" | jq .status
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS "https://trustedoss.example.com/v1/scans/${SCAN_ID}" \
+  | jq .status
 ```
 
 For a container scan, set `kind` to `container` and pass the image reference under `metadata.image_ref`:
 
 <!-- docs-uat: id=scans-api-start-container kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/scans" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"kind": "container", "metadata": {"image_ref": "alpine:3.19"}}' | jq .
 ```
@@ -380,9 +381,10 @@ A scan that already reached a terminal state (`succeeded`, `failed`, or `cancell
 
 <!-- docs-uat: id=scans-api-cancel kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   "https://trustedoss.example.com/v1/scans/${SCAN_ID}/cancel" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" | jq .
+  | jq .
 ```
 
 | Response | Meaning |

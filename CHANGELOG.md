@@ -25,6 +25,26 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Retention of security check data (`SECURITY_CHECK_*_RETENTION_DAYS`) and
   in-app warnings to Group Admins about baseline upload keys and scan targets.
 
+### Changed
+
+- The GitLab CI and Jenkins scan steps give `curl` the API key on stdin and run
+  it with `-q`, so they no longer read `.curlrc`. Set a proxy or CA with
+  environment variables such as `HTTPS_PROXY` and `CURL_CA_BUNDLE`.
+- `TRUSTEDOSS_FAIL_ON_GATE` (GitLab CI, Jenkins) and `fail-on-gate` (GitHub
+  Action): only `false`, in any letter case, is advisory. Any other value,
+  including an empty one, enforces the gate. An advisory run says that it
+  continues with a failed gate.
+- Jenkins template and GitHub Action: a `gate` value other than `pass` or
+  `fail` fails the run, as in the GitLab CI template.
+
+### Fixed
+
+- GitLab CI template: the job reads the verdict and the reason from its own
+  shell variables and writes a new `trustedoss.env` on each run.
+- Jenkins template: the `sh` steps run on agents whose `sh` is dash.
+- If you copied either template, copy it again. If you include the GitLab
+  template by URL, move to the release that contains this change.
+
 ## [0.24.0] - 2026-12-08
 
 ### Upgrade notes

@@ -51,6 +51,7 @@ pipeline {
         TRUSTEDOSS_API_KEY    = credentials('trustedoss-api-key')
         TRUSTEDOSS_PROJECT_ID = credentials('trustedoss-project-id')
         TRUSTEDOSS_SCAN_KIND  = 'source'
+        // Only 'false', in any letter case, is advisory.
         TRUSTEDOSS_FAIL_ON_GATE   = 'true'
         TRUSTEDOSS_POST_PR_COMMENT = 'true'
         TRUSTEDOSS_POLL_TIMEOUT   = '1800'
@@ -63,12 +64,13 @@ pipeline {
         TRUSTEDOSS_SCAN_TARGET = ''
     }
 
+    // The sh steps use POSIX shell only, so dash can run them.
     stages {
 
         stage('Preflight') {
             steps {
                 sh '''
-                    set -euo pipefail
+                    set -eu
                     if ! command -v jq >/dev/null 2>&1; then
                         echo "FATAL: jq is required on this agent."
                         echo "Install with 'apt-get install -y jq' or 'apk add jq'."
@@ -121,7 +123,8 @@ pipeline {
                     env.TRUSTEDOSS_SCAN_ID = sh(
                         returnStdout: true,
                         script: '''
-                            set -euo pipefail
+                            set +x
+                            set -eu
                             api="${TRUSTEDOSS_API_URL%/}"
                             body=$(jq -nc --arg kind "$TRUSTEDOSS_SCAN_KIND" \
                                 --arg ref "${TRUSTEDOSS_REF:-}" \
@@ -129,6 +132,13 @@ pipeline {
                                     {source: "jenkins"}
                                     + (if $ref == "" then {} else {ref: $ref} end)
                                 )}')
+
+                            # The key goes to curl on stdin as a config line. A
+                            # portal key has only these characters. The later
+                            # stages use the same credential.
+                            case "$TRUSTEDOSS_API_KEY" in
+                                *[!A-Za-z0-9._-]*) echo "FATAL: the API key has unexpected characters" >&2; exit 1 ;;
+                            esac
 
                             # Only the scan id goes to stdout — the caller reads
                             # it as the step's return value, so every message
@@ -144,8 +154,8 @@ pipeline {
                             ATTEMPT=0
                             while [ -z "$SCAN_ID" ]; do
                                 ATTEMPT=$((ATTEMPT + 1))
-                                response=$(curl --fail-with-body -sS -X POST \
-                                    -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+                                response=$(printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
+                                    curl -q -K - --fail-with-body -sS -X POST \
                                     -H "Content-Type: application/json" \
                                     -H "Accept: application/json" \
                                     -D "$HEADERS" \
@@ -153,17 +163,17 @@ pipeline {
                                     "${api}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/scans" \
                                     -d "$body") || true
 
-                                http_code=$(echo "$response" | tail -n1)
-                                json_body=$(echo "$response" | sed '$d')
+                                http_code=$(printf '%s\\n' "$response" | tail -n1)
+                                json_body=$(printf '%s\\n' "$response" | sed '$d')
                                 case "$http_code" in
                                     200|202)
-                                        SCAN_ID=$(echo "$json_body" | jq -er '.id')
+                                        SCAN_ID=$(printf '%s\\n' "$json_body" | jq -er '.id')
                                         ;;
                                     409)
-                                        SCAN_ID=$(echo "$json_body" | jq -r '.active_scan_id // empty')
+                                        SCAN_ID=$(printf '%s\\n' "$json_body" | jq -r '.active_scan_id // empty')
                                         if [ -z "$SCAN_ID" ]; then
                                             echo "FATAL: a scan is already active for this ref but the portal did not name it:" >&2
-                                            echo "$json_body" >&2
+                                            printf '%s\\n' "$json_body" >&2
                                             exit 1
                                         fi
                                         echo "Attaching to the scan already running for this ref: $SCAN_ID" >&2
@@ -171,7 +181,7 @@ pipeline {
                                     429)
                                         if [ "$ATTEMPT" -ge 4 ]; then
                                             echo "FATAL: still rate-limited after $ATTEMPT attempts:" >&2
-                                            echo "$json_body" >&2
+                                            printf '%s\\n' "$json_body" >&2
                                             exit 1
                                         fi
                                         WAIT=$(grep -i '^retry-after:' "$HEADERS" | tail -n1 | tr -d '\\r' | awk '{print $2}')
@@ -183,7 +193,7 @@ pipeline {
                                         ;;
                                     *)
                                         echo "FATAL: unexpected HTTP $http_code from scan trigger:" >&2
-                                        echo "$json_body" >&2
+                                        printf '%s\\n' "$json_body" >&2
                                         exit 1
                                         ;;
                                 esac
@@ -199,31 +209,32 @@ pipeline {
         stage('Wait for scan to finish') {
             steps {
                 sh '''
-                    set -euo pipefail
+                    set +x
+                    set -eu
                     api="${TRUSTEDOSS_API_URL%/}"
                     deadline=$(( $(date +%s) + TRUSTEDOSS_POLL_TIMEOUT ))
                     while :; do
-                        response=$(curl --fail-with-body -sS \
-                            -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+                        response=$(printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
+                            curl -q -K - --fail-with-body -sS \
                             -H "Accept: application/json" \
                             -w "\\n%{http_code}" \
                             "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}")
 
-                        http_code=$(echo "$response" | tail -n1)
-                        json_body=$(echo "$response" | sed '$d')
+                        http_code=$(printf '%s\\n' "$response" | tail -n1)
+                        json_body=$(printf '%s\\n' "$response" | sed '$d')
                         if [ "$http_code" != "200" ]; then
                             echo "FATAL: unexpected HTTP $http_code from scan status:"
-                            echo "$json_body"
+                            printf '%s\\n' "$json_body"
                             exit 1
                         fi
-                        scan_status=$(echo "$json_body" | jq -r '.status')
-                        progress=$(echo "$json_body" | jq -r '.progress_percent // 0')
-                        step=$(echo "$json_body" | jq -r '.current_step // "?"')
+                        scan_status=$(printf '%s\\n' "$json_body" | jq -r '.status')
+                        progress=$(printf '%s\\n' "$json_body" | jq -r '.progress_percent // 0')
+                        step=$(printf '%s\\n' "$json_body" | jq -r '.current_step // "?"')
                         echo "[$(date -u +%H:%M:%S)] status=$scan_status progress=${progress}% step=$step"
                         case "$scan_status" in
                             succeeded) break ;;
                             failed|cancelled)
-                                err=$(echo "$json_body" | jq -r '.error_message // "(no error message)"')
+                                err=$(printf '%s\\n' "$json_body" | jq -r '.error_message // "(no error message)"')
                                 echo "FATAL: scan ended with status=$scan_status: $err"
                                 exit 1
                                 ;;
@@ -248,30 +259,37 @@ pipeline {
                     def gateJson = sh(
                         returnStdout: true,
                         script: '''
-                            set -euo pipefail
+                            set +x
+                            set -eu
                             api="${TRUSTEDOSS_API_URL%/}"
                             # Pin the verdict to the ref this build scanned —
                             # see the trigger stage. --get + --data-urlencode
                             # rather than concatenation because a ref like
                             # `feature/oauth` carries a slash.
-                            set -- --fail-with-body -sS \
-                                -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+                            set -- -q -K - --fail-with-body -sS \
                                 -H "Accept: application/json" \
                                 -w "\\n%{http_code}" \
                                 --get "${api}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/gate-result"
                             if [ -n "${TRUSTEDOSS_REF:-}" ]; then
                                 set -- "$@" --data-urlencode "ref=${TRUSTEDOSS_REF}"
                             fi
-                            response=$(curl "$@")
+                            response=$(printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
+                                curl "$@")
 
-                            http_code=$(echo "$response" | tail -n1)
-                            json_body=$(echo "$response" | sed '$d')
+                            http_code=$(printf '%s\\n' "$response" | tail -n1)
+                            json_body=$(printf '%s\\n' "$response" | sed '$d')
                             if [ "$http_code" != "200" ]; then
                                 echo "FATAL: unexpected HTTP $http_code from gate-result:" >&2
-                                echo "$json_body" >&2
+                                printf '%s\\n' "$json_body" >&2
                                 exit 1
                             fi
-                            echo "$json_body"
+                            if ! printf '%s\\n' "$json_body" |
+                                jq -e '.gate == "pass" or .gate == "fail"' >/dev/null; then
+                                echo "FATAL: unexpected gate value from gate-result (expected pass or fail):" >&2
+                                printf '%s\\n' "$json_body" >&2
+                                exit 1
+                            fi
+                            printf '%s\\n' "$json_body"
                         '''
                     ).trim()
 
@@ -321,7 +339,8 @@ pipeline {
                 // passing gate. We `|| true` after capturing the body so the
                 // step prints the warning but never returns non-zero.
                 sh '''
-                    set -euo pipefail
+                    set +x
+                    set -eu
                     api="${TRUSTEDOSS_API_URL%/}"
                     # CHANGE_URL example: https://github.com/owner/repo/pull/42
                     # We extract owner/repo from CHANGE_URL — the multibranch
@@ -337,26 +356,26 @@ pipeline {
                         --argjson pr "$CHANGE_ID" \
                         '{repo_full_name: $repo, pr_number: $pr, dry_run: false}')
 
-                    response=$(curl --fail-with-body -sS -X POST \
-                        -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+                    response=$(printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
+                        curl -q -K - --fail-with-body -sS -X POST \
                         -H "Content-Type: application/json" \
                         -H "Accept: application/json" \
                         -w "\\n%{http_code}" \
                         "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}/post-pr-comment" \
                         -d "$body") || {
                             echo "WARN: PR-comment post failed (advisory, continuing):"
-                            echo "$response"
+                            printf '%s\\n' "$response"
                             exit 0
                         }
-                    http_code=$(echo "$response" | tail -n1)
-                    json_body=$(echo "$response" | sed '$d')
+                    http_code=$(printf '%s\\n' "$response" | tail -n1)
+                    json_body=$(printf '%s\\n' "$response" | sed '$d')
                     if [ "$http_code" != "200" ]; then
                         echo "WARN: unexpected HTTP $http_code from post-pr-comment (continuing):"
-                        echo "$json_body"
+                        printf '%s\\n' "$json_body"
                         exit 0
                     fi
-                    status_value=$(echo "$json_body" | jq -r '.status')
-                    url=$(echo "$json_body" | jq -r '.comment_url // ""')
+                    status_value=$(printf '%s\\n' "$json_body" | jq -r '.status')
+                    url=$(printf '%s\\n' "$json_body" | jq -r '.comment_url // ""')
                     echo "PR comment $status_value${url:+ — $url}"
                 '''
             }
@@ -366,15 +385,20 @@ pipeline {
             // Single source of truth on whether the build fails. We do this
             // last so the PR comment goes out before the build flips red.
             when {
-                allOf {
-                    expression { env.TRUSTEDOSS_FAIL_ON_GATE == 'true' }
-                    expression { env.TRUSTEDOSS_GATE == 'fail' }
-                }
+                expression { env.TRUSTEDOSS_GATE == 'fail' }
             }
             steps {
-                error("TrustedOSS gate FAILED — critical=${env.TRUSTEDOSS_GATE_CRITICAL} " +
-                      "forbidden=${env.TRUSTEDOSS_GATE_FORBIDDEN}. " +
-                      "Reason: ${env.TRUSTEDOSS_GATE_REASON ?: '(none)'}")
+                script {
+                    def verdict = "TrustedOSS gate FAILED: critical=${env.TRUSTEDOSS_GATE_CRITICAL} " +
+                        "forbidden=${env.TRUSTEDOSS_GATE_FORBIDDEN}. " +
+                        "Reason: ${env.TRUSTEDOSS_GATE_REASON ?: '(none)'}"
+                    if ('false'.equalsIgnoreCase(env.TRUSTEDOSS_FAIL_ON_GATE)) {
+                        echo verdict
+                        echo 'TRUSTEDOSS_FAIL_ON_GATE is false, so the build continues with a failed gate.'
+                    } else {
+                        error(verdict)
+                    }
+                }
             }
         }
     }

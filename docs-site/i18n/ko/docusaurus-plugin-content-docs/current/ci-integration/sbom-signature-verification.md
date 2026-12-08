@@ -91,8 +91,8 @@ cosign version
 API에서 내려받습니다(플레이스홀더 치환):
 
 ```bash
-curl -sS -L -OJ \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -L -OJ \
   "https://<your-domain>/v1/projects/${PROJECT_ID}/sbom/signature-bundle"
 ```
 

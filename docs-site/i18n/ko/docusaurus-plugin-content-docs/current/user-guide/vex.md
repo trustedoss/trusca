@@ -75,13 +75,13 @@ VEX 문서를 API로 내보냅니다:
 <!-- docs-uat: id=vulns-api-vex-export kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
 # OpenVEX (기본값)
-curl -sS -L -OJ \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -L -OJ \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/vex?format=openvex"
 
 # CycloneDX VEX
-curl -sS -L -OJ \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -L -OJ \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/vex?format=cyclonedx"
 ```
 
@@ -162,8 +162,8 @@ import하면 **합법 2단계 경로** `New → Analyzing → Not affected`가 �
 
 <!-- docs-uat: id=vulns-api-vex-import kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   -F "upload=@vex.openvex.json;type=application/json" \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/vex/import"
 ```

@@ -25,6 +25,8 @@
 #   TRUSTEDOSS_IMAGE_REF          image the portal pulls; required when
 #                                 TRUSTEDOSS_SCAN_KIND is "container"
 #   TRUSTEDOSS_FAIL_ON_GATE       true | false                (default: true)
+#                                 Only "false", in any letter case, is
+#                                 advisory. Any other value enforces the gate.
 #   TRUSTEDOSS_POST_MR_COMMENT    true | false                (default: true)
 #   TRUSTEDOSS_POLL_TIMEOUT       seconds                     (default: 1800)
 #   TRUSTEDOSS_POLL_INTERVAL      seconds                     (default: 30)
@@ -80,6 +82,8 @@
     # -------------------------------------------------------------------------
     - |
       set -euo pipefail
+      # The job starts its own dotenv report.
+      rm -f trustedoss.env
       api="${TRUSTEDOSS_API_URL%/}"
       # scan-retention: forward the branch/tag (CI_COMMIT_REF_NAME, already bare
       # — the portal normalizer passes it through) plus the MR IID when present,
@@ -104,6 +108,12 @@
             + (if $image == "" then {} else {image_ref: $image} end)
         )}')
 
+      # The key goes to curl on stdin as a config line. A portal key has only
+      # these characters. Every later step shares this shell and this key.
+      case "$TRUSTEDOSS_API_KEY" in
+        *[!A-Za-z0-9._-]*) echo "FATAL: the API key has unexpected characters"; exit 1 ;;
+      esac
+
       # One active scan is allowed per (project, ref), and triggers are rate
       # limited per key. Neither should fail a pipeline: 429 waits out
       # Retry-After, and 409 attaches to the scan already covering this ref.
@@ -114,8 +124,8 @@
       while [ -z "$SCAN_ID" ]; do
         ATTEMPT=$((ATTEMPT + 1))
         # `|| true` so a 4xx reaches the dispatch below rather than aborting.
-        response=$(curl --fail-with-body -sS -X POST \
-          -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+        response=$(printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+          curl -q -K - --fail-with-body -sS -X POST \
           -H "Content-Type: application/json" \
           -H "Accept: application/json" \
           -D "$HEADERS" \
@@ -158,8 +168,9 @@
             ;;
         esac
       done
-      # Persist scan_id between script lines via the dotenv artifact below.
-      echo "TRUSTEDOSS_SCAN_ID=$SCAN_ID" >> trustedoss.env
+      # Later steps use the variable; later jobs get the dotenv artifact.
+      TRUSTEDOSS_SCAN_ID="$SCAN_ID"
+      echo "TRUSTEDOSS_SCAN_ID=$SCAN_ID" > trustedoss.env
 
     # -------------------------------------------------------------------------
     # 2) Wait for terminal state
@@ -167,15 +178,13 @@
     - |
       set -euo pipefail
       api="${TRUSTEDOSS_API_URL%/}"
-      # shellcheck disable=SC1091
-      . ./trustedoss.env
       deadline=$(( $(date +%s) + TRUSTEDOSS_POLL_TIMEOUT ))
       # A scan runs for tens of minutes; one network blip must not discard work
       # that is nearly done. Give up only when the portal stays unreachable.
       FAILURES=0
       while :; do
-        if ! response=$(curl --fail-with-body -sS \
-          -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+        if ! response=$(printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+          curl -q -K - --fail-with-body -sS \
           -H "Accept: application/json" \
           -w "\n%{http_code}" \
           "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}"); then
@@ -232,21 +241,19 @@
     - |
       set -euo pipefail
       api="${TRUSTEDOSS_API_URL%/}"
-      # shellcheck disable=SC1091
-      . ./trustedoss.env
       # --get + --data-urlencode, not concatenation: a ref like
       # `feature/oauth` carries a slash that must stay in the query value.
       # Positional parameters rather than a bash array — this template runs
       # under the image's /bin/sh, which has no arrays.
-      set -- --fail-with-body -sS \
-        -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+      set -- -q -K - --fail-with-body -sS \
         -H "Accept: application/json" \
         -w "\n%{http_code}" \
         --get "${api}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/gate-result"
       if [ -n "${CI_COMMIT_REF_NAME:-}" ]; then
         set -- "$@" --data-urlencode "ref=${CI_COMMIT_REF_NAME}"
       fi
-      response=$(curl "$@") || {
+      response=$(printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+        curl "$@") || {
           echo "FATAL: gate-result fetch failed:"
           echo "$response"
           exit 1
@@ -263,10 +270,10 @@
       critical=$(echo "$json_body" | jq -r '.critical_cve_count // 0')
       forbidden=$(echo "$json_body" | jq -r '.forbidden_license_count // 0')
       outcome=$(echo "$json_body" | jq -r '.component_outcome // ""')
-      # Only known words reach trustedoss.env, which later steps source as
-      # shell. A verdict that is neither pass nor fail closes the gate: the
-      # job stops here rather than letting step 5 read it as a pass. An
-      # unknown component outcome is only informative and is written empty.
+      # Only known words reach trustedoss.env, which later jobs read. A
+      # verdict that is neither pass nor fail closes the gate: the job stops
+      # here rather than letting step 5 read it as a pass. An unknown
+      # component outcome is only informative and is written empty.
       case "$gate" in
         pass|fail) ;;
         *)
@@ -290,84 +297,100 @@
           echo "WARNING: TRUSCA found no components and no dependency manifest it reads (empty_no_manifests). Check that TRUSCA supports this build system before treating gate=$gate as a pass."
           ;;
       esac
+      # The steps below share this shell and read these variables.
+      TRUSTEDOSS_GATE="$gate"
+      TRUSTEDOSS_GATE_CRITICAL="$critical"
+      TRUSTEDOSS_GATE_FORBIDDEN="$forbidden"
+      TRUSTEDOSS_GATE_REASON="$(printf '%s' "$reason" | tr -d '\r\n')"
       {
         echo "TRUSTEDOSS_GATE=$gate"
         echo "TRUSTEDOSS_COMPONENT_OUTCOME=$outcome"
         echo "TRUSTEDOSS_GATE_CRITICAL=$critical"
         echo "TRUSTEDOSS_GATE_FORBIDDEN=$forbidden"
         # Newlines in `reason` are stripped — the contract is single-line.
-        echo "TRUSTEDOSS_GATE_REASON=$(printf '%s' "$reason" | tr -d '\r\n')"
+        echo "TRUSTEDOSS_GATE_REASON=$TRUSTEDOSS_GATE_REASON"
       } >> trustedoss.env
 
     # -------------------------------------------------------------------------
     # 4) Post MR comment (only on merge_request_event pipelines)
     # -------------------------------------------------------------------------
     - |
-      set -euo pipefail
-      # shellcheck disable=SC1091
-      . ./trustedoss.env
-      if [ "$TRUSTEDOSS_POST_MR_COMMENT" != "true" ]; then
-        echo "MR comment disabled (TRUSTEDOSS_POST_MR_COMMENT=$TRUSTEDOSS_POST_MR_COMMENT)"
-        exit 0
-      fi
-      if [ "${CI_PIPELINE_SOURCE:-}" != "merge_request_event" ]; then
-        echo "Not a merge_request_event pipeline (source=${CI_PIPELINE_SOURCE:-unset}); skipping MR comment"
-        exit 0
-      fi
-
-      api="${TRUSTEDOSS_API_URL%/}"
-      # CI_PROJECT_PATH is the project's full path, including any groups it
-      # nests under, which is what the portal wants for repo_full_name.
-      # CI_MERGE_REQUEST_IID is the MR number (per-project, the human-visible
-      # "!123"), not the instance-wide id.
-      #
-      # provider is sent explicitly. It defaults to "github" server-side so
-      # that integrations written before GitLab was supported keep working,
-      # which means a GitLab pipeline that leaves it out gets a GitHub error
-      # about a project it never named. The response reports when the default
-      # was assumed, but saying it here means never seeing that.
-      body=$(jq -nc \
-        --arg repo "$CI_PROJECT_PATH" \
-        --argjson pr "$CI_MERGE_REQUEST_IID" \
-        '{provider: "gitlab", repo_full_name: $repo, pr_number: $pr, dry_run: false}')
-
-      response=$(curl --fail-with-body -sS -X POST \
-        -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -H "Accept: application/json" \
-        -w "\n%{http_code}" \
-        "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}/post-pr-comment" \
-        -d "$body") || {
-          # Advisory step — never fail the gate because GitLab.com had a blip.
-          echo "WARN: MR-comment post failed:"
-          echo "$response"
+      # Advisory. It runs in a subshell, so its exit status stays here.
+      set +e
+      (
+        set -euo pipefail
+        if [ "$TRUSTEDOSS_POST_MR_COMMENT" != "true" ]; then
+          echo "MR comment disabled (TRUSTEDOSS_POST_MR_COMMENT=$TRUSTEDOSS_POST_MR_COMMENT)"
           exit 0
-        }
+        fi
+        if [ "${CI_PIPELINE_SOURCE:-}" != "merge_request_event" ]; then
+          echo "Not a merge_request_event pipeline (source=${CI_PIPELINE_SOURCE:-unset}); skipping MR comment"
+          exit 0
+        fi
 
-      http_code=$(echo "$response" | tail -n1)
-      json_body=$(echo "$response" | sed '$d')
-      if [ "$http_code" != "200" ]; then
-        echo "WARN: unexpected HTTP $http_code from post-pr-comment (continuing):"
-        echo "$json_body"
-        exit 0
+        api="${TRUSTEDOSS_API_URL%/}"
+        # CI_PROJECT_PATH is the project's full path, including any groups it
+        # nests under, which is what the portal wants for repo_full_name.
+        # CI_MERGE_REQUEST_IID is the MR number (per-project, the human-visible
+        # "!123"), not the instance-wide id.
+        #
+        # provider is sent explicitly. It defaults to "github" server-side so
+        # that integrations written before GitLab was supported keep working,
+        # which means a GitLab pipeline that leaves it out gets a GitHub error
+        # about a project it never named. The response reports when the default
+        # was assumed, but saying it here means never seeing that.
+        body=$(jq -nc \
+          --arg repo "$CI_PROJECT_PATH" \
+          --argjson pr "$CI_MERGE_REQUEST_IID" \
+          '{provider: "gitlab", repo_full_name: $repo, pr_number: $pr, dry_run: false}')
+
+        response=$(printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+          curl -q -K - --fail-with-body -sS -X POST \
+          -H "Content-Type: application/json" \
+          -H "Accept: application/json" \
+          -w "\n%{http_code}" \
+          "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}/post-pr-comment" \
+          -d "$body") || {
+            # Advisory step: never fail the gate because GitLab.com had a blip.
+            echo "WARN: MR-comment post failed:"
+            echo "$response"
+            exit 0
+          }
+
+        http_code=$(echo "$response" | tail -n1)
+        json_body=$(echo "$response" | sed '$d')
+        if [ "$http_code" != "200" ]; then
+          echo "WARN: unexpected HTTP $http_code from post-pr-comment (continuing):"
+          echo "$json_body"
+          exit 0
+        fi
+        status_value=$(echo "$json_body" | jq -r '.status')
+        url=$(echo "$json_body" | jq -r '.comment_url // ""')
+        echo "MR comment $status_value${url:+ - $url}"
+      )
+      comment_status=$?
+      set -e
+      if [ "$comment_status" -ne 0 ]; then
+        echo "WARN: MR comment step ended with status $comment_status (continuing)"
       fi
-      status_value=$(echo "$json_body" | jq -r '.status')
-      url=$(echo "$json_body" | jq -r '.comment_url // ""')
-      echo "MR comment $status_value${url:+ — $url}"
 
     # -------------------------------------------------------------------------
     # 5) Apply gate result — last step, single source of truth on the verdict
     # -------------------------------------------------------------------------
     - |
       set -euo pipefail
-      # shellcheck disable=SC1091
-      . ./trustedoss.env
-      if [ "$TRUSTEDOSS_FAIL_ON_GATE" = "true" ] && [ "$TRUSTEDOSS_GATE" = "fail" ]; then
-        echo "TrustedOSS gate FAILED — critical=$TRUSTEDOSS_GATE_CRITICAL forbidden=$TRUSTEDOSS_GATE_FORBIDDEN"
+      if [ "$TRUSTEDOSS_GATE" = "fail" ]; then
+        echo "TrustedOSS gate FAILED: critical=$TRUSTEDOSS_GATE_CRITICAL forbidden=$TRUSTEDOSS_GATE_FORBIDDEN"
         echo "Reason: ${TRUSTEDOSS_GATE_REASON:-(none)}"
-        exit 1
+        case "${TRUSTEDOSS_FAIL_ON_GATE:-}" in
+          [Ff][Aa][Ll][Ss][Ee])
+            echo "TRUSTEDOSS_FAIL_ON_GATE is false, so the job continues with a failed gate."
+            ;;
+          *) exit 1 ;;
+        esac
+      else
+        echo "TrustedOSS gate passed."
       fi
-      echo "TrustedOSS gate passed."
   artifacts:
     # Expose scan id + gate verdict to downstream jobs that may want to branch
     # on the result (e.g. a "deploy" stage that only runs when gate=pass).

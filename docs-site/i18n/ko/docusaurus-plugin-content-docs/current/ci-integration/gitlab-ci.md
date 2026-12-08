@@ -83,7 +83,7 @@ masked 플래그는 잡 로그에 Key가 그대로 노출되는 것을 막습니
 | `TRUSTEDOSS_API_KEY` | yes | — | API Key(masked CI/CD 변수). |
 | `TRUSTEDOSS_PROJECT_ID` | yes | — | 프로젝트 UUID. |
 | `TRUSTEDOSS_SCAN_KIND` | no | `source` | `source` 또는 `container`. |
-| `TRUSTEDOSS_FAIL_ON_GATE` | no | `true` | `true`이면 게이트 실패 시 잡이 1로 종료. |
+| `TRUSTEDOSS_FAIL_ON_GATE` | no | `true` | `false`(대소문자 무관)일 때만 권고 모드입니다. 게이트가 실패해도 잡은 계속되고 그 사실을 출력합니다. 그 밖의 값은 게이트 실패 시 1로 종료합니다. |
 | `TRUSTEDOSS_POLL_TIMEOUT` | no | `1800` | 최종 상태까지 기다리는 최대 초. |
 | `TRUSTEDOSS_POLL_INTERVAL` | no | `30` | 폴링 간격(초). |
 | `TRUSTEDOSS_POST_MR_COMMENT` | no | `true` | 향후 GitLab Notes API 통합용 예약. 현재 릴리스에서는 요청이 스테이징되지만 백엔드가 전송할 수 없습니다 — 위 경고 참고. |
@@ -149,8 +149,8 @@ trustedoss:scan-container:
   script:
     - bash -c '
         set -euo pipefail;
-        SCAN_ID=$(curl -fsS -X POST
-          -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}"
+        SCAN_ID=$(printf "header = \"Authorization: Bearer %s\"\n" "${TRUSTEDOSS_API_KEY}" |
+          curl -q -K - -fsS -X POST
           -H "Content-Type: application/json"
           -d "{\"kind\": \"${TRUSTEDOSS_SCAN_KIND:-source}\"}"
           "${TRUSTEDOSS_API_URL}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/scans"

@@ -169,9 +169,9 @@ Trivy는 이미지의 **베이스 OS 릴리스**가 서비스 지원이 종료�
 
 <!-- docs-uat: id=scans-api-start-source kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/scans" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"kind": "source"}' | jq .
 ```
@@ -180,17 +180,18 @@ curl -sS -X POST \
 
 <!-- docs-uat: id=scans-api-poll-status kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS "https://trustedoss.example.com/v1/scans/${SCAN_ID}" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" | jq .status
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS "https://trustedoss.example.com/v1/scans/${SCAN_ID}" \
+  | jq .status
 ```
 
 컨테이너 스캔은 `kind`를 `container`로 설정하고 이미지 참조를 `metadata.image_ref`에 전달합니다.
 
 <!-- docs-uat: id=scans-api-start-container kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/scans" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"kind": "container", "metadata": {"image_ref": "alpine:3.19"}}' | jq .
 ```
@@ -369,9 +370,10 @@ Swift 툴체인, CocoaPods CLI가 필요하지 않습니다.
 
 <!-- docs-uat: id=scans-api-cancel kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   "https://trustedoss.example.com/v1/scans/${SCAN_ID}/cancel" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" | jq .
+  | jq .
 ```
 
 | 응답 | 의미 |

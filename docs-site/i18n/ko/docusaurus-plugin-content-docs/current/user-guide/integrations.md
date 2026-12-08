@@ -105,8 +105,8 @@ tos_a1b2c3d4_eaff8b91d36c5e0a2f1c4d7e8a9b0c2d
 
 <!-- docs-uat: id=integrations-api-trigger-scan kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   -H "Content-Type: application/json" \
   -d '{"kind":"source"}' \
   https://trustedoss.example.com/v1/projects/<project-id>/scans
@@ -118,7 +118,9 @@ curl -sS -X POST \
 - name: Trigger TRUSCA scan
   env:
     TRUSTEDOSS_API_KEY: ${{ secrets.TRUSTEDOSS_API_KEY }}
-  run: curl -sS -H "Authorization: Bearer $TRUSTEDOSS_API_KEY" ...
+  run: |
+    printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+      curl -q -K - -sS ...
 ```
 
 **Jenkins**에서는 **Credentials** 플러그인(Secret text)을 사용해 stage 안에서 바인딩합니다.
@@ -126,7 +128,11 @@ curl -sS -X POST \
 ```groovy
 stage('Scan') {
   withCredentials([string(credentialsId: 'trustedoss-api-key', variable: 'TRUSTEDOSS_API_KEY')]) {
-    sh 'curl -sS -H "Authorization: Bearer $TRUSTEDOSS_API_KEY" ...'
+    sh '''
+      set +x
+      printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
+        curl -q -K - -sS ...
+    '''
   }
 }
 ```
@@ -162,7 +168,7 @@ GitLab에 등록할 URL — `https://<your-host>/v1/webhooks/gitlab`.
 ## 정상 동작 확인
 
 <!-- docs-uat: id=integrations-curl-200 kind=manual tier=manual -->
-- Key 생성 후 그 Key로 스캔을 트리거하세요 — `curl -sS -X POST -H "Authorization: Bearer <key>" -H "Content-Type: application/json" -d '{"kind":"source"}' .../v1/projects/<project-id>/scans` — 새 스캔과 함께 `200` 응답이 오는지 확인합니다. 이어서 같은 Key로 `GET .../v1/scans/<scan-id>`를 폴링합니다. (`GET /v1/projects`는 JWT 전용이라 Key에는 `401`을 반환합니다 — 설정 오류가 아니라 정상 동작입니다.)
+- Key 생성 후 그 Key로 스캔을 트리거하세요 — `printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" | curl -q -K - -sS -X POST -H "Content-Type: application/json" -d '{"kind":"source"}' .../v1/projects/<project-id>/scans` — 새 스캔과 함께 `200` 응답이 오는지 확인합니다. 이어서 같은 Key로 `GET .../v1/scans/<scan-id>`를 폴링합니다. (`GET /v1/projects`는 JWT 전용이라 Key에는 `401`을 반환합니다 — 설정 오류가 아니라 정상 동작입니다.)
 <!-- docs-uat: id=integrations-github-webhook-202 kind=manual tier=manual -->
 - GitHub에 Webhook 등록 후 커밋을 푸시하고 GitHub의 **Webhook deliveries** 뷰에서 HTTP 200 성공 전송을 확인하세요.
 <!-- docs-uat: id=integrations-audit-events kind=manual tier=manual -->

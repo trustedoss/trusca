@@ -84,7 +84,7 @@ Either way, only `TRUSTEDOSS_API_KEY` must be masked.
 | `TRUSTEDOSS_API_KEY` | yes | — | API key (masked CI/CD variable). |
 | `TRUSTEDOSS_PROJECT_ID` | yes | — | Project UUID. |
 | `TRUSTEDOSS_SCAN_KIND` | no | `source` | `source` or `container`. |
-| `TRUSTEDOSS_FAIL_ON_GATE` | no | `true` | If `true`, job exits 1 on gate fail. |
+| `TRUSTEDOSS_FAIL_ON_GATE` | no | `true` | Only `false`, in any letter case, is advisory: the job continues with a failed gate and says so. Any other value exits 1 on gate fail. |
 | `TRUSTEDOSS_POLL_TIMEOUT` | no | `1800` | Max seconds to wait for terminal state. |
 | `TRUSTEDOSS_POLL_INTERVAL` | no | `30` | Seconds between polls. |
 | `TRUSTEDOSS_POST_MR_COMMENT` | no | `true` | Reserved for the upcoming GitLab Notes API integration. In this release the request stages but the backend cannot deliver — see the warning above. |
@@ -150,8 +150,8 @@ If you need to copy and inline the job — for instance because your runner cann
   script:
     - bash -c '
         set -euo pipefail;
-        SCAN_ID=$(curl -fsS -X POST
-          -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}"
+        SCAN_ID=$(printf "header = \"Authorization: Bearer %s\"\n" "${TRUSTEDOSS_API_KEY}" |
+          curl -q -K - -fsS -X POST
           -H "Content-Type: application/json"
           -d "{\"kind\": \"${TRUSTEDOSS_SCAN_KIND:-source}\"}"
           "${TRUSTEDOSS_API_URL}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/scans"

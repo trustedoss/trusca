@@ -33,12 +33,13 @@ pipeline {
         withCredentials([string(credentialsId: 'trustedoss-api-key',
                                 variable: 'TRUSTEDOSS_API_KEY')]) {
           sh '''
+            set +x
             set -eu
             curl --version >/dev/null
             jq --version  >/dev/null
 
-            SCAN_ID=$(curl -fsS -X POST \
-              -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+            SCAN_ID=$(printf 'header = "Authorization: Bearer %s"\\n' "${TRUSTEDOSS_API_KEY}" |
+              curl -q -K - -fsS -X POST \
               -H "Content-Type: application/json" \
               -d '{"kind": "source"}' \
               "${TRUSTEDOSS_API_URL}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/scans" \
@@ -52,7 +53,8 @@ pipeline {
             # 통과가 나옵니다.
             FINISHED=""
             for _ in $(seq 1 60); do
-              STATUS=$(curl -fsS -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+              STATUS=$(printf 'header = "Authorization: Bearer %s"\\n' "${TRUSTEDOSS_API_KEY}" |
+                curl -q -K - -fsS \
                 "${TRUSTEDOSS_API_URL}/v1/scans/${SCAN_ID}" | jq -r .status)
               echo "status=${STATUS}"
               case "${STATUS}" in
@@ -70,12 +72,13 @@ pipeline {
 
             # 방금 스캔한 ref 기준으로 게이트를 평가합니다. ref= 가 없으면
             # 포털은 메인 라인에서 가장 최근에 성공한 스캔으로 답합니다.
-            set -- -fsS -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+            set -- -q -K - -fsS \
               --get "${TRUSTEDOSS_API_URL}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/gate-result"
             if [ -n "${SCAN_REF}" ]; then
               set -- "$@" --data-urlencode "ref=${SCAN_REF}"
             fi
-            GATE=$(curl "$@" | jq -r .gate)
+            GATE=$(printf 'header = "Authorization: Bearer %s"\\n' "${TRUSTEDOSS_API_KEY}" |
+              curl "$@" | jq -r .gate)
             echo "gate=${GATE}"
             test "${GATE}" = "pass"
           '''
@@ -168,7 +171,11 @@ echo "::warning::TRUSCA gate=${GATE}"
 
 빌드는 green을 유지하며 게이트 verdict는 콘솔 로그에만 기록됩니다.
 
-### SBOM을 빌드 아티팩트로 게시
+전체 예제인 [`templates/Jenkinsfile.example`](https://github.com/trustedoss/trusca/blob/main/templates/Jenkinsfile.example)에는 이 동작을 정하는 `TRUSTEDOSS_FAIL_ON_GATE` 설정이 있습니다. `false`(대소문자 무관)일 때만 권고 모드이고, 이때 로그에 게이트가 실패한 채 빌드가 계속된다고 남습니다. verdict가 `pass`도 `fail`도 아니면 항상 빌드가 실패합니다.
+
+#
+
+## SBOM을 빌드 아티팩트로 게시
 
 SBOM 내보내기 엔드포인트는 이번 릴리스에서 API Key를 받지 않습니다. 사용자
 access token이 필요해서(`require_role("developer")`) API Key로 부르면 401이
