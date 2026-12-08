@@ -123,6 +123,7 @@ const sidebars: SidebarsConfig = {
         "reference/faq",
         "reference/env-variables",
         "reference/api-overview",
+        "reference/sarif-upload-api",
         "reference/postman-collection",
         "reference/python-sdk",
         "reference/data-sources",

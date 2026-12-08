@@ -458,6 +458,7 @@ curl -sS https://trustedoss.example.com/api/openapi.json > openapi.json
 
 ## 함께 보기
 
+- [SARIF 업로드 API](./sarif-upload-api.md)
 - **[API 레퍼런스 (Redoc)](pathname:///reference/api)** — 엔드포인트별 전체 스키마, 문서와 함께 호스팅.
 - 모든 설치의 `/api/docs`(Swagger UI).
 - [아키텍처](./architecture.md)

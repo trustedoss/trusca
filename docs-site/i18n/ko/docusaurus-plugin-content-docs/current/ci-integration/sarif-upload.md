@@ -132,7 +132,7 @@ rules를 지정합니다.
   남깁니다.
 
 요청 자체는
-[`POST /v1/projects/{project_id}/security-checks/sarif`](../admin-guide/security-check-uploads.md#response-order)에서
+[`POST /v1/projects/{project_id}/security-checks/sarif`](../reference/sarif-upload-api.md)에서
 설명합니다.
 
 ## 근거로 인정되는 업로드 {#evidence}

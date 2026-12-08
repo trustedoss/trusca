@@ -12,6 +12,9 @@ A CI job can send a SARIF 2.1.0 result to
 status from `GET /v1/security-check-runs/{run_id}`. This page covers what an
 operator runs for that.
 
+The request fields, limits and error types are listed in the
+[SARIF upload API](../reference/sarif-upload-api.md) reference.
+
 ## Worker
 
 `worker-security-check` (Compose service and Helm Deployment) is the only

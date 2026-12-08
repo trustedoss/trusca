@@ -463,6 +463,7 @@ The path includes `/v1`. Breaking changes go to `/v2`. Within `/v1`:
 
 ## See also
 
+- [SARIF upload API](./sarif-upload-api.md)
 - **[API reference (Redoc)](pathname:///reference/api)** — full endpoint-by-endpoint schema, hosted with the docs.
 - `/api/docs` (Swagger UI) on every install.
 - [Architecture](./architecture.md)
