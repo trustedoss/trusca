@@ -13,6 +13,10 @@ the SPA catch-all `/`:
 cert-manager issues + renews the TLS cert via the ClusterIssuer named in
 ingress.annotations (default letsencrypt-prod), writing it into the tls
 secretName. Set ingress.host before installing.
+
+The upload paths under ingress.uploads get one more Ingress each, for their own
+body limit. They share the TLS secret and carry no cert-manager annotation, so
+only the main Ingress asks for the certificate.
 */ -}}
 {{- if .Values.ingress.enabled -}}
 {{- if not .Values.ingress.host -}}
@@ -62,4 +66,57 @@ spec:
                 name: {{ $fullName }}-frontend
                 port:
                   number: {{ .Values.frontend.port }}
+{{- $uploads := .Values.ingress.uploads | default dict }}
+{{- $class := .Values.ingress.className | default (index (.Values.ingress.annotations | default dict) "kubernetes.io/ingress.class") | default "" }}
+{{- if and $uploads.enabled (or (not $class) (contains "nginx" $class)) }}
+{{- $routes := list
+      (dict "key" "securityCheck" "name" "security-check" "path" "/v1/projects/[^/]+/security-checks/sarif/?$")
+      (dict "key" "sbom" "name" "sbom" "path" "/v1/projects/[^/]+/sbom-ingest/?$")
+      (dict "key" "sourceArchive" "name" "source-archive" "path" "/v1/projects/[^/]+/source-archive/?$")
+      (dict "key" "backupRestore" "name" "backup-restore" "path" "/v1/admin/backup/restore/?$") }}
+{{- range $route := $routes }}
+{{- $annotations := dict }}
+{{- range $key, $value := $.Values.ingress.annotations }}
+{{- if not (or (hasPrefix "cert-manager.io/" $key) (hasPrefix "acme.cert-manager.io/" $key) (eq $key "kubernetes.io/tls-acme") (eq $key "nginx.ingress.kubernetes.io/server-snippet")) }}
+{{- $_ := set $annotations $key $value }}
+{{- end }}
+{{- end }}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-body-size" (index $uploads $route.key).bodySize }}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/use-regex" "true" }}
+{{- if eq $route.key "backupRestore" }}
+{{- /* Stream it: buffering 10 GiB would fill the controller's disk. */}}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-request-buffering" "off" }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullName }}-upload-{{ $route.name }}
+  labels:
+    {{- include "trustedoss.labels" $ | nindent 4 }}
+  annotations:
+    {{- toYaml $annotations | nindent 4 }}
+spec:
+  {{- if $.Values.ingress.className }}
+  ingressClassName: {{ $.Values.ingress.className }}
+  {{- end }}
+  {{- if $.Values.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ $.Values.ingress.host | quote }}
+      secretName: {{ $tlsSecret }}
+  {{- end }}
+  rules:
+    - host: {{ $.Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: {{ $route.path | quote }}
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: {{ $fullName }}-backend
+                port:
+                  number: {{ $.Values.backend.port }}
+{{- end }}
+{{- end }}
 {{- end -}}

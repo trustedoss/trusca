@@ -76,6 +76,10 @@ spec:
             # the scan row's own status do that instead.
             - name: CELERY_WORKER_REMOTE_CONTROL
               value: "false"
+            # This worker never runs Trivy and its NetworkPolicy has no route to
+            # the registry. worker-default and worker-scan fill the shared cache.
+            - name: TRIVY_DB_BOOTSTRAP_ON_START
+              value: "false"
             - name: SCAN_ENGINE_BACKEND
               value: kubernetes
             - name: SCAN_ENGINE_K8S_NAMESPACE

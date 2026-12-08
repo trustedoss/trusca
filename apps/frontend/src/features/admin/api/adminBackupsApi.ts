@@ -120,7 +120,7 @@ export async function uploadRestore(
   file: File,
 ): Promise<BackupRestoreResponse> {
   const form = new FormData();
-  form.append("file", file);
+  form.append("archive", file);
   const { data } = await api.post<BackupRestoreResponse>(
     "/v1/admin/backup/restore",
     form,

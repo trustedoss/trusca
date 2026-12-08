@@ -35,9 +35,9 @@ CI 작업은 SARIF 2.1.0 결과를
 | `incoming/` | 처리를 기다리는 업로드 원본입니다. 비밀 값이 들어 있을 수 있으며, 처리한 뒤 삭제합니다. | 제외 |
 | `<프로젝트 id>/` | 증적으로 보관하는 정리본입니다. | 포함 |
 
-정리본에는 보존 기간이 없습니다. 오래됐다는 이유로 삭제하는 작업이 없어서
-볼륨과 백업이 계속 커집니다. 여유 공간을 확인하고 이를 감안해 볼륨 크기를
-정하십시오.
+정리본은 실행 기록이 보존 기간을 지나면 정리 작업이 삭제합니다([보존
+기간](#retention) 참고). 다만 프로젝트, 도구, 스캔 대상, ref 수가 늘면 볼륨과 백업도
+커지므로 여유 공간을 확인하십시오.
 
 볼륨 전체를 스냅샷으로 뜨면 `incoming/`도 담깁니다. 이런 스냅샷은 비밀 값이
 들어 있을 수 있는 자료로 다루십시오.
@@ -47,15 +47,15 @@ CI 작업은 SARIF 2.1.0 결과를
 | 상한 | 기본값 |
 |---|---|
 | 요청 본문 | 10 MiB(`SECURITY_CHECK_UPLOAD_MAX_BYTES`) |
-| 역방향 프록시의 본문 상한 | 11 MiB(Compose는 `SECURITY_CHECK_PROXY_MAX_BODY_BYTES`, Helm은 `proxy-body-size` Ingress 주석) |
+| 역방향 프록시의 본문 상한 | 11 MiB(Compose는 `SECURITY_CHECK_PROXY_MAX_BODY_BYTES`, Helm은 `ingress.uploads.securityCheck.bodySize`) |
 | 진행 중인 업로드 | API 키나 사용자당 6건, API 프로세스당 24건 |
 | 프로젝트 하나에서 처리를 기다리는 실행 | 200건 |
 
 프로세스의 업로드 자리와 대기 실행의 4분의 1은 해당 프로젝트의 기준 업로드
 키만 쓸 수 있습니다. 그 밖의 업로드는 18건, 150건에서 503을 받습니다.
 
-Helm의 `proxy-body-size` 주석은 Ingress 전체에 적용됩니다. 그래서 업로드 경로만이
-아니라 그 Ingress의 모든 경로가 이 크기의 본문을 받습니다.
+Helm의 ingress-nginx에서는 업로드 경로에 별도 Ingress가 있습니다. [업로드 크기
+상한](../installation/helm.md#upload-limits)을 참고하십시오.
 
 요청 상한을 올리면 프록시 상한도 함께 올리십시오. 프록시 상한을 넘는 요청은
 API에 닿기 전에 프록시가 거절합니다.

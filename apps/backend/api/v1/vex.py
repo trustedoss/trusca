@@ -39,7 +39,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.authz import assert_team_access
 from core.db import get_db
 from core.errors import problem_response
-from core.security import CurrentUser, require_role
+from core.security import CurrentUser, get_optional_current_user, require_role
+from core.upload_route import UploadRoute, authorize_before_body, path_uuid
+from models import Project
 from schemas.vex_import import VEXImportSummary
 from services.project_service import (
     ProjectError,
@@ -55,11 +57,13 @@ from services.vex_export import (
 )
 from services.vex_import import (
     VEXImportError,
+    VEXImportTooLarge,
+    _max_document_bytes,
     import_vex,
 )
 from services.vulnerability_service import _has_team_admin
 
-router = APIRouter(prefix="/v1", tags=["vex"])
+router = APIRouter(prefix="/v1", tags=["vex"], route_class=UploadRoute)
 log = structlog.get_logger("vex.api")
 
 
@@ -258,29 +262,10 @@ async def export_project_vex_endpoint(
 # ---------------------------------------------------------------------------
 
 
-@router.post(
-    "/projects/{project_id}/vex/import",
-    summary="Import a VEX document, auto-transitioning matching findings (team_admin)",
-    response_model=VEXImportSummary,
-    responses={
-        200: {"description": "Import summary (matched/applied/skipped/errors)"},
-        401: {"description": "Authentication required"},
-        403: {"description": "Requires team_admin within the project's team"},
-        404: {"description": "Project not found or not accessible"},
-        413: {"description": "VEX document too large"},
-        422: {"description": "Malformed or unsupported VEX document"},
-    },
-)
-async def import_project_vex_endpoint(
-    request: Request,
-    project_id: uuid.UUID,
-    upload: UploadFile = File(
-        ...,
-        description="An OpenVEX or CycloneDX VEX JSON document (format auto-detected).",
-    ),
-    session: AsyncSession = Depends(get_db),
-    actor: CurrentUser = Depends(require_role("developer")),
-) -> Response:
+async def _authorize_import(
+    request: Request, session: AsyncSession, project_id: uuid.UUID, actor: CurrentUser
+) -> Project | Response:
+    """The project, or the refusal. Needs no body."""
     # IDOR guard — reuse ``get_project`` so the "can the actor see this
     # project?" decision lives in one place. Existence-hide: a non-member sees
     # the same 404 as for an unknown project id (see helper above).
@@ -315,8 +300,6 @@ async def import_project_vex_endpoint(
     # Fast-fail on an oversized declared Content-Length before buffering the
     # body. The service re-checks the decoded size (a client can lie about /
     # omit Content-Length), so this is a courtesy ceiling, not the authority.
-    from services.vex_import import VEXImportTooLarge, _max_document_bytes
-
     max_bytes = _max_document_bytes()
     declared = _declared_content_length(request)
     if declared is not None and declared > max_bytes:
@@ -329,6 +312,46 @@ async def import_project_vex_endpoint(
             ),
             instance=request.url.path,
         )
+    return project
+
+
+async def _vex_preflight(request: Request, session: AsyncSession) -> Response | None:
+    actor = require_role("developer")(await get_optional_current_user(request, session))
+    project_id = path_uuid(request, "project_id")
+    if project_id is None:
+        return None
+    found = await _authorize_import(request, session, project_id, actor)
+    return found if isinstance(found, Response) else None
+
+
+@router.post(
+    "/projects/{project_id}/vex/import",
+    summary="Import a VEX document, auto-transitioning matching findings (team_admin)",
+    response_model=VEXImportSummary,
+    responses={
+        200: {"description": "Import summary (matched/applied/skipped/errors)"},
+        401: {"description": "Authentication required"},
+        403: {"description": "Requires team_admin within the project's team"},
+        404: {"description": "Project not found or not accessible"},
+        413: {"description": "VEX document too large"},
+        422: {"description": "Malformed or unsupported VEX document"},
+    },
+)
+@authorize_before_body(_vex_preflight, max_bytes=_max_document_bytes)
+async def import_project_vex_endpoint(
+    request: Request,
+    project_id: uuid.UUID,
+    upload: UploadFile = File(
+        ...,
+        description="An OpenVEX or CycloneDX VEX JSON document (format auto-detected).",
+    ),
+    session: AsyncSession = Depends(get_db),
+    actor: CurrentUser = Depends(require_role("developer")),
+) -> Response:
+    project = await _authorize_import(request, session, project_id, actor)
+    if isinstance(project, Response):
+        return project
+    max_bytes = _max_document_bytes()
 
     # Bounded read: accumulate chunks and abort the moment we exceed the cap,
     # rather than buffering the entire (possibly multi-GB) body up-front. A

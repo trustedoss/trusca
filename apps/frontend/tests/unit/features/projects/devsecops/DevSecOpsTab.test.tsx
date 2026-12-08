@@ -264,6 +264,31 @@ describe("status view", () => {
     );
   });
 
+  it("names the tool of the last run, not of an older upload", async () => {
+    responses["/v1/projects/p1/security-checks"] = summary({
+      sca: {
+        state: "covered",
+        tool_name: "Grype",
+        tool_version: "0.80.0",
+        last_run: run({
+          check_type: "sca",
+          source: "self_scan",
+          tool_name: null,
+          tool_version: null,
+        }),
+      },
+      sast: SAST,
+    });
+    tab("developer");
+    await screen.findByTestId("devsecops-gates");
+    const sca = screen.getByTestId("devsecops-gate-sca");
+    expect(sca).toHaveTextContent("TRUSCA scan");
+    expect(sca).not.toHaveTextContent("Grype");
+    expect(screen.getByTestId("devsecops-gate-sast")).toHaveTextContent(
+      "Semgrep 1.90.0",
+    );
+  });
+
   it("places 30-day runs on the pipeline stages", async () => {
     tab("developer");
     await screen.findByTestId("devsecops-stages");

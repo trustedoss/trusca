@@ -191,6 +191,25 @@ helm install trustedoss ./charts/trustedoss \
 차트 이름이 아직 `trustedoss`라서 `fullnameOverride`를 지정하지 않으면 모든 오브젝트 이름이 `<릴리스>-trustedoss-<구성요소>` 형태가 됩니다(예: `trusca-trustedoss-backend`). `fullnameOverride=trusca`를 지정하면 `trusca-backend`, `trusca-worker-scan`처럼 짧아집니다. 최초 설치 때 정하고 업그레이드 때도 같은 값을 유지하십시오. 나중에 바꾸면 오브젝트 이름이 바뀌고 Deployment 셀렉터는 변경할 수 없어 업그레이드가 실패합니다.
 :::
 
+## 첫 관리자 만들기 {#first-admin}
+
+새로 설치하면 로그인할 사용자가 없습니다. 백엔드 파드가 `Ready`가 되면 첫 슈퍼
+관리자를 만드십시오. 비밀번호는 표준 입력으로 전달하므로 파드의 프로세스 인자나
+셸 기록에 남지 않습니다. 아래 명령은 `fullnameOverride=trusca`와 bash를 전제로
+합니다.
+
+<!-- docs-uat: id=helm-create-super-admin kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
+```bash
+read -r -p '관리자 이메일: ' ADMIN_EMAIL
+read -r -s -p '관리자 비밀번호(12자 이상): ' ADMIN_PASSWORD; echo
+printf '%s' "$ADMIN_PASSWORD" | kubectl -n trustedoss exec -i deploy/trusca-backend -- \
+  sh -c 'ADMIN_PASSWORD="$(cat)" ADMIN_EMAIL="$1" python -m scripts.create_super_admin' sh "$ADMIN_EMAIL"
+unset ADMIN_PASSWORD
+```
+
+같은 이메일로 다시 실행하면 계정을 그대로 두고 활성 상태로 되돌립니다. 비밀번호는
+바꾸지 않습니다.
+
 ## 프로덕션(외부 관리형 데이터스토어 권장)
 
 클러스터 내부 번들 대신 PostgreSQL은 Cloud SQL / RDS, Redis는 Memorystore /
@@ -447,9 +466,10 @@ pre-upgrade 마이그레이션 Job이 새 파드 롤아웃 전에 새 스키마�
 | `redis.bundled` | `true` | `false` → `env.redis.url`(외부) 사용. |
 | `env.trivy.dbRepository` | `ghcr.io/aquasecurity/trivy-db` | air-gapped 사내 미러로 오버라이드. [Air-gapped 운영](../admin-guide/vulnerability-data.md#air-gapped) 참조. |
 | `env.trivy.dbRefreshHours` | `168` | 주간 Trivy DB refresh. 낮추면 신선도↑. |
-| `worker.trivyDbPersistence.enabled` | `true` | `/var/lib/trivy`에 PVC 마운트해 워커 재시작마다 재다운로드 방지. |
+| `trivyCache.persistence.enabled` | `true` | 백엔드와 작업자가 함께 쓰는 Trivy DB 클레임입니다. 재시작할 때마다 다시 내려받지 않습니다. |
+| `trivyCache.persistence.size` | `2Gi` | 지금 DB 크기로는 여유가 거의 없습니다. [Trivy 캐시 크기](#trivy-cache-size)를 봅니다. |
 | `workspace.persistence.storageClassName` | `""` | 다중 노드 클러스터의 공유 스캔 볼륨용 RWX 클래스. |
-| `worker.replicaCount` | `2` | 파드별 `concurrency`보다 워커 파드 스케일링을 권장. |
+| `worker.scan.replicaCount` | `2` | 파드별 `concurrency`보다 워커 파드 스케일링을 권장. |
 | `env.extraEnv` | `{}` | 차트가 이름으로 다루지 않는 런타임 변수. 아래 참고. |
 | `env.extraEnvFrom` | `[]` | 직접 만든 Secret을 붙이는 `envFrom` 항목. 아래 참고. |
 | `env.extraVolumes` | `[]` | backend와 worker와 beat에 붙는 `volumes` 항목입니다. 사설 인증기관 인증서가 여기로 들어갑니다. |
@@ -460,6 +480,51 @@ pre-upgrade 마이그레이션 Job이 새 파드 롤아웃 전에 새 스키마�
 | `metrics.enabled` | `false` | `/metrics`를 켭니다. [지표](#metrics)를 봅니다. |
 | `metrics.serviceMonitor.enabled` | `false` | ServiceMonitor를 생성합니다. |
 | `networkPolicy.enabled` | `false` | 스캔 워커의 네트워크 접근 범위를 제한합니다. [네트워크 정책](#network-policy)을 봅니다. |
+
+### Trivy 캐시 크기 {#trivy-cache-size}
+
+취약점 DB 파일(`trivy.db`)은 현재 약 1.8 GiB이고 시간이 지나면서 커집니다.
+`trivyCache.persistence.size` 기본값 `2Gi`로는 여유가 거의 없으므로, 새로 설치할
+때는 `5Gi` 이상으로 지정하십시오.
+
+```yaml
+trivyCache:
+  persistence:
+    size: 5Gi
+```
+
+기존 설치에서는 StorageClass에 `allowVolumeExpansion: true`가 있어야 `helm upgrade`로
+클레임을 늘릴 수 있고, 없으면 업그레이드가 실패합니다. 먼저 StorageClass를
+확인하십시오.
+
+### 업로드 크기 상한 {#upload-limits}
+
+ingress-nginx에서는 큰 파일을 올리는 경로마다 Ingress를 하나씩 더 만듭니다. 그
+경로에서만 큰 본문을 받습니다.
+
+| 경로 | `ingress.uploads` 키 | 기본값 | 애플리케이션 상한 |
+|---|---|---|---|
+| 그 밖의 모든 경로 | (`ingress.annotations`) | `11m` | VEX 가져오기 8 MiB |
+| `/v1/projects/{id}/security-checks/sarif` | `securityCheck.bodySize` | `11m` | 10 MiB |
+| `/v1/projects/{id}/sbom-ingest` | `sbom.bodySize` | `33m` | 32 MiB |
+| `/v1/projects/{id}/source-archive` | `sourceArchive.bodySize` | `101m` | 100 MiB |
+| `/v1/admin/backup/restore` | `backupRestore.bodySize` | `10241m` | 10 GiB |
+
+- 애플리케이션 상한(예: `SOURCE_ARCHIVE_MAX_BYTES`)을 올리면 대응하는 `bodySize`도
+  올리십시오. `ingress.annotations`의 `proxy-body-size`를 올려도 이 네 경로에는
+  적용되지 않습니다.
+- 추가 Ingress는 `ingress.annotations`를 복사하므로 접속 허용 대역 같은 접근 규칙이
+  함께 적용됩니다. cert-manager 주석과 `server-snippet`은 복사하지 않습니다.
+  직접 만든 별도 Ingress에 건 제한은 복사되지 않으며, 더 구체적인 업로드 경로가
+  우선합니다. 그런 규칙은 `ingress.annotations`로 옮기거나
+  `ingress.uploads.enabled=false`로 설정하십시오.
+- 추가 Ingress의 경로는 정규식입니다. 그래서 ingress-nginx는 같은 호스트의 모든
+  경로를 정규식으로 처리하며, 직접 만든 다른 Ingress도 포함됩니다.
+- `ingress.className`이 비어 있거나 `nginx`가 들어간 경우에만 만듭니다. 다른
+  클래스를 쓰면 해당 컨트롤러의 상한을 직접 설정하십시오. Ingress를 하나만 두려면
+  `ingress.uploads.enabled=false`로 설정합니다.
+- `helm upgrade --reuse-values`는 `ingress.uploads`를 가져오지 않습니다.
+  `--reset-then-reuse-values`를 쓰거나 values 파일을 지정하십시오.
 
 ### 이미지 다이제스트 {#image-digests}
 
@@ -536,6 +601,20 @@ worker-scan은 cdxgen을 실행하고, cdxgen은 스캔 대상 프로젝트의 �
 포트로 계속 접근할 수 있고, 관리형 클러스터의 공개 API 엔드포인트(443)도
 여기에 해당합니다. 다만 차트의 ServiceAccount는 토큰을 마운트하지 않으므로 워커가
 그 엔드포인트에 제시할 자격증명은 없습니다.
+
+**클러스터의 주소 대역을 확인하십시오.** 파드, Service, 노드 주소가 제외 대역
+밖에 있으면 인터넷 규칙에 따라 worker-scan이 위 포트로 접근할 수 있습니다. 실제로
+쓰는 주소는 다음 명령으로 확인합니다.
+
+<!-- docs-uat: id=helm-cluster-address-ranges kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
+```bash
+kubectl get pods -A -o wide
+kubectl get services -A
+```
+
+위 목록에 없는 대역을 쓴다면 `networkPolicy.workerScan.internet.ipBlocks`와
+`networkPolicy.engineJobs.internet.ipBlocks` 양쪽의 `except`에 추가하십시오. values에
+적은 목록은 차트의 목록을 통째로 바꾸므로 기본 항목도 함께 적어야 합니다.
 
 다른 워크로드에는 적용되지 않습니다. 이 정책은 NetworkPolicy를 적용하는 CNI에서만
 효과가 있습니다. 적용하지 않는 CNI에서는 정책이 받아들여지기만 하고 아무 동작도
@@ -685,12 +764,13 @@ Helm 설치에서 OAuth 로그인, SMTP·Slack·Teams 알림, 저장소에 포�
   Job 실패는 보통 owner DSN(`DATABASE_URL_OWNER`)에 DDL 권한이 없거나
   데이터베이스에 도달할 수 없다는 의미입니다.
 
-- **기존 Secret 사용 시 파드가 `CreateContainerConfigError`.** 참조 Secret에 네 개
+- **기존 Secret 사용 시 파드가 `CreateContainerConfigError`.** 참조 Secret에 여섯 개
   필수 키 중 하나가 없습니다. 확인하십시오.
 
   ```bash
   kubectl -n trustedoss get secret trustedoss-prod-secrets -o jsonpath='{.data}' | tr ',' '\n'
-  # DATABASE_URL_APP, DATABASE_URL_OWNER, REDIS_URL, SECRET_KEY 가 있어야 합니다.
+  # DATABASE_URL_APP, DATABASE_URL_OWNER, REDIS_URL, SECRET_KEY,
+  # API_KEY_HMAC_SECRET, GITHUB_APP_ENCRYPTION_KEY 가 있어야 합니다.
   ```
 
 - **다중 노드 클러스터에서 스캔 실패.** 백엔드와 워커가 스캔 워크스페이스를

@@ -161,6 +161,13 @@ are taken from `workspace.persistence`, so the backup store lands on the class
 your workspace already uses. The install notes warn when the effective class
 is the cluster default with `ReadWriteMany`.
 
+**Restoring by upload.** On ingress-nginx the restore path has its own limit
+(10 GiB, see [Upload size limits](../installation/helm.md#upload-limits)) and
+the upload is streamed to the backend. The backend writes it to its temporary
+directory before copying it to the backup volume, so the node needs free space
+for the archive. Uploads that take longer than your load balancer's own timeout
+are cut off there.
+
 **Upgrading from a chart without the backup volume.** The upgrade adds a new
 PVC, and the backend and worker pods wait until it binds. Because it inherits
 the workspace's access mode and class, an install whose workspace binds gets a

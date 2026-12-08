@@ -327,6 +327,83 @@ async def test_restore_without_confirm_header_returns_412(
     assert body["status"] == 412
 
 
+@pytest.mark.parametrize("caller", ["anonymous", "developer"])
+async def test_restore_refuses_a_caller_before_reading_the_body(
+    client: AsyncClient, temp_backups_root: Path, caller: str
+) -> None:
+    """The proxy lets 10 GiB through on this path, so the body of a caller who
+    may not restore must never be read."""
+    headers = {
+        "X-Confirm-Restore": "yes",
+        "Content-Type": "multipart/form-data; boundary=x",
+    }
+    if caller == "developer":
+        factory = await _factory(client)
+        async with factory() as session:
+            headers |= _bearer_for(await make_user(session))
+    read: list[bool] = []
+
+    async def body():
+        read.append(True)
+        yield b"--x--\r\n"
+
+    response = await client.post("/v1/admin/backup/restore", headers=headers, content=body())
+
+    assert response.status_code == (401 if caller == "anonymous" else 404), response.text
+    assert read == []
+
+
+async def test_restore_closes_the_uploaded_copy_before_extraction(
+    client: AsyncClient, temp_backups_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from starlette.concurrency import run_in_threadpool
+    from starlette.datastructures import UploadFile
+
+    import api.v1.admin.backup as backup
+
+    events: list[str] = []
+    close, offload = UploadFile.close, run_in_threadpool
+
+    async def recording_close(self: UploadFile) -> None:
+        events.append("close")
+        await close(self)
+
+    async def recording_offload(func, *args):  # type: ignore[no-untyped-def]
+        events.append("extract")
+        return await offload(func, *args)
+
+    monkeypatch.setattr(UploadFile, "close", recording_close)
+    monkeypatch.setattr(backup, "run_in_threadpool", recording_offload)
+    factory = await _factory(client)
+    async with factory() as session:
+        admin = await make_user(session, is_superuser=True)
+
+    await client.post(
+        "/v1/admin/backup/restore",
+        headers={**_bearer_for(admin), "X-Confirm-Restore": "yes"},
+        files={"archive": ("upload.tar.gz", b"\x1f\x8bfake", "application/gzip")},
+    )
+
+    assert events.index("close") < events.index("extract")
+
+
+async def test_restore_without_the_archive_field_returns_422(
+    client: AsyncClient, temp_backups_root: Path
+) -> None:
+    factory = await _factory(client)
+    async with factory() as session:
+        admin = await make_user(session, is_superuser=True)
+
+    response = await client.post(
+        "/v1/admin/backup/restore",
+        headers={**_bearer_for(admin), "X-Confirm-Restore": "yes"},
+        files={"file": ("upload.tar.gz", b"\x1f\x8bfake", "application/gzip")},
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.headers["content-type"].startswith(PROBLEM_JSON)
+
+
 async def test_restore_with_confirm_header_enqueues_task(
     client: AsyncClient, temp_backups_root: Path
 ) -> None:

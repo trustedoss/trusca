@@ -334,7 +334,8 @@ workspace:
 # ===========================================================================
 # Trivy DB cache volume (H-6 / L-2).
 #
-# The worker downloads the ~500 MiB vulnerability DB on boot and refreshes it
+# The worker downloads the vulnerability DB (trivy.db is about 1.8 GiB, so
+# 5Gi is a safer size than the default) on boot and refreshes it
 # weekly (beat task); the backend reads `metadata.json` from the same cache
 # for the admin health panel and the admin/disk `trivy_db` card. worker (rw)
 # + backend (ro) BOTH mount it at env.trivy.dbCacheDir, so on multi-node
@@ -1187,9 +1188,26 @@ ingress:
     # SPA + WebSocket friendliness on the nginx ingress controller.
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
-    # The controller's default (1m) would refuse security check uploads, whose
-    # limit is 10 MiB. Keep it above SECURITY_CHECK_UPLOAD_MAX_BYTES.
+    # Body limit of every path not listed under `uploads`. The controller's
+    # default is 1m; VEX import takes up to 8 MiB.
     nginx.ingress.kubernetes.io/proxy-body-size: "11m"
+  # Upload paths with a limit of their own, one Ingress each, because
+  # proxy-body-size applies to a whole Ingress. Rendered for ingress-nginx only
+  # (className empty or containing "nginx"). Each Ingress copies `annotations`
+  # above, minus cert-manager's and server-snippet, then sets its own limit.
+  # Keep each limit above the application's, and raise both together. The paths
+  # are regular expressions, which makes ingress-nginx match every path of this
+  # host as a regular expression.
+  uploads:
+    enabled: true
+    securityCheck:
+      bodySize: "11m"      # SECURITY_CHECK_UPLOAD_MAX_BYTES, 10 MiB
+    sbom:
+      bodySize: "33m"      # SBOM_INGEST_MAX_BYTES, 32 MiB
+    sourceArchive:
+      bodySize: "101m"     # SOURCE_ARCHIVE_MAX_BYTES, 100 MiB
+    backupRestore:
+      bodySize: "10241m"   # 10 GiB, fixed in the application
   tls:
     enabled: true
     # Secret cert-manager writes the issued cert into. Defaults to
