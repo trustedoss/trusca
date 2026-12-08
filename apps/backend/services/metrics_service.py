@@ -697,10 +697,10 @@ def _broker_queue_backlogs() -> dict[str, int]:
     rather than failing the scrape (module docstring N10: one series going
     quiet does not take the other six down with it).
     """
-    from tasks.celery_app import _SCAN_QUEUE, celery_app
+    from tasks.celery_app import _SCAN_QUEUE, _SECURITY_CHECK_QUEUE, celery_app
 
     default_queue = str(celery_app.conf.task_default_queue)
-    queues = [_SCAN_QUEUE, default_queue]
+    queues = [_SCAN_QUEUE, default_queue, _SECURITY_CHECK_QUEUE]
     try:
         client = _redis.Redis.from_url(redis_url(), decode_responses=True)
         try:

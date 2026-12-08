@@ -35,7 +35,7 @@ REQUIRED_KEYS = frozenset(
 )
 
 
-def _shell_manifest(*, has_workspace: bool) -> dict[str, object]:
+def _shell_manifest(*, has_workspace: bool, has_security_checks: bool) -> dict[str, object]:
     """Run the script's manifest heredoc with stand-in values, return the JSON.
 
     Executing it rather than parsing the source means a stray quote or a
@@ -53,7 +53,7 @@ def _shell_manifest(*, has_workspace: bool) -> dict[str, object]:
     # this file had written against the task -- so the script could stop
     # recording the workspace digest and nothing failed.
     building = re.search(
-        r"(pg_sha=\$\(sha256_of.*?\nfi)\n", source, re.DOTALL
+        r'(pg_sha=\$\(sha256_of.*?\nfi)\n\ncat > "\$out_dir/manifest', source, re.DOTALL
     )
     assert building, "the checksum block was not found; this contract is checking nothing"
 
@@ -65,6 +65,7 @@ def _shell_manifest(*, has_workspace: bool) -> dict[str, object]:
         'db_size="1 MB"\n'
         'WORKSPACE_HOST_PATH="/opt/trustedoss/workspace"\n'
         f'has_workspace={"true" if has_workspace else "false"}\n'
+        f'has_security_checks={"true" if has_security_checks else "false"}\n'
         # Stubbed so the block runs without files on disk; what is under test
         # is which artifacts it names, not the digest itself, which
         # `test_the_shell_script_computes_a_real_digest` covers.
@@ -79,7 +80,9 @@ def _shell_manifest(*, has_workspace: bool) -> dict[str, object]:
     return dict(json.loads(completed.stdout))
 
 
-def _task_manifest(tmp_path: Path, *, has_workspace: bool) -> dict[str, object]:
+def _task_manifest(
+    tmp_path: Path, *, has_workspace: bool, has_security_checks: bool
+) -> dict[str, object]:
     from tasks.backup import _write_manifest
 
     return _write_manifest(
@@ -88,15 +91,21 @@ def _task_manifest(tmp_path: Path, *, has_workspace: bool) -> dict[str, object]:
         has_workspace=has_workspace,
         pg_dump_sha256="aa",
         workspace_sha256="bb" if has_workspace else None,
+        security_checks_sha256="cc" if has_security_checks else None,
     )
 
 
+@pytest.mark.parametrize("has_security_checks", [True, False])
 @pytest.mark.parametrize("has_workspace", [True, False])
 def test_both_producers_write_every_key_the_restore_relies_on(
-    tmp_path: Path, has_workspace: bool
+    tmp_path: Path, has_workspace: bool, has_security_checks: bool
 ) -> None:
-    from_script = _shell_manifest(has_workspace=has_workspace)
-    from_task = _task_manifest(tmp_path, has_workspace=has_workspace)
+    from_script = _shell_manifest(
+        has_workspace=has_workspace, has_security_checks=has_security_checks
+    )
+    from_task = _task_manifest(
+        tmp_path, has_workspace=has_workspace, has_security_checks=has_security_checks
+    )
 
     missing_from_script = REQUIRED_KEYS - set(from_script)
     missing_from_task = REQUIRED_KEYS - set(from_task)
@@ -108,16 +117,23 @@ def test_both_producers_write_every_key_the_restore_relies_on(
     assert not missing_from_task, f"tasks/backup.py omits {sorted(missing_from_task)}"
 
 
+@pytest.mark.parametrize("has_security_checks", [True, False])
 @pytest.mark.parametrize("has_workspace", [True, False])
-def test_the_checksum_blocks_have_the_same_shape(tmp_path: Path, has_workspace: bool) -> None:
+def test_the_checksum_blocks_have_the_same_shape(
+    tmp_path: Path, has_workspace: bool, has_security_checks: bool
+) -> None:
     """Same artifacts named, whether or not there is a workspace.
 
     The restore refuses an artifact the manifest does not account for, so a
     producer listing fewer entries than it wrote turns its own backups away,
     and one listing more makes the restore look for a file that is not there.
     """
-    from_script = _shell_manifest(has_workspace=has_workspace)
-    from_task = _task_manifest(tmp_path, has_workspace=has_workspace)
+    from_script = _shell_manifest(
+        has_workspace=has_workspace, has_security_checks=has_security_checks
+    )
+    from_task = _task_manifest(
+        tmp_path, has_workspace=has_workspace, has_security_checks=has_security_checks
+    )
 
     script_checksums = from_script["checksums"]
     task_checksums = from_task["checksums"]
@@ -129,6 +145,7 @@ def test_the_checksum_blocks_have_the_same_shape(tmp_path: Path, has_workspace: 
     )
     assert "postgres.sql.gz" in script_checksums
     assert ("workspace.tar.gz" in script_checksums) is has_workspace
+    assert ("security-checks.tar.gz" in script_checksums) is has_security_checks
 
 
 def test_the_shell_script_computes_a_real_digest() -> None:

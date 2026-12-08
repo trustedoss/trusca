@@ -220,7 +220,7 @@ def _backup_task_queues() -> set[str]:
 def _workers_that_take(queues: set[str], *extra: str) -> set[str]:
     """Worker Deployments whose `-Q` list contains any of ``queues``."""
     takers = set()
-    for kind in ("scan", "default"):
+    for kind in ("scan", "default", "security-check"):
         deployment = _find(_render(*extra), "Deployment", f"{_FULLNAME}-worker-{kind}")
         command = _container(deployment)["command"]
         subscribed = set(command[command.index("-Q") + 1].split(","))
@@ -229,19 +229,17 @@ def _workers_that_take(queues: set[str], *extra: str) -> set[str]:
     return takers
 
 
-def test_backup_tasks_route_to_the_queue_the_chart_treats_as_default() -> None:
-    """The chart decides which workers mount the store by looking for
-    worker.queues.default in each subscription list. That is only right while
-    Celery routes both backup tasks there."""
-    assert _backup_task_queues() == {_values()["worker"]["queues"]["default"]}
+def test_backup_tasks_route_to_the_security_check_queue() -> None:
+    """The chart mounts the store on the security check worker, which is only
+    right while Celery routes both backup tasks to its queue."""
+    assert _backup_task_queues() == {_values()["worker"]["queues"]["securityCheck"]}
 
 
 def test_every_pod_that_can_run_a_backup_task_and_the_backend_share_one_store() -> None:
     docs = _render()
     mount_path = _values()["backups"]["mountPath"]
     takers = _workers_that_take(_backup_task_queues())
-    # At chart defaults both worker kinds consume the default queue.
-    assert takers == {"scan", "default"}
+    assert takers == {"security-check"}
 
     names = [f"{_FULLNAME}-backend"] + [f"{_FULLNAME}-worker-{k}" for k in sorted(takers)]
     claims = set()
@@ -269,19 +267,12 @@ def test_beat_does_not_mount_the_backup_store() -> None:
     assert "backups" not in _mounts(beat)
 
 
-def test_narrowing_worker_scan_to_the_scan_queue_drops_its_backup_mount() -> None:
-    """A backup is a full database dump, and worker-scan runs scanned projects'
-    build scripts. Once worker-scan can no longer receive a backup task it must
-    not keep the store mounted."""
-    narrowed = ("--set", "worker.subscriptions.scan={trustedoss.scan}")
-    assert _workers_that_take(_backup_task_queues(), *narrowed) == {"default"}
-    docs = _render(*narrowed)
-    scan = _find(docs, "Deployment", f"{_FULLNAME}-worker-scan")
-    assert "BACKUPS_ROOT" not in _env(scan)
-    assert "backups" not in _mounts(scan)
-    assert "backups" not in _volumes(scan)
-    default = _find(docs, "Deployment", f"{_FULLNAME}-worker-default")
-    assert "backups" in _mounts(default)
+@pytest.mark.parametrize("kind", ["scan", "default"])
+def test_the_other_workers_do_not_mount_the_backup_store(kind: str) -> None:
+    deployment = _find(_render(), "Deployment", f"{_FULLNAME}-worker-{kind}")
+    assert "BACKUPS_ROOT" not in _env(deployment)
+    assert "backups" not in _mounts(deployment)
+    assert "backups" not in _volumes(deployment)
 
 
 def test_backup_persistence_disabled_falls_back_to_emptydir_without_a_pvc() -> None:
@@ -294,7 +285,7 @@ def test_backup_persistence_disabled_falls_back_to_emptydir_without_a_pvc() -> N
 def test_backup_existing_claim_is_used_and_nothing_is_provisioned() -> None:
     docs = _render("--set", "backups.persistence.existingClaim=site-backups")
     assert ("PersistentVolumeClaim", f"{_FULLNAME}-backups") not in _inventory(docs)
-    for name in ("backend", "worker-default", "worker-scan"):
+    for name in ("backend", "worker-security-check"):
         deployment = _find(docs, "Deployment", f"{_FULLNAME}-{name}")
         claim = _volumes(deployment)["backups"]["persistentVolumeClaim"]["claimName"]
         assert claim == "site-backups", name
@@ -684,3 +675,13 @@ def test_one_digest_leaves_the_other_images_on_their_tags() -> None:
 def test_malformed_digest_fails_the_render(bad: str) -> None:
     stderr = _render_fails("--set", f"image.workerDigest={bad}")
     assert "must be sha256: followed by 64 lowercase hex" in stderr
+
+
+def test_only_the_backend_and_the_security_check_worker_mount_the_uploads() -> None:
+    docs = _render()
+    mounting = {
+        doc["metadata"]["name"].removeprefix(f"{_FULLNAME}-")
+        for doc in docs
+        if doc["kind"] == "Deployment" and "security-checks" in _volumes(doc)
+    }
+    assert mounting == {"backend", "worker-security-check"}

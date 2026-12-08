@@ -1,6 +1,7 @@
 {
   "$comment": "Target permission matrix for the viewer grade (N1/A1, decided 2026-08-17). viewer is read-only below developer: it sees findings, licences, obligations, SBOMs, reports, the approval queue and licence policy, and is denied the source tree and raw files, credential surfaces (API keys, app credentials), the audit log, scan tool logs, every write and every execution. apps/backend/tests/unit/test_viewer_matrix.py asserts this, and stays skipped until the gates are rewired (A3) so that the change under test and the oracle scoring it never move in the same commit.",
   "allow": [
+    ["GET", "/v1/security-check-runs/{run_id}"],
     [
       "GET",
       "/v1/approvals"
@@ -271,6 +272,7 @@
     ]
   ],
   "deny": [
+    ["POST", "/v1/projects/{project_id}/security-checks/sarif"],
     [
       "GET",
       "/v1/projects/{project_id}/assignable-members"

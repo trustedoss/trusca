@@ -869,7 +869,7 @@ done
 # Stage 3 — schema is at HEAD and backend is ready, so it can now go healthy.
 # Bring up the whole stack; worker / beat / frontend (+ traefik) start once
 # their `depends_on backend: service_healthy` gate is satisfied.
-title "Starting the runtime fleet (worker-scan, worker-default, beat, frontend)"
+title "Starting the runtime fleet (workers, beat, frontend)"
 # shellcheck disable=SC2086
 $DC -f docker-compose.yml up -d
 ok "all containers started"

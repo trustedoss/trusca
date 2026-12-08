@@ -49,7 +49,9 @@ Ingress, 데이터베이스 마이그레이션 Job을 포함합니다. PostgreSQ
 | redis | Deployment | 선택적 번들 (`redis.bundled`). |
 | migrate | Job (pre-install / pre-upgrade 훅) | owner 역할로 `alembic upgrade head`. |
 | ingress | Ingress | cert-manager TLS; API + SPA 라우팅. |
-| backups | PersistentVolumeClaim | 백엔드와 워커가 함께 쓰는 백업 볼륨(`BACKUPS_ROOT`). [Helm 설치의 백업](../admin-guide/backup-and-restore.md#helm)을 봅니다. |
+| worker-security-check | Deployment | SARIF 업로드를 처리하고 백업과 복원을 실행합니다. [보안 검사 결과 업로드](../admin-guide/security-check-uploads.md)를 봅니다. |
+| security-checks | PersistentVolumeClaim | 업로드한 보안 검사 파일을 저장하며 backend와 `worker-security-check`가 함께 씁니다. |
+| backups | PersistentVolumeClaim | 백엔드와 보안 검사 작업자가 함께 쓰는 백업 볼륨(`BACKUPS_ROOT`). [Helm 설치의 백업](../admin-guide/backup-and-restore.md#helm)을 봅니다. |
 | worker-scan | NetworkPolicy (`networkPolicy.enabled`일 때 적용되며, 기본 엔진에 필요함) | 스캔 워커의 외부 연결 제한. [네트워크 정책](#network-policy)을 봅니다. |
 | backend | ServiceMonitor (선택, 기본 꺼짐) | Prometheus Operator 수집 대상. [지표](#metrics)를 봅니다. |
 

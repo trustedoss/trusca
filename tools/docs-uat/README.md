@@ -68,6 +68,7 @@ Tokens are whitespace-separated `key=value`; **values carry no spaces**.
 | `ctx` | shell/sql | `host` `backend` `worker` `postgres` `kind` | where it runs |
 | `expect` | per kind | `exit:N` · `status:N` · `match:/re/` · `rows:>N`/`rows:>=N`/`rows:N` · `ok` (sql: query runs cleanly) | assertion |
 | `url` | api | `/path` or absolute | endpoint hit by the api kind (the doc may show a `${VAR}` host placeholder; the runner uses `DOCS_UAT_API_BASE`) |
+| `method` | optional (api) | `GET` (default), `POST` | the request carries no body |
 | `auth` | api | `admin` `user` | inject a bearer: `admin` = super-admin (`DOCS_UAT_ADMIN_EMAIL`/`_PASSWORD`, default demo super-admin), `user` = a regular member (`DOCS_UAT_USER_EMAIL`/`_PASSWORD`, default seeded demo developer). One cached login per principal. |
 | `retry` | optional | `NxMs` e.g. `40x6s` | attempts × interval — api polling, a shell step racing a warming-up service (e.g. `alembic upgrade head` right after `up`), or a sql assertion racing an async write (e.g. a Celery notification fan-out) |
 | `harness` | ui | `verb` or `verb(arg1,arg2)` | maps to a registered PortalPage/AuthHarness verb |

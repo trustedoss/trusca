@@ -30,6 +30,7 @@ EXPECTED_KEY_WRITE_ROUTES: set[tuple[str, str]] = {
     ("POST", "/v1/projects/{project_id}/scans"),
     ("POST", "/v1/projects/{project_id}/sbom-ingest"),
     ("POST", "/v1/scans/{scan_id}/post-pr-comment"),
+    ("POST", "/v1/projects/{project_id}/security-checks/sarif"),
 }
 
 
@@ -48,9 +49,7 @@ KEY_DISPATCHERS: tuple[str, ...] = (
     "_principal_from_jwt_or_api_key",
     "_principal_for_anchor",
     "snapshot_anchor",
-    # The SARIF upload's own dependency. Its router is not registered yet, so
-    # the enumeration sees no route through it today; naming it here is what
-    # makes registering the router show up as a new write surface.
+    # The SARIF upload's own dependency.
     "require_security_check_uploader",
     # The security_check run status query (a read), on the same router.
     "require_security_check_reader",
@@ -289,7 +288,7 @@ async def test_synthesis_judges_the_scope_with_the_shared_predicate(
     assert asked == [row]
 
 
-def test_registering_the_upload_router_would_show_as_a_new_key_write_route() -> None:
+def test_each_upload_route_sits_behind_its_own_dependency() -> None:
     from fastapi.routing import APIRoute
 
     from api.v1.security_checks import router

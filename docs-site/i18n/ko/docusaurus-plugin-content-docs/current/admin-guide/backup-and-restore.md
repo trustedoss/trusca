@@ -21,17 +21,19 @@ v0.10.0 에는 두 디렉터리 명명 형식이 공존합니다.
 - **CLI 레거시** — `backups/YYYY-MM-DD-HHMMSS/` (`scripts/backup.sh`와 아래 예시에서 사용).
 - **UI / Celery** — `backups/(auto|manual)-YYYYMMDDTHHMMSSZ/` (`apps/backend/tasks/backup.py`와 `/admin/backup` 페이지에서 사용 — prefix가 일일 Celery Beat 잡인지 운영자 클릭인지를 표시). [백업 트리거](#백업-트리거) 섹션이 언급하는 `auto-` 보존 정리는 이 prefix를 키로 동작합니다.
 
-두 형식 모두 동일한 `postgres.sql.gz` + `workspace.tar.gz` + `manifest.json` 트리플로 디코드되며 복원 측에서는 호환 — 복원 스크립트(와 UI 복원 엔드포인트)가 둘 다 받습니다.
+두 형식은 같은 파일(`postgres.sql.gz`, `workspace.tar.gz`, `security-checks.tar.gz`, `manifest.json`)을 담으며 복원할 때 서로 호환됩니다. 복원 스크립트와 UI 복원 엔드포인트가 둘 다 받습니다.
 
 ```
 backups/2026-05-09-030000/
 ├── postgres.sql.gz     # pg_dump --clean --if-exists | gzip
 ├── workspace.tar.gz    # $WORKSPACE_HOST_PATH의 tar -czf
+├── security-checks.tar.gz  # 업로드한 보안 검사 결과의 정리본
 └── manifest.json       # 타임스탬프, alembic head, db 크기, workspace 경로
 ```
 
 - **`postgres.sql.gz`** — `--clean --if-exists` 포함 전체 논리적 덤프. 재적용 시 객체를 drop+recreate한 후 데이터 재삽입.
 - **`workspace.tar.gz`** — 워커에 `/workspace`로 마운트된 호스트 디렉터리. 스캔별 소스 클론(`<scan_id>/source/`), scancode 라이선스 탐지 출력(`<scan_id>/scancode/scancode.json`), cdxgen SBOM 캐시(`<scan_id>/cdxgen/`)를 포함.
+- **`security-checks.tar.gz`**: [보안 검사 결과 업로드](./security-check-uploads.md)의 정리본입니다. 아직 처리하지 않은 업로드가 있는 `incoming/` 디렉터리는 비밀 값이 들어 있을 수 있어 담지 않습니다. UI와 일일 작업에서 시작한 백업은 `worker-security-check`가 실행합니다.
 - **`manifest.json`** — `timestamp`, `alembic_head`, `db_size`, `workspace_path`. 복원 스크립트가 라이브 상태와 `alembic_head`를 검증.
 
 포털은 `.env`(비밀값 포함 — 별도 비밀 관리 도구로 보관)와 Traefik의 ACME 상태(Let's Encrypt가 몇 분 내 재발급)는 백업하지 **않습니다**.
@@ -148,8 +150,7 @@ sudo crontab -e
 
 - 백엔드. 백업 목록 조회, 다운로드, 삭제를 처리하고, 복원용으로 업로드된
   아카이브를 이 볼륨에 둡니다.
-- 백업과 복원 태스크가 라우팅되는 기본 Celery 큐를 소비하는 모든 워커. 기본
-  `worker.subscriptions` 설정에서는 worker-default와 worker-scan 둘 다입니다.
+- 백업과 복원 작업을 실행하는 보안 검사 작업자(`worker-security-check`)입니다.
 
 이 파드들이 모두 같은 파일을 봐야 하므로, 노드가 여러 대인 클러스터에서는 스캔
 workspace와 마찬가지로 PVC가 `ReadWriteMany`여야 합니다.
@@ -183,18 +184,12 @@ backups:
     # existingClaim: trustedoss-backups
 ```
 
-**스캔 워커에서 데이터베이스 덤프를 떼어 두기.** worker-scan은 스캔 대상 프로젝트의
-빌드 도구를 실행합니다. 이 워커가 백업 볼륨을 마운트하는 이유는 기본 큐도 함께
-소비하기 때문입니다. 큐 분리 이전의 메시지가 모두 처리된 뒤(차트 README의
-"Queue split transition" 참고) `worker.subscriptions.scan: ["trustedoss.scan"]`으로
-설정하면 차트가 worker-scan에서 이 마운트를 제거합니다.
-
 **클러스터 밖으로 백업 복사.** `/admin/backup`에서 백업을 내려받거나, 워커 파드에서
 디렉터리를 복사합니다.
 
 <!-- docs-uat: id=backup-helm-copy-off-cluster kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
-POD=$(kubectl -n trustedoss get pod -l app.kubernetes.io/component=worker-default \
+POD=$(kubectl -n trustedoss get pod -l app.kubernetes.io/component=worker-security-check \
   -o jsonpath='{.items[0].metadata.name}')
 kubectl -n trustedoss exec "$POD" -- ls -l /opt/trustedoss/backups
 kubectl -n trustedoss cp "$POD:/opt/trustedoss/backups/auto-20260509T000000Z" \
@@ -244,9 +239,9 @@ Continue? [y/N]
 
 스크립트 동작:
 
-1. `backend`, `frontend`, `worker-scan`, `worker-default`, `beat` 중지. Postgres + Redis 유지.
+1. `backend`, `frontend`, `worker-scan`, `worker-default`, `worker-security-check`, `beat`(와 `worker-engine`) 중지. Postgres + Redis 유지.
 2. `postgres.sql.gz`를 라이브 데이터베이스로 복원(`pg_dump --clean`이 객체 drop 선행).
-3. `workspace.tar.gz`를 `WORKSPACE_HOST_PATH`로 복원(기존 파일은 먼저 제거).
+3. `workspace.tar.gz`를 `WORKSPACE_HOST_PATH`로 복원하고(기존 파일은 먼저 제거), `security-checks.tar.gz`를 보안 검사 볼륨으로 복원합니다. 백업 시점에 처리를 기다리던 업로드는 원본이 없으므로 해당 실행은 실패로 끝나고 CI 작업이 다시 업로드해야 합니다. 이 파일이 없는 백업을 복원하면 볼륨은 그대로 둡니다.
 4. 애플리케이션 컨테이너 재시작.
 5. 라이브 Alembic head가 `manifest.json`과 일치하는지 검증, 불일치 시 경고.
 
@@ -270,7 +265,7 @@ Restore complete
 3. 상태를 깔끔히 교체하기 위해 **스택 중지**:
 
    ```bash
-   docker-compose -f docker-compose.yml stop backend frontend worker-scan worker-default beat
+   docker-compose -f docker-compose.yml stop backend frontend worker-scan worker-default worker-security-check beat
    ```
 
 4. 호스트 외부 저장소에서 **백업 복사**:
@@ -382,7 +377,7 @@ sudo systemctl enable --now trustedoss-backup.timer
 
 :::info 먼저 확인할 로그
 - `docker-compose logs --tail=500 beat | grep daily-auto-backup` — beat 스케줄러가 예정대로 태스크를 발사했는가?
-- `docker-compose logs --tail=2000 worker-scan worker-default | grep "backup\."`: 태스크 결과(completed / failed / pruned / restored).
+- `docker-compose logs --tail=2000 worker-security-check | grep "backup\."`: 태스크 결과(completed / failed / pruned / restored).
 - `/admin/backup/list` API — 가장 최근 시도 + 상태.
 :::
 
@@ -410,9 +405,9 @@ docker-compose -f docker-compose.yml exec postgres \
 
 <!-- docs-uat: id=backup-troubleshoot-stop-worker kind=shell ctx=host tier=nightly waiver=production-compose-worker-pause -->
 ```bash
-docker-compose -f docker-compose.yml stop worker-scan worker-default
+docker-compose -f docker-compose.yml stop worker-security-check
 bash scripts/backup.sh
-docker-compose -f docker-compose.yml start worker-scan worker-default
+docker-compose -f docker-compose.yml start worker-security-check
 ```
 
 이는 30초 스캔-일시 정지 윈도와 일관성 보장된 workspace tar를 교환합니다.

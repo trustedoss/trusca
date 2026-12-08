@@ -18,13 +18,19 @@
     ],
     "engine": [
       "trustedoss.engine"
+    ],
+    "security_check": [
+      "trustedoss.security_check"
     ]
   },
   "$comment_engine": "The BomLens engine (SCAN_ENGINE=bomlens, SCAN_CONTAINER_ENGINE=bomlens) has its own queue, 'engine_queue', carrying only 'engine_task_names'. Its only consumer is the engine worker (worker-engine in docker-compose.yml and in the Helm chart), the one worker that can reach the Docker API; it subscribes to nothing else and no other worker subscribes to it, so code from a scanned repository never runs where the Docker API is reachable (security review on #522). 'worker_subscriptions.engine' is that worker's -Q default. The Helm chart has the same worker, on by default and off with worker.engine.enabled=false (templates/deployment-worker-engine.yaml); it reaches the Kubernetes API instead of the Docker API, with a ServiceAccount token and a namespaced Role no other workload has.",
-  "$comment_security_check": "SARIF upload processing has its own queue, 'security_check_queue', carrying only 'security_check_task_names' (decision D1-20): a document of tens of megabytes must wait neither behind scans nor in front of the default queue's short tasks. The backend routes to it and the broker inventory reads it. No worker subscribes to it yet; the step that registers the upload route adds the compose and Helm subscriptions to 'worker_subscriptions'. Nothing publishes to it before then, because the route is the only publisher of new runs.",
+  "$comment_security_check": "SARIF upload processing has its own queue, 'security_check_queue' (decision D1-20): a document of tens of megabytes must wait neither behind scans nor in front of the default queue's short tasks. Its only consumer is the security check worker (worker-security-check in docker-compose.yml and in the Helm chart), the one worker that mounts the security check files. 'security_check_task_names' therefore also holds the cleanup task and backup/restore, which read, write or delete those files. docker-compose.dev.yml has a single worker that takes this queue as well.",
   "security_check_queue": "trustedoss.security_check",
   "security_check_task_names": [
-    "trustedoss.security_check_ingest"
+    "trustedoss.security_check_ingest",
+    "trustedoss.security_check_reclaim",
+    "trustedoss.backup.run",
+    "trustedoss.backup.restore"
   ],
   "engine_queue": "trustedoss.engine",
   "engine_task_names": [

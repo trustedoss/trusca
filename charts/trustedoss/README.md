@@ -14,7 +14,8 @@ Production-complete Kubernetes deployment of [TrustedOSS Portal](https://github.
 | backend | Deployment | FastAPI API. `AUTO_MIGRATE=false` — migrations are run by the Job. |
 | worker-scan | Deployment (+ optional HPA/KEDA) | Celery worker, scan pipeline only (cdxgen / scancode / Trivy). |
 | worker-engine | Deployment, Role, ServiceAccount, NetworkPolicies | The BomLens engine worker, **on by default** (`worker.engine.enabled`). Consumes only the engine queue and creates one Job per engine container. Needs `networkPolicy` and shared storage; see Quick start. |
-| worker-default | Deployment (+ optional HPA) | Celery worker, everything else (notifications, backups, audit export, catalog refreshes). |
+| worker-default | Deployment (+ optional HPA) | Celery worker, everything else (notifications, audit export, catalog refreshes). |
+| worker-security-check | Deployment | Processes uploaded SARIF documents and runs backup and restore, one task at a time (`worker.securityCheck`). |
 | beat | Deployment (replicas: 1) | Celery scheduler — singleton. |
 | frontend | Deployment | React SPA on nginx (`:8080`). |
 | postgres | StatefulSet | **Optional bundle** (`postgres.bundled`). |
@@ -217,14 +218,9 @@ connections before alembic runs.
 ### Backup store (`backups.*`)
 
 The nightly backup (`trustedoss.backup.run`, 00:00 UTC) and the restore task
-run on whichever worker consumes `worker.queues.default`; the backend's
-`/admin/backup` API reads and writes the same directory. The chart mounts one
-volume at `backups.mountPath` on the backend and on every worker kind whose
-`worker.subscriptions.<kind>` lists the default queue, and sets `BACKUPS_ROOT`
-there. With the default subscriptions that is worker-default and worker-scan.
-Narrowing `worker.subscriptions.scan` to the scan queue alone also removes the
-mount from worker-scan, which keeps database dumps off the pod that runs
-scanned projects' build scripts.
+run on the security check worker; the backend's `/admin/backup` API reads and
+writes the same directory. The chart mounts one volume at `backups.mountPath`
+on those two pods and sets `BACKUPS_ROOT` there.
 
 UPGRADE NOTE: upgrading from a chart without this volume adds a new PVC, and
 the backend and worker pods do not start until it binds. Its access mode and
@@ -244,6 +240,20 @@ point `backups.persistence.existingClaim` at storage you created.
 | `backups.persistence.storageClassName` | `""` (inherits `workspace.persistence.storageClassName`) | Set an RWX class to override. With `workspace.persistence.existingClaim` the chart cannot see that claim's class, so set this explicitly. |
 | `backups.persistence.existingClaim` | `""` | Use a pre-created PVC. |
 | `backups.persistence.keepOnUninstall` | `true` | Annotate the chart's PVC with `helm.sh/resource-policy: keep` so `helm uninstall` leaves the backups. |
+
+### Security check files (`securityChecks.*`)
+
+Uploaded SARIF documents, mounted at `securityChecks.mountPath` on the backend
+and the security check worker. Upgrading adds this PVC; its access mode and
+storage class default to `workspace.persistence`, and the pods do not start
+until it binds.
+
+| Key | Default | Description |
+|---|---|---|
+| `securityChecks.persistence.enabled` | `true` | Provision a PVC. `false` is for evaluation only: the two pods do not share the files. |
+| `securityChecks.persistence.size` | `10Gi` | Cleaned copies are kept as evidence, so the volume grows with the number of uploads. |
+| `securityChecks.persistence.accessMode` / `storageClassName` | `""` | Inherit `workspace.persistence`. |
+| `securityChecks.persistence.existingClaim` | `""` | Use a pre-created PVC. |
 
 ### Bundled PostgreSQL (`postgres.*`)
 
@@ -297,7 +307,7 @@ point `backups.persistence.existingClaim` at storage you created.
 | `worker.scan.autoscaling.mode` | `cpu` | `cpu` (HorizontalPodAutoscaler) or `queue` (KEDA ScaledObject on the scan queue's depth). See "Queue-depth autoscaling (KEDA)" below. Scan-worker-only - the default worker has no `mode` key. |
 | `worker.scan.terminationGracePeriodSeconds` | `4200` (70 min) | S4: must clear the backend's scan hard time limit (`scan_hard_time_limit_seconds()`, default 3900s) with margin, so a scaled-down or evicted pod finishes an in-flight scan instead of losing it to a redelivery-from-zero. |
 | `worker.scan.extraEnv` / `extraVolumes` / `extraVolumeMounts` | `{}` / `[]` / `[]` | Issue #400: private package-registry auth for source-scan dependency resolution (Maven/npm/pip). Scoped to worker-scan alone, unlike the chart-wide `env.extraEnv`/`extraVolumes` above. See the worked example in `values.yaml`. |
-| `worker.default.replicaCount` | `1` | Notifications / backups / audit export / catalog refreshes / the scan-schedule poll. |
+| `worker.default.replicaCount` | `1` | Notifications / audit export / catalog refreshes / the scan-schedule poll. |
 | `worker.default.concurrency` | `4` | Higher than the scan worker's default - none of these tasks fork a full pipeline. |
 | `worker.default.autoscaling.enabled` | `false` | CPU-based only (no `mode` key - see S3's judgment call in `values.yaml`). |
 | `worker.default.terminationGracePeriodSeconds` | `3900` (65 min) | S3: sized off `BACKUP_SUBPROCESS_TIMEOUT`'s default (3600s, `apps/backend/tasks/backup.py`) + the same 300s margin S4 uses, not the scan worker's 4200s - this worker never runs a scan task. |

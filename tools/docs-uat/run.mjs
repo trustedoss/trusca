@@ -192,12 +192,14 @@ async function runApi(step) {
   if (step.auth === "admin" || step.auth === "user")
     headers.Authorization = `Bearer ${await getToken(step.auth)}`;
   const { attempts, intervalMs } = parseRetry(step.retry);
+  // `method=POST` sends no body: for asserting what is judged before the body.
+  const method = step.method || "GET";
   let last = "no attempt";
   for (let i = 1; i <= attempts; i++) {
     try {
-      const res = await fetch(url, { method: "GET", headers });
+      const res = await fetch(url, { method, headers });
       if (res.status === wantStatus) {
-        console.log(`  GET ${url} → ${res.status} (attempt ${i}/${attempts})`);
+        console.log(`  ${method} ${url} → ${res.status} (attempt ${i}/${attempts})`);
         return { ok: true };
       }
       last = `status ${res.status}, expected ${wantStatus}`;
@@ -205,7 +207,7 @@ async function runApi(step) {
       last = `fetch error: ${e.message}`;
     }
     if (i < attempts) {
-      process.stdout.write(`  GET ${url} → ${last}; retry ${i}/${attempts}\r`);
+      process.stdout.write(`  ${method} ${url} → ${last}; retry ${i}/${attempts}\r`);
       await sleep(intervalMs);
     }
   }

@@ -70,6 +70,7 @@ def _gates(method: str, path: str) -> tuple[list[Any], list[str]]:
     from fastapi.routing import APIRoute
 
     from main import app
+    from services.security_check_access import READ_MIN_ROLE, UPLOAD_MIN_ROLE
 
     def walk(dependant: Any) -> tuple[list[Any], list[str]]:
         callables: list[Any] = []
@@ -88,6 +89,12 @@ def _gates(method: str, path: str) -> tuple[list[Any], list[str]]:
                 role = cells.get("role")
                 if isinstance(role, str):
                     floors.append(role)
+            # Authentication only; the service judges the project role. The
+            # permission baseline checks these against the service constants.
+            if qualname == "require_security_check_uploader":
+                floors.append(UPLOAD_MIN_ROLE)
+            elif qualname == "require_security_check_reader":
+                floors.append(READ_MIN_ROLE)
             sub_callables, sub_floors = walk(sub)
             callables.extend(sub_callables)
             floors.extend(sub_floors)

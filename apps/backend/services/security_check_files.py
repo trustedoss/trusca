@@ -41,6 +41,11 @@ from typing import IO, cast
 from core.config import security_check_storage_root
 
 _INCOMING = "incoming"
+#: Top-level entries of the root that neither backup path archives or a restore
+#: removes: the unprocessed originals, and the directory ext4 puts at the root
+#: of a fresh volume. ``scripts/backup.sh`` and ``scripts/restore.sh`` carry the
+#: same list.
+BACKUP_EXCLUDED_DIRECTORIES = (_INCOMING, "lost+found")
 SUFFIX = ".sarif.gz"
 TEMPORARY_SUFFIX = SUFFIX + ".tmp"
 #: Owner read and write, group read.
@@ -245,6 +250,7 @@ def remove_cleaned_copy(project_id: uuid.UUID, run_id: uuid.UUID) -> None:
 
 
 __all__ = [
+    "BACKUP_EXCLUDED_DIRECTORIES",
     "CLEANED_COPY_MAX_BYTES",
     "CleanedCopyMissing",
     "CleanedCopyRejected",

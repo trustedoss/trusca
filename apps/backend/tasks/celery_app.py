@@ -239,10 +239,17 @@ _ENGINE_TASK_NAMES = (
 
 # security_check processing (decision D1-20): a queue of its own, so a document
 # of tens of megabytes waits neither behind hour-long scans nor in front of the
-# notifications and sweeps of the default queue. The workers that consume it are
-# wired in compose and Helm together with the registration of the upload route.
+# notifications and sweeps of the default queue. Its only consumer is the
+# security check worker, the one worker that mounts the security check files.
+# That is also why the reclaim task and backup/restore are routed here: they
+# read, write and delete those files.
 _SECURITY_CHECK_QUEUE = "trustedoss.security_check"
-_SECURITY_CHECK_TASK_NAMES = ("trustedoss.security_check_ingest",)
+_SECURITY_CHECK_TASK_NAMES = (
+    "trustedoss.security_check_ingest",
+    "trustedoss.security_check_reclaim",
+    "trustedoss.backup.run",
+    "trustedoss.backup.restore",
+)
 
 # #436: the two backup/restore task names, each given a larger explicit pair
 # below rather than the default every other task on this queue gets.
@@ -495,13 +502,15 @@ def _base_beat_schedule() -> dict[str, dict[str, object]]:
             "schedule": _schedule(timedelta(minutes=30)),
         },
         # security_check: send runs whose message the broker lost, and remove
-        # leftover uploads. On the default queue, so it does not wait behind
-        # the documents it watches. Every ten minutes: the pass is one bounded
+        # leftover uploads. It shares the security check worker, so it can wait
+        # behind documents and backups; ``expires`` keeps those waiting copies
+        # from piling up. Every ten minutes: the pass is one bounded
         # SELECT and a directory listing, and until it runs a lost upload stays
         # unprocessed with its original (which may hold secrets) on disk.
         "security-check-reclaim-ten-minutely": {
             "task": "trustedoss.security_check_reclaim",
             "schedule": _schedule(timedelta(minutes=10)),
+            "options": {"expires": 600},
         },
         # D6 (N17): hand the audit trail to the configured collector, a batch
         # at a time. Every five minutes rather than hourly because the point

@@ -6,7 +6,8 @@ The caller decides how long a body takes and how many it sends at once, and
 the rate limit only bounds how many start. These bound the rest:
 
 * a deadline for the whole body and a limit on silence between chunks;
-* how many uploads one principal, and this process, may have in progress;
+* how many uploads one principal, and this process, may have in progress,
+  with part of the process's slots kept for baseline keys;
 * a thread pool of its own for the CPU work of parsing;
 * another for publishing the processing task, with a limit on how long the
   request waits, so an unreachable broker cannot take the threads that API key
@@ -30,6 +31,7 @@ from typing import TypeVar
 from core.config import (
     security_check_dispatch_threads,
     security_check_dispatch_wait_seconds,
+    security_check_evidence_reserve,
     security_check_max_inflight_per_principal,
     security_check_max_inflight_per_process,
     security_check_parser_threads,
@@ -54,6 +56,7 @@ class UploadSlots:
     def __init__(self) -> None:
         self._by_principal: Counter[str] = Counter()
         self._total = 0
+        self._general = 0
 
     @property
     def total(self) -> int:
@@ -63,19 +66,26 @@ class UploadSlots:
         return self._by_principal[principal]
 
     @contextmanager
-    def hold(self, principal: str) -> Iterator[None]:
+    def hold(self, principal: str, *, evidence: bool = False) -> Iterator[None]:
         """Take a slot or refuse. The principal's own cap is judged first, so
-        429 means "you have too many" and 503 means "the server is full"."""
+        429 means "you have too many" and 503 means "the server is full".
+
+        ``evidence`` (a baseline key) may use every slot; other uploads leave
+        the reserved part free."""
         if self._by_principal[principal] >= security_check_max_inflight_per_principal():
             raise UploadInFlightLimit(_IN_FLIGHT_RETRY_SECONDS)
-        if self._total >= security_check_max_inflight_per_process():
+        cap = security_check_max_inflight_per_process()
+        general_cap = cap - security_check_evidence_reserve(cap)
+        if self._total >= cap or (not evidence and self._general >= general_cap):
             raise UploadServerBusy(_BUSY_RETRY_SECONDS)
         self._by_principal[principal] += 1
         self._total += 1
+        self._general += not evidence
         try:
             yield
         finally:
             self._total -= 1
+            self._general -= not evidence
             self._by_principal[principal] -= 1
             if self._by_principal[principal] <= 0:
                 del self._by_principal[principal]

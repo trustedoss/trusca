@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 TRUSCA contributors
-"""``trustedoss.security_check_reclaim`` (Celery beat, default queue).
+"""``trustedoss.security_check_reclaim`` (Celery beat, security check queue).
 
 Two jobs (plan, processing flow 5).
 
@@ -320,6 +320,10 @@ def security_check_reclaim_task() -> dict[str, Any]:
     """Each pass is independent: one failing must not stop the others."""
     summary: dict[str, Any] = {}
     errors: list[str] = []
+    root = files.security_check_directory()
+    if not root.is_dir():
+        # Every sweep below would find nothing and report success.
+        log.error("security_check.reclaim.storage_missing", path=str(root))
     passes = (
         ("resent", resend_lost_runs),
         ("removed_incoming", sweep_incoming),

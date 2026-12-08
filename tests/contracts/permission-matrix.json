@@ -814,6 +814,16 @@
     },
     {
       "method": "POST",
+      "path": "/v1/projects/{project_id}/security-checks/sarif",
+      "gate": "role_or_key>=developer"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/security-check-runs/{run_id}",
+      "gate": "role_or_key>=viewer"
+    },
+    {
+      "method": "POST",
       "path": "/v1/projects/{project_id}/sbom-ingest",
       "gate": "role_or_key>=developer"
     },

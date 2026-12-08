@@ -66,6 +66,7 @@ const sidebars: SidebarsConfig = {
         "admin-guide/disk-and-health",
         "admin-guide/alerting",
         "admin-guide/scan-retention",
+        "admin-guide/security-check-uploads",
         "admin-guide/data-retention",
         "admin-guide/postgres-tuning",
         "admin-guide/private-ca",

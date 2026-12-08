@@ -1,8 +1,7 @@
 """Shared harness for the SARIF upload boundary tests.
 
-The router is deliberately not registered in the application yet, so these
-tests mount it on their own app with the same exception handlers and the
-request-id and audit-context middlewares.
+These tests mount the upload router on its own app with the same exception
+handlers and the request-id and audit-context middlewares.
 
 ``build_body`` writes the multipart bytes by hand because part ORDER is part
 of the contract, and ``BodyProbe`` streams them so a test can tell whether the

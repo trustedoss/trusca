@@ -41,7 +41,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit import bind_audit_team
 from core.config import (
+    security_check_evidence_reserve,
     security_check_max_pending_runs_per_project,
+    security_check_storage_root,
     security_check_upload_rate_limit,
 )
 from core.ratelimit import limiter
@@ -53,9 +55,11 @@ from models.security_check_vocab import (
 )
 from services.scan_service import ScanDiskFull, check_disk_guard
 from services.security_check_access import (
+    KeyGrant,
     UploadAccess,
     Uploader,
     assess_baseline,
+    is_baseline_key,
     principal_key,
 )
 from services.security_check_errors import (
@@ -140,14 +144,18 @@ async def should_record_rate_limit_rejection(uploader: Uploader) -> bool:
 
 
 async def enforce_upload_disk_guard() -> None:
-    """The workspace guard scans use, before any body is read (503)."""
+    """The guard scans use, plus the security check volume, before any body is
+    read (503). The extra path is not added for scans: they write nothing there.
+    """
     try:
-        await check_disk_guard()
+        await check_disk_guard((security_check_storage_root(),))
     except ScanDiskFull as exc:
         raise UploadDiskFull() from exc
 
 
-async def _enforce_backlog_cap(session: AsyncSession, project_id: uuid.UUID) -> None:
+async def _enforce_backlog_cap(
+    session: AsyncSession, project_id: uuid.UUID, key: KeyGrant | None
+) -> None:
     """Refuse a NEW run when too many of the project's uploads still wait.
 
     Judged after the replay lookup, so resending an accepted upload still
@@ -165,7 +173,10 @@ async def _enforce_backlog_cap(session: AsyncSession, project_id: uuid.UUID) -> 
             )
         )
     ).scalar_one()
-    if pending >= security_check_max_pending_runs_per_project():
+    cap = security_check_max_pending_runs_per_project()
+    if not await is_baseline_key(session, key=key, project_id=project_id):
+        cap -= security_check_evidence_reserve(cap)
+    if pending >= cap:
         log.warning("security_check.upload.backlog_full", project_id=str(project_id))
         raise UploadBacklogFull()
 
@@ -270,7 +281,7 @@ async def _resubmit(
         await session.commit()  # releases the lock; nothing was changed
         return _replay_or_conflict(run, upload)
 
-    await _enforce_backlog_cap(session, project.id)
+    await _enforce_backlog_cap(session, project.id, access.uploader.key)
     bind_audit_team(project.team_id)
     assessment = await assess_baseline(
         session,
@@ -355,7 +366,7 @@ async def accept_upload(
                 return await _resubmit(session, access, upload, project, existing.id)
             return _replay_or_conflict(existing, upload)
 
-    await _enforce_backlog_cap(session, project.id)
+    await _enforce_backlog_cap(session, project.id, access.uploader.key)
 
     # So the audit row of the INSERT carries the owning team.
     bind_audit_team(project.team_id)

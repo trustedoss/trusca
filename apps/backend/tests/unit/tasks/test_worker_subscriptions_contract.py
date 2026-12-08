@@ -72,6 +72,21 @@ def test_compose_matches_the_contract() -> None:
     )
 
 
+def test_the_security_check_worker_takes_its_queue_and_nothing_else() -> None:
+    contract = json.loads(CONTRACT_PATH.read_text())
+    queue = contract["security_check_queue"]
+    assert contract["worker_subscriptions"]["security_check"] == [queue]
+    assert _chart_subscriptions()["securityCheck"] == [queue]
+    services = yaml.safe_load(COMPOSE_PATH.read_text())["services"]
+    consumers = {
+        name for name, service in services.items() if queue in str(service.get("command", ""))
+    }
+    assert consumers == {"worker-security-check"}
+    command = str(services["worker-security-check"]["command"])
+    assert command.endswith(f"-Q {queue}")
+    assert "--concurrency=1 " in command
+
+
 def test_chart_matches_the_contract() -> None:
     contract = _contract()
     chart = _chart_subscriptions()
@@ -106,3 +121,4 @@ def test_every_queue_has_a_consumer() -> None:
     }
     assert contract["scan_queue"] in subscribed
     assert contract["default_queue"] in subscribed
+    assert contract["security_check_queue"] in subscribed

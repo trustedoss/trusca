@@ -383,7 +383,7 @@ jobs:
           fi
           # Every service is up, and the rows the previous release wrote are
           # still in the database the new containers use.
-          for service in traefik postgres redis backend worker-scan worker-default beat frontend; do
+          for service in traefik postgres redis backend worker-scan worker-default worker-security-check beat frontend; do
             if [ -z "$(docker ps -q --filter "label=com.docker.compose.service=${service}")" ]; then
               echo "::error::${service} is not running after the upgrade"
               exit 1
@@ -397,6 +397,16 @@ jobs:
             echo "::error::the project seeded before the upgrade is gone (count=${found})"
             exit 1
           fi
+
+      # The security check volume did not exist before this upgrade.
+      - name: Upload, process and back up a security check
+        env:
+          IMAGE_REGISTRY: localhost:5000/trustedoss
+          IMAGE_TAG: ${{ env.UPGRADE_IMAGE_TAG }}
+          COMPOSE_FILE: docker-compose.yml
+          SCAN_ENGINE: ""
+          SCAN_CONTAINER_ENGINE: ""
+        run: scripts/ci/security-check-smoke.sh "${RUNNER_TEMP}/upgrade-state.json"
 
       - name: Dump compose logs on failure
         if: failure()

@@ -21,17 +21,19 @@ Two directory naming formats coexist in this release:
 - **CLI legacy** — `backups/YYYY-MM-DD-HHMMSS/` (used by `scripts/backup.sh` and the examples below).
 - **UI / Celery** — `backups/(auto|manual)-YYYYMMDDTHHMMSSZ/` (used by `apps/backend/tasks/backup.py` and the `/admin/backup` page; the prefix marks whether the backup came from the daily Celery Beat job or an operator click). The `auto-` retention sweep that the [Trigger a backup](#trigger-a-backup) section refers to keys off this prefix.
 
-Both formats decode to the same `postgres.sql.gz` + `workspace.tar.gz` + `manifest.json` triple and are interchangeable on the restore side; the restore script (and the UI restore endpoint) accept either.
+Both formats hold the same files (`postgres.sql.gz`, `workspace.tar.gz`, `security-checks.tar.gz`, `manifest.json`) and are interchangeable on the restore side; the restore script (and the UI restore endpoint) accept either.
 
 ```
 backups/2026-05-09-030000/
 ├── postgres.sql.gz     # pg_dump --clean --if-exists | gzip
 ├── workspace.tar.gz    # tar -czf of $WORKSPACE_HOST_PATH
+├── security-checks.tar.gz  # cleaned copies of uploaded security checks
 └── manifest.json       # timestamp, alembic head, db size, workspace path
 ```
 
 - **`postgres.sql.gz`** — full logical dump with `--clean --if-exists`. Re-applying it drops + recreates objects, then re-inserts data.
 - **`workspace.tar.gz`** — the host directory mounted into the worker as `/workspace`. Contains the per-scan source clones (`<scan_id>/source/`), the scancode license-detection output (`<scan_id>/scancode/scancode.json`), and the cdxgen SBOM cache (`<scan_id>/cdxgen/`).
+- **`security-checks.tar.gz`**: the cleaned copies of [security check uploads](./security-check-uploads.md). The `incoming/` directory (uploads not processed yet, which can contain secrets) is never included. Backups started from the UI or the daily job run on `worker-security-check`.
 - **`manifest.json`** — `timestamp`, `alembic_head`, `db_size`, `workspace_path`. The restore script validates `alembic_head` against the live state.
 
 The portal does **not** back up `.env` (it contains secrets — store it via your existing secret-management tooling) and does **not** back up Traefik's ACME state (Let's Encrypt re-issues certificates within minutes).
@@ -149,9 +151,8 @@ they write to.
 
 - the backend, which lists, downloads and deletes backups and stages an
   uploaded archive for restore;
-- every worker that consumes the default Celery queue, where the backup and
-  restore tasks are routed. With the default `worker.subscriptions` that is
-  both worker-default and worker-scan.
+- the security check worker (`worker-security-check`), which runs the backup
+  and restore tasks.
 
 All of these pods must see the same files, so on a multi-node cluster the PVC
 must be `ReadWriteMany`, as for the scan workspace. Unless you set them,
@@ -184,19 +185,12 @@ backups:
     # existingClaim: trustedoss-backups
 ```
 
-**Keeping database dumps off the scan worker.** worker-scan runs the scanned
-projects' build tooling. It mounts the backup store only because it also
-consumes the default queue. Once the pre-split queue has drained (see the
-chart README, "Queue split transition"), set
-`worker.subscriptions.scan: ["trustedoss.scan"]` and the chart removes the
-mount from worker-scan.
-
 **Copy backups off the cluster.** Download a backup from `/admin/backup`, or
 copy the directory out of a worker pod:
 
 <!-- docs-uat: id=backup-helm-copy-off-cluster kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
-POD=$(kubectl -n trustedoss get pod -l app.kubernetes.io/component=worker-default \
+POD=$(kubectl -n trustedoss get pod -l app.kubernetes.io/component=worker-security-check \
   -o jsonpath='{.items[0].metadata.name}')
 kubectl -n trustedoss exec "$POD" -- ls -l /opt/trustedoss/backups
 kubectl -n trustedoss cp "$POD:/opt/trustedoss/backups/auto-20260509T000000Z" \
@@ -248,9 +242,9 @@ Type **`y`** to proceed.
 
 The script:
 
-1. Stops `backend`, `frontend`, `worker-scan`, `worker-default`, `beat`. Postgres + Redis stay up.
+1. Stops `backend`, `frontend`, `worker-scan`, `worker-default`, `worker-security-check`, `beat` (and `worker-engine`). Postgres + Redis stay up.
 2. Restores `postgres.sql.gz` into the live database (`pg_dump --clean` drops objects first).
-3. Restores `workspace.tar.gz` into `WORKSPACE_HOST_PATH` (existing files are removed first).
+3. Restores `workspace.tar.gz` into `WORKSPACE_HOST_PATH` (existing files are removed first), and `security-checks.tar.gz` into the security check volume. Uploads that were still waiting when the backup was taken have no original, so those runs end as failed and their CI jobs have to upload again. A backup without this file leaves the volume as it is.
 4. Restarts the application containers.
 5. Verifies the live Alembic head matches `manifest.json` and warns if not.
 
@@ -274,7 +268,7 @@ If the host is lost entirely:
 3. **Stop the stack** so you can swap state cleanly:
 
    ```bash
-   docker-compose -f docker-compose.yml stop backend frontend worker-scan worker-default beat
+   docker-compose -f docker-compose.yml stop backend frontend worker-scan worker-default worker-security-check beat
    ```
 
 4. **Copy a backup** from off-host storage:
@@ -386,7 +380,7 @@ After running a restore:
 
 :::info Logs to check first
 - `docker-compose logs --tail=500 beat | grep daily-auto-backup` — beat scheduler fired the task on schedule?
-- `docker-compose logs --tail=2000 worker-scan worker-default | grep "backup\."`: task outcome (completed / failed / pruned / restored).
+- `docker-compose logs --tail=2000 worker-security-check | grep "backup\."`: task outcome (completed / failed / pruned / restored).
 - `/admin/backup/list` API — most recent attempt + status.
 :::
 
@@ -414,9 +408,9 @@ See [forward-only migrations and restore](#forward-only-migrations-and-restore).
 
 <!-- docs-uat: id=backup-troubleshoot-stop-worker kind=shell ctx=host tier=nightly waiver=production-compose-worker-pause -->
 ```bash
-docker-compose -f docker-compose.yml stop worker-scan worker-default
+docker-compose -f docker-compose.yml stop worker-security-check
 bash scripts/backup.sh
-docker-compose -f docker-compose.yml start worker-scan worker-default
+docker-compose -f docker-compose.yml start worker-security-check
 ```
 
 This trades a 30-second scan-pause window for a guaranteed-consistent workspace tar.

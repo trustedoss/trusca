@@ -93,6 +93,10 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL}
       DATABASE_URL_APP: ${DATABASE_URL}
+  worker-security-check:
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      DATABASE_URL_APP: ${DATABASE_URL}
   beat:
     environment:
       DATABASE_URL: ${DATABASE_URL}

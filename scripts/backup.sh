@@ -6,6 +6,8 @@
 # Output: backups/YYYY-MM-DD-HHMMSS/
 #   - postgres.sql.gz       (pg_dump --clean --if-exists | gzip)
 #   - workspace.tar.gz      (tar.gz of the host workspace mount)
+#   - security-checks.tar.gz (cleaned copies of uploaded security check
+#                            documents; incoming/ is never included)
 #   - manifest.json         (timestamp, alembic head, db size, workspace path,
 #                            has_workspace — false when the workspace mount was
 #                            absent and only the DB was captured)
@@ -83,6 +85,39 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# 2b. Security check files
+# ---------------------------------------------------------------------------
+# They live in a named volume, so they are read through the backend container.
+# incoming/ holds unprocessed uploads that may contain secrets: never archive
+# it. The same list is in services/security_check_files.py.
+SECURITY_CHECK_EXCLUDES=(--exclude=./incoming --exclude=./lost+found --exclude='*.tmp')
+security_check_dir='${SECURITY_CHECK_STORAGE_PATH:-/var/lib/trustedoss/security-checks}'
+has_security_checks=false
+state=$(docker-compose -f docker-compose.yml exec -T backend \
+  sh -c "if test -d \"$security_check_dir\"; then echo present; else echo absent; fi" 2>/dev/null \
+  | tr -d '[:space:]') || state=unreachable
+case "$state" in
+  present)
+    # tar exits 1 when a file changed while it was read; the archive is usable.
+    tar_status=0
+    docker-compose -f docker-compose.yml exec -T backend \
+      sh -c "tar -C \"$security_check_dir\" \"\$@\" -czf - ." tar "${SECURITY_CHECK_EXCLUDES[@]}" \
+      > "$out_dir/security-checks.tar.gz" || tar_status=$?
+    [[ $tar_status -le 1 ]] || fail "could not archive the security check files (tar exit $tar_status)"
+    # Exit 1 can also be a broken connection to the container.
+    gzip -t "$out_dir/security-checks.tar.gz" || fail "the security check archive is incomplete"
+    ok "wrote $out_dir/security-checks.tar.gz ($(du -h "$out_dir/security-checks.tar.gz" | cut -f1))"
+    has_security_checks=true
+    ;;
+  absent)
+    ok "no security check storage in this installation yet - nothing to archive"
+    ;;
+  *)
+    warn "the backend is not running, so the security check files are NOT in this backup."
+    ;;
+esac
+
+# ---------------------------------------------------------------------------
 # 3. Manifest
 # ---------------------------------------------------------------------------
 alembic_head=$(docker-compose -f docker-compose.yml exec -T backend alembic current 2>/dev/null \
@@ -97,16 +132,14 @@ db_size=$(docker-compose -f docker-compose.yml exec -T postgres \
 # compatibility but skips that check and says so in the log, and a path we
 # support should not be producing a permanent warning nobody can act on.
 pg_sha=$(sha256_of "$out_dir/postgres.sql.gz")
+checksums="\"postgres.sql.gz\": \"$pg_sha\""
 if [[ "$has_workspace" == "true" ]]; then
-  ws_sha=$(sha256_of "$out_dir/workspace.tar.gz")
-  checksums="{
-    \"postgres.sql.gz\": \"$pg_sha\",
-    \"workspace.tar.gz\": \"$ws_sha\"
-  }"
-else
-  checksums="{
-    \"postgres.sql.gz\": \"$pg_sha\"
-  }"
+  checksums="$checksums,
+    \"workspace.tar.gz\": \"$(sha256_of "$out_dir/workspace.tar.gz")\""
+fi
+if [[ "$has_security_checks" == "true" ]]; then
+  checksums="$checksums,
+    \"security-checks.tar.gz\": \"$(sha256_of "$out_dir/security-checks.tar.gz")\""
 fi
 
 cat > "$out_dir/manifest.json" <<JSON
@@ -116,7 +149,10 @@ cat > "$out_dir/manifest.json" <<JSON
   "db_size": "$db_size",
   "workspace_path": "$WORKSPACE_HOST_PATH",
   "has_workspace": $has_workspace,
-  "checksums": $checksums
+  "has_security_checks": $has_security_checks,
+  "checksums": {
+    $checksums
+  }
 }
 JSON
 ok "wrote $out_dir/manifest.json (alembic head = $alembic_head)"

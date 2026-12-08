@@ -73,7 +73,7 @@ def test_existing_claim_is_excluded_from_the_risk() -> None:
         for line in source.splitlines()
         if "RWXRisk" in line and ":=" in line and "$" in line.split(":=")[0]
     ]
-    assert len(risk_lines) == 3, (
+    assert len(risk_lines) == 4, (
         f"expected exactly one $...RWXRisk assignment per PVC, found: {risk_lines}"
     )
     for line in risk_lines:

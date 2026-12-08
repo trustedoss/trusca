@@ -2364,22 +2364,22 @@ def sbom_ingest_max_components() -> int:
 # ---------------------------------------------------------------------------
 # security_check SARIF upload limits (upload contract version 1, section 2.4)
 #
-# Contract defaults. The upload (request body) limit is still a constant: the
-# step that registers the route adds its environment override with the proxy
-# limits that have to agree with it. The decompressed-document limit and the
-# rule-list cap are read here because the processing task needs them; the API
-# and the workers must be given the same values. Callers go through these
-# functions.
+# Contract defaults. The reverse proxy has its own body limit, which has to
+# stay above the upload limit. The API and the security check worker must be
+# given the same values. Callers go through these functions.
 # ---------------------------------------------------------------------------
 
 
 def security_check_upload_max_bytes() -> int:
-    """Ceiling on the upload request body, declared and actually read.
+    """``SECURITY_CHECK_UPLOAD_MAX_BYTES``: ceiling on the upload request body,
+    declared and actually read.
 
     10 MiB is the gzip file limit of GitHub Code scanning, so a document that
-    fits there fits here.
+    fits there fits here. Held to 1 MiB .. 32 MiB: the per-process slot cap
+    bounds memory only while one upload stays small.
     """
-    return 10 * 1024 * 1024
+    value = _int_env("SECURITY_CHECK_UPLOAD_MAX_BYTES", 10 * 1024 * 1024, minimum=1024 * 1024)
+    return min(value, 32 * 1024 * 1024)
 
 
 def security_check_storage_root() -> str:
@@ -2514,6 +2514,15 @@ def security_check_max_inflight_per_process() -> int:
     limit, about 15 MiB at worst), so this bounds that memory near 360 MiB.
     """
     return 24
+
+
+def security_check_evidence_reserve(cap: int) -> int:
+    """How much of an upload cap only baseline keys may use: a quarter.
+
+    Applies to the in-progress slots and to the pending runs of a project, so
+    other uploads cannot keep a gate's evidence out.
+    """
+    return cap // 4
 
 
 def security_check_parser_threads() -> int:
@@ -4148,6 +4157,14 @@ def queue_backlog_alert_default_queue_threshold() -> int:
     a non-negative integer.
     """
     return _int_env("QUEUE_BACKLOG_ALERT_DEFAULT_QUEUE_THRESHOLD", 100, minimum=0)
+
+
+def queue_backlog_alert_security_check_queue_threshold() -> int:
+    """Messages waiting on ``trustedoss.security_check`` before it counts as
+    backlogged. One worker process takes them one at a time. Clamped to a
+    non-negative integer.
+    """
+    return _int_env("QUEUE_BACKLOG_ALERT_SECURITY_CHECK_QUEUE_THRESHOLD", 50, minimum=0)
 
 
 def queue_backlog_alert_sustain_seconds() -> int:

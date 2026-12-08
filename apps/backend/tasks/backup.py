@@ -21,8 +21,12 @@ installed in ``apps/backend/Dockerfile.worker`` for D2).
 The host shell scripts (``scripts/backup.sh``, ``scripts/restore.sh``)
 remain unchanged — they are the operator-tested manual path. The Celery
 task is no longer a thin wrapper around them; it owns the full backup
-shape (``postgres.sql.gz`` + ``workspace.tar.gz`` + ``manifest.json``)
-end to end.
+shape (``postgres.sql.gz`` + ``workspace.tar.gz`` + ``security-checks.tar.gz``
++ ``manifest.json``) end to end.
+
+``security-checks.tar.gz`` holds the cleaned copies of uploaded security check
+documents, never ``incoming/``. Both tasks run on the security check worker,
+which is the worker that mounts them.
 
 Audit emission:
   - Celery tasks run outside the FastAPI request lifecycle so the audit
@@ -62,6 +66,7 @@ import os
 import shutil
 import subprocess  # noqa: S404 — pg_dump/psql/alembic with fixed argv, no shell=True
 import tarfile
+import tempfile
 import threading
 import time
 import uuid
@@ -83,9 +88,15 @@ from services.backup_service import (
     get_backup_path,
     prune_auto_backups,
 )
+from services.security_check_files import (
+    BACKUP_EXCLUDED_DIRECTORIES,
+    security_check_directory,
+)
 from tasks.celery_app import celery_app
 
 log = structlog.get_logger("tasks.backup")
+
+SECURITY_CHECK_ARCHIVE = "security-checks.tar.gz"
 
 
 # ---------------------------------------------------------------------------
@@ -529,7 +540,7 @@ def _verify_backup_checksums(
         )
         return
     expected_checksums = raw_checksums
-    for fname in ("postgres.sql.gz", "workspace.tar.gz"):
+    for fname in ("postgres.sql.gz", "workspace.tar.gz", SECURITY_CHECK_ARCHIVE):
         expected = expected_checksums.get(fname)
         artifact_path = backup_path / fname
         if not artifact_path.is_file():
@@ -812,6 +823,107 @@ def _extract_workspace_archive(source_tar_gz: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Security check files (cleaned copies)
+# ---------------------------------------------------------------------------
+
+
+def _create_security_check_archive(
+    target_tar_gz: Path, *, clock: Callable[[], float] = time.monotonic
+) -> bool:
+    """Archive the storage root without ``incoming/`` and unfinished writes.
+
+    Only directories and regular files are stored. Returns False, and says so as
+    an error, when the root is not there: a backup without the evidence files
+    must not look like an install that has none.
+    """
+    root = security_check_directory()
+    if not root.is_dir():
+        log.error("admin.backup.security_checks_missing", path=str(root))
+        return False
+
+    timeout = backup_subprocess_timeout_seconds()
+    deadline = clock() + timeout
+
+    def _keep(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
+        if clock() > deadline:
+            raise BackupTaskError(f"security check tar timed out after {timeout}s")
+        if not (info.isdir() or info.isreg()) or info.name.endswith(".tmp"):
+            return None
+        return info
+
+    with tarfile.open(target_tar_gz, "w:gz") as tf:
+        for child in sorted(root.iterdir()):
+            if child.name not in BACKUP_EXCLUDED_DIRECTORIES:
+                tf.add(str(child), arcname=child.name, filter=_keep)
+    return True
+
+
+def _security_check_members(tf: tarfile.TarFile) -> list[tarfile.TarInfo]:
+    """The members to extract, after refusing anything a backup does not write."""
+    members: list[tarfile.TarInfo] = []
+    total = 0
+    for member in tf.getmembers():
+        parts = Path(member.name).parts
+        if not parts or parts == (".",):
+            continue
+        if (
+            Path(member.name).is_absolute()
+            or ".." in parts
+            or not (member.isdir() or member.isreg())
+            or parts[0] in BACKUP_EXCLUDED_DIRECTORIES
+        ):
+            raise RestoreTaskError(f"unexpected security check member {member.name!r}")
+        total += member.size
+        if member.size > _MAX_MEMBER_BYTES or total > _MAX_TOTAL_BYTES:
+            raise RestoreTaskError("security check archive exceeds the size caps")
+        members.append(member)
+    return members
+
+
+def _check_security_check_archive(source_tar_gz: Path) -> None:
+    """Refuse a bad archive before the restore replaces anything."""
+    if not security_check_directory().is_dir():
+        raise RestoreTaskError(
+            f"security check storage is not available: {security_check_directory()}"
+        )
+    try:
+        # nosemgrep
+        with tarfile.open(source_tar_gz, "r:gz") as tf:
+            _security_check_members(tf)
+    except (tarfile.TarError, OSError, EOFError) as exc:
+        raise RestoreTaskError("security check archive cannot be read") from exc
+
+
+def _extract_security_check_archive(source_tar_gz: Path) -> None:
+    """Replace the stored cleaned copies with the archived ones.
+
+    The root is a mount point, so its entries are replaced rather than the
+    directory itself. ``incoming/`` is left alone. The files are extracted
+    beside the current ones first, so a failure there removes nothing.
+    """
+    _check_security_check_archive(source_tar_gz)
+    root = security_check_directory()
+    staging = Path(tempfile.mkdtemp(prefix="restore-", suffix=".tmp", dir=root))
+    try:
+        # nosemgrep
+        with tarfile.open(source_tar_gz, "r:gz") as tf:
+            tf.extractall(  # noqa: S202
+                path=str(staging), members=_security_check_members(tf), filter="data"
+            )
+        for child in root.iterdir():
+            if child == staging or child.name in BACKUP_EXCLUDED_DIRECTORIES:
+                continue
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+        for child in staging.iterdir():
+            child.rename(root / child.name)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
 # Manifest
 # ---------------------------------------------------------------------------
 
@@ -823,6 +935,7 @@ def _write_manifest(
     has_workspace: bool,
     pg_dump_sha256: str,
     workspace_sha256: str | None,
+    security_checks_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Write ``manifest.json`` and return the dict that was written."""
     manifest: dict[str, Any] = {
@@ -831,12 +944,15 @@ def _write_manifest(
         "alembic_head": _alembic_head() or "unknown",
         "workspace_path": str(_workspace_host_path()),
         "has_workspace": bool(has_workspace),
+        "has_security_checks": security_checks_sha256 is not None,
         "checksums": {
             "postgres.sql.gz": pg_dump_sha256,
         },
     }
     if has_workspace and workspace_sha256:
         manifest["checksums"]["workspace.tar.gz"] = workspace_sha256
+    if security_checks_sha256:
+        manifest["checksums"][SECURITY_CHECK_ARCHIVE] = security_checks_sha256
     target = backup_dir / "manifest.json"
     with target.open("w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2, sort_keys=True)
@@ -878,6 +994,8 @@ def _run_backup(
     # nothing to do with a partial file.
     pg_dump_partial = backup_dir / "postgres.sql.gz.partial"
     workspace_partial = backup_dir / "workspace.tar.gz.partial"
+    security_checks_path = backup_dir / SECURITY_CHECK_ARCHIVE
+    security_checks_partial = backup_dir / f"{SECURITY_CHECK_ARCHIVE}.partial"
 
     try:
         try:
@@ -913,6 +1031,22 @@ def _run_backup(
             shutil.rmtree(backup_dir, ignore_errors=True)
             raise BackupTaskError(f"workspace tar failed: {exc}") from exc
 
+        has_security_checks = False
+        try:
+            has_security_checks = _create_security_check_archive(security_checks_partial)
+            if has_security_checks:
+                security_checks_partial.replace(security_checks_path)
+        except (OSError, tarfile.TarError, BackupTaskError) as exc:
+            log.error("admin.backup.security_checks_tar_failed", name=name, error=str(exc))
+            _emit_audit(
+                actor_user_id=actor_uuid,
+                action="backup.failed",
+                target_id=name,
+                diff={"kind": kind, "stage": "security_checks_tar", "error": str(exc)[-512:]},
+            )
+            shutil.rmtree(backup_dir, ignore_errors=True)
+            raise BackupTaskError(f"security check tar failed: {exc}") from exc
+
         pg_sha = _sha256_file(pg_dump_path)
         workspace_sha = _sha256_file(workspace_path) if has_workspace else None
         manifest = _write_manifest(
@@ -921,6 +1055,9 @@ def _run_backup(
             has_workspace=has_workspace,
             pg_dump_sha256=pg_sha,
             workspace_sha256=workspace_sha,
+            security_checks_sha256=(
+                _sha256_file(security_checks_path) if has_security_checks else None
+            ),
         )
     finally:
         structlog.contextvars.unbind_contextvars("task_name", "task_id", "kind")
@@ -945,6 +1082,7 @@ def _run_backup(
             "size_bytes": size_bytes,
             "db_revision": db_revision,
             "has_workspace": has_workspace,
+            "has_security_checks": has_security_checks,
             "checksums": manifest.get("checksums", {}),
         },
     )
@@ -1037,6 +1175,21 @@ def _run_restore(
         actor_uuid=actor_uuid,
     )
 
+    # Judged before anything is replaced: a refusal after the database restore
+    # would leave new rows beside old files.
+    if (backup_path / SECURITY_CHECK_ARCHIVE).is_file():
+        try:
+            _check_security_check_archive(backup_path / SECURITY_CHECK_ARCHIVE)
+        except RestoreTaskError as exc:
+            log.error("admin.backup.security_checks_refused", name=name, error=str(exc))
+            _emit_audit(
+                actor_user_id=actor_uuid,
+                action="backup.restore_failed",
+                target_id=name,
+                diff={"stage": "security_checks_check", "error": str(exc)[-512:]},
+            )
+            raise
+
     try:
         try:
             _run_psql_restore(backup_path / "postgres.sql.gz")
@@ -1064,6 +1217,25 @@ def _run_restore(
                 if isinstance(exc, RestoreTaskError):
                     raise
                 raise RestoreTaskError(f"workspace extract failed: {exc}") from exc
+
+        # A backup from before this artifact existed leaves the files as they
+        # are; the reclaim task removes those no run points at.
+        if (backup_path / SECURITY_CHECK_ARCHIVE).is_file():
+            try:
+                _extract_security_check_archive(backup_path / SECURITY_CHECK_ARCHIVE)
+            except (OSError, tarfile.TarError, RestoreTaskError) as exc:
+                log.error(
+                    "admin.backup.security_checks_extract_failed", name=name, error=str(exc)
+                )
+                _emit_audit(
+                    actor_user_id=actor_uuid,
+                    action="backup.restore_failed",
+                    target_id=name,
+                    diff={"stage": "security_checks_extract", "error": str(exc)[-512:]},
+                )
+                if isinstance(exc, RestoreTaskError):
+                    raise
+                raise RestoreTaskError(f"security check extract failed: {exc}") from exc
     finally:
         structlog.contextvars.unbind_contextvars("task_name", "task_id")
 

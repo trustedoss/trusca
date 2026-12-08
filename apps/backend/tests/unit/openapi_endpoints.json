@@ -632,6 +632,9 @@
     "size",
     "status"
   ],
+  "GET /v1/security-check-runs/{run_id}": [
+    "run_id"
+  ],
   "GET /v1/service-accounts": [
     "team_id"
   ],
@@ -755,6 +758,9 @@
     "project_id"
   ],
   "POST /v1/projects/{project_id}/scans": [
+    "project_id"
+  ],
+  "POST /v1/projects/{project_id}/security-checks/sarif": [
     "project_id"
   ],
   "POST /v1/projects/{project_id}/source-archive": [

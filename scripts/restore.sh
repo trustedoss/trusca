@@ -7,10 +7,10 @@
 #   bash scripts/restore.sh backups/2026-05-08-143000
 #
 # Steps:
-#   1. Stop application services (backend / frontend / worker-scan / worker-default / beat).
+#   1. Stop application services (backend, frontend, the workers and beat).
 #      Postgres + Redis stay up — we restore in place.
 #   2. Restore PostgreSQL via pg_dump's clean-and-load output.
-#   3. Restore the workspace tar (if present).
+#   3. Restore the workspace tar and the security check files (if present).
 #   4. Restart application services.
 #   5. Verify alembic head matches the manifest.
 
@@ -61,6 +61,10 @@ done
 [[ -d "$BACKUP_DIR" ]] || fail "no such directory: $BACKUP_DIR"
 [[ -f "$BACKUP_DIR/postgres.sql.gz" ]] || fail "missing $BACKUP_DIR/postgres.sql.gz"
 
+if [[ -f "$BACKUP_DIR/security-checks.tar.gz" ]]; then
+  gzip -t "$BACKUP_DIR/security-checks.tar.gz" || fail "security-checks.tar.gz is damaged"
+fi
+
 command -v docker-compose >/dev/null 2>&1 || fail "docker-compose (V1) is required."
 
 # Migration warning for operators still wired against the legacy env var.
@@ -93,10 +97,10 @@ fi
 # ---------------------------------------------------------------------------
 title "Stopping application containers"
 # S3: worker split into worker-scan / worker-default (concurrency-scaling-plan-2026-08-22.md §3.2/§4).
-docker-compose -f docker-compose.yml stop backend frontend worker-scan worker-default beat worker-engine 2>/dev/null || true
+docker-compose -f docker-compose.yml stop backend frontend worker-scan worker-default worker-security-check beat worker-engine 2>/dev/null || true
 # Removed too, so the `up -d` below creates them fresh: docker-compose 1.29
 # cannot recreate a container on Docker Engine 26 or later. Volumes stay.
-docker-compose -f docker-compose.yml rm -f backend frontend worker-scan worker-default beat worker-engine 2>/dev/null || true
+docker-compose -f docker-compose.yml rm -f backend frontend worker-scan worker-default worker-security-check beat worker-engine 2>/dev/null || true
 ok "application stopped"
 
 # ---------------------------------------------------------------------------
@@ -118,6 +122,25 @@ if [[ -f "$BACKUP_DIR/workspace.tar.gz" ]]; then
   ok "workspace restored"
 else
   warn "no workspace.tar.gz in backup — skipping workspace restore"
+fi
+
+# ---------------------------------------------------------------------------
+# 3b. Security check files (optional)
+# ---------------------------------------------------------------------------
+# A named volume, replaced through a one-off security check worker. incoming/
+# is left as it is: it is never part of a backup.
+if [[ -f "$BACKUP_DIR/security-checks.tar.gz" ]]; then
+  title "Restoring security check files"
+  docker-compose -f docker-compose.yml run --rm --no-deps -T worker-security-check sh -ec '
+    cd "${SECURITY_CHECK_STORAGE_PATH:-/var/lib/trustedoss/security-checks}"
+    find . -mindepth 1 -maxdepth 1 ! -name incoming ! -name lost+found -exec rm -rf {} +
+    tar --no-overwrite-dir --no-same-owner -xzf -
+  ' < "$BACKUP_DIR/security-checks.tar.gz"
+  ok "security check files restored"
+  warn "uploads that were still waiting when the backup was taken have no original;"
+  warn "they end as failed, and their CI jobs have to upload again."
+else
+  warn "no security-checks.tar.gz in backup - leaving the security check files as they are"
 fi
 
 # ---------------------------------------------------------------------------
