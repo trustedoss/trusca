@@ -12,6 +12,9 @@ CI 작업은 SARIF 2.1.0 결과를
 `GET /v1/security-check-runs/{run_id}`에서 처리 상태를 조회할 수 있습니다. 이
 문서는 운영자가 알아야 할 구성을 설명합니다.
 
+요청 필드, 상한, 오류 유형은 [SARIF 업로드 API](../reference/sarif-upload-api.md)
+레퍼런스에 있습니다.
+
 ## 작업자
 
 `worker-security-check`(Compose 서비스이자 Helm Deployment)만

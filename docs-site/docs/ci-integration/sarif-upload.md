@@ -134,7 +134,7 @@ revision would report a commit that exists only on the build agent.
   and warns.
 
 The request itself is described under
-[`POST /v1/projects/{project_id}/security-checks/sarif`](../admin-guide/security-check-uploads.md#response-order).
+[`POST /v1/projects/{project_id}/security-checks/sarif`](../reference/sarif-upload-api.md).
 
 ## Evidence uploads {#evidence}
 
