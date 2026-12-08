@@ -93,6 +93,7 @@ succeeded scan of each project once. Older history is not filled in. If you
 upgrade another way (Helm, or `docker-compose up` with new images), run the step
 yourself after the migrations. It is safe to repeat.
 
+<!-- docs-uat: id=security-check-self-scan-backfill kind=shell ctx=host tier=manual waiver=operator-step-with-release-placeholder -->
 ```bash
 # Docker Compose
 docker-compose exec backend python -m scripts.backfill_self_scan_runs

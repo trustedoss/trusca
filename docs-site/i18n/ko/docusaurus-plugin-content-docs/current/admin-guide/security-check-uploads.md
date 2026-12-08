@@ -94,6 +94,7 @@ Bill of Materials) 스캔은 `sca` 검사에, 컨테이너 스캔은 `container`
 방법(Helm, 새 이미지로 `docker-compose up`)으로 업그레이드했다면 마이그레이션 뒤에
 이 단계를 직접 실행하세요. 여러 번 실행해도 안전합니다.
 
+<!-- docs-uat: id=security-check-self-scan-backfill kind=shell ctx=host tier=manual waiver=operator-step-with-release-placeholder -->
 ```bash
 # Docker Compose
 docker-compose exec backend python -m scripts.backfill_self_scan_runs
