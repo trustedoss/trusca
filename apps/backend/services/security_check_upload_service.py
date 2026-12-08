@@ -258,8 +258,9 @@ async def _resubmit(
     upload: ParsedUpload,
     project: Project,
     run_id: uuid.UUID,
-) -> UploadOutcome:
-    """Queue a run again that failed because of the server. Commits.
+) -> UploadOutcome | None:
+    """Queue a run again that failed because of the server. Commits. ``None``
+    when retention removed the run in the meantime.
 
     The run keeps its id, its metadata and ``received_at``: an old document
     must not move ahead in the order key. The fields of this request are not
@@ -276,7 +277,9 @@ async def _resubmit(
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-    ).scalar_one()
+    ).scalar_one_or_none()
+    if run is None:
+        return None
     if not _failed_by_the_server(run):
         await session.commit()  # releases the lock; nothing was changed
         return _replay_or_conflict(run, upload)
@@ -363,8 +366,11 @@ async def accept_upload(
             if existing.document_sha256 == upload.document.sha256 and _failed_by_the_server(
                 existing
             ):
-                return await _resubmit(session, access, upload, project, existing.id)
-            return _replay_or_conflict(existing, upload)
+                resubmitted = await _resubmit(session, access, upload, project, existing.id)
+                if resubmitted is not None:
+                    return resubmitted
+            else:
+                return _replay_or_conflict(existing, upload)
 
     await _enforce_backlog_cap(session, project.id, access.uploader.key)
 

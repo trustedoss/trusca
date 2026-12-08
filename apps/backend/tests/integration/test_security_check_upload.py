@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 from fastapi import HTTPException, Request
 from httpx import AsyncClient, Response
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import selectinload
 
@@ -35,6 +35,7 @@ from models import (
     SecurityCheckUploadRejection,
     User,
 )
+from models.security_check_vocab import PROCESSING_FAILURE_SERVER_CODES
 from services.security_check_access import (
     assess_baseline,
     can_key_upload,
@@ -800,6 +801,45 @@ async def test_resend_returns_the_first_run_and_a_new_document_conflicts(
     assert run.document_sha256 == hashlib.sha256(SARIF).hexdigest()
     assert _incoming(_workspace_dir) == [], "a resend or a conflict wrote a file"
     assert original
+
+
+async def test_a_resend_of_a_run_just_removed_is_accepted_as_new(
+    client, db_factory, world, monkeypatch
+) -> None:
+    """Retention can remove an old failed run between the lookup and the lock."""
+    token = jwt_for(world.developer)
+    fields = {"check_type": "sast", "run_key": "gone"}
+    first = await post_upload(client, world.project.id, token, fields=fields)
+    run_id = uuid.UUID(first.json()["run_id"])
+    await update_row(
+        db_factory,
+        SecurityCheckRun,
+        run_id,
+        processing_status="failed",
+        processing_failure_code=PROCESSING_FAILURE_SERVER_CODES[0],
+        baseline_eligible=False,
+        baseline_ineligible_reasons=["processing_failed"],
+    )
+    find = upload_service._find_by_run_key
+
+    async def find_then_remove(*args, **kwargs):
+        found = await find(*args, **kwargs)
+        if found is not None:
+            async with db_factory() as session:
+                await session.execute(
+                    delete(SecurityCheckRun).where(SecurityCheckRun.id == found.id)
+                )
+                await session.commit()
+        return found
+
+    monkeypatch.setattr(upload_service, "_find_by_run_key", find_then_remove)
+
+    again = await post_upload(client, world.project.id, token, fields=fields)
+
+    assert again.status_code == 202, again.text
+    [run] = await runs_of(db_factory, world.project.id)
+    assert str(run.id) == again.json()["run_id"] != str(run_id)
+    assert run.processing_status == "queued"
 
 
 async def test_run_key_is_scoped_to_project_and_check_type_and_optional(

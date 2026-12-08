@@ -11,8 +11,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from core import config
 from services.security_check_units import (
     BaselineRun,
+    is_active,
     removable,
     select_current,
     unit_warnings,
@@ -96,6 +98,67 @@ def test_removing_never_moves_the_current_run() -> None:
             assert select_current(left).current == current, history
     # It must not satisfy the above by removing nothing.
     assert removed > 5000
+
+
+def test_a_unit_stays_active_while_baseline_runs_arrive() -> None:
+    """Only an old commit is built again, so the current run never changes."""
+    selection = select_current([run(1, "a"), run(2, "b"), run(200, "a")])
+    assert selection.current.received_at == START + timedelta(days=2)
+    assert is_active(selection, START + timedelta(days=201))
+    assert not is_active(selection, START + timedelta(days=300))
+
+
+def _plain_selection(ordered: list[BaselineRun]) -> tuple[BaselineRun, set[uuid.UUID]]:
+    """Contract 5.3 written the slow way."""
+    current, witnesses = ordered[0], set()
+    for index, later in enumerate(ordered):
+        if later is current or later.order_key <= current.order_key:
+            continue
+        older = [
+            x
+            for x in ordered[:index]
+            if later.commit_sha not in (None, current.commit_sha)
+            and x.commit_sha == later.commit_sha
+            and x.order_key < current.order_key
+        ]
+        if older:
+            witnesses.add(max(older, key=lambda r: r.order_key).id)
+        else:
+            current = later
+    return current, witnesses
+
+
+def test_the_selection_matches_the_rule_written_plainly() -> None:
+    rng = random.Random(11)
+    for _ in range(3000):
+        history = [
+            run(day, rng.choice(["a", "b", "c", None]), executed=day - rng.randrange(5))
+            for day in range(rng.randrange(1, 12))
+        ]
+        current, witnesses = _plain_selection(history)
+        newest = max(history, key=lambda r: r.order_key)
+        selection = select_current(history)
+        assert selection.current == current, history
+        assert selection.keep == {current.id, newest.id, *witnesses}, history
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "3"])
+def test_a_deletion_setting_below_its_minimum_uses_the_default(
+    value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in (
+        "SECURITY_CHECK_RUN_RETENTION_DAYS",
+        "SECURITY_CHECK_RESULT_RETENTION_DAYS",
+        "SECURITY_CHECK_TARGET_RETIRE_DAYS",
+    ):
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("SECURITY_CHECK_RESULT_KEEP_RUNS", "0")
+    assert config.security_check_run_retention_days() == 400
+    assert config.security_check_result_retention_days() == 90
+    assert config.security_check_target_retire_days() == 90
+    assert config.security_check_result_keep_runs() == 5
+    monkeypatch.setenv("SECURITY_CHECK_RUN_RETENTION_DAYS", "30")
+    assert config.security_check_run_retention_days() == 30
 
 
 def test_warnings(monkeypatch: pytest.MonkeyPatch) -> None:

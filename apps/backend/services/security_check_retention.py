@@ -191,49 +191,75 @@ def prune_run_content(
     return ids
 
 
+def _state_run_ids(session: Session, project_id: uuid.UUID, check_type: str) -> set[uuid.UUID]:
+    """Rows the state of a check is read from: the newest success of each source
+    and the newest finished run. Without them a long silent check would read as
+    never run, or a failed one as passing."""
+    run = SecurityCheckRun
+    of_check = (run.project_id == project_id, run.check_type == check_type)
+    newest = (run.received_at.desc(), run.id.desc())
+    successes = (
+        select(run.id)
+        .where(
+            *of_check,
+            run.processing_status == "completed",
+            run.tool_execution_failed.is_(False),
+        )
+        .distinct(run.source)
+        .order_by(run.source, *newest)
+    )
+    attempt = (
+        select(run.id)
+        .where(*of_check, run.processing_status.in_(TERMINAL_STATUSES))
+        .order_by(*newest)
+        .limit(1)
+    )
+    return set(session.execute(successes).scalars()) | set(session.execute(attempt).scalars())
+
+
 def delete_old_runs(
     session: Session, project_id: uuid.UUID, check_type: str, now: datetime
 ) -> list[uuid.UUID]:
     """Step 2, one batch: the run rows removed."""
     run = SecurityCheckRun
-    newest_scan_record = (
-        select(run.id)
-        .where(
-            run.project_id == project_id,
-            run.check_type == check_type,
-            run.source == "self_scan",
+    units = _active_units(session, project_id, check_type, now)
+    keep = _state_run_ids(session, project_id, check_type)
+    for _, selection in units:
+        keep |= selection.keep
+    while True:
+        statement = (
+            select(run.id, run.document_path)
+            .where(
+                run.project_id == project_id,
+                run.check_type == check_type,
+                run.processing_status.in_(TERMINAL_STATUSES),
+                run.received_at < now - timedelta(days=security_check_run_retention_days()),
+            )
+            .order_by(run.received_at, run.id)
+            .limit(RUN_BATCH)
+            # A failed run being sent again is locked by the upload; leave it.
+            .with_for_update(skip_locked=True)
         )
-        .order_by(run.received_at.desc(), run.id.desc())
-        .limit(1)
-    )
-    keep = protected_run_ids(session, project_id, check_type, now)
-    keep.update(session.execute(newest_scan_record).scalars())
-    statement = (
-        select(run.id, run.document_path)
-        .where(
-            run.project_id == project_id,
-            run.check_type == check_type,
-            run.processing_status.in_(TERMINAL_STATUSES),
-            run.received_at < now - timedelta(days=security_check_run_retention_days()),
-        )
-        .order_by(run.received_at, run.id)
-        .limit(RUN_BATCH)
-        # A failed run being sent again is locked by the upload; leave it.
-        .with_for_update(skip_locked=True)
-    )
-    if keep:
-        statement = statement.where(run.id.not_in(keep))
-    locked = session.execute(statement).all()
-    ids = [row.id for row in locked]
-    # A row that is not a protected one may still be what keeps the current run
-    # current.
-    for runs, _ in _active_units(session, project_id, check_type, now):
-        of_unit = {r.id for r in runs} & set(ids)
-        needed = of_unit - removable(runs, of_unit)
-        ids = [i for i in ids if i not in needed]
-    if not ids:
-        return []
-    _require_storage([row.document_path for row in locked if row.id in set(ids)])
+        if keep:
+            statement = statement.where(run.id.not_in(keep))
+        locked = session.execute(statement).all()
+        if not locked:
+            return []
+        ids = [row.id for row in locked]
+        # A row that is not a protected one may still be what keeps the current
+        # run current.
+        for runs, _ in units:
+            of_unit = {r.id for r in runs} & set(ids)
+            if not of_unit:
+                continue
+            needed = of_unit - removable(runs, of_unit)
+            keep |= needed
+            ids = [i for i in ids if i not in needed]
+        # A batch of nothing but needed rows must not hide the ones after it.
+        if ids:
+            break
+    removed = set(ids)
+    _require_storage([row.document_path for row in locked if row.id in removed])
     session.execute(
         delete(run).where(run.id.in_(ids)), execution_options={"synchronize_session": False}
     )

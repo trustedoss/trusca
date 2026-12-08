@@ -2575,30 +2575,51 @@ def security_check_rejection_record_rate_limit() -> str:
     return "20/minute"
 
 
+def _deletion_env(name: str, default: int, *, minimum: int, maximum: int) -> int:
+    """A setting that decides what is deleted. Clamping a value below the minimum
+    (0 included, which does not mean "keep for ever") up to the minimum would
+    delete as much as the setting allows, so the default is used instead."""
+    value = _int_env(name, default, minimum=-(2**31), maximum=maximum)
+    if value >= minimum:
+        return value
+    import structlog
+
+    structlog.get_logger("config").warning(
+        "config.int_env_below_minimum_default_used",
+        env_var=name,
+        requested=value,
+        minimum=minimum,
+        used=default,
+    )
+    return default
+
+
 def security_check_run_retention_days() -> int:
     """``SECURITY_CHECK_RUN_RETENTION_DAYS``: age past which a finished run row
-    is removed (D1-12). 400 days covers a yearly review with some margin. The
-    current baseline run of an active verdict unit is kept whatever its age."""
-    return _int_env("SECURITY_CHECK_RUN_RETENTION_DAYS", 400, minimum=30, maximum=3650)
+    and its results are removed (D1-12). 400 days covers a yearly review with
+    some margin. Rows a current judgement or a check's state is read from are
+    kept whatever their age."""
+    return _deletion_env("SECURITY_CHECK_RUN_RETENTION_DAYS", 400, minimum=30, maximum=3650)
 
 
 def security_check_result_retention_days() -> int:
     """``SECURITY_CHECK_RESULT_RETENTION_DAYS``: age past which a run's results
     and cleaned copy are removed, unless it is among the newest of its kind. It
     is also how long a finding no baseline run has seen is kept."""
-    return _int_env("SECURITY_CHECK_RESULT_RETENTION_DAYS", 90, minimum=7, maximum=3650)
+    return _deletion_env("SECURITY_CHECK_RESULT_RETENTION_DAYS", 90, minimum=7, maximum=3650)
 
 
 def security_check_result_keep_runs() -> int:
-    """``SECURITY_CHECK_RESULT_KEEP_RUNS``: newest completed runs that keep their
-    results whatever their age, per verdict unit and ref."""
-    return _int_env("SECURITY_CHECK_RESULT_KEEP_RUNS", 5, minimum=1, maximum=1000)
+    """``SECURITY_CHECK_RESULT_KEEP_RUNS``: newest completed runs, per verdict
+    unit and ref, that keep their results past the result window. The run
+    retention above still ends them."""
+    return _deletion_env("SECURITY_CHECK_RESULT_KEEP_RUNS", 5, minimum=1, maximum=1000)
 
 
 def security_check_target_retire_days() -> int:
-    """``SECURITY_CHECK_TARGET_RETIRE_DAYS``: a verdict unit whose current
-    baseline run is older than this is retired and no longer protected."""
-    return _int_env("SECURITY_CHECK_TARGET_RETIRE_DAYS", 90, minimum=7, maximum=3650)
+    """``SECURITY_CHECK_TARGET_RETIRE_DAYS``: a verdict unit that has had no
+    baseline run for this long is retired and no longer protected."""
+    return _deletion_env("SECURITY_CHECK_TARGET_RETIRE_DAYS", 90, minimum=7, maximum=3650)
 
 
 def security_check_targets_warn() -> int:

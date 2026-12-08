@@ -28,6 +28,7 @@ from models import (
 )
 from services import security_check_files as files
 from services import security_check_ingest_service as ingest_service
+from services import security_check_retention as retention
 from tasks.security_check_retention import security_check_retention_task
 from tests._db_required import migrate_to_head
 from tests._helpers import make_organization, make_project, make_team, make_user
@@ -207,6 +208,58 @@ def test_a_run_row_that_decides_the_current_run_stays(project) -> None:
     assert intact(project.id, late)
 
 
+def test_a_unit_that_only_rebuilds_an_old_commit_stays_protected(project) -> None:
+    upload(project.id, days=120, baseline=True, commit_sha="a" * 40)
+    current = upload(project.id, days=110, baseline=True, commit_sha="b" * 40)
+    for days in (20, 10):
+        upload(project.id, days=days, baseline=True, commit_sha="a" * 40)
+
+    run_task()
+
+    assert intact(project.id, current)
+
+
+@pytest.mark.parametrize("failed_after", [False, True])
+def test_a_long_silent_check_keeps_what_its_state_is_read_from(
+    project, failed_after: bool
+) -> None:
+    older = upload(project.id, days=60)
+    success = upload(project.id, days=50)
+    failed = None
+    if failed_after:
+        failed = seed_upload(project.id, DOCUMENT, check_type="sast", received_at=ago(40))
+        set_run(
+            failed,
+            processing_status="failed",
+            processing_failure_code="document_invalid",
+            baseline_eligible=False,
+            baseline_ineligible_reasons=["processing_failed"],
+        )
+
+    run_task()
+
+    assert not exists_run(older)
+    assert exists_run(success)
+    assert failed is None or exists_run(failed)
+
+
+def test_needed_rows_do_not_hide_the_ones_after_them(
+    project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(retention, "RUN_BATCH", 1)
+    upload(project.id, days=62, baseline=True, commit_sha="a" * 40)
+    second = upload(project.id, days=61, baseline=True, commit_sha="b" * 40)
+    upload(project.id, days=50, baseline=True, commit_sha="a" * 40)
+    upload(project.id, days=49, baseline=True, commit_sha="c" * 40, executed_at=ago(51))
+    plain = upload(project.id, days=40)
+    upload(project.id, days=5)
+
+    run_task()
+
+    assert exists_run(second)
+    assert not exists_run(plain)
+
+
 def test_the_newest_record_of_the_portals_own_scans_stays(project) -> None:
     """Their scan rows are long gone: ``scan_id`` is null."""
 
@@ -318,6 +371,7 @@ def test_nothing_is_removed_while_ingestion_holds_the_lock(
     project, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     old = upload(project.id, days=40)
+    upload(project.id, days=1)  # so that ``old`` is not the newest of anything
     with sync_session_scope() as session:
         session.add(
             SecurityCheckRule(project_id=project.id, check_type="sast", content_sha256="b" * 64)
@@ -342,6 +396,7 @@ def test_rows_stay_when_the_storage_is_not_there(
     project, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     old = upload(project.id, days=40)
+    upload(project.id, days=1)  # so that ``old`` is not the newest of anything
     monkeypatch.setenv("SECURITY_CHECK_STORAGE_PATH", str(tmp_path / "not-mounted"))
 
     with pytest.raises(RuntimeError, match="retention failed"):

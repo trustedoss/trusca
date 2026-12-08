@@ -11,6 +11,7 @@ rules from here.
 from __future__ import annotations
 
 import uuid
+from bisect import bisect_left, insort
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -49,33 +50,33 @@ class BaselineRun:
 @dataclass(frozen=True)
 class UnitSelection:
     """``current`` is the run the judgement uses. ``keep`` also holds what a
-    later reading needs to arrive at the same answer."""
+    later reading needs to arrive at the same answer. ``last_received_at`` is
+    when the unit last got a baseline run, whether or not it became current."""
 
     current: BaselineRun
     keep: frozenset[uuid.UUID]
+    last_received_at: datetime
 
 
 def _replay(ordered: Sequence[BaselineRun]) -> tuple[BaselineRun, set[uuid.UUID]]:
     """The current run after ``ordered`` (arrival order), and for each refused
     old commit the earlier run that shows it is old."""
     current = ordered[0]
-    seen: list[BaselineRun] = []
+    # Per commit, the runs seen so far in order-key order.
+    seen: dict[str, list[tuple[tuple[datetime, datetime, uuid.UUID], uuid.UUID]]] = {}
     witnesses: set[uuid.UUID] = set()
     for run in ordered:
         if run is not current and run.order_key > current.order_key:
-            older = [
-                x
-                for x in seen
-                if run.commit_sha is not None
-                and run.commit_sha != current.commit_sha
-                and x.commit_sha == run.commit_sha
-                and x.order_key < current.order_key
-            ]
-            if older:
-                witnesses.add(max(older, key=lambda r: r.order_key).id)
+            behind = 0
+            same = seen.get(run.commit_sha or "", [])
+            if run.commit_sha != current.commit_sha:
+                behind = bisect_left(same, current.order_key, key=lambda entry: entry[0])
+            if behind:
+                witnesses.add(same[behind - 1][1])
             else:
                 current = run
-        seen.append(run)
+        if run.commit_sha is not None:
+            insort(seen.setdefault(run.commit_sha, []), (run.order_key, run.id))
     return current, witnesses
 
 
@@ -95,7 +96,11 @@ def select_current(runs: Sequence[BaselineRun]) -> UnitSelection:
     ordered = _arrival(runs)
     current, witnesses = _replay(ordered)
     newest = max(ordered, key=lambda r: r.order_key)
-    return UnitSelection(current, frozenset({current.id, newest.id, *witnesses}))
+    return UnitSelection(
+        current,
+        frozenset({current.id, newest.id, *witnesses}),
+        ordered[-1].received_at,
+    )
 
 
 def removable(runs: Sequence[BaselineRun], candidates: set[uuid.UUID]) -> set[uuid.UUID]:
@@ -117,7 +122,7 @@ def removable(runs: Sequence[BaselineRun], candidates: set[uuid.UUID]) -> set[uu
 
 def is_active(selection: UnitSelection, now: datetime) -> bool:
     retire = timedelta(days=security_check_target_retire_days())
-    return selection.current.received_at >= now - retire
+    return selection.last_received_at >= now - retire
 
 
 def unit_counts_statement(now: datetime, project_id: uuid.UUID | None = None) -> Select[Any]:
