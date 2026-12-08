@@ -48,7 +48,7 @@ def _code(text: str) -> set[str]:
 
 @pytest.fixture(params=_PAGES, ids=("en", "ko"))
 def page(request: pytest.FixtureRequest) -> str:
-    return (_ROOT / request.param).read_text(encoding="utf-8")
+    return (_ROOT / str(request.param)).read_text(encoding="utf-8")
 
 
 def test_fields_and_their_values(page: str) -> None:
