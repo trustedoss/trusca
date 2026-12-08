@@ -37,7 +37,7 @@ inputs:
     required: false
     default: ''
   fail-on-gate:
-    description: 'If "true", exit 1 on gate=fail (build-blocking). Default: true.'
+    description: 'Only "false" (any letter case) is advisory. Any other value exits 1 on gate=fail. Default: true.'
     required: false
     default: 'true'
   post-pr-comment:
@@ -427,6 +427,14 @@ runs:
         fi
 
         gate=$(echo "$json_body" | jq -r '.gate')
+        case "$gate" in
+          pass|fail) ;;
+          *)
+            echo "::error::Unexpected gate value from gate-result (expected pass or fail):"
+            echo "${json_body}"
+            exit 1
+            ;;
+        esac
         reason=$(echo "$json_body" | jq -r '.reason // ""')
         critical=$(echo "$json_body" | jq -r '.critical_cve_count // 0')
         forbidden=$(echo "$json_body" | jq -r '.forbidden_license_count // 0')
@@ -678,12 +686,22 @@ runs:
     #    This must be the last step so the PR comment goes out first.
     # -------------------------------------------------------------------------
     - name: Apply gate verdict
-      if: inputs.fail-on-gate == 'true' && steps.gate.outputs.gate == 'fail'
+      if: steps.gate.outputs.gate == 'fail'
       shell: bash
       env:
+        FAIL_ON_GATE: ${{ inputs.fail-on-gate }}
         REASON: ${{ steps.gate.outputs.reason }}
         CRITICAL: ${{ steps.gate.outputs.critical_cve_count }}
         FORBIDDEN: ${{ steps.gate.outputs.forbidden_license_count }}
       run: |
-        echo "::error::TrustedOSS gate FAILED — critical_cve_count=${CRITICAL}, forbidden_license_count=${FORBIDDEN}. Reason: ${REASON:-(none)}"
-        exit 1
+        verdict="TrustedOSS gate FAILED: critical_cve_count=${CRITICAL}, forbidden_license_count=${FORBIDDEN}. Reason: ${REASON:-(none)}"
+        case "${FAIL_ON_GATE}" in
+          [Ff][Aa][Ll][Ss][Ee])
+            echo "::warning::${verdict}"
+            echo "fail-on-gate is false, so the job continues with a failed gate."
+            ;;
+          *)
+            echo "::error::${verdict}"
+            exit 1
+            ;;
+        esac

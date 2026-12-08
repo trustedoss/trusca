@@ -25,6 +25,8 @@
 #   TRUSTEDOSS_IMAGE_REF          image the portal pulls; required when
 #                                 TRUSTEDOSS_SCAN_KIND is "container"
 #   TRUSTEDOSS_FAIL_ON_GATE       true | false                (default: true)
+#                                 Only "false", in any letter case, is
+#                                 advisory. Any other value enforces the gate.
 #   TRUSTEDOSS_POST_MR_COMMENT    true | false                (default: true)
 #   TRUSTEDOSS_POLL_TIMEOUT       seconds                     (default: 1800)
 #   TRUSTEDOSS_POLL_INTERVAL      seconds                     (default: 30)
@@ -80,6 +82,8 @@
     # -------------------------------------------------------------------------
     - |
       set -euo pipefail
+      # The job starts its own dotenv report.
+      rm -f trustedoss.env
       api="${TRUSTEDOSS_API_URL%/}"
       # scan-retention: forward the branch/tag (CI_COMMIT_REF_NAME, already bare
       # — the portal normalizer passes it through) plus the MR IID when present,
@@ -104,9 +108,8 @@
             + (if $image == "" then {} else {image_ref: $image} end)
         )}')
 
-      # The key goes to curl on stdin, inside a quoted config line, so refuse
-      # characters that would end or extend that line. Every later step shares
-      # this shell and this key.
+      # The key goes to curl on stdin as a config line. A portal key has only
+      # these characters. Every later step shares this shell and this key.
       case "$TRUSTEDOSS_API_KEY" in
         *[!A-Za-z0-9._-]*) echo "FATAL: the API key has unexpected characters"; exit 1 ;;
       esac
@@ -165,8 +168,9 @@
             ;;
         esac
       done
-      # Persist scan_id between script lines via the dotenv artifact below.
-      echo "TRUSTEDOSS_SCAN_ID=$SCAN_ID" >> trustedoss.env
+      # Later steps use the variable; later jobs get the dotenv artifact.
+      TRUSTEDOSS_SCAN_ID="$SCAN_ID"
+      echo "TRUSTEDOSS_SCAN_ID=$SCAN_ID" > trustedoss.env
 
     # -------------------------------------------------------------------------
     # 2) Wait for terminal state
@@ -174,8 +178,6 @@
     - |
       set -euo pipefail
       api="${TRUSTEDOSS_API_URL%/}"
-      # shellcheck disable=SC1091
-      . ./trustedoss.env
       deadline=$(( $(date +%s) + TRUSTEDOSS_POLL_TIMEOUT ))
       # A scan runs for tens of minutes; one network blip must not discard work
       # that is nearly done. Give up only when the portal stays unreachable.
@@ -239,8 +241,6 @@
     - |
       set -euo pipefail
       api="${TRUSTEDOSS_API_URL%/}"
-      # shellcheck disable=SC1091
-      . ./trustedoss.env
       # --get + --data-urlencode, not concatenation: a ref like
       # `feature/oauth` carries a slash that must stay in the query value.
       # Positional parameters rather than a bash array — this template runs
@@ -297,8 +297,7 @@
           echo "WARNING: TRUSCA found no components and no dependency manifest it reads (empty_no_manifests). Check that TRUSCA supports this build system before treating gate=$gate as a pass."
           ;;
       esac
-      # The steps below share this shell and read these variables. They must
-      # not source the lines written here: the reason has spaces.
+      # The steps below share this shell and read these variables.
       TRUSTEDOSS_GATE="$gate"
       TRUSTEDOSS_GATE_CRITICAL="$critical"
       TRUSTEDOSS_GATE_FORBIDDEN="$forbidden"
@@ -316,8 +315,7 @@
     # 4) Post MR comment (only on merge_request_event pipelines)
     # -------------------------------------------------------------------------
     - |
-      # Advisory. GitLab runs every entry in one shell, so an `exit` here would
-      # end the job before the verdict below. The subshell keeps it local.
+      # Advisory. It runs in a subshell, so its exit status stays here.
       set +e
       (
         set -euo pipefail
@@ -381,12 +379,18 @@
     # -------------------------------------------------------------------------
     - |
       set -euo pipefail
-      if [ "$TRUSTEDOSS_FAIL_ON_GATE" = "true" ] && [ "$TRUSTEDOSS_GATE" = "fail" ]; then
-        echo "TrustedOSS gate FAILED — critical=$TRUSTEDOSS_GATE_CRITICAL forbidden=$TRUSTEDOSS_GATE_FORBIDDEN"
+      if [ "$TRUSTEDOSS_GATE" = "fail" ]; then
+        echo "TrustedOSS gate FAILED: critical=$TRUSTEDOSS_GATE_CRITICAL forbidden=$TRUSTEDOSS_GATE_FORBIDDEN"
         echo "Reason: ${TRUSTEDOSS_GATE_REASON:-(none)}"
-        exit 1
+        case "${TRUSTEDOSS_FAIL_ON_GATE:-}" in
+          [Ff][Aa][Ll][Ss][Ee])
+            echo "TRUSTEDOSS_FAIL_ON_GATE is false, so the job continues with a failed gate."
+            ;;
+          *) exit 1 ;;
+        esac
+      else
+        echo "TrustedOSS gate passed."
       fi
-      echo "TrustedOSS gate passed."
   artifacts:
     # Expose scan id + gate verdict to downstream jobs that may want to branch
     # on the result (e.g. a "deploy" stage that only runs when gate=pass).

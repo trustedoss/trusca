@@ -51,6 +51,7 @@ pipeline {
         TRUSTEDOSS_API_KEY    = credentials('trustedoss-api-key')
         TRUSTEDOSS_PROJECT_ID = credentials('trustedoss-project-id')
         TRUSTEDOSS_SCAN_KIND  = 'source'
+        // Only 'false', in any letter case, is advisory.
         TRUSTEDOSS_FAIL_ON_GATE   = 'true'
         TRUSTEDOSS_POST_PR_COMMENT = 'true'
         TRUSTEDOSS_POLL_TIMEOUT   = '1800'
@@ -63,8 +64,7 @@ pipeline {
         TRUSTEDOSS_SCAN_TARGET = ''
     }
 
-    // The sh steps stay POSIX: an agent's `sh` may be dash, which has no
-    // pipefail and whose `echo` rewrites the backslashes in a JSON answer.
+    // The sh steps use POSIX shell only, so dash can run them.
     stages {
 
         stage('Preflight') {
@@ -133,9 +133,9 @@ pipeline {
                                     + (if $ref == "" then {} else {ref: $ref} end)
                                 )}')
 
-                            # The key goes to curl on stdin, inside a quoted config
-                            # line, so refuse characters that would end or extend
-                            # that line. The later stages use the same credential.
+                            # The key goes to curl on stdin as a config line. A
+                            # portal key has only these characters. The later
+                            # stages use the same credential.
                             case "$TRUSTEDOSS_API_KEY" in
                                 *[!A-Za-z0-9._-]*) echo "FATAL: the API key has unexpected characters" >&2; exit 1 ;;
                             esac
@@ -283,6 +283,12 @@ pipeline {
                                 printf '%s\\n' "$json_body" >&2
                                 exit 1
                             fi
+                            if ! printf '%s\\n' "$json_body" |
+                                jq -e '.gate == "pass" or .gate == "fail"' >/dev/null; then
+                                echo "FATAL: unexpected gate value from gate-result (expected pass or fail):" >&2
+                                printf '%s\\n' "$json_body" >&2
+                                exit 1
+                            fi
                             printf '%s\\n' "$json_body"
                         '''
                     ).trim()
@@ -379,15 +385,20 @@ pipeline {
             // Single source of truth on whether the build fails. We do this
             // last so the PR comment goes out before the build flips red.
             when {
-                allOf {
-                    expression { env.TRUSTEDOSS_FAIL_ON_GATE == 'true' }
-                    expression { env.TRUSTEDOSS_GATE == 'fail' }
-                }
+                expression { env.TRUSTEDOSS_GATE == 'fail' }
             }
             steps {
-                error("TrustedOSS gate FAILED — critical=${env.TRUSTEDOSS_GATE_CRITICAL} " +
-                      "forbidden=${env.TRUSTEDOSS_GATE_FORBIDDEN}. " +
-                      "Reason: ${env.TRUSTEDOSS_GATE_REASON ?: '(none)'}")
+                script {
+                    def verdict = "TrustedOSS gate FAILED: critical=${env.TRUSTEDOSS_GATE_CRITICAL} " +
+                        "forbidden=${env.TRUSTEDOSS_GATE_FORBIDDEN}. " +
+                        "Reason: ${env.TRUSTEDOSS_GATE_REASON ?: '(none)'}"
+                    if ('false'.equalsIgnoreCase(env.TRUSTEDOSS_FAIL_ON_GATE)) {
+                        echo verdict
+                        echo 'TRUSTEDOSS_FAIL_ON_GATE is false, so the build continues with a failed gate.'
+                    } else {
+                        error(verdict)
+                    }
+                }
             }
         }
     }

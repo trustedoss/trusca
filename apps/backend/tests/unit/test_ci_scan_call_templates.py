@@ -178,7 +178,7 @@ def test_the_key_reaches_curl_on_stdin(ci: str, tmp_path: Path, portal: Portal) 
 
 @pytest.mark.parametrize("ci", ["gitlab", "jenkins"])
 @pytest.mark.parametrize("key", ['tos_a"b', "tos_a\\b", "tos_a\nurl = http://x", "tos a"])
-def test_a_key_that_would_break_the_curl_config_stops_the_build(
+def test_a_key_with_other_characters_stops_the_build(
     ci: str, key: str, tmp_path: Path, portal: Portal
 ) -> None:
     done, calls = run(ci, "trigger", tmp_path, portal, TRUSTEDOSS_API_KEY=key)
@@ -202,7 +202,7 @@ def server_reason() -> str:
     return reason
 
 
-#: Every way through the MR comment step, which sits before the verdict.
+#: The ways through the MR comment step.
 COMMENT_PATHS: dict[str, tuple[dict[str, str], list[tuple[int, str]]]] = {
     "posted": ({}, []),
     "push pipeline": ({"CI_PIPELINE_SOURCE": "push"}, []),
@@ -215,9 +215,8 @@ COMMENT_PATHS: dict[str, tuple[dict[str, str], list[tuple[int, str]]]] = {
 
 
 @pytest.mark.parametrize("path", COMMENT_PATHS)
-# Without a reason too: a reason that broke the shell would also exit non-zero.
 @pytest.mark.parametrize("with_reason", [True, False], ids=["reason", "no reason"])
-def test_gitlab_fails_a_failed_gate_on_every_path(
+def test_gitlab_exit_code_for_a_failed_gate(
     path: str, with_reason: bool, tmp_path: Path, portal: Portal
 ) -> None:
     values, comment = COMMENT_PATHS[path]
@@ -235,16 +234,15 @@ def test_gitlab_fails_a_failed_gate_on_every_path(
 
 
 @pytest.mark.parametrize("path", COMMENT_PATHS)
-def test_gitlab_advisory_mode_passes_a_failed_gate(
-    path: str, tmp_path: Path, portal: Portal
-) -> None:
+def test_gitlab_advisory_mode(path: str, tmp_path: Path, portal: Portal) -> None:
     values, comment = COMMENT_PATHS[path]
     portal.answers = {"gate": failing_gate(server_reason()), "comment": list(comment)}
 
     done, _ = run("gitlab", "gate", tmp_path, portal, TRUSTEDOSS_FAIL_ON_GATE="false", **values)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "gate passed" in done.stdout
+    assert "continues with a failed gate" in done.stdout
+    assert "gate passed" not in done.stdout
 
 
 def test_gitlab_passes_a_passing_gate_on_a_push(tmp_path: Path, portal: Portal) -> None:
@@ -254,13 +252,123 @@ def test_gitlab_passes_a_passing_gate_on_a_push(tmp_path: Path, portal: Portal) 
     assert "gate passed" in done.stdout
 
 
+#: Value of the setting, and the exit code of a failed gate with it.
+FAIL_ON_GATE = [
+    ("false", 0),
+    ("False", 0),
+    ("FALSE", 0),
+    ("true", 1),
+    ("True", 1),
+    ("", 1),
+    ("0", 1),
+    ("no", 1),
+    ("false ", 1),
+]
+
+
+@pytest.mark.parametrize(("value", "code"), FAIL_ON_GATE)
+def test_gitlab_setting_values(value: str, code: int, tmp_path: Path, portal: Portal) -> None:
+    portal.answers = {"gate": failing_gate(server_reason())}
+
+    done, _ = run("gitlab", "gate", tmp_path, portal, TRUSTEDOSS_FAIL_ON_GATE=value)
+
+    assert done.returncode == code, done.stdout + done.stderr
+
+
+def action_step(name: str) -> str:
+    action = yaml.safe_load((repo_root() / "actions" / "scan" / "action.yml").read_text())
+    return str(next(s for s in action["runs"]["steps"] if s.get("name", "") == name)["run"])
+
+
+@pytest.mark.parametrize(("value", "code"), FAIL_ON_GATE)
+def test_action_setting_values(value: str, code: int) -> None:
+    done = subprocess.run(
+        ["bash", "-eo", "pipefail", "-c", action_step("Apply gate verdict")],
+        env=step_environment({}, FAIL_ON_GATE=value, REASON="r", CRITICAL="1", FORBIDDEN="0"),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert done.returncode == code, done.stdout + done.stderr
+    assert "gate FAILED" in done.stdout
+    assert ("continues with a failed gate" in done.stdout) == (code == 0)
+
+
+@pytest.mark.parametrize(
+    "answer", ['{"gate":"error"}', '{"gate":"FAIL"}', '{"gate":null}', "{}", '{"gate":"fail\\n"}']
+)
+@pytest.mark.parametrize("ci", ["gitlab", "jenkins", "action"])
+def test_a_verdict_other_than_pass_or_fail_fails_the_run(
+    ci: str, answer: str, tmp_path: Path, portal: Portal
+) -> None:
+    # `$(...)` drops a trailing newline, so the shells read this one as "fail".
+    if ci != "jenkins" and answer.endswith('\\n"}'):
+        pytest.skip("read as fail")
+    portal.answers = {"gate": [(200, answer)]}
+
+    if ci == "action":
+        done = subprocess.run(
+            ["bash", "-eo", "pipefail", "-c", action_step("Evaluate build gate")],
+            env=step_environment(
+                {},
+                TOS_API_URL=portal.url,
+                TOS_API_KEY=KEY,
+                TOS_PROJECT_ID="project-1",
+                TOS_REF="",
+                TOS_SARIF_FILE="",
+                GITHUB_OUTPUT=tmp_path / "output",
+                GITHUB_STEP_SUMMARY=tmp_path / "summary",
+            ),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    else:
+        done, _ = run(ci, "gate", tmp_path, portal)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "nexpected gate value" in done.stdout + done.stderr
+
+
+def test_jenkins_applies_the_setting_in_the_verdict_stage() -> None:
+    """Groovy is not run here, so this reads the stage."""
+    text = read_template("Jenkinsfile.example")
+    stage = text[text.index("stage('Apply gate verdict')") : text.index("    post {")]
+
+    assert "expression { env.TRUSTEDOSS_GATE == 'fail' }" in stage
+    assert "if ('false'.equalsIgnoreCase(env.TRUSTEDOSS_FAIL_ON_GATE))" in stage
+    assert stage.index("} else {") < stage.index("error(verdict)")
+
+
+@pytest.mark.parametrize(
+    "placed",
+    [
+        "exit 0\n",
+        "TRUSTEDOSS_FAIL_ON_GATE=false\nTRUSTEDOSS_GATE=pass\n",
+        "echo placed-file-ran\n",
+    ],
+)
+def test_gitlab_ignores_a_dotenv_file_already_in_the_folder(
+    placed: str, tmp_path: Path, portal: Portal
+) -> None:
+    (tmp_path / "trustedoss.env").write_text(placed)
+    portal.answers = {"gate": failing_gate(None)}
+
+    done, _ = run("gitlab", "gate", tmp_path, portal, CI_PIPELINE_SOURCE="push")
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "placed-file-ran" not in done.stdout
+    assert placed not in (tmp_path / "trustedoss.env").read_text()
+
+
 def test_jenkins_preflight_runs(tmp_path: Path, portal: Portal) -> None:
     done, _ = run("jenkins", "preflight", tmp_path, portal)
 
     assert done.returncode == 0, done.stderr
 
 
-def test_jenkins_keeps_the_backslashes_of_an_answer(tmp_path: Path, portal: Portal) -> None:
+def test_jenkins_passes_the_answer_on_unchanged(tmp_path: Path, portal: Portal) -> None:
     answer = {"gate": "fail", "reason": 'a\\b "c"\nd\te'}
     portal.answers = {
         "status": [(200, json.dumps({"status": "succeeded", "current_step": "x\ny"}))],
@@ -350,7 +458,7 @@ def test_a_rate_limited_trigger_is_retried_with_the_key(
     "locale_root",
     ["docs-site/docs", "docs-site/i18n/ko/docusaurus-plugin-content-docs/current"],
 )
-def test_the_guides_do_not_pass_an_api_key_as_a_curl_argument(locale_root: str) -> None:
+def test_the_guides_give_curl_the_key_on_stdin(locale_root: str) -> None:
     pattern = re.compile(
         r"""(-H|--header)\s+["']Authorization: Bearer (\$\{?TRUSTEDOSS_API|<key>)"""
     )
