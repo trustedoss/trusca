@@ -258,11 +258,15 @@ function GateRow({
         {name}
       </th>
       <td className="px-2 py-2.5 font-mono text-xs">
-        {gate.tool_name
-          ? `${gate.tool_name} ${gate.tool_version ?? ""}`
-          : gate.last_success_source === "self_scan"
-            ? t("source.self_scan")
-            : null}
+        {/* `tool_name` is the newest upload that names a tool, so it must not
+            stand next to a last run that was the portal's own scan. */}
+        {run?.source === "self_scan"
+          ? t("source.self_scan")
+          : gate.tool_name
+            ? `${gate.tool_name} ${gate.tool_version ?? ""}`
+            : gate.last_success_source === "self_scan"
+              ? t("source.self_scan")
+              : null}
       </td>
       <td className="px-2 py-2">
         <GateStateLabel state={gate.state} />

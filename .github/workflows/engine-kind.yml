@@ -232,6 +232,40 @@ jobs:
               || { kubectl -n "$NS" logs "$pod"; exit 1; }
           done
 
+      - name: ingress-nginx applies each upload path's own body limit
+        # The backend has no replicas here, so a body the proxy lets through is
+        # answered 503 and one over the limit 413.
+        run: |
+          helm install ingress-nginx ingress-nginx --repo https://kubernetes.github.io/ingress-nginx \
+            --version 4.12.1 -n ingress-nginx --create-namespace \
+            --set controller.service.type=ClusterIP --wait --timeout 300s
+          # Create the upload Ingresses again, this time past its admission webhook.
+          for name in security-check sbom source-archive backup-restore; do
+            kubectl -n "$NS" delete ingress "$RELEASE-trustedoss-upload-$name"
+          done
+          helm upgrade "$RELEASE" charts/trustedoss -n "$NS" -f /tmp/base.yaml -f /tmp/engine.yaml
+          kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8443:443 >/dev/null &
+          sleep 20
+          expect() {
+            truncate -s "$3" /tmp/body
+            got=$(curl -sk --http1.1 -o /dev/null -w '%{http_code}' -H 'Expect:' \
+              --resolve engine-kind.invalid:8443:127.0.0.1 \
+              -X POST --data-binary @/tmp/body "https://engine-kind.invalid:8443$2" || true)
+            echo "$2 $3 -> $got (expected $1)"
+            test "$got" = "$1"
+          }
+          P=/v1/projects/00000000-0000-0000-0000-000000000000
+          expect 503 /v1/projects 10M
+          expect 413 /v1/projects 12M
+          expect 503 "$P/security-checks/sarif" 10M
+          expect 413 "$P/security-checks/sarif" 12M
+          expect 503 "$P/sbom-ingest" 32M
+          expect 413 "$P/sbom-ingest" 34M
+          expect 503 "$P/source-archive" 100M
+          expect 413 "$P/source-archive" 102M
+          expect 503 /v1/admin/backup/restore 200M
+          expect 413 /v1/admin/backup 12M
+
       - name: What the cluster looked like
         if: always()
         run: |

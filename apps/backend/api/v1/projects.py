@@ -48,7 +48,8 @@ from core.db import get_db
 from core.errors import problem_response
 from core.pagination import PAGE_MAX
 from core.ratelimit import _authenticated_user_key, limiter
-from core.security import CurrentUser, require_role
+from core.security import CurrentUser, get_optional_current_user, require_role
+from core.upload_route import UploadRoute, authorize_before_body, path_uuid
 from models import AuditLog
 from schemas.batch import BatchResult, ProjectBatchCreate
 from schemas.dependency_graph import ProjectDependencyGraph
@@ -108,6 +109,7 @@ from services.scan_service import (
 from services.source_archive_service import (
     ArchiveTooLarge,
     SourceArchiveError,
+    _load_accessible_project,
     save_uploaded_archive,
 )
 from services.source_archive_service import (
@@ -115,7 +117,7 @@ from services.source_archive_service import (
 )
 from services.table_export_service import stream_components_csv, stream_projects_csv
 
-router = APIRouter(prefix="/v1/projects", tags=["projects"])
+router = APIRouter(prefix="/v1/projects", tags=["projects"], route_class=UploadRoute)
 log = structlog.get_logger("projects.api")
 
 
@@ -1178,25 +1180,9 @@ async def trigger_scan_endpoint(
 # ---------------------------------------------------------------------------
 
 
-@router.post(
-    "/{project_id}/source-archive",
-    response_model=SourceArchiveUploadResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Upload a .zip of local source for scanning (auth required, role >= developer)",
-)
-async def upload_source_archive_endpoint(
-    request: Request,
-    project_id: uuid.UUID,
-    upload: UploadFile = File(..., description="A .zip archive of the project source tree."),
-    session: AsyncSession = Depends(get_db),
-    actor: CurrentUser = Depends(require_role("developer")),
-) -> Response:
-    # M2-fix (security review): reject before streaming a single body byte when
-    # the declared Content-Length already exceeds the per-upload cap. The
-    # service layer still enforces the cap on the *actual* streamed bytes (a
-    # client can lie about / omit Content-Length), so this is a fast-fail
-    # courtesy that avoids buffering an oversized multipart body — not the
-    # authoritative guard. A genuine edge cap (Traefik) is a devops follow-up.
+def _archive_size_refusal(request: Request) -> Response | None:
+    """Refuse a declared Content-Length over the cap. The service still counts
+    the bytes it actually reads."""
     declared = _declared_content_length(request)
     if declared is not None and declared > _source_archive_max_upload_bytes():
         return _problem_for_archive_error(
@@ -1206,6 +1192,43 @@ async def upload_source_archive_endpoint(
                 f"{_source_archive_max_upload_bytes()}-byte upload limit"
             ),
         )
+    return None
+
+
+async def _source_archive_preflight(
+    request: Request, session: AsyncSession
+) -> Response | None:
+    actor = require_role("developer")(await get_optional_current_user(request, session))
+    refusal = _archive_size_refusal(request)
+    project_id = path_uuid(request, "project_id")
+    if refusal is not None or project_id is None:
+        return refusal
+    try:
+        await _load_accessible_project(session, project_id=project_id, actor=actor)
+    except SourceArchiveError as exc:
+        return _problem_for_archive_error(request, exc)
+    return None
+
+
+@router.post(
+    "/{project_id}/source-archive",
+    response_model=SourceArchiveUploadResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload a .zip of local source for scanning (auth required, role >= developer)",
+)
+@authorize_before_body(
+    _source_archive_preflight, max_bytes=_source_archive_max_upload_bytes
+)
+async def upload_source_archive_endpoint(
+    request: Request,
+    project_id: uuid.UUID,
+    upload: UploadFile = File(..., description="A .zip archive of the project source tree."),
+    session: AsyncSession = Depends(get_db),
+    actor: CurrentUser = Depends(require_role("developer")),
+) -> Response:
+    refusal = _archive_size_refusal(request)
+    if refusal is not None:
+        return refusal
 
     # The service layer can raise:
     #   - ArchiveProjectNotFound   (404) — project missing OR in another team

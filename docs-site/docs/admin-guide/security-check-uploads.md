@@ -35,9 +35,9 @@ Uploaded files live in the `security-checks-data` volume (Compose) or the
 | `incoming/` | Uploads waiting to be processed, exactly as received. They can contain secrets. Removed after processing. | No |
 | `<project id>/` | Cleaned copies, kept as evidence. | Yes |
 
-Cleaned copies have no retention period: nothing deletes them by age, so the
-volume and the backups keep growing. Watch the free space and size the volume
-for that.
+A cleanup task removes cleaned copies as their runs age out (see
+[Retention](#retention)). The volume and the backups still grow with the number
+of projects, tools, scan targets and refs, so watch the free space.
 
 A snapshot of the whole volume includes `incoming/`. Handle such snapshots as
 material that can hold secrets.
@@ -47,15 +47,15 @@ material that can hold secrets.
 | Limit | Default |
 |---|---|
 | Request body | 10 MiB (`SECURITY_CHECK_UPLOAD_MAX_BYTES`) |
-| Body limit at the reverse proxy | 11 MiB (`SECURITY_CHECK_PROXY_MAX_BODY_BYTES` in Compose, the `proxy-body-size` Ingress annotation in Helm) |
+| Body limit at the reverse proxy | 11 MiB (`SECURITY_CHECK_PROXY_MAX_BODY_BYTES` in Compose, `ingress.uploads.securityCheck.bodySize` in Helm) |
 | Uploads in progress | 6 per API key or user, 24 per API process |
 | Runs of one project waiting to be processed | 200 |
 
 A quarter of the process slots and of the waiting runs is kept for the
 project's baseline upload keys, so other uploads reach 503 at 18 and 150.
 
-In Helm the `proxy-body-size` annotation applies to the whole Ingress, so every
-path of that Ingress accepts bodies of that size, not only the upload path.
+In Helm the upload path has its own Ingress on ingress-nginx; see
+[Upload size limits](../installation/helm.md#upload-limits).
 
 If you raise the request limit, raise the proxy limit with it. A request above
 the proxy limit is refused by the proxy before the API sees it.

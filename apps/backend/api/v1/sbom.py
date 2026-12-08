@@ -50,6 +50,7 @@ from core.db import get_db
 from core.errors import problem_response
 from core.ratelimit import _authenticated_user_key, limiter
 from core.security import CurrentUser, require_role
+from core.upload_route import UploadRoute, authorize_before_body, path_uuid
 from models import Project, SbomConformance
 from schemas.sbom import (
     AiRiskAssessmentOut,
@@ -93,9 +94,10 @@ from services.scan_service import (
     ConcurrentScanLimitExceeded,
     ScanError,
     ScanInProgressConflict,
+    prepare_scan_target,
 )
 
-router = APIRouter(prefix="/v1", tags=["sbom"])
+router = APIRouter(prefix="/v1", tags=["sbom"], route_class=UploadRoute)
 log = structlog.get_logger("sbom.api")
 
 
@@ -760,6 +762,39 @@ async def download_sbom_signature_bundle_endpoint(
 # ---------------------------------------------------------------------------
 
 
+def _sbom_size_refusal(request: Request) -> Response | None:
+    """Refuse a declared Content-Length over the cap. The service still counts
+    the bytes it actually reads."""
+    declared = _declared_content_length(request)
+    if declared is not None and declared > sbom_ingest_max_bytes():
+        return _problem_for_sbom_ingest_error(
+            request,
+            SbomIngestTooLarge(
+                f"declared content-length {declared} exceeds the "
+                f"{sbom_ingest_max_bytes()}-byte SBOM ingest limit"
+            ),
+        )
+    return None
+
+
+async def _sbom_preflight(request: Request, session: AsyncSession) -> Response | None:
+    actor = await require_role_or_api_key("developer")(request, session)
+    # The endpoint's own limit, counted here so that a refusal below spends it
+    # too. The flag stops the decorator from counting the request again.
+    if limiter.enabled:
+        limiter._check_request_limit(request, ingest_sbom_endpoint, False)
+        request.state._rate_limiting_complete = True
+    refusal = _sbom_size_refusal(request)
+    project_id = path_uuid(request, "project_id")
+    if refusal is not None or project_id is None:
+        return refusal
+    try:
+        await prepare_scan_target(session, project_id=project_id, actor=actor)
+    except ScanError as exc:
+        return _problem_for_scan_error(request, exc)
+    return None
+
+
 @router.post(
     "/projects/{project_id}/sbom-ingest",
     response_model=ScanPublic,
@@ -817,6 +852,7 @@ async def download_sbom_signature_bundle_endpoint(
         },
     },
 )
+@authorize_before_body(_sbom_preflight, max_bytes=sbom_ingest_max_bytes)
 # B1: share the SAME rate-limit bucket as the scan-trigger endpoint
 # (``scope="scan_trigger"``, keyed by the authenticated user) — ingesting an SBOM
 # is a scan-creating action, so it draws from the same per-user budget rather than
@@ -862,19 +898,9 @@ async def ingest_sbom_endpoint(
     # upload surface — it is a first-party, RBAC-scoped portal endpoint that
     # returns a queued scan row (202) rather than a DT token.
 
-    # M2-style fast-fail: reject before reading a single body byte when the
-    # declared Content-Length already exceeds the ingest cap. The service still
-    # enforces the cap on the ACTUAL streamed bytes (a client can lie about /
-    # omit Content-Length), so this is a courtesy short-circuit, not the guard.
-    declared = _declared_content_length(request)
-    if declared is not None and declared > sbom_ingest_max_bytes():
-        return _problem_for_sbom_ingest_error(
-            request,
-            SbomIngestTooLarge(
-                f"declared content-length {declared} exceeds the "
-                f"{sbom_ingest_max_bytes()}-byte SBOM ingest limit"
-            ),
-        )
+    refusal = _sbom_size_refusal(request)
+    if refusal is not None:
+        return refusal
 
     # Guard order is enforced inside ``ingest_sbom``: authz/existence (404/403) +
     # api-key scope (403) FIRST, then request validation (413/415/422), then the

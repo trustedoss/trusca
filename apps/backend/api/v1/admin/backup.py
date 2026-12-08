@@ -64,7 +64,8 @@ from core.audit import get_audit_context
 from core.db import get_db
 from core.errors import problem_response
 from core.logging import mask_pii
-from core.security import CurrentUser, require_super_admin_or_404
+from core.security import CurrentUser, get_optional_current_user, require_super_admin_or_404
+from core.upload_route import UploadRoute, authorize_before_body
 from models import AuditLog
 from schemas.backup import (
     BackupListResponse,
@@ -80,7 +81,7 @@ from services.backup_service import (
 )
 from tasks.backup import restore_backup_task, run_backup_task
 
-router = APIRouter(prefix="/backup", tags=["admin"])
+router = APIRouter(prefix="/backup", tags=["admin"], route_class=UploadRoute)
 log = structlog.get_logger("admin.backup.api")
 
 # Hard cap for restore uploads — 10 GB. Larger archives are almost certainly
@@ -341,20 +342,10 @@ def _validate_uploaded_archive(extract_dir: Path) -> Path | None:
     return inner
 
 
-@router.post(
-    "/restore",
-    response_model=BackupRestoreResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Restore from an uploaded backup archive (admin) — destructive",
-)
-async def restore_backup_endpoint(
-    request: Request,
-    archive: UploadFile = File(..., description="tar.gz produced by GET /download."),
-    confirm: str | None = Header(default=None, alias="X-Confirm-Restore"),
-    content_length: int | None = Header(default=None, alias="Content-Length"),
-    session: AsyncSession = Depends(get_db),
-    actor: CurrentUser = Depends(require_super_admin_or_404()),
-) -> Response:
+def _restore_refusal(
+    request: Request, confirm: str | None, content_length: int | None
+) -> Response | None:
+    """The refusals that need no body: confirmation header, declared size."""
     if confirm != "yes":
         # A2 (walkthrough sys-bug-bkp-1): 400 → 412. The request shape is
         # well-formed; what is missing is a precondition (the explicit
@@ -384,6 +375,38 @@ async def restore_backup_endpoint(
             type_=_TYPE_UPLOAD_TOO_LARGE,
             max_bytes=_MAX_UPLOAD_BYTES,
         )
+    return None
+
+
+async def _restore_preflight(request: Request, session: AsyncSession) -> Response | None:
+    require_super_admin_or_404()(await get_optional_current_user(request, session))
+    declared = request.headers.get("content-length", "")
+    return _restore_refusal(
+        request,
+        request.headers.get("x-confirm-restore"),
+        int(declared) if declared.isdigit() else None,
+    )
+
+
+@router.post(
+    "/restore",
+    response_model=BackupRestoreResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    # em-dash-allow: published summary kept unchanged
+    summary="Restore from an uploaded backup archive (admin) — destructive",
+)
+@authorize_before_body(_restore_preflight, max_bytes=lambda: _MAX_UPLOAD_BYTES)
+async def restore_backup_endpoint(
+    request: Request,
+    archive: UploadFile = File(..., description="tar.gz produced by GET /download."),
+    confirm: str | None = Header(default=None, alias="X-Confirm-Restore"),
+    content_length: int | None = Header(default=None, alias="Content-Length"),
+    session: AsyncSession = Depends(get_db),
+    actor: CurrentUser = Depends(require_super_admin_or_404()),
+) -> Response:
+    refusal = _restore_refusal(request, confirm, content_length)
+    if refusal is not None:
+        return refusal
 
     # Stream the upload to a deterministic destination so the operator can
     # inspect the artifact later if the restore fails. We first land it
@@ -415,6 +438,9 @@ async def restore_backup_endpoint(
             instance=request.url.path,
             type_=_TYPE_INVALID_ARCHIVE,
         )
+    finally:
+        # Drops the spooled copy before extraction, which needs the disk.
+        await archive.close()
 
     # Extract into a sibling directory so we can validate before mutating
     # anything else.

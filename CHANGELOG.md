@@ -15,6 +15,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   uses up to 3 GiB of memory (`WORKER_SECURITY_CHECK_MEMORY_LIMIT`) and now runs
   backup and restore. With Helm, the chart adds a Deployment and a
   `ReadWriteMany`-capable claim for the backend and this worker.
+- **Helm on ingress-nginx gets four more Ingresses**, one per large upload path,
+  with limits under `ingress.uploads`. If you raised `proxy-body-size` for one of
+  those uploads, set the matching `bodySize`. ingress-nginx then matches every
+  path of the host as a regular expression.
 
 ### Added
 
@@ -44,6 +48,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Jenkins template: the `sh` steps run on agents whose `sh` is dash.
 - If you copied either template, copy it again. If you include the GitLab
   template by URL, move to the release that contains this change.
+- Restoring a backup from the administrator screen always failed with 422.
+- With Helm, backup, SBOM and source archive uploads over 11 MiB failed with 413.
+- With Helm, the engine worker tried to download the Trivy database on start and
+  logged a failure after several minutes.
+- The DevSecOps tab showed an older upload's tool for a check whose last run was
+  the portal's own scan.
+
+### Security
+
+- The upload APIs (backup restore, SBOM ingest, source archive, VEX import) check
+  permission before they read the request body.
 
 ## [0.24.0] - 2026-12-08
 

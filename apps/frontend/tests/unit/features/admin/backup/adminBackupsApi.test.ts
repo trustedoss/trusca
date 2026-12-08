@@ -51,10 +51,8 @@ function installAdapter(
     i += 1;
     let parsed: unknown;
     if (config.data instanceof FormData) {
-      // Multipart payloads — capture an inert sentinel so the assertion
-      // sees that a FormData was passed without forcing the test to
-      // serialize it.
-      parsed = "[FormData]";
+      // Multipart payloads: keep the field names, which the server matches on.
+      parsed = { formFields: [...config.data.keys()] };
     } else if (typeof config.data === "string") {
       parsed = JSON.parse(config.data);
     } else {
@@ -153,8 +151,8 @@ describe("adminBackupsApi", () => {
     expect(calls[0].url).toBe("/v1/admin/backup/restore");
     // The header is set on the request — adapter sees it as-passed.
     expect(calls[0].headers["X-Confirm-Restore"]).toBe("yes");
-    // FormData sentinel from our adapter wrapper.
-    expect(calls[0].data).toBe("[FormData]");
+    // The restore route takes the file in `archive` and nothing else.
+    expect(calls[0].data).toEqual({ formFields: ["archive"] });
     expect(result.task_id).toBe("t-2");
   });
 

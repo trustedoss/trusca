@@ -194,6 +194,25 @@ For anything beyond a trial, use external managed datastores (below).
 The chart is still named `trustedoss`, so without `fullnameOverride` every object is named `<release>-trustedoss-<component>` (for example `trusca-trustedoss-backend`). Setting `fullnameOverride=trusca` gives `trusca-backend`, `trusca-worker-scan` and so on. Choose it at first install and keep it on every upgrade: changing it later renames the objects, and Deployment selectors are immutable, so an upgrade would fail.
 :::
 
+## Create the first administrator {#first-admin}
+
+A new install has no user to sign in with. Once the backend pods are `Ready`,
+create the first super admin. The password goes through standard input, so it
+does not appear in the pod's process arguments or in your shell history. The
+command assumes `fullnameOverride=trusca` and bash.
+
+<!-- docs-uat: id=helm-create-super-admin kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
+```bash
+read -r -p 'Admin email: ' ADMIN_EMAIL
+read -r -s -p 'Admin password (12 characters or more): ' ADMIN_PASSWORD; echo
+printf '%s' "$ADMIN_PASSWORD" | kubectl -n trustedoss exec -i deploy/trusca-backend -- \
+  sh -c 'ADMIN_PASSWORD="$(cat)" ADMIN_EMAIL="$1" python -m scripts.create_super_admin' sh "$ADMIN_EMAIL"
+unset ADMIN_PASSWORD
+```
+
+Running it again for the same address keeps the account and reactivates it; it
+does not change the password.
+
 ## Production (external managed datastores — recommended)
 
 Prefer Cloud SQL / RDS for PostgreSQL and Memorystore / ElastiCache for Redis
@@ -458,9 +477,10 @@ The values you most often set:
 | `redis.bundled` | `true` | `false` → use `env.redis.url` (external). |
 | `env.trivy.dbRepository` | `ghcr.io/aquasecurity/trivy-db` | Override for an air-gapped internal mirror — see [Air-gapped operation](../admin-guide/vulnerability-data.md#air-gapped). |
 | `env.trivy.dbRefreshHours` | `168` | Weekly Trivy DB refresh; lower for fresher feeds. |
-| `worker.trivyDbPersistence.enabled` | `true` | Mount a PVC at `/var/lib/trivy` so the worker doesn't re-download on every restart. |
+| `trivyCache.persistence.enabled` | `true` | A claim for the Trivy database, shared by the backend and the workers, so restarts do not download it again. |
+| `trivyCache.persistence.size` | `2Gi` | Too small for headroom today; see [Trivy cache size](#trivy-cache-size). |
 | `workspace.persistence.storageClassName` | `""` | RWX class for the shared scan volume on multi-node clusters. |
-| `worker.replicaCount` | `2` | Prefer scaling worker pods over per-pod `concurrency`. |
+| `worker.scan.replicaCount` | `2` | Prefer scaling worker pods over per-pod `concurrency`. |
 | `env.extraEnv` | `{}` | Any runtime variable the chart does not name. See below. |
 | `env.extraEnvFrom` | `[]` | `envFrom` entries, for Secrets you created yourself. See below. |
 | `env.extraVolumes` | `[]` | `volumes` entries for backend, worker and beat. A certificate for a private authority goes here. |
@@ -471,6 +491,52 @@ The values you most often set:
 | `metrics.enabled` | `false` | Turn on `/metrics`. See [Metrics](#metrics). |
 | `metrics.serviceMonitor.enabled` | `false` | Render a ServiceMonitor. |
 | `networkPolicy.enabled` | `false` | Limit the scan worker's network reach. See [Network policy](#network-policy). |
+
+### Trivy cache size {#trivy-cache-size}
+
+The vulnerability database file (`trivy.db`) is currently about 1.8 GiB and
+grows over time. The default `trivyCache.persistence.size` of `2Gi` leaves
+almost no room, so set `5Gi` or more on a new install:
+
+```yaml
+trivyCache:
+  persistence:
+    size: 5Gi
+```
+
+On an existing install, `helm upgrade` can only enlarge the claim if its
+StorageClass has `allowVolumeExpansion: true`; otherwise the upgrade fails.
+Check the class first.
+
+### Upload size limits {#upload-limits}
+
+On ingress-nginx the chart creates one more Ingress for each large upload path,
+so that only those paths accept large bodies:
+
+| Path | `ingress.uploads` key | Default | Application limit |
+|---|---|---|---|
+| Every other path | (`ingress.annotations`) | `11m` | VEX import 8 MiB |
+| `/v1/projects/{id}/security-checks/sarif` | `securityCheck.bodySize` | `11m` | 10 MiB |
+| `/v1/projects/{id}/sbom-ingest` | `sbom.bodySize` | `33m` | 32 MiB |
+| `/v1/projects/{id}/source-archive` | `sourceArchive.bodySize` | `101m` | 100 MiB |
+| `/v1/admin/backup/restore` | `backupRestore.bodySize` | `10241m` | 10 GiB |
+
+- If you raise an application limit (for example `SOURCE_ARCHIVE_MAX_BYTES`),
+  raise the matching `bodySize` too. Raising `proxy-body-size` under
+  `ingress.annotations` no longer affects these four paths.
+- The extra Ingresses copy `ingress.annotations` (so access rules such as a
+  source range apply to them too) except cert-manager's and `server-snippet`.
+  A restriction you put on a separate Ingress of your own is not copied, and the
+  more specific upload path takes precedence over it. Move such a rule into
+  `ingress.annotations`, or set `ingress.uploads.enabled=false`.
+- Their paths are regular expressions, so ingress-nginx then matches every path
+  of this host as a regular expression, including other Ingresses you keep on
+  the same host.
+- They are created only when `ingress.className` is empty or contains `nginx`.
+  With another class name, set your controller's own limits. Set
+  `ingress.uploads.enabled=false` to keep a single Ingress.
+- `helm upgrade --reuse-values` does not pick up `ingress.uploads`; use
+  `--reset-then-reuse-values` or pass your values file.
 
 ### Image digests {#image-digests}
 
@@ -547,6 +613,21 @@ usually are. Anything on a public address stays reachable on those ports,
 including a managed cluster's public API endpoint on 443; the chart's
 ServiceAccounts mount no token, so the worker has no credential to present
 there.
+
+**Check your cluster's address ranges.** If pod, Service or node addresses are
+outside the excluded ranges, the internet rule lets worker-scan reach them on
+those ports. Look at the addresses in use:
+
+<!-- docs-uat: id=helm-cluster-address-ranges kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
+```bash
+kubectl get pods -A -o wide
+kubectl get services -A
+```
+
+For any range not covered by the list above, add it to `except` under both
+`networkPolicy.workerScan.internet.ipBlocks` and
+`networkPolicy.engineJobs.internet.ipBlocks`. A list in your values replaces the
+chart's list, so copy the default entries along with yours.
 
 Other workloads are not covered. The policy only takes effect on a CNI that
 enforces NetworkPolicy; on one that does not, it is accepted and does nothing.
@@ -702,11 +783,12 @@ closes.
   privileges or cannot reach the database.
 
 - **Pods `CreateContainerConfigError` with an existing Secret.** The referenced
-  Secret is missing one of the four required keys. Confirm:
+  Secret is missing one of the six required keys. Confirm:
 
   ```bash
   kubectl -n trustedoss get secret trustedoss-prod-secrets -o jsonpath='{.data}' | tr ',' '\n'
-  # expect DATABASE_URL_APP, DATABASE_URL_OWNER, REDIS_URL, SECRET_KEY
+  # expect DATABASE_URL_APP, DATABASE_URL_OWNER, REDIS_URL, SECRET_KEY,
+  # API_KEY_HMAC_SECRET, GITHUB_APP_ENCRYPTION_KEY
   ```
 
 - **Scans fail on multi-node clusters.** The backend and worker share the scan

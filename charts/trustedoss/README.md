@@ -430,6 +430,8 @@ first place.
 | `ingress.className` | `nginx` | |
 | `ingress.host` | `""` | **Required** when enabled. |
 | `ingress.annotations` | cert-manager + nginx timeouts | `cert-manager.io/cluster-issuer` drives TLS issuance. |
+| `ingress.uploads.enabled` | `true` | One more Ingress per large upload path, ingress-nginx only. |
+| `ingress.uploads.<name>.bodySize` | `11m` / `33m` / `101m` / `10241m` | `securityCheck`, `sbom`, `sourceArchive`, `backupRestore`. |
 | `ingress.tls.enabled` | `true` | |
 | `ingress.tls.secretName` | `""` | Defaults to `<fullname>-tls`. |
 
