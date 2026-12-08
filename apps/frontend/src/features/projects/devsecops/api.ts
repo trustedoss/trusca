@@ -74,6 +74,7 @@ export interface GateSummary {
   counts_basis: "baseline_runs" | "last_run" | "none";
   baseline_unit_count: number;
   baseline_units: BaselineUnit[];
+  baseline_unit_warnings: ("too_many_targets" | "many_new_targets")[];
   baseline_key_count: number;
 }
 

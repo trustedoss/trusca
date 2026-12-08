@@ -94,6 +94,20 @@ export function CiView({
           })}
         </Notice>
       ))}
+      {summary.gates.flatMap((gate) =>
+        gate.baseline_unit_warnings.map((warning) => (
+          <Notice
+            tone="warning"
+            key={`${gate.check_type}-${warning}`}
+            data-testid="devsecops-warning-targets"
+          >
+            {t(`ci.warn_${warning}`, {
+              check: t(`check.${gate.check_type}`),
+              total: gate.baseline_unit_count,
+            })}
+          </Notice>
+        )),
+      )}
       {noRuleList.map((gate) => (
         <Notice tone="warning" key={gate.check_type}>
           {t("ci.warn_rules", { check: t(`check.${gate.check_type}`) })}

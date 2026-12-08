@@ -305,20 +305,10 @@ async def deactivate_service_account(
     return account
 
 
-async def assert_may_issue_for(
-    session: AsyncSession, actor: CurrentUser, service_account_id: uuid.UUID
-) -> User:
-    """Whether ``actor`` may mint a key that this account will own.
-
-    Refused when the account has no steward. Existing keys keep working, which
-    is the contract; what stops is handing an unattended identity more
-    credentials, and the refusal is what prompts somebody to take it over.
-    """
-    account = await _load_manageable(session, actor, service_account_id)
-    if not account.is_active:
-        raise ServiceAccountNotFound(f"service account {service_account_id} not found")
+async def steward_gap(session: AsyncSession, account: User) -> str | None:
+    """Why nobody is answerable for the account now, or None if somebody is."""
     if account.managed_by_user_id is None:
-        raise ServiceAccountUnowned(
+        return (
             "nobody is answerable for this service account; assign a steward "
             "before issuing another key for it"
         )
@@ -333,7 +323,7 @@ async def assert_may_issue_for(
         )
     ).scalar_one()
     if not steward_active:
-        raise ServiceAccountUnowned(
+        return (
             "the person answerable for this service account is no longer "
             "active; assign a steward before issuing another key for it"
         )
@@ -342,10 +332,28 @@ async def assert_may_issue_for(
         # Somebody moved off the team is no longer a person who could be asked
         # about this credential, and the gate is worth nothing if it only holds
         # at the moment it was set.
-        raise ServiceAccountUnowned(
+        return (
             "the person answerable for this service account has left its team; "
             "assign a steward before issuing another key for it"
         )
+    return None
+
+
+async def assert_may_issue_for(
+    session: AsyncSession, actor: CurrentUser, service_account_id: uuid.UUID
+) -> User:
+    """Whether ``actor`` may mint a key that this account will own.
+
+    Refused when the account has no steward. Existing keys keep working, which
+    is the contract; what stops is handing an unattended identity more
+    credentials, and the refusal is what prompts somebody to take it over.
+    """
+    account = await _load_manageable(session, actor, service_account_id)
+    if not account.is_active:
+        raise ServiceAccountNotFound(f"service account {service_account_id} not found")
+    gap = await steward_gap(session, account)
+    if gap is not None:
+        raise ServiceAccountUnowned(gap)
     return account
 
 

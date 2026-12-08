@@ -36,6 +36,7 @@ export const NOTIFICATION_KINDS = [
   "vuln_sla_breach",
   "malicious_detected",
   "account_security",
+  "security_check",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

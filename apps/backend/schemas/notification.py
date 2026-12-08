@@ -57,6 +57,7 @@ NotificationKind = Literal[
     # Written in the request rather than dispatched, because being told is the
     # whole control and a worker that is not running would swallow it.
     "account_security",
+    "security_check",
 ]
 
 

@@ -85,6 +85,7 @@ function gate(
     counts_basis: "none",
     baseline_unit_count: 0,
     baseline_units: [],
+    baseline_unit_warnings: [],
     baseline_key_count: 0,
     ...patch,
   };
@@ -114,6 +115,7 @@ const SAST: Partial<GateSummary> = {
   counts: { ...NONE, high: 3 },
   counts_basis: "baseline_runs",
   baseline_unit_count: 1,
+  baseline_unit_warnings: ["many_new_targets"],
   baseline_units: [
     {
       tool_family: "semgrep",
@@ -330,6 +332,9 @@ describe("CI view", () => {
     const keys = await screen.findByTestId("devsecops-keys");
     expect(keys).toHaveTextContent("403 forbidden Count: 2");
     expect(screen.getByTestId("devsecops-warning-expiry")).toBeInTheDocument();
+    expect(screen.getByTestId("devsecops-warning-targets")).toHaveTextContent(
+      "SAST gained several new scan targets",
+    );
     expect(screen.getByTestId("devsecops-warning-branch")).toHaveTextContent(
       "main",
     );

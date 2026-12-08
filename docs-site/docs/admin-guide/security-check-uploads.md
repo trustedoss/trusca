@@ -172,6 +172,43 @@ docker-compose exec backend python -m scripts.backfill_self_scan_runs
 kubectl exec deploy/<release>-backend -- python -m scripts.backfill_self_scan_runs
 ```
 
+## Retention {#retention}
+
+A cleanup task runs every six hours on `worker-security-check`.
+
+| What | How long it is kept |
+|---|---|
+| Results and the cleaned copy of an upload | While the run is among the newest `SECURITY_CHECK_RESULT_KEEP_RUNS` (5) completed runs of its tool, scan target and ref, or younger than `SECURITY_CHECK_RESULT_RETENTION_DAYS` (90) |
+| Run records and their results | `SECURITY_CHECK_RUN_RETENTION_DAYS` (400) days. This also ends the results of the newest runs above. For each project and check, the newest successful upload, the newest successful scan record and the newest finished run are kept |
+| A finding no baseline run has seen | `SECURITY_CHECK_RESULT_RETENTION_DAYS` after it was last seen. Secret findings are kept |
+| A finding a baseline run has seen | `SECURITY_CHECK_RUN_RETENTION_DAYS` after it was last seen |
+| Upload refusal counts | 48 hours |
+
+A finding stays as long as a stored result points at it. The run a baseline
+judgement rests on is never removed while its scan target is active, which
+means the target has had a baseline run within
+`SECURITY_CHECK_TARGET_RETIRE_DAYS` (90). After a run loses its results, its
+record and severity counts remain, but the rule breakdown is empty and there is
+no copy to download.
+
+If the run retention is shorter than the result retention, records and results
+both go at the run retention. A setting of 0, or below its minimum, does not
+mean "keep for ever": the default is used and a warning is logged.
+
+## Warnings to Group Admins {#warnings}
+
+A daily task sends in-app notifications to the Group Admins of a project:
+
+- a baseline upload key expires within 14 days, or no longer meets the
+  conditions of a baseline key (once per designation)
+- the service account of a baseline key has no steward, so the key cannot be
+  replaced (once per designation)
+- a check has more than `SECURITY_CHECK_TARGETS_WARN` (20) active scan targets,
+  or three or more new ones in 7 days (again every 7 days while it lasts)
+
+The CI integration view of the project shows the scan target warning too. It
+usually means `scan_target` contains a value that changes from run to run.
+
 ## Monitoring
 
 With `QUEUE_BACKLOG_METRICS_ENABLED`, `/metrics` reports the queue as

@@ -11,8 +11,8 @@
  *
  * Params are formatted here rather than on the server so the reader's locale
  * decides dates and severity names: `since` (ISO instant) and `expires_on`
- * (ISO date) become locale dates, and the per-severity counts of an SLA
- * breach become `breakdown`.
+ * (ISO date) become locale dates, the per-severity counts of an SLA breach
+ * become `breakdown`, and `check_type` becomes the check's name as `check`.
  */
 import type { TFunction } from "i18next";
 
@@ -83,6 +83,11 @@ function interpolationValues(
   }
   if (typeof params.expires_on === "string") {
     values.expires_on = formatDay(params.expires_on, locale) ?? params.expires_on;
+  }
+  if (typeof params.check_type === "string") {
+    values.check = t(`devsecops:check.${params.check_type}`, {
+      defaultValue: params.check_type,
+    });
   }
   const parts = SEVERITY_ORDER.filter(
     (sev) => typeof params[sev] === "number",

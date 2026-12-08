@@ -97,6 +97,7 @@ export const VISUAL_COVERAGE: Record<string, VisualCoverage> = {
       "project-detail-components.png",
       "project-detail-compliance.png",
       "project-detail-settings.png",
+      "project-detail-devsecops.png",
     ],
     covers:
       "Tabbed detail template — the risk gauge on the overview tab, and " +

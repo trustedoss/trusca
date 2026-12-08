@@ -10,6 +10,7 @@
     "approval_state_changed",
     "vuln_sla_breach",
     "malicious_detected",
-    "account_security"
+    "account_security",
+    "security_check"
   ]
 }

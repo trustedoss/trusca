@@ -117,7 +117,9 @@
     "units": "Current baseline run of each verdict unit",
     "warn_expiry": "The baseline key {{key}} has expired or expires within 14 days. Replace it before uploads stop counting.",
     "warn_branch": "A baseline run of {{check}} reports a branch other than the default branch ({{branch}}).",
-    "warn_rules": "The last {{check}} run lists no rules, so results that disappear can only be judged while the tool version stays the same."
+    "warn_rules": "The last {{check}} run lists no rules, so results that disappear can only be judged while the tool version stays the same.",
+    "warn_too_many_targets": "{{check}} has {{total}} scan targets. If the scan_target value changes from run to run, results cannot be compared, so send the same value for the same target.",
+    "warn_many_new_targets": "{{check}} gained several new scan targets in the last 7 days. Check that the scan_target value does not include a run number or a date."
   },
   "keys": {
     "title": "API keys for this project",

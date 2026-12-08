@@ -94,6 +94,7 @@ const KIND_ICONS: Record<NotificationKind, Icon> = {
   // than a shield: the shields here mean "a threat was found", and this means
   // "your own sign-in was altered", which needs a different first impression.
   account_security: KeyIcon,
+  security_check: ShieldIcon,
 };
 
 const KIND_TONE: Record<NotificationKind, string> = {
@@ -112,6 +113,7 @@ const KIND_TONE: Record<NotificationKind, string> = {
   // that matter are the ones they did not, and painting every one red would
   // teach them to skip the colour.
   account_security: "text-risk-high",
+  security_check: "text-status-warning",
 };
 
 function NotificationKindIcon({ kind }: { kind: NotificationKind }) {

@@ -25,7 +25,8 @@
     "approval_state_changed": "Approval state changed",
     "vuln_sla_breach": "Remediation overdue",
     "malicious_detected": "Malicious package",
-    "account_security": "Account security"
+    "account_security": "Account security",
+    "security_check": "Security check"
   },
   "message": {
     "scan_scheduled_completed": {
@@ -99,6 +100,22 @@
     "approval_pending": {
       "title": "Component approval waiting",
       "body": "A component approval request is waiting for your review."
+    },
+    "security_check_baseline_key_expiring": {
+      "title": "Baseline upload key expires soon: {{project_name}}",
+      "body": "The {{check}} baseline key '{{key_name}}' expires on {{expires_on}}. Issue and designate a new key."
+    },
+    "security_check_baseline_key_invalid": {
+      "title": "Baseline upload key no longer valid: {{project_name}}",
+      "body": "The {{check}} baseline key '{{key_name}}' no longer counts. Uploads with it are not baseline evidence until another key is designated."
+    },
+    "security_check_baseline_account_unowned": {
+      "title": "Baseline key's service account has no steward: {{project_name}}",
+      "body": "The {{check}} baseline key '{{key_name}}' belongs to a service account nobody is answerable for, so it cannot be replaced. Assign a steward."
+    },
+    "security_check_many_targets": {
+      "title": "Check the scan targets of {{project_name}}",
+      "body": "{{check}} has {{active}} active scan targets, {{new}} of them new in the last 7 days. A scan_target that changes between runs keeps results from being compared."
     }
   },
   "prefs": {

@@ -92,6 +92,10 @@ NOTIFICATION_KIND_VALUES = (
     # the notification is written in the request rather than dispatched to a
     # worker that may not be running.
     "account_security",
+    # Security check warnings to group admins: a baseline upload key that is
+    # expiring or no longer valid, its service account without a steward, or
+    # too many scan targets (migration 0102).
+    "security_check",
 )
 
 

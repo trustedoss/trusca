@@ -175,6 +175,41 @@ docker-compose exec backend python -m scripts.backfill_self_scan_runs
 kubectl exec deploy/<release>-backend -- python -m scripts.backfill_self_scan_runs
 ```
 
+## 보존 기간 {#retention}
+
+정리 작업은 `worker-security-check`에서 6시간마다 실행합니다.
+
+| 대상 | 보존 기간 |
+|---|---|
+| 업로드의 결과 행과 정리본 | 같은 도구, 검사 대상, ref에서 완료한 실행 중 최신 `SECURITY_CHECK_RESULT_KEEP_RUNS`(5)개에 들거나 `SECURITY_CHECK_RESULT_RETENTION_DAYS`(90일)가 지나지 않은 동안 |
+| 실행 기록과 그 결과 행 | `SECURITY_CHECK_RUN_RETENTION_DAYS`(400일). 위의 최신 실행 결과도 이때 지웁니다. 프로젝트와 검사마다 가장 최근에 성공한 업로드, 가장 최근에 성공한 자체 스캔 기록, 가장 최근에 끝난 실행은 남깁니다 |
+| 근거 실행에서 한 번도 보이지 않은 결과 | 마지막으로 보인 뒤 `SECURITY_CHECK_RESULT_RETENTION_DAYS`. 시크릿 결과는 남깁니다 |
+| 근거 실행에서 보인 결과 | 마지막으로 보인 뒤 `SECURITY_CHECK_RUN_RETENTION_DAYS` |
+| 업로드 거절 건수 | 48시간 |
+
+저장된 결과 행이 가리키는 동안에는 결과를 지우지 않습니다. 근거 판정에 쓰는
+실행은 검사 대상이 활성인 동안 지우지 않습니다. 활성이란 그 대상에
+`SECURITY_CHECK_TARGET_RETIRE_DAYS`(90일) 안에 근거 실행이 들어왔다는
+뜻입니다. 결과 행을 지운 실행은 기록과 심각도별 건수는 남지만 규칙별 집계가
+비고 내려받을 정리본이 없습니다.
+
+실행 보존 기간이 결과 보존 기간보다 짧으면 실행 기록과 결과 행 모두 실행 보존
+기간에 지웁니다. 설정값이 0이거나 최솟값보다 작아도 무기한 보존이 되지
+않습니다. 기본값을 사용하고 경고 로그를 남깁니다.
+
+## 그룹 관리자에게 보내는 경고 {#warnings}
+
+하루에 한 번 실행하는 작업이 프로젝트의 Group Admin에게 인앱 알림을 보냅니다.
+
+- 근거 업로드 키가 14일 안에 만료되거나 근거 키의 조건을 더 이상 충족하지 않을
+  때(지정마다 한 번)
+- 근거 키의 서비스 계정에 관리자가 없어 키를 교체할 수 없을 때(지정마다 한 번)
+- 한 검사의 활성 검사 대상이 `SECURITY_CHECK_TARGETS_WARN`(20)개를 넘거나 7일
+  안에 새 대상이 세 개 이상 생겼을 때(상태가 이어지면 7일마다 다시)
+
+검사 대상 경고는 프로젝트의 CI 연동 화면에도 표시합니다. 대개 `scan_target`에
+실행마다 달라지는 값이 들어 있다는 뜻입니다.
+
 ## 모니터링
 
 `QUEUE_BACKLOG_METRICS_ENABLED`를 켜면 `/metrics`가 이 큐를
