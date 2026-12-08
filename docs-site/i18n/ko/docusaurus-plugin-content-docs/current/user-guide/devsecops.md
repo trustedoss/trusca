@@ -52,6 +52,8 @@ description: 프로젝트의 보안 게이트 여섯 가지 상태를 확인하�
 CI 변수 `TRUSTEDOSS_API_URL`, `TRUSTEDOSS_PROJECT_ID`, `TRUSTEDOSS_API_KEY`에
 넣을 값, GitHub Actions, GitLab CI, Jenkins의 업로드 단계, 최근 업로드의 처리 상태와
 근거 여부를 보여 줍니다.
+전체 업로드 단계와 설정 방법은
+[보안 검사 결과 업로드](../ci-integration/sarif-upload.md)에 있습니다.
 
 개발자 이상에게는 이 프로젝트에 닿는 API 키, 키별 업로드 가능 여부, 최근 24시간
 동안 서버가 거절한 업로드도 보입니다.

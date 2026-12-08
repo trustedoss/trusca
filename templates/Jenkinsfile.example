@@ -16,6 +16,15 @@
 // without editing every Jenkinsfile, and avoids leaking environment-specific
 // URLs into shared library snippets.)
 //
+// Optional: upload your security checks' SARIF results. Have each check write
+// trustedoss-sarif/<check_type>.sarif (secret_detection, sast, sca, container,
+// iac, dast), and optionally its exit code to <check_type>.exit. This needs a
+// multibranch pipeline. For evidence uploads, add a Secret text credential and
+// put its id in TRUSTEDOSS_BASELINE_CREDENTIAL, then designate that key as the
+// baseline key for each check on the project's DevSecOps tab in TRUSCA. A
+// service account key is recommended. Jenkins cannot keep a credential from
+// pull request builds by itself, so keep the CHANGE_ID checks below.
+//
 // Required tools on the agent:
 //   - bash, curl, jq (install with `apt-get install -y jq` on Debian-based
 //                     Jenkins agent images)
@@ -46,6 +55,12 @@ pipeline {
         TRUSTEDOSS_POST_PR_COMMENT = 'true'
         TRUSTEDOSS_POLL_TIMEOUT   = '1800'
         TRUSTEDOSS_POLL_INTERVAL  = '30'
+        // SARIF upload: the branch whose builds may use the baseline key, and
+        // the credential id of that key (empty = no evidence uploads).
+        TRUSTEDOSS_DEFAULT_BRANCH = 'main'
+        TRUSTEDOSS_BASELINE_CREDENTIAL = ''
+        // Set one value per job when you scan parts of the repository separately.
+        TRUSTEDOSS_SCAN_TARGET = ''
     }
 
     stages {
@@ -63,9 +78,15 @@ pipeline {
                         echo "FATAL: curl is required on this agent."
                         exit 1
                     fi
+                    # A reused workspace must not upload an earlier build's results.
+                    rm -rf trustedoss-sarif
+                    mkdir trustedoss-sarif
                 '''
+                script { env.TRUSTEDOSS_SARIF_READY = 'true' }
             }
         }
+
+        // Add your security check stages here. Pin their versions.
 
         stage('Trigger TrustedOSS scan') {
             steps {
@@ -360,6 +381,128 @@ pipeline {
 
     post {
         always {
+            // Upload the SARIF files the security checks wrote (optional).
+            script {
+                if (env.TRUSTEDOSS_SARIF_READY == 'true') {
+                    def upload = {
+                        sh '''
+                            if [ -n "${CHANGE_ID:-}" ]; then
+                              TRUSTEDOSS_TRIGGER=pull_request
+                            elif [ "${TRUSTEDOSS_TIMER_BUILD:-}" = "true" ]; then
+                              TRUSTEDOSS_TRIGGER=schedule
+                            else
+                              TRUSTEDOSS_TRIGGER=push
+                            fi
+                            TRUSTEDOSS_COMMIT_SHA="${GIT_COMMIT:-}"
+                            TRUSTEDOSS_UPLOAD_REF="${BRANCH_NAME:-}"
+                            TRUSTEDOSS_UPLOAD_RUN="${BUILD_TAG:-}"
+                            TRUSTEDOSS_CI_RUN_URL="${BUILD_URL:-}"
+                            seconds=$((TRUSTEDOSS_BUILD_STARTED_MS / 1000))
+                            TRUSTEDOSS_EXECUTED_AT="$(date -u -d "@$seconds" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$seconds" +%Y-%m-%dT%H:%M:%SZ)"
+                            # >>> trusca-sarif-upload
+                            # Uploads each $TRUSTEDOSS_SARIF_DIR/<check_type>.sarif to TRUSCA. The GitHub
+                            # Actions, GitLab CI and Jenkins templates carry a copy of this block, so change
+                            # them together. It never fails the job, and the API key reaches curl on stdin,
+                            # not on its command line.
+                            (
+                              set +ex
+                              warn() { echo "WARNING: TRUSCA upload: $*"; }
+                              dir="${TRUSTEDOSS_SARIF_DIR:-trustedoss-sarif}"
+                              key="${TRUSTEDOSS_API_KEY:-}"
+                              baseline=false
+                              if [ "${TRUSTEDOSS_BASELINE_JOB:-}" = "true" ] && [ "${TRUSTEDOSS_TRIGGER:-}" != "pull_request" ]; then
+                                if [ -n "${TRUSTEDOSS_BASELINE_API_KEY:-}" ]; then
+                                  key="$TRUSTEDOSS_BASELINE_API_KEY"
+                                  baseline=true
+                                else
+                                  warn "TRUSTEDOSS_BASELINE_API_KEY is not set, so these runs are not evidence"
+                                fi
+                              fi
+                              if [ -z "${TRUSTEDOSS_API_URL:-}" ] || [ -z "${TRUSTEDOSS_PROJECT_ID:-}" ] || [ -z "$key" ]; then
+                                echo "TRUSCA upload skipped: set TRUSTEDOSS_API_URL, TRUSTEDOSS_PROJECT_ID and an API key"
+                                exit 0
+                              fi
+                              case "$key" in
+                                *[!A-Za-z0-9._-]*) warn "the API key has unexpected characters"; exit 0 ;;
+                              esac
+                              url="${TRUSTEDOSS_API_URL%/}/v1/projects/$TRUSTEDOSS_PROJECT_ID/security-checks/sarif"
+                              # The server refuses a run link that is not https.
+                              run_url="${TRUSTEDOSS_CI_RUN_URL:-}"
+                              case "$run_url" in https://*) ;; *) run_url="" ;; esac
+                              target="${TRUSTEDOSS_SCAN_TARGET:-}"
+                              work="$(mktemp -d)" || { warn "no temporary directory"; exit 0; }
+                              trap 'rm -rf "$work"' EXIT
+                              found=false
+                              for check in secret_detection sast sca container iac dast; do
+                                [ -f "$dir/$check.sarif" ] || continue
+                                found=true
+                                gzip -c "$dir/$check.sarif" > "$work/body.gz" || { warn "cannot compress $check"; continue; }
+                                outcome=unknown
+                                if [ -f "$dir/$check.exit" ]; then
+                                  code=""
+                                  read -r code < "$dir/$check.exit"
+                                  case "$code" in 0) outcome=passed ;; ?*) outcome=failed ;; esac
+                                fi
+                                run_key=""
+                                if [ -n "${TRUSTEDOSS_UPLOAD_RUN:-}" ]; then
+                                  run_key="$TRUSTEDOSS_UPLOAD_RUN-${target:-all}-$check"
+                                fi
+                                attempt=0
+                                while :; do
+                                  attempt=$((attempt + 1))
+                                  : > "$work/headers"
+                                  : > "$work/answer"
+                                  status="$(printf 'header = "Authorization: Bearer %s"\\n' "$key" |
+                                    curl -K - -sS --connect-timeout 20 --max-time 180 -X POST "$url" -D "$work/headers" -o "$work/answer" -w '%{http_code}' --form-string "check_type=$check" --form-string "scan_target=$target" --form-string "commit_sha=${TRUSTEDOSS_COMMIT_SHA:-}" --form-string "executed_at=${TRUSTEDOSS_EXECUTED_AT:-}" --form-string "trigger=${TRUSTEDOSS_TRIGGER:-other}" --form-string "run_key=$run_key" --form-string "ref=${TRUSTEDOSS_UPLOAD_REF:-}" --form-string "ci_run_url=$run_url" --form-string "reported_outcome=$outcome" -F "sarif=@$work/body.gz;type=application/gzip")"
+                                  case "$status" in
+                                    408 | 429 | 503)
+                                      if [ "$attempt" -le 3 ]; then
+                                        delay="$(grep -i '^retry-after:' "$work/headers" | tail -n 1 | tr -cd '0-9')"
+                                        delay="${delay:-10}"
+                                        [ "$delay" -le 300 ] || delay=300
+                                        echo "TRUSCA upload: $check got HTTP $status, retrying in ${delay}s"
+                                        sleep "$delay"
+                                        continue
+                                      fi
+                                      ;;
+                                  esac
+                                  break
+                                done
+                                case "$status" in
+                                  200 | 202)
+                                    echo "TRUSCA upload: $check accepted (HTTP $status) $(cat "$work/answer")"
+                                    if [ "$baseline" = true ] && grep -q '"baseline_designated": *false' "$work/answer"; then
+                                      warn "this key is not a baseline upload key for $check"
+                                    fi
+                                    ;;
+                                  *)
+                                    warn "$check was not accepted (HTTP $status) $(head -c 2000 "$work/answer")"
+                                    ;;
+                                esac
+                              done
+                              [ "$found" = true ] || warn "no <check_type>.sarif file in $dir"
+                              exit 0
+                            )
+                            # <<< trusca-sarif-upload
+                        '''
+                    }
+                    def timer = !currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').isEmpty()
+                    // Pull request builds never get the baseline key.
+                    def baseline = !env.CHANGE_ID && env.BRANCH_NAME == env.TRUSTEDOSS_DEFAULT_BRANCH
+                    withEnv(["TRUSTEDOSS_BUILD_STARTED_MS=${currentBuild.timeInMillis}",
+                             "TRUSTEDOSS_TIMER_BUILD=${timer}",
+                             "TRUSTEDOSS_BASELINE_JOB=${baseline}"]) {
+                        if (baseline && env.TRUSTEDOSS_BASELINE_CREDENTIAL) {
+                            withCredentials([string(credentialsId: env.TRUSTEDOSS_BASELINE_CREDENTIAL,
+                                                    variable: 'TRUSTEDOSS_BASELINE_API_KEY')]) {
+                                upload()
+                            }
+                        } else {
+                            upload()
+                        }
+                    }
+                }
+            }
             // Compact, machine-readable summary in the build description so
             // the Jenkins UI shows the verdict next to the build number.
             script {

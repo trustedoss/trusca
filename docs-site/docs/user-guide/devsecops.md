@@ -55,7 +55,8 @@ An archived project accepts no new declaration.
 This view gives the values for the CI variables `TRUSTEDOSS_API_URL`,
 `TRUSTEDOSS_PROJECT_ID` and `TRUSTEDOSS_API_KEY`, an upload step for GitHub
 Actions, GitLab CI and Jenkins, and the recent uploads with their processing
-state and whether each counts as evidence.
+state and whether each counts as evidence. The full upload step and its setup are
+in [Upload security check results](../ci-integration/sarif-upload.md).
 
 Developers and higher also see the API keys that reach the project, whether each
 can upload, and the uploads the server refused in the last 24 hours.

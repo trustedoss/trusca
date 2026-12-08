@@ -1,0 +1,159 @@
+# TRUSCA - upload your security checks' SARIF results (optional)
+#
+# Copy this file into your repository as `.github/workflows/trusca-sarif.yml`.
+# Add your scanners where marked: each writes `trustedoss-sarif/<check_type>.sarif`
+# (secret_detection, sast, sca, container, iac, dast) and may write its exit code
+# to `trustedoss-sarif/<check_type>.exit`.
+#
+# Repository settings:
+#   Variables:  TRUSTEDOSS_API_URL, TRUSTEDOSS_PROJECT_ID
+#   Environment `trusca-upload`:   secret TRUSTEDOSS_API_KEY
+#   Environment `trusca-baseline`: deployment branches limited to the default
+#                                  branch, secret TRUSTEDOSS_BASELINE_API_KEY
+#
+# In TRUSCA, on the project's DevSecOps tab, designate the baseline key for each
+# check and confirm what this job does. A service account key is recommended.
+
+name: TRUSCA security checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # schedule:
+  #   - cron: "0 3 * * 1"
+
+# One run per ref at a time, so baseline results arrive in push order.
+concurrency:
+  group: trusca-baseline-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  security-checks:
+    name: Security checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Only the default branch reaches the baseline key.
+    environment: ${{ (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch || 'main') && 'trusca-baseline' || 'trusca-upload' }}
+    permissions:
+      contents: read
+      actions: read # the workflow run's creation time
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare the result directory
+        run: rm -rf trustedoss-sarif && mkdir trustedoss-sarif
+
+      # Add your scanners here. Pin their versions.
+
+      - name: Upload SARIF to TRUSCA
+        if: always()
+        continue-on-error: true
+        env:
+          TRUSTEDOSS_API_URL: ${{ vars.TRUSTEDOSS_API_URL }}
+          TRUSTEDOSS_PROJECT_ID: ${{ vars.TRUSTEDOSS_PROJECT_ID }}
+          TRUSTEDOSS_API_KEY: ${{ secrets.TRUSTEDOSS_API_KEY }}
+          TRUSTEDOSS_BASELINE_API_KEY: ${{ secrets.TRUSTEDOSS_BASELINE_API_KEY }}
+          TRUSTEDOSS_BASELINE_JOB: ${{ (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch || 'main') }}
+          TRUSTEDOSS_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Set one value per leg when you scan parts of the repository separately.
+          TRUSTEDOSS_SCAN_TARGET: ""
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request | push | schedule) TRUSTEDOSS_TRIGGER="$GITHUB_EVENT_NAME" ;;
+            workflow_dispatch) TRUSTEDOSS_TRIGGER=manual ;;
+            *) TRUSTEDOSS_TRIGGER=other ;;
+          esac
+          TRUSTEDOSS_COMMIT_SHA="${TRUSTEDOSS_PR_HEAD_SHA:-$GITHUB_SHA}"
+          TRUSTEDOSS_UPLOAD_REF="$GITHUB_REF"
+          TRUSTEDOSS_UPLOAD_RUN="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          TRUSTEDOSS_CI_RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          TRUSTEDOSS_EXECUTED_AT="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at 2>/dev/null)" || TRUSTEDOSS_EXECUTED_AT=""
+          # >>> trusca-sarif-upload
+          # Uploads each $TRUSTEDOSS_SARIF_DIR/<check_type>.sarif to TRUSCA. The GitHub
+          # Actions, GitLab CI and Jenkins templates carry a copy of this block, so change
+          # them together. It never fails the job, and the API key reaches curl on stdin,
+          # not on its command line.
+          (
+            set +ex
+            warn() { echo "WARNING: TRUSCA upload: $*"; }
+            dir="${TRUSTEDOSS_SARIF_DIR:-trustedoss-sarif}"
+            key="${TRUSTEDOSS_API_KEY:-}"
+            baseline=false
+            if [ "${TRUSTEDOSS_BASELINE_JOB:-}" = "true" ] && [ "${TRUSTEDOSS_TRIGGER:-}" != "pull_request" ]; then
+              if [ -n "${TRUSTEDOSS_BASELINE_API_KEY:-}" ]; then
+                key="$TRUSTEDOSS_BASELINE_API_KEY"
+                baseline=true
+              else
+                warn "TRUSTEDOSS_BASELINE_API_KEY is not set, so these runs are not evidence"
+              fi
+            fi
+            if [ -z "${TRUSTEDOSS_API_URL:-}" ] || [ -z "${TRUSTEDOSS_PROJECT_ID:-}" ] || [ -z "$key" ]; then
+              echo "TRUSCA upload skipped: set TRUSTEDOSS_API_URL, TRUSTEDOSS_PROJECT_ID and an API key"
+              exit 0
+            fi
+            case "$key" in
+              *[!A-Za-z0-9._-]*) warn "the API key has unexpected characters"; exit 0 ;;
+            esac
+            url="${TRUSTEDOSS_API_URL%/}/v1/projects/$TRUSTEDOSS_PROJECT_ID/security-checks/sarif"
+            # The server refuses a run link that is not https.
+            run_url="${TRUSTEDOSS_CI_RUN_URL:-}"
+            case "$run_url" in https://*) ;; *) run_url="" ;; esac
+            target="${TRUSTEDOSS_SCAN_TARGET:-}"
+            work="$(mktemp -d)" || { warn "no temporary directory"; exit 0; }
+            trap 'rm -rf "$work"' EXIT
+            found=false
+            for check in secret_detection sast sca container iac dast; do
+              [ -f "$dir/$check.sarif" ] || continue
+              found=true
+              gzip -c "$dir/$check.sarif" > "$work/body.gz" || { warn "cannot compress $check"; continue; }
+              outcome=unknown
+              if [ -f "$dir/$check.exit" ]; then
+                code=""
+                read -r code < "$dir/$check.exit"
+                case "$code" in 0) outcome=passed ;; ?*) outcome=failed ;; esac
+              fi
+              run_key=""
+              if [ -n "${TRUSTEDOSS_UPLOAD_RUN:-}" ]; then
+                run_key="$TRUSTEDOSS_UPLOAD_RUN-${target:-all}-$check"
+              fi
+              attempt=0
+              while :; do
+                attempt=$((attempt + 1))
+                : > "$work/headers"
+                : > "$work/answer"
+                status="$(printf 'header = "Authorization: Bearer %s"\n' "$key" |
+                  curl -K - -sS --connect-timeout 20 --max-time 180 -X POST "$url" -D "$work/headers" -o "$work/answer" -w '%{http_code}' --form-string "check_type=$check" --form-string "scan_target=$target" --form-string "commit_sha=${TRUSTEDOSS_COMMIT_SHA:-}" --form-string "executed_at=${TRUSTEDOSS_EXECUTED_AT:-}" --form-string "trigger=${TRUSTEDOSS_TRIGGER:-other}" --form-string "run_key=$run_key" --form-string "ref=${TRUSTEDOSS_UPLOAD_REF:-}" --form-string "ci_run_url=$run_url" --form-string "reported_outcome=$outcome" -F "sarif=@$work/body.gz;type=application/gzip")"
+                case "$status" in
+                  408 | 429 | 503)
+                    if [ "$attempt" -le 3 ]; then
+                      delay="$(grep -i '^retry-after:' "$work/headers" | tail -n 1 | tr -cd '0-9')"
+                      delay="${delay:-10}"
+                      [ "$delay" -le 300 ] || delay=300
+                      echo "TRUSCA upload: $check got HTTP $status, retrying in ${delay}s"
+                      sleep "$delay"
+                      continue
+                    fi
+                    ;;
+                esac
+                break
+              done
+              case "$status" in
+                200 | 202)
+                  echo "TRUSCA upload: $check accepted (HTTP $status) $(cat "$work/answer")"
+                  if [ "$baseline" = true ] && grep -q '"baseline_designated": *false' "$work/answer"; then
+                    warn "this key is not a baseline upload key for $check"
+                  fi
+                  ;;
+                *)
+                  warn "$check was not accepted (HTTP $status) $(head -c 2000 "$work/answer")"
+                  ;;
+              esac
+            done
+            [ "$found" = true ] || warn "no <check_type>.sarif file in $dir"
+            exit 0
+          )
+          # <<< trusca-sarif-upload
