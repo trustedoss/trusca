@@ -1146,6 +1146,16 @@ async def test_declaring_and_withdrawing_is_committed_and_audited(
     assert iac["state"] == "never" and iac["not_applicable"] is None
 
 
+async def test_the_audit_keeps_a_reason_that_repeats_the_previous_one(
+    client, db_factory, world
+) -> None:
+    await declare(client, world, reason="same words")
+    await declare(client, world, not_applicable=False, reason="same words")
+
+    _, updated = await setting_audits(db_factory, world.project.id)
+    assert updated.diff["reason"] == "same words"
+
+
 async def test_withdrawing_what_was_never_declared_writes_nothing(
     client, db_factory, world
 ) -> None:

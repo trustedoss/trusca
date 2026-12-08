@@ -13,6 +13,7 @@ from __future__ import annotations
 import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from core.security import CurrentUser
 from models import Project, ProjectSecurityCheckSetting, User
@@ -66,8 +67,32 @@ async def set_applicability(
     ):
         row.not_applicable = payload.not_applicable
         row.reason = payload.reason
+        # The same wording as last time is still the reason of this change.
+        flag_modified(row, "reason")
         row.updated_by_user_id = actor.id
         changed = True
+    # Read the answer while the row is still locked: after the commit another
+    # admin may already have changed it.
+    result = SecurityCheckSettingRead(
+        check_type=check_type,
+        not_applicable=False,
+        reason=None,
+        declared_by_display_name=None,
+        declared_at=None,
+    )
+    if row is not None and row.not_applicable:
+        await session.flush()
+        await session.refresh(row)
+        name = (
+            await session.execute(select(User.full_name).where(User.id == row.updated_by_user_id))
+        ).scalar_one_or_none()
+        result = SecurityCheckSettingRead(
+            check_type=check_type,
+            not_applicable=True,
+            reason=row.reason,
+            declared_by_display_name=name,
+            declared_at=row.updated_at,
+        )
     await session.commit()
     if changed:
         log.info(
@@ -77,26 +102,6 @@ async def set_applicability(
             check_type=check_type,
             not_applicable=payload.not_applicable,
         )
-
-    if row is None or not row.not_applicable:
-        return SecurityCheckSettingRead(
-            check_type=check_type,
-            not_applicable=False,
-            reason=None,
-            declared_by_display_name=None,
-            declared_at=None,
-        )
-    await session.refresh(row)
-    name = (
-        await session.execute(select(User.full_name).where(User.id == row.updated_by_user_id))
-    ).scalar_one_or_none()
-    return SecurityCheckSettingRead(
-        check_type=check_type,
-        not_applicable=True,
-        reason=row.reason,
-        declared_by_display_name=name,
-        declared_at=row.updated_at,
-    )
-
+    return result
 
 __all__ = ["set_applicability"]
