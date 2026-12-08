@@ -41,9 +41,9 @@ TRUSCA는 Dependency-Track API 호환이 **아닙니다**. Dependency-Track 방�
 API Key를 베어러 토큰으로 인증합니다. 헤더는 `Authorization: Bearer <API_KEY>` 이며, `X-Api-Key`가 **아닙니다**.
 
 ```bash
-curl -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+  curl -q -K - -X POST \
   https://trustedoss.example.com/v1/projects/<PROJECT_ID>/sbom-ingest \
-  -H "Authorization: Bearer $TRUSTEDOSS_API_KEY" \
   -F "sbom=@bom.cdx.json" \
   -F "ref=main" \
   -F "release=v1.2.3"
@@ -71,8 +71,8 @@ curl -X POST \
 같은 베어러 토큰으로 스캔이 최종 상태(`succeeded`, `failed`, `cancelled`)에 도달할 때까지 폴링합니다. [GitHub Actions](./github-actions.md) 연동이 쓰는 폴링 패턴과 동일합니다.
 
 ```bash
-curl https://trustedoss.example.com/v1/scans/<SCAN_ID> \
-  -H "Authorization: Bearer $TRUSTEDOSS_API_KEY"
+printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+  curl -q -K - https://trustedoss.example.com/v1/scans/<SCAN_ID>
 ```
 
 `status`는 `queued → running → succeeded`로 이동합니다. 30초에 한 번 폴링하는 주기가 적당합니다. `status`가 `succeeded`가 되면 포털에서 프로젝트를 열어 컴포넌트, 취약점, 라이선스를 확인합니다.
@@ -82,7 +82,8 @@ curl https://trustedoss.example.com/v1/scans/<SCAN_ID> \
 SBOM을 업로드하면 TRUSCA는 매칭 이전에(그리고 매칭 여부와 무관하게) SBOM의 **품질**을 정해진 기준으로 채점합니다. 버전, 패키지 URL, 의존성 그래프가 없는 "껍데기" SBOM이 조용히 빈 결과를 내는 대신 드러나게 하기 위해서입니다. 결과는 다음으로 읽습니다.
 
 ```bash
-curl -H "Authorization: Bearer $TRUSTEDOSS_API_KEY" \
+printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+  curl -q -K - \
   https://trustedoss.example.com/v1/projects/<PROJECT_ID>/scans/<SCAN_ID>/conformance
 ```
 

@@ -84,9 +84,9 @@ SCAN_RETENTION_MAX_AGE_DAYS=180           # ref-less / 실패 스캔의 age 상�
 
 <!-- docs-uat: id=scan-retention-release-label kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/scans" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"kind": "source", "metadata": {"ref": "refs/tags/v2.0.0", "release": "v2.0.0"}}' | jq .
 ```
@@ -111,18 +111,20 @@ sweep을 기다리지 않고 단일 스캔을 즉시 회수하려면 `DELETE /v1
 
 <!-- docs-uat: id=scan-retention-delete kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X DELETE \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X DELETE \
   "https://trustedoss.example.com/v1/scans/${SCAN_ID}" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" | jq .
+  | jq .
 ```
 
 `metadata.release` 라벨이 붙은 스캔을 삭제하려면 `?force=true`를 추가하십시오.
 
 <!-- docs-uat: id=scan-retention-delete-force kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X DELETE \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X DELETE \
   "https://trustedoss.example.com/v1/scans/${SCAN_ID}?force=true" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" | jq .
+  | jq .
 ```
 
 ### 권한 및 응답 {#authorization-and-responses}

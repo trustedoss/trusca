@@ -150,8 +150,8 @@ If you need to copy and inline the job — for instance because your runner cann
   script:
     - bash -c '
         set -euo pipefail;
-        SCAN_ID=$(curl -fsS -X POST
-          -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}"
+        SCAN_ID=$(printf "header = \"Authorization: Bearer %s\"\n" "${TRUSTEDOSS_API_KEY}" |
+          curl -q -K - -fsS -X POST
           -H "Content-Type: application/json"
           -d "{\"kind\": \"${TRUSTEDOSS_SCAN_KIND:-source}\"}"
           "${TRUSTEDOSS_API_URL}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/scans"

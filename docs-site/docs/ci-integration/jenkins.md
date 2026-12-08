@@ -33,6 +33,7 @@ pipeline {
         withCredentials([string(credentialsId: 'trustedoss-api-key',
                                 variable: 'TRUSTEDOSS_API_KEY')]) {
           sh '''
+            set +x
             set -eu
             curl --version >/dev/null
             jq --version  >/dev/null
@@ -45,8 +46,8 @@ pipeline {
             SCAN_REF="${BRANCH_NAME:-${GIT_BRANCH:-}}"
             BODY=$(jq -nc --arg ref "${SCAN_REF}" \
               '{kind: "source", metadata: ({source: "jenkins"} + (if $ref == "" then {} else {ref: $ref} end))}')
-            SCAN_ID=$(curl -fsS -X POST \
-              -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+            SCAN_ID=$(printf 'header = "Authorization: Bearer %s"\\n' "${TRUSTEDOSS_API_KEY}" |
+              curl -q -K - -fsS -X POST \
               -H "Content-Type: application/json" \
               -d "${BODY}" \
               "${TRUSTEDOSS_API_URL}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/scans" \
@@ -59,7 +60,8 @@ pipeline {
             # build against an older one and report a pass nobody earned.
             FINISHED=""
             for _ in $(seq 1 60); do
-              STATUS=$(curl -fsS -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+              STATUS=$(printf 'header = "Authorization: Bearer %s"\\n' "${TRUSTEDOSS_API_KEY}" |
+                curl -q -K - -fsS \
                 "${TRUSTEDOSS_API_URL}/v1/scans/${SCAN_ID}" | jq -r .status)
               echo "status=${STATUS}"
               case "${STATUS}" in
@@ -77,12 +79,13 @@ pipeline {
 
             # Evaluate the gate for the ref we just scanned. Without ref= the
             # portal answers with its main line's newest succeeded scan.
-            set -- -fsS -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+            set -- -q -K - -fsS \
               --get "${TRUSTEDOSS_API_URL}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/gate-result"
             if [ -n "${SCAN_REF}" ]; then
               set -- "$@" --data-urlencode "ref=${SCAN_REF}"
             fi
-            GATE=$(curl "$@" | jq -r .gate)
+            GATE=$(printf 'header = "Authorization: Bearer %s"\\n' "${TRUSTEDOSS_API_KEY}" |
+              curl "$@" | jq -r .gate)
             echo "gate=${GATE}"
             test "${GATE}" = "pass"
           '''

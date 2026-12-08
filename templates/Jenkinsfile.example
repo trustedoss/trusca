@@ -121,6 +121,7 @@ pipeline {
                     env.TRUSTEDOSS_SCAN_ID = sh(
                         returnStdout: true,
                         script: '''
+                            set +x
                             set -euo pipefail
                             api="${TRUSTEDOSS_API_URL%/}"
                             body=$(jq -nc --arg kind "$TRUSTEDOSS_SCAN_KIND" \
@@ -129,6 +130,13 @@ pipeline {
                                     {source: "jenkins"}
                                     + (if $ref == "" then {} else {ref: $ref} end)
                                 )}')
+
+                            # The key goes to curl on stdin, inside a quoted config
+                            # line, so refuse characters that would end or extend
+                            # that line. The later stages use the same credential.
+                            case "$TRUSTEDOSS_API_KEY" in
+                                *[!A-Za-z0-9._-]*) echo "FATAL: the API key has unexpected characters" >&2; exit 1 ;;
+                            esac
 
                             # Only the scan id goes to stdout — the caller reads
                             # it as the step's return value, so every message
@@ -144,8 +152,8 @@ pipeline {
                             ATTEMPT=0
                             while [ -z "$SCAN_ID" ]; do
                                 ATTEMPT=$((ATTEMPT + 1))
-                                response=$(curl --fail-with-body -sS -X POST \
-                                    -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+                                response=$(printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
+                                    curl -q -K - --fail-with-body -sS -X POST \
                                     -H "Content-Type: application/json" \
                                     -H "Accept: application/json" \
                                     -D "$HEADERS" \
@@ -199,12 +207,13 @@ pipeline {
         stage('Wait for scan to finish') {
             steps {
                 sh '''
+                    set +x
                     set -euo pipefail
                     api="${TRUSTEDOSS_API_URL%/}"
                     deadline=$(( $(date +%s) + TRUSTEDOSS_POLL_TIMEOUT ))
                     while :; do
-                        response=$(curl --fail-with-body -sS \
-                            -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+                        response=$(printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
+                            curl -q -K - --fail-with-body -sS \
                             -H "Accept: application/json" \
                             -w "\\n%{http_code}" \
                             "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}")
@@ -248,21 +257,22 @@ pipeline {
                     def gateJson = sh(
                         returnStdout: true,
                         script: '''
+                            set +x
                             set -euo pipefail
                             api="${TRUSTEDOSS_API_URL%/}"
                             # Pin the verdict to the ref this build scanned —
                             # see the trigger stage. --get + --data-urlencode
                             # rather than concatenation because a ref like
                             # `feature/oauth` carries a slash.
-                            set -- --fail-with-body -sS \
-                                -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+                            set -- -q -K - --fail-with-body -sS \
                                 -H "Accept: application/json" \
                                 -w "\\n%{http_code}" \
                                 --get "${api}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/gate-result"
                             if [ -n "${TRUSTEDOSS_REF:-}" ]; then
                                 set -- "$@" --data-urlencode "ref=${TRUSTEDOSS_REF}"
                             fi
-                            response=$(curl "$@")
+                            response=$(printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
+                                curl "$@")
 
                             http_code=$(echo "$response" | tail -n1)
                             json_body=$(echo "$response" | sed '$d')
@@ -321,6 +331,7 @@ pipeline {
                 // passing gate. We `|| true` after capturing the body so the
                 // step prints the warning but never returns non-zero.
                 sh '''
+                    set +x
                     set -euo pipefail
                     api="${TRUSTEDOSS_API_URL%/}"
                     # CHANGE_URL example: https://github.com/owner/repo/pull/42
@@ -337,8 +348,8 @@ pipeline {
                         --argjson pr "$CHANGE_ID" \
                         '{repo_full_name: $repo, pr_number: $pr, dry_run: false}')
 
-                    response=$(curl --fail-with-body -sS -X POST \
-                        -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+                    response=$(printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
+                        curl -q -K - --fail-with-body -sS -X POST \
                         -H "Content-Type: application/json" \
                         -H "Accept: application/json" \
                         -w "\\n%{http_code}" \

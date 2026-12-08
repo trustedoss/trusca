@@ -103,13 +103,13 @@ API는 SBOM을 CycloneDX JSON으로 제공합니다:
 <!-- docs-uat: id=sbom-api-download kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
 # CycloneDX JSON
-curl -sS -L -OJ \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -L -OJ \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/sbom?format=cyclonedx-json"
 
 # SPDX JSON
-curl -sS -L -OJ \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -L -OJ \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/sbom?format=spdx-json"
 ```
 
@@ -148,8 +148,8 @@ SBOM 탭에서 프로파일을 선택하거나 API에 `profile`을 전달합니�
 
 <!-- docs-uat: id=sbom-profile-annotated-api kind=api auth=admin url=/v1/projects/${PROJECT_ID}/sbom?format=cyclonedx-json&profile=policy-annotated expect=status:200 tier=nightly -->
 ```bash
-curl -sS -L -OJ \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -L -OJ \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/sbom?format=cyclonedx-json&profile=policy-annotated"
 ```
 
@@ -214,13 +214,13 @@ NOTICE 엔드포인트는 `format` 쿼리 값을 받습니다(기본 `text`).
 
   ```bash
   # 일반 텍스트(기본)
-  curl -sS -L -OJ \
-    -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+  printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+    curl -q -K - -sS -L -OJ \
     "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/notice?format=text&download=true"
 
   # HTML
-  curl -sS -L -OJ \
-    -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+  printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+    curl -q -K - -sS -L -OJ \
     "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/notice?format=html&download=true"
   ```
 

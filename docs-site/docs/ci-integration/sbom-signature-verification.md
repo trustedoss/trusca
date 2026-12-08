@@ -91,8 +91,8 @@ The **signature bundle** is a single zip containing everything needed to verify 
 Download it from the API (replace the placeholders):
 
 ```bash
-curl -sS -L -OJ \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -L -OJ \
   "https://<your-domain>/v1/projects/${PROJECT_ID}/sbom/signature-bundle"
 ```
 

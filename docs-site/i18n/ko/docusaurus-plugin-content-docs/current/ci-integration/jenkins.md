@@ -33,12 +33,13 @@ pipeline {
         withCredentials([string(credentialsId: 'trustedoss-api-key',
                                 variable: 'TRUSTEDOSS_API_KEY')]) {
           sh '''
+            set +x
             set -eu
             curl --version >/dev/null
             jq --version  >/dev/null
 
-            SCAN_ID=$(curl -fsS -X POST \
-              -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+            SCAN_ID=$(printf 'header = "Authorization: Bearer %s"\\n' "${TRUSTEDOSS_API_KEY}" |
+              curl -q -K - -fsS -X POST \
               -H "Content-Type: application/json" \
               -d '{"kind": "source"}' \
               "${TRUSTEDOSS_API_URL}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/scans" \
@@ -52,7 +53,8 @@ pipeline {
             # 통과가 나옵니다.
             FINISHED=""
             for _ in $(seq 1 60); do
-              STATUS=$(curl -fsS -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+              STATUS=$(printf 'header = "Authorization: Bearer %s"\\n' "${TRUSTEDOSS_API_KEY}" |
+                curl -q -K - -fsS \
                 "${TRUSTEDOSS_API_URL}/v1/scans/${SCAN_ID}" | jq -r .status)
               echo "status=${STATUS}"
               case "${STATUS}" in
@@ -70,12 +72,13 @@ pipeline {
 
             # 방금 스캔한 ref 기준으로 게이트를 평가합니다. ref= 가 없으면
             # 포털은 메인 라인에서 가장 최근에 성공한 스캔으로 답합니다.
-            set -- -fsS -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+            set -- -q -K - -fsS \
               --get "${TRUSTEDOSS_API_URL}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/gate-result"
             if [ -n "${SCAN_REF}" ]; then
               set -- "$@" --data-urlencode "ref=${SCAN_REF}"
             fi
-            GATE=$(curl "$@" | jq -r .gate)
+            GATE=$(printf 'header = "Authorization: Bearer %s"\\n' "${TRUSTEDOSS_API_KEY}" |
+              curl "$@" | jq -r .gate)
             echo "gate=${GATE}"
             test "${GATE}" = "pass"
           '''

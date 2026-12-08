@@ -84,9 +84,9 @@ To pin a scan so retention never reclaims it — for example the scan that backs
 
 <!-- docs-uat: id=scan-retention-release-label kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST \
   "https://trustedoss.example.com/v1/projects/${PROJECT_ID}/scans" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"kind": "source", "metadata": {"ref": "refs/tags/v2.0.0", "release": "v2.0.0"}}' | jq .
 ```
@@ -111,18 +111,20 @@ Use `DELETE /v1/scans/{scan_id}` to reclaim a single scan immediately rather tha
 
 <!-- docs-uat: id=scan-retention-delete kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X DELETE \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X DELETE \
   "https://trustedoss.example.com/v1/scans/${SCAN_ID}" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" | jq .
+  | jq .
 ```
 
 To delete a scan that carries a `metadata.release` label, add `?force=true`:
 
 <!-- docs-uat: id=scan-retention-delete-force kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X DELETE \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X DELETE \
   "https://trustedoss.example.com/v1/scans/${SCAN_ID}?force=true" \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" | jq .
+  | jq .
 ```
 
 ### Authorization and responses

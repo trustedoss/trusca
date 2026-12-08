@@ -41,9 +41,9 @@ Send the document as `multipart/form-data`:
 Authenticate with the API key as a bearer token. The header is `Authorization: Bearer <API_KEY>` — **not** `X-Api-Key`.
 
 ```bash
-curl -X POST \
+printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+  curl -q -K - -X POST \
   https://trustedoss.example.com/v1/projects/<PROJECT_ID>/sbom-ingest \
-  -H "Authorization: Bearer $TRUSTEDOSS_API_KEY" \
   -F "sbom=@bom.cdx.json" \
   -F "ref=main" \
   -F "release=v1.2.3"
@@ -71,8 +71,8 @@ On success the response is `202 Accepted` with the queued scan row:
 Poll the scan with the same bearer token until it reaches a terminal state (`succeeded`, `failed`, or `cancelled`). This is the same polling pattern the [GitHub Actions](./github-actions.md) integration uses.
 
 ```bash
-curl https://trustedoss.example.com/v1/scans/<SCAN_ID> \
-  -H "Authorization: Bearer $TRUSTEDOSS_API_KEY"
+printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+  curl -q -K - https://trustedoss.example.com/v1/scans/<SCAN_ID>
 ```
 
 `status` moves `queued → running → succeeded`. A reasonable cadence is one poll every 30 seconds. Once `status` is `succeeded`, open the project in the portal to read components, vulnerabilities, and licenses.
@@ -82,7 +82,8 @@ curl https://trustedoss.example.com/v1/scans/<SCAN_ID> \
 When you upload an SBOM, TRUSCA scores its **quality** against a fixed bar before (and regardless of) matching — so a "shell" SBOM with no versions, no package URLs, or no dependency graph is flagged rather than silently producing an empty result. Read the verdict with:
 
 ```bash
-curl -H "Authorization: Bearer $TRUSTEDOSS_API_KEY" \
+printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+  curl -q -K - \
   https://trustedoss.example.com/v1/projects/<PROJECT_ID>/scans/<SCAN_ID>/conformance
 ```
 

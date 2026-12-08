@@ -115,8 +115,8 @@ sidebar_position: 1
 
 <!-- docs-uat: id=projects-api-create kind=shell ctx=host tier=manual waiver=example-curl-placeholder-host-and-api-key -->
 ```bash
-curl -sS -X POST https://trustedoss.example.com/v1/projects \
-  -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS -X POST https://trustedoss.example.com/v1/projects \
   -H "Content-Type: application/json" \
   -d '{
     "team_id": "8f0c1e2a-...팀 UUID...",

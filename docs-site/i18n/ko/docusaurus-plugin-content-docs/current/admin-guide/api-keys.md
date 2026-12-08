@@ -102,7 +102,8 @@ curl -sS -X POST "https://trustedoss.example.com/v1/api-keys" \
 
 <!-- docs-uat: id=apikeys-use-curl kind=shell ctx=host tier=nightly waiver=example-host-and-placeholder-bearer-token -->
 ```bash
-curl -sS -H "Authorization: Bearer ${TRUSTEDOSS_API_KEY}" \
+printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
+  curl -q -K - -sS \
   https://trustedoss.example.com/v1/projects
 ```
 
@@ -161,7 +162,7 @@ Webhook 흐름은 [Webhooks](../ci-integration/webhooks.md) 참고.
 Key 발급 후:
 
 <!-- docs-uat: id=apikeys-verify-curl kind=manual tier=manual -->
-1. `curl -sS -H "Authorization: Bearer <key>" .../v1/projects`가 200과 팀 프로젝트를 반환.
+1. `printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" | curl -q -K - -sS .../v1/projects`가 200과 팀 프로젝트를 반환.
 <!-- docs-uat: id=apikeys-verify-audit-row kind=manual tier=manual -->
 2. 감사 로그가 prefix와 함께 `target_table=api_keys&action=create` 행을 기록. Admin UI 에서는 `target_table=api_keys`로 필터링할 수 없습니다 — `api_keys`가 `AuditTargetTable` 화이트리스트에 없기 때문입니다([감사 로그 → 필터 노출 vs raw 행 테이블](./audit-log.md#무엇이-기록되는가) 참고). 검증은 raw SQL 로:
 
