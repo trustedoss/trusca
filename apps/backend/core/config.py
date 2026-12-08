@@ -2575,6 +2575,29 @@ def security_check_rejection_record_rate_limit() -> str:
     return "20/minute"
 
 
+def devsecops_applied_window_days() -> int:
+    """``DEVSECOPS_APPLIED_WINDOW_DAYS``: how recent a successful run must be
+    for a security check to count as applied (plan, "적용 상태 어휘").
+
+    A gate whose last success is older reads ``stale``, which still counts for
+    the maturity level but is shown as a warning. 30 days keeps a repository
+    that nobody touched for a month from reading as unprotected without
+    hiding that the pipeline stopped.
+    """
+    return _int_env("DEVSECOPS_APPLIED_WINDOW_DAYS", 30, minimum=1, maximum=3650)
+
+
+def devsecops_maturity_max_age_days() -> int:
+    """``DEVSECOPS_MATURITY_MAX_AGE_DAYS``: age past which the last success no
+    longer counts toward the maturity level at all, ``stale`` or not.
+
+    A year: the level then measures whether a gate runs, not how often the
+    repository changes, and a gate that has been silent for a year does not
+    count as applied.
+    """
+    return _int_env("DEVSECOPS_MATURITY_MAX_AGE_DAYS", 365, minimum=1, maximum=3650)
+
+
 def workspace_root() -> str:
     """Root directory under which per-scan workspaces live."""
     return os.getenv("WORKSPACE_HOST_PATH", "/tmp/trustedoss")  # noqa: S108

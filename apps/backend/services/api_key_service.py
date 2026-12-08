@@ -653,12 +653,22 @@ async def narrow_api_key_breadth(
         return row
 
     row.permission_breadth = "read_only"
+    # A read-only key cannot upload, so it must not stay listed as a baseline
+    # upload key (upload contract 4.2). The flush writes the key row first,
+    # which is what makes a concurrent designation either visible here or wait
+    # and then find the key read-only. One transaction with the narrowing.
+    await session.flush()
+    # Imported here: that module imports this one.
+    from services.security_check_baseline_service import revoke_designations_of_key
+
+    revoked = await revoke_designations_of_key(session, row.id, by=actor.id)
     await session.commit()
     await session.refresh(row)
     log.info(
         "api_key.narrowed_to_read_only",
         actor_id=str(actor.id),
         api_key_id=str(api_key_id),
+        baseline_designations_revoked=revoked,
     )
     return row
 

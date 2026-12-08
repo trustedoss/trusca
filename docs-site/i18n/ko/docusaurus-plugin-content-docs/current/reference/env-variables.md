@@ -211,6 +211,8 @@ CI 빌드 게이트는 기본적으로 Critical CVE와 금지 라이선스에서
 | `WORKSPACE_HOST_PATH` | `/tmp/trustedoss` | `config.py`, `docker-compose.yml` | worker에 `/workspace`로 마운트되는 호스트 디렉터리. 레포 클론 + 스캔 아티팩트(cdxgen SBOM, scancode 출력) 보관. compose 스택은 컨테이너 내에서 `/workspace`로 오버라이드합니다. |
 | `SECURITY_CHECK_STORAGE_PATH` | `/var/lib/trustedoss/security-checks` | `config.py` | 업로드한 보안 검사(SARIF) 파일의 최상위 디렉터리로, `WORKSPACE_HOST_PATH`와 분리되어 있습니다. Compose와 Helm은 backend와 `worker-security-check`에 마운트한 볼륨 경로로 설정합니다. [보안 검사 결과 업로드](../admin-guide/security-check-uploads.md)를 참고하십시오. |
 | `SECURITY_CHECK_UPLOAD_MAX_BYTES` | `10485760` | `config.py` | 업로드 요청 본문의 최대 크기입니다. 1 MiB에서 32 MiB 사이로 제한합니다. |
+| `DEVSECOPS_APPLIED_WINDOW_DAYS` | `30` | `config.py` | 보안 점검 실행이 성공한 뒤 프로젝트 요약에서 `covered`(적용)로 보이는 기간(일)입니다. 이 기간이 지나면 `stale`(오래됨)로 보입니다. 1에서 3650 사이로 제한합니다. |
+| `DEVSECOPS_MATURITY_MAX_AGE_DAYS` | `365` | `config.py` | 보안 점검의 마지막 성공이 이 기간(일)보다 오래되면 프로젝트의 성숙도 수준에 더 이상 반영하지 않습니다. 1에서 3650 사이로 제한합니다. |
 | `SECURITY_CHECK_PROXY_MAX_BODY_BYTES` | `11534336` | `docker-compose.yml` | Traefik에서 업로드 경로에 거는 본문 상한입니다. 위 값보다 크게 두십시오. |
 | `WORKER_SECURITY_CHECK_MEMORY_LIMIT` | `3g` | `docker-compose.yml` | `worker-security-check`의 메모리 상한입니다. |
 | `ORT_RULES_PATH` | `/opt/trustedoss/ort/rules.kts` | `docker-compose.yml` | worker 내부 레거시 경로로, ORT 단계 제거 후 잔재입니다. 읽는 곳이 없고 가리키는 파일도 이제 없습니다. 라이선스 단계 분류는 `apps/backend/tasks/scan_source.py`의 `_LICENSE_CATEGORY_DEFAULTS`에서 옵니다. |

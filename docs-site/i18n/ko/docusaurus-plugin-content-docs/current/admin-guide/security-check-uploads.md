@@ -81,6 +81,79 @@ API는 다음 순서에서 처음 해당하는 응답을 돌려줍니다. 인증
 <!-- docs-uat: id=security-check-run-404 kind=api auth=admin url=/v1/security-check-runs/00000000-0000-0000-0000-000000000000 expect=status:404 tier=nightly -->
 - 볼 수 없는 실행 id는 404입니다.
 
+## 결과 조회 {#reading-results}
+
+아래 엔드포인트는 로그인한 사용자의 액세스 토큰만 받습니다. API 키로 호출하면
+401입니다. CI 작업이 가진 키로는 프로젝트 결과를 읽거나 그 키를 근거 키로
+지정할 수 없습니다.
+
+| `/v1/projects/{project_id}/security-checks` 아래 경로 | 역할 | 내용 |
+|---|---|---|
+| (이 경로 자체) | Viewer | 여섯 점검의 상태와 성숙도 단계 |
+| `/runs` | Viewer | 최신순 실행 이력(`check_type`, `ref`, `trigger`, `baseline_eligible`, 최대 100인 `limit`, `cursor`) |
+| `/runs/{run_id}/rules` | Viewer | 규칙별 결과 건수 |
+| `/runs/{run_id}/document` | Developer | gzip으로 압축한 정제 SARIF 사본 |
+| `/upload-keys` | Developer | 업로드에 쓸 수 있는 API 키, 지금 업로드할 수 있는지, 거절 내역 |
+| `/{check_type}/baseline-keys` | 조회는 Developer, 변경은 Group Admin | 근거 업로드 키 |
+
+`GET /v1/api-keys/{key_id}/upload-rejections`는 최근 24시간 동안 키 하나에서
+거절된 업로드를 모두 보여 줍니다. 그 키를 볼 수 있는 사용자가 호출합니다.
+
+내려받기 전에 저장된 SHA-256과 대조합니다. 일치하지 않는 사본은 보내지 않고
+500으로 응답합니다.
+
+<!-- docs-uat: id=security-check-summary-401 kind=api url=/v1/projects/00000000-0000-0000-0000-000000000000/security-checks expect=status:401 tier=nightly -->
+- 토큰이 없으면 요약 조회는 401입니다.
+
+<!-- docs-uat: id=security-check-summary-200 kind=api auth=admin url=/v1/projects/${PROJECT_ID}/security-checks expect=status:200 tier=nightly -->
+- 볼 수 있는 프로젝트는 업로드가 없어도 요약 조회가 200입니다.
+
+<!-- docs-uat: id=security-check-document-404 kind=api auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/runs/00000000-0000-0000-0000-000000000000/document expect=status:404 tier=nightly -->
+- 그 프로젝트의 실행이 아니면 404입니다.
+
+## 점검 상태와 성숙도 {#check-states}
+
+| 상태 | 뜻 |
+|---|---|
+| `covered` | 가장 최근 성공이 기간 안에 있음 |
+| `stale` | 가장 최근 성공이 기간보다 오래됨 |
+| `failed` | 가장 최근 시도가 실패했고 그 뒤 성공이 없음 |
+| `never` | 성공 기록이 없음 |
+| `not_applicable` | 사유와 함께 프로젝트에 해당 없음으로 선언함 |
+
+기간은 `DEVSECOPS_APPLIED_WINDOW_DAYS`(30일)입니다. 스캔 예약이 있는 프로젝트의
+포털 자체 스캔은 예약 주기의 두 배에 15분을 더한 값입니다. 작업이 취약점을
+발견했다고 보고한 것은 실패가 아닙니다.
+
+2단계는 `secret_detection`과 `sca`를 요구합니다. 3단계는 여기에 `sast`,
+`container`, `iac`를 더합니다. `covered`와 `stale`은 적용한 것으로 셉니다. 다만
+가장 최근 성공이 `DEVSECOPS_MATURITY_MAX_AGE_DAYS`(365일)보다 오래되면 세지
+않습니다. 해당 없음인 점검은 요구하지 않습니다. `dast`는 표시만 하고 요구하지
+않으며, 4단계는 아직 기준이 없습니다.
+
+## 근거 업로드 키 {#baseline-keys}
+
+Group Admin은 점검마다 업로드를 근거로 인정할 API 키를 지정합니다. 키는 읽기와
+쓰기가 가능하고, 프로젝트를 대상으로 하며, 그 프로젝트의 Group Admin이나 같은
+역할을 가진 서비스 계정이 발급한 것이어야 합니다. 요청할 때는 이 키를 쓰는
+작업이 기본 브랜치에서 실행되고, 전체를 스캔하며, SARIF를 걸러 내지 않는다는
+점도 함께 선언합니다.
+
+`replaces`를 넣어 `POST`하면 이전 지정을 같은 요청에서 해제합니다. 지정을
+해제할 때는 `.../baseline-keys/{designation_id}/revoke`로 `POST`하고 JSON 본문에
+`reason`을 넣습니다. 해제한 지정도 목록에 남습니다. 키를 읽기 전용으로 좁히면 그 키의 지정이
+해제됩니다. 지정한 뒤 만료됐거나 발급자가 역할을 잃은 키는 `valid: false`로
+남습니다.
+
+보관한 프로젝트에 새로 지정하면 409입니다. 한 점검에 같은 키를 두 번 지정하거나
+같은 지정을 두 번 해제해도 409입니다.
+
+<!-- docs-uat: id=security-check-baseline-422 kind=api method=POST auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/sast/baseline-keys expect=status:422 tier=nightly -->
+- 본문 없이 지정을 요청하면 422로 거절합니다.
+
+<!-- docs-uat: id=security-check-baseline-revoke-422 kind=api method=POST auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/sast/baseline-keys/00000000-0000-0000-0000-000000000000/revoke expect=status:422 tier=nightly -->
+- 사유 없이 해제를 요청하면 422로 거절합니다.
+
 ## 포털 자체 스캔의 기록 {#self-scan-records}
 
 스캔이 성공하면 보안 검사 실행 기록도 하나 남습니다. 소스 스캔과 SBOM(Software

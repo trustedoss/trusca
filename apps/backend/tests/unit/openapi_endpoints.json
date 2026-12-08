@@ -171,6 +171,9 @@
     "scope",
     "team_id"
   ],
+  "GET /v1/api-keys/{api_key_id}/upload-rejections": [
+    "api_key_id"
+  ],
   "GET /v1/approvals": [
     "from_dt",
     "page",
@@ -526,6 +529,38 @@
     "project_id",
     "scan_id"
   ],
+  "GET /v1/projects/{project_id}/security-checks": [
+    "project_id"
+  ],
+  "GET /v1/projects/{project_id}/security-checks/runs": [
+    "baseline_eligible",
+    "check_type",
+    "cursor",
+    "limit",
+    "project_id",
+    "ref",
+    "trigger"
+  ],
+  "GET /v1/projects/{project_id}/security-checks/runs/{run_id}/document": [
+    "project_id",
+    "run_id"
+  ],
+  "GET /v1/projects/{project_id}/security-checks/runs/{run_id}/rules": [
+    "page",
+    "page_size",
+    "project_id",
+    "run_id"
+  ],
+  "GET /v1/projects/{project_id}/security-checks/upload-keys": [
+    "limit",
+    "project_id"
+  ],
+  "GET /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys": [
+    "check_type",
+    "page",
+    "page_size",
+    "project_id"
+  ],
   "GET /v1/projects/{project_id}/source-file": [
     "path",
     "project_id",
@@ -761,6 +796,15 @@
     "project_id"
   ],
   "POST /v1/projects/{project_id}/security-checks/sarif": [
+    "project_id"
+  ],
+  "POST /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys": [
+    "check_type",
+    "project_id"
+  ],
+  "POST /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{designation_id}/revoke": [
+    "check_type",
+    "designation_id",
     "project_id"
   ],
   "POST /v1/projects/{project_id}/source-archive": [

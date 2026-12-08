@@ -35,6 +35,11 @@ reach a state-derived 409:
                                           UploadRoleInsufficient (not
                                           UploadProjectArchived /
                                           UploadRunKeyConflict)
+  - baseline key write × archived project, already designated, already revoked
+                                       → ProjectNotVisible / RoleInsufficient (not
+                                          DesignationProjectArchived /
+                                          BaselineKeyAlreadyDesignated /
+                                          DesignationAlreadyRevoked)
   - gate policy read  × team with no row, for a stranger
                                        → GatePolicyScopeNotFound (not the
                                           "not set" answer a member gets)
@@ -955,3 +960,72 @@ async def test_sarif_upload_permission_beats_both_409s(
         assert "run_id" not in response.json()
         assert "archived" not in response.text
         assert "run-key" not in response.text
+
+
+@pytest.mark.parametrize("actor_kind", ["outsider", "developer"])
+@pytest.mark.parametrize(
+    "surface", ["designate-archived", "designate-again", "replace-revoked", "revoke-revoked"]
+)
+async def test_baseline_key_conflicts_stay_behind_the_permission_gate(
+    db_session: AsyncSession, actor_kind: str, surface: str
+) -> None:
+    from datetime import UTC, datetime
+
+    from httpx import ASGITransport, AsyncClient
+
+    from api.v1.security_check_projects import router
+    from tests._security_check_upload import build_app, designate, issue_key, jwt_for
+
+    org = await make_organization(db_session)
+    team = await make_team(db_session, organization=org)
+    elsewhere = await make_team(db_session, organization=org)
+    project = await make_project(db_session, team=team)
+    admin = await make_user(db_session)
+    await make_membership(db_session, user=admin, team=team, role="group_admin")
+    caller = await make_user(db_session)
+    # Both callers pass the route's floor role (group_admin somewhere), so the
+    # per-project check is what answers them.
+    await make_membership(db_session, user=caller, team=elsewhere, role="group_admin")
+    if actor_kind == "developer":
+        await make_membership(db_session, user=caller, team=team, role="developer")
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    key_id, _ = await issue_key(factory, issuer=admin, project_id=project.id)
+    designation_id = await designate(
+        factory,
+        project_id=project.id,
+        api_key_id=key_id,
+        revoked=surface in ("replace-revoked", "revoke-revoked"),
+    )
+    if surface == "designate-archived":
+        project.archived_at = datetime.now(tz=UTC)
+        await db_session.commit()
+    url = f"/v1/projects/{project.id}/security-checks/sast/baseline-keys"
+    body = {
+        "api_key_id": str(key_id),
+        "declared_default_branch": True,
+        "declared_full_scope": True,
+        "declared_unfiltered": True,
+        "replaces": str(designation_id) if surface == "replace-revoked" else None,
+    }
+
+    app = build_app()
+    app.include_router(router)
+    answers = {}
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        for who in (caller, admin):
+            headers = {"authorization": f"Bearer {jwt_for(who)}"}
+            if surface == "revoke-revoked":
+                response = await client.post(
+                    f"{url}/{designation_id}/revoke", json={"reason": "x"}, headers=headers
+                )
+            else:
+                response = await client.post(url, json=body, headers=headers)
+            answers[who.id] = response.status_code
+    if getattr(app.state, "engine", None) is not None:
+        await app.state.engine.dispose()
+
+    assert answers[caller.id] == (403 if actor_kind == "developer" else 404)
+    # The state really is a conflict for someone allowed to act.
+    assert answers[admin.id] == 409

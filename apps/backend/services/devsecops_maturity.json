@@ -1,0 +1,10 @@
+{
+  "$comment": "DevSecOps maturity levels 1 to 3, moved from the Trusted OSS methodology (trustedoss/website/devsecops/strategy.md, four levels; the commit this was read at is not recorded). Level 4 (automatic remediation and continuous monitoring) needs signals that stage 5 creates, so it is not decided here and the API says so. The check types are the vocabulary of models.security_check_vocab.CHECK_TYPE_VALUES; tests/unit/test_devsecops_maturity_catalog.py holds the two together.",
+  "version": 1,
+  "levels": [
+    {"level": 2, "requires": ["secret_detection", "sca"]},
+    {"level": 3, "requires": ["secret_detection", "sca", "sast", "container", "iac"]}
+  ],
+  "display_only": ["dast"],
+  "level_four": "pending"
+}

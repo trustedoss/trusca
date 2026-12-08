@@ -7,6 +7,9 @@ Endpoints:
   POST   /v1/api-keys              Create a new key (returns plaintext ONCE).
   GET    /v1/api-keys              Paginated list of keys visible to caller.
   DELETE /v1/api-keys/{id}         Soft-delete (revoke) a key.
+  GET    /v1/api-keys/{id}/upload-rejections
+                                   Refused security check uploads of the key,
+                                   last 24 hours.
 
 All 4xx / 5xx responses are RFC 7807 ``application/problem+json``.
 
@@ -42,6 +45,7 @@ from schemas.api_key import (
     APIKeyNarrowIn,
     APIKeyScope,
 )
+from schemas.security_check_read import KeyUploadRejections
 from services.api_key_service import (
     APIKeyError,
     issue_api_key,
@@ -49,6 +53,8 @@ from services.api_key_service import (
     narrow_api_key_breadth,
     revoke_api_key,
 )
+from services.security_check_project_errors import SecurityCheckProblem
+from services.security_check_read_service import key_upload_rejections
 from services.service_account_service import ServiceAccountError
 
 router = APIRouter(prefix="/v1/api-keys", tags=["api-keys"])
@@ -250,6 +256,31 @@ async def narrow_api_key_endpoint(
         content=APIKeyListItem.model_validate(row).model_dump_json(),
         media_type="application/json",
     )
+
+
+@router.get(
+    "/{api_key_id}/upload-rejections",
+    response_model=KeyUploadRejections,
+    summary="Refused security check uploads of a key in the last 24 hours",
+    responses={404: {"description": "Key not found, or not visible to the caller."}},
+)
+async def list_api_key_upload_rejections_endpoint(
+    request: Request,
+    api_key_id: uuid.UUID,
+    session: AsyncSession = Depends(get_db),
+    actor: CurrentUser = Depends(require_role("developer")),
+) -> Response:
+    try:
+        body = await key_upload_rejections(session, actor, api_key_id)
+    except SecurityCheckProblem as exc:
+        return problem_response(
+            status_code=exc.status_code,
+            title=exc.title,
+            detail=exc.detail,
+            instance=request.url.path,
+            type_=exc.type_uri,
+        )
+    return Response(content=body.model_dump_json(), media_type="application/json")
 
 
 @router.delete(
