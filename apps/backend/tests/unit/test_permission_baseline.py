@@ -74,6 +74,14 @@ _ROLE_FACTORIES = {
     "require_role_or_api_key.": "role_or_key>=",
 }
 
+# Dependencies that only authenticate: the role on the project is judged by the
+# service that follows (services/security_check_access.py, UPLOAD_MIN_ROLE and
+# READ_MIN_ROLE), and the upload tests exercise it.
+_PROJECT_ROLE_DEPENDENCIES = {
+    "require_security_check_uploader": "role_or_key>=developer",
+    "require_security_check_reader": "role_or_key>=viewer",
+}
+
 # Most specific first: a route carrying both an admin gate and the optional
 # user resolver is an admin route, not an "authed" one.
 _GATE_PRECEDENCE = ("super_admin_404", "role_or_key>=", "role>=", "authed")
@@ -98,6 +106,8 @@ def _gate_of(call: Any) -> str | None:
             return f"{vocabulary}{cells.get('role')}"
     if qualname.startswith("require_super_admin_or_404."):
         return "super_admin_404"
+    if getattr(call, "__name__", "") in _PROJECT_ROLE_DEPENDENCIES:
+        return _PROJECT_ROLE_DEPENDENCIES[call.__name__]
     if getattr(call, "__name__", "") in PRINCIPAL_RESOLVERS:
         return "authed"
     return None
@@ -176,6 +186,15 @@ def _principal(role: str, *, is_active: bool = True) -> Any:
 # ---------------------------------------------------------------------------
 # Inventory, both directions
 # ---------------------------------------------------------------------------
+
+
+def test_the_project_role_dependencies_state_the_service_floors() -> None:
+    from services.security_check_access import READ_MIN_ROLE, UPLOAD_MIN_ROLE
+
+    assert _PROJECT_ROLE_DEPENDENCIES == {
+        "require_security_check_uploader": f"role_or_key>={UPLOAD_MIN_ROLE}",
+        "require_security_check_reader": f"role_or_key>={READ_MIN_ROLE}",
+    }
 
 
 def test_every_route_is_declared_in_the_matrix() -> None:

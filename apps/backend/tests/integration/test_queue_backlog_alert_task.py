@@ -82,7 +82,7 @@ def test_a_real_backlog_over_threshold_is_read_from_redis_and_alerts(
         for probe in probes:
             redis_conn.lrem(_SCAN_QUEUE, 1, probe)
 
-    assert summary["queues_checked"] == 2
+    assert summary["queues_checked"] == 3
     assert summary["alerts_sent"] == 1
     assert len(patch_toggles_and_notify["notify_calls"]) == 1
     (args, _kwargs) = patch_toggles_and_notify["notify_calls"][0]

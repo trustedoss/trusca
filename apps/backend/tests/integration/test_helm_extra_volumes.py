@@ -75,7 +75,7 @@ _CA_SET = [
 
 #: The processes that make outbound calls. frontend and redis do not, and are
 #: deliberately left without the mount rather than given one they never read.
-_OUTBOUND = {"backend", "beat", "worker-default", "worker-scan"}
+_OUTBOUND = {"backend", "beat", "worker-default", "worker-scan", "worker-security-check"}
 
 pytestmark = pytest.mark.integration
 

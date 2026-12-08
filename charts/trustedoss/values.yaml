@@ -358,17 +358,10 @@ trivyCache:
 # Backup store volume (BACKUPS_ROOT, issue #572).
 #
 # The daily `trustedoss.backup.run` task (00:00 UTC) and the restore task run
-# on the worker that consumes worker.queues.default: worker-default, and
-# worker-scan too while worker.subscriptions.scan lists that queue. The
-# backend's /admin/backup API lists, downloads and deletes backups and stages
-# uploaded archives in the same directory. The chart mounts one volume at
-# `mountPath` on all of those pods and sets BACKUPS_ROOT to it. Without it the
-# backup service resolved a relative "backups" under /app, which the default
-# readOnlyRootFilesystem makes unwritable.
-#
-# Narrow worker.subscriptions.scan to the scan queue alone and worker-scan
-# loses this mount as well. That matters: a backup holds a full database dump,
-# and worker-scan is the pod that runs the scanned projects' build scripts.
+# on the security check worker. The backend's /admin/backup API lists,
+# downloads and deletes backups and stages uploaded archives in the same
+# directory. The chart mounts one volume at `mountPath` on those two pods and
+# sets BACKUPS_ROOT to it.
 # ===========================================================================
 backups:
   # In-container path, set as BACKUPS_ROOT. Same path docker-compose uses.
@@ -400,6 +393,24 @@ backups:
     # Annotate the chart-provisioned PVC with helm.sh/resource-policy: keep,
     # so `helm uninstall` does not delete the backups with the release.
     # Delete the PVC yourself once you no longer need them.
+    keepOnUninstall: true
+
+# ===========================================================================
+# Uploaded security check documents (SECURITY_CHECK_STORAGE_PATH). Mounted by
+# the backend and the security check worker only. Cleaned copies are part of
+# every backup; unprocessed originals (incoming/) are not.
+# ===========================================================================
+securityChecks:
+  mountPath: /var/lib/trustedoss/security-checks
+  persistence:
+    # false falls back to a per-pod emptyDir, so the worker cannot see what the
+    # backend stored. Evaluation only.
+    enabled: true
+    # Empty inherits workspace.persistence.accessMode / storageClassName.
+    accessMode: ""
+    storageClassName: ""
+    size: 10Gi
+    existingClaim: ""
     keepOnUninstall: true
 
 # ===========================================================================
@@ -716,6 +727,7 @@ worker:
   queues:
     scan: "trustedoss.scan"
     default: "trustedoss.default"
+    securityCheck: "trustedoss.security_check"
   # Which queues each worker kind subscribes to with `-Q`.
   subscriptions:
     scan:
@@ -727,6 +739,28 @@ worker:
     # (tests/contracts/queue-names.json).
     engine:
       - "trustedoss.engine"
+    # Only the security check worker takes this queue: it is the one with the
+    # security check files and the backups.
+    securityCheck:
+      - "trustedoss.security_check"
+
+  # -------------------------------------------------------------------------
+  # Security check worker (always rendered): processes uploaded SARIF
+  # documents, cleans up their files, runs backup and restore. One task at a
+  # time per pod; one large document needs about 2 GiB.
+  # -------------------------------------------------------------------------
+  securityCheck:
+    replicaCount: 1
+    # The longest task is a backup or restore: BACKUP_SUBPROCESS_TIMEOUT
+    # (3600s) plus 300s. Raise both together.
+    terminationGracePeriodSeconds: 3900
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "1"
+        memory: 3Gi
 
   # -------------------------------------------------------------------------
   # BomLens engine worker (on by default). The one worker that can
@@ -1021,17 +1055,7 @@ worker:
     # S3 judgment call: this worker never runs a scan task, so tying its
     # grace period to the scan pipeline's 4200s (worker.scan above) would
     # just make a stuck default-queue pod take 70 minutes to recycle for no
-    # reason. The longest task this worker DOES run is trustedoss.backup.run,
-    # bounded by BACKUP_SUBPROCESS_TIMEOUT (apps/backend/tasks/backup.py,
-    # default 3600s for EACH of its two long steps, the pg_dump it shells out
-    # to and the workspace tar it builds in-process, so up to ~2x that
-    # back-to-back in the worst case -- this
-    # default is deliberately sized off one 3600s window plus the same 300s
-    # margin S4 uses elsewhere, not two, since both steps running long is the
-    # rare worst case, not the common one, and an operator running much
-    # larger backups should raise both BACKUP_SUBPROCESS_TIMEOUT and this
-    # value together). Helm cannot read that env accessor at render time --
-    # same static-mirror caveat as worker.scan.terminationGracePeriodSeconds.
+    # reason.
     terminationGracePeriodSeconds: 3900
     resources:
       requests:
@@ -1163,6 +1187,9 @@ ingress:
     # SPA + WebSocket friendliness on the nginx ingress controller.
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    # The controller's default (1m) would refuse security check uploads, whose
+    # limit is 10 MiB. Keep it above SECURITY_CHECK_UPLOAD_MAX_BYTES.
+    nginx.ingress.kubernetes.io/proxy-body-size: "11m"
   tls:
     enabled: true
     # Secret cert-manager writes the issued cert into. Defaults to

@@ -66,6 +66,7 @@ x-backend-env: &backend-env
   # Backup output directory mounted from the host. tasks.backup writes
   # here, the admin API lists from the same root.
   BACKUPS_ROOT: ${BACKUPS_ROOT:-/opt/trustedoss/backups}
+  SECURITY_CHECK_STORAGE_PATH: /var/lib/trustedoss/security-checks
   # ---------------------------------------------------------------------------
   # Concurrency / stability tuning knobs (work-B / B1 + A1 + A2).
   #
@@ -505,6 +506,7 @@ services:
       # /v1/admin/health (Trivy DB panel) and /v1/admin/disk (trivy_db card)
       # report the real DB state instead of "unknown".
       - trivy-cache:/var/lib/trivy:ro
+      - security-checks-data:/var/lib/trustedoss/security-checks
     ports:
       - "8000:8000"
     depends_on:
@@ -545,7 +547,7 @@ services:
     # docker-compose.yml. Root cause of the open weekly-dogfood-scan alert
     # (#210) - dogfood-scan.yml triggers a real scan against this same
     # service and its poll never sees the task leave "queued".
-    command: celery -A tasks.celery_app worker --loglevel=info --concurrency=2 -Q trustedoss.default,trustedoss.scan
+    command: celery -A tasks.celery_app worker --loglevel=info --concurrency=2 -Q trustedoss.default,trustedoss.scan,trustedoss.security_check
     environment:
       <<: *backend-env
       # bug-hunter 검증용: 가장 느린 scancode(첫 파티 소스 라이선스) 단계를 스킵해 real 스캔을 단축한다.
@@ -579,6 +581,9 @@ services:
       # W6-#44 / H-6 — Trivy DB cache (bootstrap + weekly refresh write here).
       # Shared with backend (read-only there) for health / disk telemetry.
       - trivy-cache:/var/lib/trivy
+      # The dev stack has one worker, so it takes the security check queue and
+      # its files too. Production gives them a worker of their own.
+      - security-checks-data:/var/lib/trustedoss/security-checks
       # No Docker socket. This worker runs scanned projects' builds, and a
       # worker that can reach the Docker API refuses them (and every task but
       # the BomLens engine's): integrations/scan_executor/docker_guard.py.
@@ -674,6 +679,7 @@ volumes:
   # beat. Owned by uid 1000, which is what the worker runs as — see the
   # backend service's mount for the bind-mount ownership problem this avoids.
   backups-data:
+  security-checks-data:
 
 networks:
   # Isolated egress network for dynamic-scan sidecars (SCAN_EXECUTOR=local_docker).

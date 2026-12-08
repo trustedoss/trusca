@@ -269,6 +269,27 @@ class BaselineAssessment:
     reasons: tuple[str, ...]
 
 
+async def is_baseline_key(
+    session: AsyncSession, *, key: KeyGrant | None, project_id: uuid.UUID
+) -> bool:
+    """Whether the key holds a baseline designation of the project, for any
+    gate. Decides who may use the reserved upload capacity, nothing else: what
+    counts as evidence is :func:`assess_baseline`'s answer.
+    """
+    if key is None:
+        return False
+    found = await session.execute(
+        select(ProjectSecurityCheckBaselineKey.id)
+        .where(
+            ProjectSecurityCheckBaselineKey.project_id == project_id,
+            ProjectSecurityCheckBaselineKey.api_key_id == key.id,
+            ProjectSecurityCheckBaselineKey.revoked_at.is_(None),
+        )
+        .limit(1)
+    )
+    return found.scalar_one_or_none() is not None
+
+
 async def assess_baseline(
     session: AsyncSession,
     *,
@@ -319,6 +340,7 @@ __all__ = [
     "authorize_upload",
     "can_key_upload",
     "effective_project_role",
+    "is_baseline_key",
     "key_is_live",
     "key_meets_baseline_conditions",
     "key_scope_covers",

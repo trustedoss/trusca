@@ -122,6 +122,7 @@ def _install_fake_celery_app(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_tasks_module = types.ModuleType("tasks.celery_app")
     fake_tasks_module.celery_app = _FakeCeleryApp()  # type: ignore[attr-defined]
     fake_tasks_module._SCAN_QUEUE = "trustedoss.scan"  # type: ignore[attr-defined]
+    fake_tasks_module._SECURITY_CHECK_QUEUE = "trustedoss.security_check"  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "tasks.celery_app", fake_tasks_module)
 
 
@@ -129,7 +130,11 @@ def test_the_backlog_is_each_queues_llen(monkeypatch: pytest.MonkeyPatch) -> Non
     """S3 split one queue into two - the series must report both by name."""
     _install_fake_celery_app(monkeypatch)
 
-    client = _FakeRedisClient(lengths={"trustedoss.scan": 17, "trustedoss.default": 3})
+    client = _FakeRedisClient(lengths={
+        "trustedoss.scan": 17,
+        "trustedoss.default": 3,
+        "trustedoss.security_check": 2,
+    })
     monkeypatch.setattr(
         "services.metrics_service._redis.Redis.from_url",
         lambda *a, **k: client,
@@ -137,8 +142,12 @@ def test_the_backlog_is_each_queues_llen(monkeypatch: pytest.MonkeyPatch) -> Non
 
     backlogs = _broker_queue_backlogs()
 
-    assert backlogs == {"trustedoss.scan": 17, "trustedoss.default": 3}
-    assert client.queried == ["trustedoss.scan", "trustedoss.default"], (
+    assert backlogs == {
+        "trustedoss.scan": 17,
+        "trustedoss.default": 3,
+        "trustedoss.security_check": 2,
+    }
+    assert client.queried == list(backlogs), (
         "scan queue first - declaration order is what keeps the exposition stable"
     )
     assert client.closed, "the client must be closed rather than left open per scrape"
@@ -158,4 +167,8 @@ def test_a_broker_error_reports_zero_for_every_queue_rather_than_raising(
 
     backlogs = _broker_queue_backlogs()
 
-    assert backlogs == {"trustedoss.scan": 0, "trustedoss.default": 0}
+    assert backlogs == {
+        "trustedoss.scan": 0,
+        "trustedoss.default": 0,
+        "trustedoss.security_check": 0,
+    }

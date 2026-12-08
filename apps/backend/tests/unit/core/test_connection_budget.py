@@ -47,6 +47,7 @@ PROD_COMPOSE = ConnectionBudget(
     sync_pool_size=3,
     sync_max_overflow=3,
     max_connections=100,  # no `command:` tuning on the postgres service
+    security_check_replicas=1,  # worker-security-check, pool 1 + 1
 )
 
 DEV_COMPOSE = ConnectionBudget(
@@ -71,6 +72,7 @@ DEMO_COMPOSE = ConnectionBudget(
     sync_pool_size=3,  # not overridden -> base default
     sync_max_overflow=3,  # not overridden -> base default
     max_connections=60,  # `-c max_connections=60`
+    security_check_replicas=1,  # worker-security-check, pool 1 + 1
 )
 
 HELM_DEFAULT = ConnectionBudget(
@@ -88,6 +90,7 @@ HELM_DEFAULT = ConnectionBudget(
     sync_pool_size=3,  # env.dbPool.syncSize
     sync_max_overflow=3,  # env.dbPool.syncMaxOverflow
     max_connections=100,  # statefulset-postgres.yaml applies no tuning
+    security_check_replicas=1,  # worker-security-check, pool 1 + 1
 )
 
 KNOWN_DEPLOYMENTS = [PROD_COMPOSE, DEV_COMPOSE, DEMO_COMPOSE, HELM_DEFAULT]

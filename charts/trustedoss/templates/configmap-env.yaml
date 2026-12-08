@@ -94,6 +94,8 @@ data:
   # worker kind to two. See worker.scan.replicaCount / worker.default.replicaCount
   # in values.yaml.
   CONN_BUDGET_WORKER_REPLICAS: {{ add .Values.worker.scan.replicaCount .Values.worker.default.replicaCount | quote }}
+  # Counted apart: this worker runs with a pool of 1 + 1.
+  CONN_BUDGET_SECURITY_CHECK_REPLICAS: {{ .Values.worker.securityCheck.replicaCount | quote }}
 
   # ---- Scan controls (B1 + A1) ----
   SCAN_TRIGGER_RATE_LIMIT: {{ .Values.env.scan.triggerRateLimit | quote }}

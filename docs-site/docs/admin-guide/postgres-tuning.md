@@ -43,22 +43,26 @@ This is the same formula the backend's own boot-time check runs against Postgres
 
 ## Worked examples
 
-**Default production Compose** (1 backend container × 4 uvicorn workers, 1 `worker-scan` + 1 `worker-default` replica):
+`worker-security-check` runs with its own pool of 1 + 1, so it is a separate `security check` term, not part of `worker_replicas`.
+
+**Default production Compose** (1 backend container × 4 uvicorn workers, 1 `worker-scan` + 1 `worker-default` + 1 `worker-security-check` replica):
 
 ```
 backend = 1 x 4 x (5 + 3) = 32
 worker  = (1 + 1) x (3 + 3) = 12
+security check = 1 x (1 + 1) = 2
 beat    = 1 x (3 + 3) = 6
-total   = 32 + 12 + 6 + 5 = 55   (fits Postgres' default max_connections=100)
+total   = 32 + 12 + 2 + 6 + 5 = 57   (fits Postgres' default max_connections=100)
 ```
 
-**Default Helm chart** (2 backend pods × 4 uvicorn workers, `worker.scan.replicaCount=2` + `worker.default.replicaCount=1`):
+**Default Helm chart** (2 backend pods × 4 uvicorn workers, `worker.scan.replicaCount=2` + `worker.default.replicaCount=1` + `worker.securityCheck.replicaCount=1`):
 
 ```
 backend = 2 x 4 x (5 + 3) = 64
 worker  = (2 + 1) x (3 + 3) = 18
+security check = 1 x (1 + 1) = 2
 beat    = 1 x (3 + 3) = 6
-total   = 64 + 18 + 6 + 5 = 93   (fits max_connections=100, little headroom left)
+total   = 64 + 18 + 2 + 6 + 5 = 95   (fits max_connections=100, little headroom left)
 ```
 
 **Dev Compose** (1 backend container, no `--workers` flag, one shared `celery-worker` service - dev is not split into `worker-scan`/`worker-default`):

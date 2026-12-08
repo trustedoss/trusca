@@ -332,17 +332,10 @@ every image in this chart rendered before digests were supported.
 {{- end -}}
 
 {{/*
-Backup store (BACKUPS_ROOT). The nightly `trustedoss.backup.run` and
-`trustedoss.backup.restore` tasks are routed to worker.queues.default, so they
-run on whichever worker kind subscribes to that queue: worker-default always
-by default, and worker-scan too while worker.subscriptions.scan keeps it. The
-backend lists, downloads and deletes backups, and stages an uploaded archive
-for restore, in the same directory. So the backend and every worker that can
-take a backup task mount the same volume at the same path.
-
 `trustedoss.worker.consumesDefaultQueue` answers "true" for a worker kind whose
 subscription list contains worker.queues.default. Call with
-`{root: $, own: "scan"}` or `{root: $, own: "default"}`.
+`{root: $, own: "scan"}` or `{root: $, own: "default"}`. NOTES.txt uses it for
+the network policy warning.
 */}}
 {{- define "trustedoss.worker.consumesDefaultQueue" -}}
 {{- $w := .root.Values.worker -}}
@@ -448,4 +441,39 @@ without the isolation it relies on, at render time and with the reason.
 
 {{- define "trustedoss.trivyClaim" -}}
 {{- .Values.trivyCache.persistence.existingClaim | default (printf "%s-trivy-cache" (include "trustedoss.fullname" .)) -}}
+{{- end -}}
+
+{{/*
+Backup store and security check files. `trustedoss.backup.run` / `.restore`,
+the SARIF processing task and its cleanup are routed to
+worker.queues.securityCheck, so only the backend and the security check worker
+mount these two volumes. Access mode and storage class of the security check
+claim are inherited from workspace.persistence when unset, like the backups.
+*/}}
+{{- define "trustedoss.securityChecks.env" -}}
+- name: SECURITY_CHECK_STORAGE_PATH
+  value: {{ .Values.securityChecks.mountPath | quote }}
+{{- end -}}
+
+{{- define "trustedoss.securityChecks.accessMode" -}}
+{{- .Values.securityChecks.persistence.accessMode | default .Values.workspace.persistence.accessMode -}}
+{{- end -}}
+
+{{- define "trustedoss.securityChecks.storageClassName" -}}
+{{- .Values.securityChecks.persistence.storageClassName | default .Values.workspace.persistence.storageClassName -}}
+{{- end -}}
+
+{{- define "trustedoss.securityChecks.volumeMount" -}}
+- name: security-checks
+  mountPath: {{ .Values.securityChecks.mountPath }}
+{{- end -}}
+
+{{- define "trustedoss.securityChecks.volume" -}}
+- name: security-checks
+  {{- if .Values.securityChecks.persistence.enabled }}
+  persistentVolumeClaim:
+    claimName: {{ .Values.securityChecks.persistence.existingClaim | default (printf "%s-security-checks" (include "trustedoss.fullname" .)) }}
+  {{- else }}
+  emptyDir: {}
+  {{- end }}
 {{- end -}}

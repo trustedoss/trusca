@@ -72,6 +72,7 @@ from api.v1 import (
     webhooks_gitlab_router,
     ws_router,
 )
+from api.v1.security_checks import router as security_checks_router
 from core.audit import install_audit_listeners
 from core.config import (
     api_key_hmac_secret,
@@ -452,6 +453,8 @@ app.include_router(approvals_router)
 # team_roles). The super-admin-only /v1/admin/audit (+ CSV export) stays as-is.
 app.include_router(audit_router)
 app.include_router(sbom_router)
+# security_check SARIF uploads (upload contract version 1).
+app.include_router(security_checks_router)
 # v2.1 Track A (A1): VEX document export (OpenVEX / CycloneDX-VEX) derived from
 # the project's current finding triage. Read-only; basis for the A2 import
 # round-trip test.

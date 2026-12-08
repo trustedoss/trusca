@@ -224,6 +224,13 @@ services:
           cpus: "0.1"
           memory: 128M
 
+  # Runs the nightly backup. Uploads are refused on the read-only demo, so a
+  # small cap is enough.
+  worker-security-check:
+    environment:
+      <<: *demo-scan-env
+    mem_limit: 512m
+
   # ---------------------------------------------------------------------------
   # Celery Beat — kept running (re-match + Trivy DB refresh + retention still
   # matter on the demo). Pure scheduler; a small cap is ample.

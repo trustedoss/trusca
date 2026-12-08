@@ -451,7 +451,7 @@ jobs:
           # `worker-scan` + `worker-default` (both use the SAME
           # trusca-backend-worker image, so this is still three distinct
           # first-party IMAGES, just four SERVICES).
-          docker-compose -f docker-compose.yml pull backend worker-scan worker-default frontend
+          docker-compose -f docker-compose.yml pull backend worker-scan worker-default worker-security-check frontend
           echo "all three first-party images pulled for amd64"
 
   # ===========================================================================
@@ -723,20 +723,21 @@ jobs:
       - name: Stage 3 - boot worker-scan + worker-default + beat + frontend
         run: |
           set -euo pipefail
-          docker-compose -f docker-compose.yml pull worker-scan worker-default beat frontend
-          docker-compose -f docker-compose.yml up -d postgres redis backend worker-scan worker-default beat frontend
+          docker-compose -f docker-compose.yml pull worker-scan worker-default worker-security-check beat frontend
+          docker-compose -f docker-compose.yml up -d postgres redis backend worker-scan worker-default worker-security-check beat frontend
           echo "waiting for worker-scan and worker-default healthy..."
           for _ in $(seq 1 30); do
             scan_healthy=$(docker-compose -f docker-compose.yml ps worker-scan | grep -c healthy || true)
             default_healthy=$(docker-compose -f docker-compose.yml ps worker-default | grep -c healthy || true)
-            if [ "$scan_healthy" -ge 1 ] && [ "$default_healthy" -ge 1 ]; then
+            security_healthy=$(docker-compose -f docker-compose.yml ps worker-security-check | grep -c healthy || true)
+            if [ "$scan_healthy" -ge 1 ] && [ "$default_healthy" -ge 1 ] && [ "$security_healthy" -ge 1 ]; then
               echo "worker-scan and worker-default healthy"; docker-compose -f docker-compose.yml ps; exit 0
             fi
             sleep 4
           done
           echo "::error::worker-scan/worker-default never became healthy on the app-role runtime"
           docker-compose -f docker-compose.yml ps
-          docker-compose -f docker-compose.yml logs --tail=120 worker-scan worker-default
+          docker-compose -f docker-compose.yml logs --tail=120 worker-scan worker-default worker-security-check
           exit 1
 
       # Seed the first super_admin via the RUNTIME (app role, DML INSERT) — the

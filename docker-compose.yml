@@ -203,6 +203,7 @@ x-backend-env: &backend-env
   # under Swarm), so those two stay informational-only.
   CONN_BUDGET_BACKEND_REPLICAS: ${CONN_BUDGET_BACKEND_REPLICAS:-1}
   CONN_BUDGET_WORKER_REPLICAS: ${CONN_BUDGET_WORKER_REPLICAS:-1}
+  CONN_BUDGET_SECURITY_CHECK_REPLICAS: ${CONN_BUDGET_SECURITY_CHECK_REPLICAS:-1}
   # Scan-trigger abuse controls. Per-user rate limit (slowapi "<n>/<period>")
   # and per-team concurrent (queued+running) scan cap (0 disables).
   SCAN_TRIGGER_RATE_LIMIT: ${SCAN_TRIGGER_RATE_LIMIT:-20/minute}
@@ -522,6 +523,7 @@ x-backend-env: &backend-env
   QUEUE_BACKLOG_ALERT_DEFAULT_QUEUE_THRESHOLD: ${QUEUE_BACKLOG_ALERT_DEFAULT_QUEUE_THRESHOLD:-100}
   QUEUE_BACKLOG_ALERT_ENABLED: ${QUEUE_BACKLOG_ALERT_ENABLED:-false}
   QUEUE_BACKLOG_ALERT_SCAN_QUEUE_THRESHOLD: ${QUEUE_BACKLOG_ALERT_SCAN_QUEUE_THRESHOLD:-10}
+  QUEUE_BACKLOG_ALERT_SECURITY_CHECK_QUEUE_THRESHOLD: ${QUEUE_BACKLOG_ALERT_SECURITY_CHECK_QUEUE_THRESHOLD:-50}
   QUEUE_BACKLOG_ALERT_SUSTAIN_SECONDS: ${QUEUE_BACKLOG_ALERT_SUSTAIN_SECONDS:-600}
   QUEUE_BACKLOG_METRICS_ENABLED: ${QUEUE_BACKLOG_METRICS_ENABLED:-false}
   WEBHOOK_CAPACITY_RETRY_ENABLED: ${WEBHOOK_CAPACITY_RETRY_ENABLED:-true}
@@ -588,6 +590,9 @@ x-backend-env: &backend-env
   SECURITY_CHECK_RULES_MAX: ${SECURITY_CHECK_RULES_MAX:-20000}
   SECURITY_CHECK_INGEST_MAX_ATTEMPTS: ${SECURITY_CHECK_INGEST_MAX_ATTEMPTS:-3}
   SECURITY_CHECK_INGEST_STALE_MINUTES: ${SECURITY_CHECK_INGEST_STALE_MINUTES:-30}
+  SECURITY_CHECK_UPLOAD_MAX_BYTES: ${SECURITY_CHECK_UPLOAD_MAX_BYTES:-10485760}
+  # Fixed: it is the mount point of the security-checks-data volume.
+  SECURITY_CHECK_STORAGE_PATH: /var/lib/trustedoss/security-checks
   EPSS_FEED_URL: ${EPSS_FEED_URL:-https://epss.empiricalsecurity.com/epss_scores-current.csv.gz}
   EPSS_REFRESH_ENABLED: ${EPSS_REFRESH_ENABLED:-false}
   EPSS_REFRESH_TIMEOUT_SECONDS: ${EPSS_REFRESH_TIMEOUT_SECONDS:-60}
@@ -757,6 +762,9 @@ services:
       # same store the worker writes them to. Read-write, not :ro, because
       # restore and delete are admin endpoints on this service.
       - backups-data:/opt/trustedoss/backups
+      # Uploaded security check files: written here, processed by
+      # worker-security-check.
+      - security-checks-data:/var/lib/trustedoss/security-checks
       # H-6 — read-only view of the worker-maintained Trivy DB cache. The
       # admin/health Trivy panel and the admin/disk `trivy_db` card read
       # `$TRIVY_CACHE_DIR/db/metadata.json`; without this mount the backend
@@ -815,6 +823,17 @@ services:
       - "traefik.http.routers.backend.tls=true"
       - "traefik.http.routers.backend.tls.certresolver=le"
       - "traefik.http.routers.backend.middlewares=security-headers@docker"
+      # Security check (SARIF) uploads get a body limit at the proxy. Keep it
+      # above SECURITY_CHECK_UPLOAD_MAX_BYTES, so the API answers an oversized
+      # upload with its own error; this one is the outer bound. The buffering
+      # middleware receives the whole body before it forwards the request.
+      - "traefik.http.routers.security-check-upload.rule=Host(`${DOMAIN}`) && PathRegexp(`^/v1/projects/[^/]+/security-checks/sarif$$`)"
+      - "traefik.http.routers.security-check-upload.priority=1000"
+      - "traefik.http.routers.security-check-upload.entrypoints=websecure"
+      - "traefik.http.routers.security-check-upload.tls=true"
+      - "traefik.http.routers.security-check-upload.tls.certresolver=le"
+      - "traefik.http.routers.security-check-upload.middlewares=security-headers@docker,security-check-upload-limit@docker"
+      - "traefik.http.middlewares.security-check-upload-limit.buffering.maxRequestBodyBytes=${SECURITY_CHECK_PROXY_MAX_BODY_BYTES:-11534336}"
       # security-headers middleware — DEFINED here via docker-provider labels
       # (backend carries traefik.enable=true, so the provider parses them) and
       # referenced as `@docker` by BOTH the backend and frontend routers. It was
@@ -935,9 +954,6 @@ services:
       <<: *backend-env
     volumes:
       - workspace:/workspace
-      # This service consumes trustedoss.default as well as trustedoss.scan
-      # (see its -Q default above), so the nightly backup can land here.
-      - backups-data:/opt/trustedoss/backups
       # v2.3-s1 — cosign signing keys (read-only). COSIGN_KEYS_HOST_PATH points
       # at the host dir holding cosign.key/cosign.pub (default ./secrets/cosign,
       # created by scripts/cosign-keygen.sh). Mounted at /cosign so
@@ -1036,7 +1052,7 @@ services:
           memory: 2G
 
   # ---------------------------------------------------------------------------
-  # Celery default-queue worker (S3) - notifications, backups, audit export,
+  # Celery default-queue worker (S3) - notifications, audit export,
   # ticket webhooks, catalog-refresh beats, workspace/tarball retention
   # sweeps, the scan-schedule poll. Never forks a cdxgen/scancode/Trivy
   # pipeline, so it gets a much lighter resource profile than worker-scan
@@ -1050,12 +1066,8 @@ services:
     logging: *logging
     command: celery -A tasks.celery_app worker --loglevel=info --concurrency=${CELERY_DEFAULT_CONCURRENCY:-4} -Q ${WORKER_DEFAULT_QUEUES:-trustedoss.default}
     # S3 judgment call: shorter than worker-scan's 4200s - this service never
-    # runs a scan task. Sized off BACKUP_SUBPROCESS_TIMEOUT's default (3600s,
-    # apps/backend/tasks/backup.py - the longest task this worker runs) plus
-    # the same 300s margin S4 uses elsewhere, not the scan pipeline's hard
-    # limit. Mirrors charts/trustedoss/values.yaml's
-    # worker.default.terminationGracePeriodSeconds; raising
-    # BACKUP_SUBPROCESS_TIMEOUT must be paired with raising this too.
+    # runs a scan task. Mirrors charts/trustedoss/values.yaml's
+    # worker.default.terminationGracePeriodSeconds.
     stop_grace_period: 3900s
     environment:
       <<: *backend-env
@@ -1066,11 +1078,6 @@ services:
       # a scan-pipeline task) and both read/write the Trivy DB cache, so this
       # mount is required here too, not just on worker-scan.
       - trivy-cache:/var/lib/trivy
-      # trustedoss.backup.run routes to the default queue, so this service is
-      # one of the two that can write the nightly artifact. worker-scan is the
-      # other: its default -Q list includes trustedoss.default, so whichever
-      # worker picks the message up must be able to write to the same store.
-      - backups-data:/opt/trustedoss/backups
       # This service resolves dependency graphs too (the rematch task reads
       # preserved SBOMs through the same toolchain), so it fills the same
       # caches and needs the same mount. Measured: 2.0 GB of Maven and npm in
@@ -1112,6 +1119,51 @@ services:
         reservations:
           cpus: "0.25"
           memory: 256M
+
+  # ---------------------------------------------------------------------------
+  # Security check worker - processes uploaded SARIF documents, cleans up their
+  # files, and runs backup and restore (which include those files). It is the
+  # only worker that mounts security-checks-data. It runs one task at a time:
+  # one large document takes most of the memory limit.
+  # ---------------------------------------------------------------------------
+  worker-security-check:
+    image: ${IMAGE_REGISTRY:-ghcr.io/trustedoss}/trusca-backend-worker:${IMAGE_TAG:-0.24.0}
+    restart: unless-stopped
+    logging: *logging
+    command: celery -A tasks.celery_app worker --loglevel=info --concurrency=1 --max-tasks-per-child=20 --max-memory-per-child=524288 -Q trustedoss.security_check
+    # The longest task here is a backup or restore: BACKUP_SUBPROCESS_TIMEOUT
+    # (3600s) plus 300s. Raising that setting means raising this too.
+    stop_grace_period: 3900s
+    environment:
+      <<: *backend-env
+      # Trivy does not run in this container.
+      TRIVY_DB_BOOTSTRAP_ON_START: "false"
+      # One task at a time needs two connections at most.
+      DB_SYNC_POOL_SIZE: "1"
+      DB_SYNC_MAX_OVERFLOW: "1"
+    volumes:
+      - security-checks-data:/var/lib/trustedoss/security-checks
+      - backups-data:/opt/trustedoss/backups
+      - workspace:/workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - trustedoss
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "celery -A tasks.celery_app inspect ping --timeout=5 -d celery@$$HOSTNAME > /dev/null 2>&1 || exit 1"
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
+    # Honoured by plain `docker-compose up`, unlike `deploy.resources`.
+    mem_limit: ${WORKER_SECURITY_CHECK_MEMORY_LIMIT:-3g}
 
   # ---------------------------------------------------------------------------
   # Celery Beat — periodic scheduler (Trivy DB refresh, vulnerability re-match,
@@ -1239,6 +1291,8 @@ services:
     stop_grace_period: 4200s
     environment:
       <<: *backend-env
+      # Trivy does not run in this container.
+      TRIVY_DB_BOOTSTRAP_ON_START: "false"
       DOCKER_HOST: tcp://docker-socket-proxy:2375
       # No broadcast control commands: a message on the broker cannot drive
       # the one worker that reaches the Docker API. A cancelled engine scan
@@ -1249,7 +1303,6 @@ services:
       # BACKUPS_ROOT comes with the shared env anchor; mounted so nothing this
       # worker might write there lands in its writable layer. It runs no
       # backup task (its only queue is trustedoss.engine).
-      - backups-data:/opt/trustedoss/backups
       # The engine path signs and attests the SBOM, as worker-scan does.
       - ${COSIGN_KEYS_HOST_PATH:-./secrets/cosign}:/cosign:ro
     depends_on:
@@ -1394,6 +1447,9 @@ volumes:
   # caches their own disk can redirect these two to a bind mount.
   worker-scan-cache:
   worker-default-cache:
+  # Uploaded security check documents (SECURITY_CHECK_STORAGE_PATH). Mounted
+  # into the backend and worker-security-check only.
+  security-checks-data:
   # Backup artifacts (BACKUPS_ROOT). Same reasoning as the toolchain caches,
   # with a sharper failure: left unmounted the nightly artifact went to the
   # writable layer of whichever worker ran it, so `docker compose up -d` for a
@@ -1401,8 +1457,9 @@ volumes:
   # 2,089-project corpus, one night's archive was 7.6 GB on a 26 GB root
   # partition, because the archive contains the scan workspace.
   #
-  # Shared between backend and both workers, unlike the per-worker caches: a
-  # backup is one store that the writer and the admin API must both see, and
+  # Shared between the backend and worker-security-check (which runs backup and
+  # restore): a backup is one store that the writer and the admin API must both
+  # see, and
   # the writes are one directory per run, so there is no concurrent-writer
   # race to avoid. A deployment that wants backups on their own disk can
   # redirect this to a bind mount.

@@ -1,0 +1,31 @@
+{{- /*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 TRUSCA contributors
+*/ -}}
+{{- /*
+Uploaded security check documents (SECURITY_CHECK_STORAGE_PATH). Mounted by the
+backend, which stores an upload, and the security check worker, which processes
+it. Those are different pods, so a multi-node cluster needs ReadWriteMany.
+*/ -}}
+{{- if and .Values.securityChecks.persistence.enabled (not .Values.securityChecks.persistence.existingClaim) -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "trustedoss.fullname" . }}-security-checks
+  labels:
+    {{- include "trustedoss.labels" . | nindent 4 }}
+    app.kubernetes.io/component: security-checks
+  {{- if .Values.securityChecks.persistence.keepOnUninstall }}
+  annotations:
+    "helm.sh/resource-policy": keep
+  {{- end }}
+spec:
+  accessModes:
+    - {{ include "trustedoss.securityChecks.accessMode" . }}
+  resources:
+    requests:
+      storage: {{ .Values.securityChecks.persistence.size }}
+  {{- with include "trustedoss.securityChecks.storageClassName" . }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+{{- end -}}

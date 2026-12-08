@@ -6,7 +6,7 @@ Copyright 2026 TRUSCA contributors
 S3 (concurrency-scaling-plan-2026-08-22.md §3.2/§4): the default-queue
 worker. Split out of the single `worker` Deployment this chart used to
 render (see values.yaml's worker.default block for why). Runs everything
-that is not the scan pipeline -- notifications, backups, audit export,
+that is neither the scan pipeline nor a security check -- notifications, audit export,
 ticket webhooks, catalog-refresh beats, retention sweeps, the scan-schedule
 poll. It subscribes to worker.subscriptions.default, which is the default
 queue alone: a worker-default that also took the scan queue could pick up an
@@ -43,8 +43,7 @@ spec:
     spec:
       # S3 judgment call (values.yaml's worker.default.terminationGracePeriodSeconds
       # comment): shorter than the scan worker's 4200s -- this worker never
-      # runs a scan task, so its longest task (trustedoss.backup.run) needs a
-      # much smaller grace window.
+      # runs a scan task.
       terminationGracePeriodSeconds: {{ .Values.worker.default.terminationGracePeriodSeconds }}
       serviceAccountName: {{ include "trustedoss.serviceAccountName" (dict "root" $ "component" "worker-default") }}
       {{- with .Values.imagePullSecrets }}
@@ -101,12 +100,6 @@ spec:
             {{- include "trustedoss.extraEnvFrom" . | nindent 12 }}
           env:
             {{- include "trustedoss.runtimeSecretEnv" . | nindent 12 }}
-            {{- if include "trustedoss.worker.consumesDefaultQueue" (dict "root" $ "own" "default") }}
-            # #572: this worker kind subscribes to worker.queues.default, where
-            # trustedoss.backup.run / .restore are routed, so it writes and
-            # reads the backup store the backend serves.
-            {{- include "trustedoss.backups.env" . | nindent 12 }}
-            {{- end }}
             {{- include "trustedoss.extraEnv" . | nindent 12 }}
           volumeMounts:
             {{- if (.Values.worker.containerSecurityContext).readOnlyRootFilesystem }}
@@ -124,9 +117,6 @@ spec:
             # worker-scan.
             - name: trivy-cache
               mountPath: {{ .Values.env.trivy.dbCacheDir }}
-            {{- if include "trustedoss.worker.consumesDefaultQueue" (dict "root" $ "own" "default") }}
-            {{- include "trustedoss.backups.volumeMount" . | nindent 12 }}
-            {{- end }}
             {{- include "trustedoss.extraVolumeMounts" . | nindent 12 }}
           livenessProbe:
             exec:
@@ -160,9 +150,6 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
-        {{- if include "trustedoss.worker.consumesDefaultQueue" (dict "root" $ "own" "default") }}
-        {{- include "trustedoss.backups.volume" . | nindent 8 }}
-        {{- end }}
         {{- include "trustedoss.extraVolumes" . | nindent 8 }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

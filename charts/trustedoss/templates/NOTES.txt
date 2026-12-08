@@ -57,11 +57,13 @@ configmap-env.yaml's CONN_BUDGET_WORKER_REPLICAS hint uses.
 {{- $workerReplicas := add .Values.worker.scan.replicaCount .Values.worker.default.replicaCount }}
 {{- $workerConns := mul $workerReplicas $syncPerProcConns }}
 {{- $beatConns := mul 1 $syncPerProcConns }}
-{{- $totalConns := add (add $backendConns $workerConns) $beatConns }}
+{{- $securityCheckConns := mul .Values.worker.securityCheck.replicaCount 2 }}
+{{- $totalConns := add (add (add $backendConns $workerConns) $beatConns) $securityCheckConns }}
 {{- $headroomConns := add $totalConns 5 }}
 Postgres connection budget (keep under Postgres max_connections, default 100):
   backend = {{ .Values.backend.replicaCount }} pod(s) x {{ .Values.backend.uvicornWorkers }} uvicorn worker(s) x ({{ .Values.env.dbPool.size }} + {{ .Values.env.dbPool.maxOverflow }}) = {{ $backendConns }}
   worker  = ({{ .Values.worker.scan.replicaCount }} scan + {{ .Values.worker.default.replicaCount }} default = {{ $workerReplicas }}) x ({{ .Values.env.dbPool.syncSize }} + {{ .Values.env.dbPool.syncMaxOverflow }}) = {{ $workerConns }}
+  security check = {{ .Values.worker.securityCheck.replicaCount }} x (1 + 1) = {{ $securityCheckConns }}
   beat    = 1 x ({{ .Values.env.dbPool.syncSize }} + {{ .Values.env.dbPool.syncMaxOverflow }}) = {{ $beatConns }}
   TOTAL   = {{ $totalConns }}  ({{ $headroomConns }} with ~5 admin/headroom)
 {{- if gt $headroomConns 95 }}
@@ -83,7 +85,7 @@ one that can queue behind an hour-long scan):
   # see README.md "Queue-depth autoscaling (KEDA)"):
   helm upgrade {{ .Release.Name }} . --set worker.scan.autoscaling.enabled=true --set worker.scan.autoscaling.mode=queue
 
-Scale the default-queue worker out (notifications / backups / audit export /
+Scale the default-queue worker out (notifications / audit export /
 catalog refreshes):
   helm upgrade {{ .Release.Name }} . --set worker.default.replicaCount=2
   # or enable CPU-based autoscaling:
@@ -133,10 +135,12 @@ it carries no risk here regardless of accessMode.
 {{- $trivyCacheRWXRisk := and .Values.trivyCache.persistence.enabled (eq .Values.trivyCache.persistence.accessMode "ReadWriteMany") (not .Values.trivyCache.persistence.storageClassName) (not .Values.trivyCache.persistence.existingClaim) }}
 {{- /* backups inherits accessMode / storageClassName from workspace when unset, so the check reads the effective values (_helpers.tpl). */}}
 {{- $backupsRWXRisk := and .Values.backups.persistence.enabled (eq (include "trustedoss.backups.accessMode" .) "ReadWriteMany") (not (include "trustedoss.backups.storageClassName" .)) (not .Values.backups.persistence.existingClaim) }}
+{{- $securityChecksRWXRisk := and .Values.securityChecks.persistence.enabled (eq (include "trustedoss.securityChecks.accessMode" .) "ReadWriteMany") (not (include "trustedoss.securityChecks.storageClassName" .)) (not .Values.securityChecks.persistence.existingClaim) }}
 {{- $rwxRisky := list }}
 {{- if $workspaceRWXRisk }}{{- $rwxRisky = append $rwxRisky "workspace.persistence" }}{{- end }}
 {{- if $trivyCacheRWXRisk }}{{- $rwxRisky = append $rwxRisky "trivyCache.persistence" }}{{- end }}
 {{- if $backupsRWXRisk }}{{- $rwxRisky = append $rwxRisky "backups.persistence" }}{{- end }}
+{{- if $securityChecksRWXRisk }}{{- $rwxRisky = append $rwxRisky "securityChecks.persistence" }}{{- end }}
 {{- if $rwxRisky }}
 
 WARNING: {{ join ", " $rwxRisky }} request{{ if eq (len $rwxRisky) 1 }}s{{ end }} ReadWriteMany with no storageClassName set, so provisioning falls to the

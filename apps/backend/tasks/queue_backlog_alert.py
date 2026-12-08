@@ -86,6 +86,7 @@ from core.config import (
     queue_backlog_alert_default_queue_threshold,
     queue_backlog_alert_enabled,
     queue_backlog_alert_scan_queue_threshold,
+    queue_backlog_alert_security_check_queue_threshold,
     queue_backlog_alert_sustain_seconds,
     queue_backlog_metrics_enabled,
     redis_url,
@@ -185,10 +186,12 @@ def _evaluate(
 
 
 def _threshold_for_queue(queue: str) -> int:
-    from tasks.celery_app import _SCAN_QUEUE
+    from tasks.celery_app import _SCAN_QUEUE, _SECURITY_CHECK_QUEUE
 
     if queue == _SCAN_QUEUE:
         return queue_backlog_alert_scan_queue_threshold()
+    if queue == _SECURITY_CHECK_QUEUE:
+        return queue_backlog_alert_security_check_queue_threshold()
     return queue_backlog_alert_default_queue_threshold()
 
 

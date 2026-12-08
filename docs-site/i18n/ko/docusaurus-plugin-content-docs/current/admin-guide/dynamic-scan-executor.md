@@ -187,7 +187,7 @@ Docker API로는 권한 있는(privileged) 컨테이너를 만들 수 있습니�
 |---|---|---|---|
 | `worker-engine`(compose에서는 스택과 함께 시작, Helm 차트에서는 기본으로 배포) | `trustedoss.engine`만 | `docker-socket-proxy` 경유 | BomLens 소스·컨테이너 스캔 작업, 엔진 컨테이너 정리 작업 |
 | `worker-scan` | `trustedoss.scan`, `trustedoss.default` | 없음 | 기존 방식 스캔(빌드 준비, cdxgen, scancode, Trivy), 기존 방식 컨테이너 스캔, SBOM 스캔, 도달 가능성 분석(govulncheck) |
-| `worker-default` | `trustedoss.default` | 없음 | 알림, 백업, 보존 기간 정리, 카탈로그 갱신 |
+| `worker-default` | `trustedoss.default` | 없음 | 알림, 보존 기간 정리, 카탈로그 갱신 |
 
 엔진 워커는 기존 방식(in-process) 파이프라인을 실행하지 않습니다. 소스 스캔은 큐에 들어갈 때 `SCAN_ENGINE=bomlens`였던 경우에만(컨테이너 스캔은 `SCAN_CONTAINER_ENGINE=bomlens`) 엔진 워커로 가고, 엔진 워커가 받는 작업은 엔진만 실행할 수 있습니다. 워커 자체에서도 양방향을 확인합니다. Docker API에 접근할 수 있는 워커(`DOCKER_HOST` 설정, `/var/run/docker.sock` 또는 `/run/docker.sock`의 Docker 소켓, `docker-socket-proxy` 이름 해석 중 하나)는 엔진 작업만 실행하고 다른 작업은 거부합니다. 이런 워커에서는 빌드 준비, cdxgen, govulncheck도 시작하지 않습니다. 이때 작업은 실행하지 않고 그 이유와 함께 실패합니다. `worker-engine`은 Celery 원격 제어도 받지 않으므로(`CELERY_WORKER_REMOTE_CONTROL=false`) 브로커에 보낸 브로드캐스트로 이 워커를 조작할 수 없습니다. 취소된 엔진 스캔은 다음 단계에서 멈추고, 정리 작업이 그 컨테이너를 제거합니다.
 

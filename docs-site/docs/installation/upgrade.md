@@ -40,6 +40,10 @@ Every row should be `Up (healthy)`. If any row is restarting or unhealthy, fix t
 
 ## Step 2 — Run the upgrade wrapper
 
+:::caution
+Do not upgrade while a backup or restore is running: the containers are stopped and created again, which cuts the task off. Check on **/admin/backup** that it has finished first.
+:::
+
 Check out the release, set its version in `.env`, then run the wrapper. `upgrade.sh` does not change `IMAGE_TAG` for you; without this step it keeps running the old images.
 
 ```bash

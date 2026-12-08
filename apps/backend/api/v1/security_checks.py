@@ -5,10 +5,8 @@
 ``POST /v1/projects/{project_id}/security-checks/sarif``
 ``GET  /v1/security-check-runs/{run_id}``
 
-NOT REGISTERED in the application yet. An accepted run is processed by the
-``trustedoss.security_check_ingest`` task, whose queue no worker consumes yet;
-the step that connects the queue, the workers and the backup exclusions adds
-``include_router``. Until then only tests mount this router.
+An accepted run is processed by the ``trustedoss.security_check_ingest`` task
+on the security check worker.
 
 Response order (contract 3.2): authentication (401), read-only key (403),
 project visibility (404), role (403), rate limit (429), then the body: size
@@ -51,6 +49,7 @@ from services.security_check_access import (
     Uploader,
     authorize_run_read,
     authorize_upload,
+    is_baseline_key,
     principal_key,
 )
 from services.security_check_capacity import (
@@ -273,7 +272,8 @@ async def upload_security_check_sarif(
         await enforce_upload_rate_limit(uploader)
         await enforce_upload_disk_guard()
         # Held until the document is on disk: the parsed copy lives that long.
-        with upload_slots.hold(principal_key(uploader)):
+        evidence = await is_baseline_key(session, key=uploader.key, project_id=project_id)
+        with upload_slots.hold(principal_key(uploader), evidence=evidence):
             # The caller decides how long the body takes. Hand the database
             # connection back to the pool before waiting for it.
             await session.commit()

@@ -52,6 +52,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from core.connection_budget import ConnectionBudget
 from tests.integration._helm_pins import INPROCESS_ENGINE_SET
@@ -127,6 +128,7 @@ def _budget_from_env(env: dict[str, int], *, max_connections: int = 100) -> Conn
         pool_size=env["DB_POOL_SIZE"],
         max_overflow=env["DB_MAX_OVERFLOW"],
         worker_replicas=env["CONN_BUDGET_WORKER_REPLICAS"],
+        security_check_replicas=env["CONN_BUDGET_SECURITY_CHECK_REPLICAS"],
         sync_pool_size=env["DB_SYNC_POOL_SIZE"],
         sync_max_overflow=env["DB_SYNC_MAX_OVERFLOW"],
         max_connections=max_connections,
@@ -146,8 +148,9 @@ def test_rendered_env_matches_backend_and_worker_replica_counts() -> None:
     """
     env = _render_env()
     assert env["CONN_BUDGET_BACKEND_REPLICAS"] == 2  # values.yaml backend.replicaCount
-    # S3: worker.scan.replicaCount(2) + worker.default.replicaCount(1) = 3.
+    # scan(2) + default(1) = 3. The security check worker is counted apart.
     assert env["CONN_BUDGET_WORKER_REPLICAS"] == 3
+    assert env["CONN_BUDGET_SECURITY_CHECK_REPLICAS"] == 1
     assert env["UVICORN_WORKERS"] == 4  # values.yaml backend.uvicornWorkers
 
 
@@ -177,13 +180,15 @@ def test_rendered_env_matches_the_python_oracle_at_chart_defaults() -> None:
     assert budget.uvicorn_workers == 4
     assert budget.pool_size == 5
     assert budget.max_overflow == 3
-    assert budget.worker_replicas == 3  # worker.scan(2) + worker.default(1)
+    assert budget.worker_replicas == 3  # scan(2) + default(1)
+    assert budget.security_check_conns == 2  # 1 x (1 + 1)
     assert budget.sync_pool_size == 3
     assert budget.sync_max_overflow == 3
     assert budget.backend_conns == 64  # 2 x 4 x (5 + 3)
     assert budget.worker_conns == 18  # 3 x (3 + 3)
     assert budget.beat_conns == 6  # 1 x (3 + 3)
-    assert budget.total_connections == 88
+    assert budget.total_connections == 90
+    assert budget.total_with_headroom == 95
     assert not budget.over_budget
 
 
@@ -212,7 +217,7 @@ def test_rendered_env_reflects_replicacount_overrides() -> None:
     budget = _budget_from_env(env)
     assert budget.backend_replicas == 4
     assert budget.worker_replicas == 6
-    assert budget.total_connections == 4 * 4 * 8 + 6 * 6 + 6  # 128 + 36 + 6 = 170
+    assert budget.total_connections == 4 * 4 * 8 + 6 * 6 + 2 + 6  # 128 + 36 + 2 + 6 = 172
     assert budget.over_budget
 
 
@@ -265,3 +270,18 @@ def test_notes_template_source_multiplies_backend_by_uvicorn_workers() -> None:
     assert (
         "backend.replicaCount" in backend_conns_line
     ), f"$backendConns is computed without backend.replicaCount: {backend_conns_line!r}"
+
+
+@pytest.mark.skipif(HELM is None, reason="helm binary not available")
+def test_the_security_check_worker_runs_with_the_pool_the_budget_counts() -> None:
+    from core.connection_budget import SECURITY_CHECK_WORKER_CONNS
+
+    deployment = yaml.safe_load(_helm_show_only("templates/deployment-worker-security-check.yaml"))
+    env = {
+        e["name"]: e.get("value")
+        for e in deployment["spec"]["template"]["spec"]["containers"][0]["env"]
+    }
+    assert int(env["DB_SYNC_POOL_SIZE"]) + int(env["DB_SYNC_MAX_OVERFLOW"]) == (
+        SECURITY_CHECK_WORKER_CONNS
+    )
+    assert env["TRIVY_DB_BOOTSTRAP_ON_START"] == "false"

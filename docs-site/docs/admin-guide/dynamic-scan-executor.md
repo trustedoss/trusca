@@ -187,7 +187,7 @@ The Docker API can start a privileged container, so only one worker can reach it
 |---|---|---|---|
 | `worker-engine` (started with the stack under compose, and by the Helm chart by default) | `trustedoss.engine` only | through `docker-socket-proxy` | the BomLens source and container scan tasks and the engine-container reaper |
 | `worker-scan` | `trustedoss.scan`, `trustedoss.default` | none | in-process scans (build preparation, cdxgen, scancode, Trivy), in-process container scans, SBOM scans, reachability (govulncheck) |
-| `worker-default` | `trustedoss.default` | none | notifications, backups, retention, catalog refreshes |
+| `worker-default` | `trustedoss.default` | none | notifications, retention, catalog refreshes |
 
 The engine worker does not run the in-process pipeline: a source scan goes to it only when `SCAN_ENGINE=bomlens` was set when the scan was queued (a container scan, `SCAN_CONTAINER_ENGINE=bomlens`), and the task it receives can only run the engine. Both directions are also checked on the worker itself. A worker that can reach the Docker API (`DOCKER_HOST` set, a Docker socket at `/var/run/docker.sock` or `/run/docker.sock`, or the name `docker-socket-proxy` resolving) runs the engine's tasks only and refuses any other, and build preparation, cdxgen and govulncheck refuse to start on such a worker; the task fails with that reason instead of running. `worker-engine` also takes no Celery remote control (`CELERY_WORKER_REMOTE_CONTROL=false`), so a broadcast on the broker cannot drive it: a cancelled engine scan stops at its next stage, and the reaper removes its containers.
 

@@ -548,18 +548,6 @@ def test_scan_target_keeps_the_received_value() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_the_upload_route_is_not_registered_in_the_application() -> None:
-    """The processing step registers it. Until then nothing would process a run."""
-    from fastapi.routing import APIRoute
-
-    from main import app
-
-    paths = [route.path for route in app.routes if isinstance(route, APIRoute)]
-    assert len(paths) > 50, "the route table was not read"
-    assert [p for p in paths if "security-check" in p] == []
-    assert [p for p in app.openapi()["paths"] if "security-check" in p] == []
-
-
 def test_the_router_declares_no_body_parameter() -> None:
     """A ``Form``/``File``/``Body`` parameter makes FastAPI read the body
     before any dependency, which would put authentication after the upload."""
@@ -574,14 +562,6 @@ def test_the_router_declares_no_body_parameter() -> None:
     }
     assert len(routes) == len(router.routes)
     assert all(route.body_field is None for route in routes)
-
-
-def test_the_router_is_not_registered_in_the_application_yet() -> None:
-    """The processing queue has no consumer until the wiring step."""
-    import main
-
-    paths = {getattr(route, "path", "") for route in main.app.routes}
-    assert not any("security-check" in path for path in paths)
 
 
 def test_zlib_writes_a_stable_header() -> None:

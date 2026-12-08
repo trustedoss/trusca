@@ -1,0 +1,148 @@
+{{- /*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 TRUSCA contributors
+*/ -}}
+{{- /*
+The security check worker: processes uploaded SARIF documents, cleans up their
+files, and runs backup and restore. The only worker that mounts the security
+check files, and the only consumer of worker.queues.securityCheck.
+*/ -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "trustedoss.fullname" . }}-worker-security-check
+  labels:
+    {{- include "trustedoss.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker-security-check
+spec:
+  replicas: {{ .Values.worker.securityCheck.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "trustedoss.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: worker-security-check
+  template:
+    metadata:
+      labels:
+        {{- include "trustedoss.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: worker-security-check
+      annotations:
+        checksum/env: {{ include (print $.Template.BasePath "/configmap-env.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      # The longest task here is a backup or restore.
+      terminationGracePeriodSeconds: {{ .Values.worker.securityCheck.terminationGracePeriodSeconds }}
+      serviceAccountName: {{ include "trustedoss.serviceAccountName" (dict "root" $ "component" "worker-security-check") }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: worker
+          image: {{ include "trustedoss.image" (dict "repository" .Values.image.workerRepository "tag" .Values.image.tag "digest" .Values.image.workerDigest) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.worker.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # One task at a time: one large document takes most of the memory
+          # limit. Children are replaced so that memory is given back.
+          command:
+            - celery
+            - -A
+            - tasks.celery_app
+            - worker
+            - --loglevel=info
+            - --concurrency=1
+            - --max-tasks-per-child=20
+            - --max-memory-per-child=524288
+            - -Q
+            - {{ include "trustedoss.worker.subscribedQueues" (dict "root" $ "own" "securityCheck") }}
+          # Mirrors worker-scan's preStop hook (same rationale: SIGTERM
+          # already triggers Celery's warm shutdown in this image, since
+          # REMAP_SIGTERM is unset -- this hook starts that shutdown the
+          # instant the pod is marked Terminating rather than waiting on
+          # kubelet's own SIGTERM delivery timing). `-d celery@$HOSTNAME`
+          # scopes the broadcast to this pod only.
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - sh
+                  - -c
+                  - celery -A tasks.celery_app control shutdown -d celery@"$HOSTNAME" --timeout=5 || true
+          envFrom:
+            - configMapRef:
+                name: {{ include "trustedoss.fullname" . }}-env
+            {{- include "trustedoss.extraEnvFrom" . | nindent 12 }}
+          env:
+            {{- include "trustedoss.runtimeSecretEnv" . | nindent 12 }}
+            {{- include "trustedoss.backups.env" . | nindent 12 }}
+            {{- include "trustedoss.securityChecks.env" . | nindent 12 }}
+            # Trivy does not run in this container.
+            - name: TRIVY_DB_BOOTSTRAP_ON_START
+              value: "false"
+            # One task at a time needs two connections at most. The connection
+            # budget (NOTES.txt, core/connection_budget.py) counts these.
+            - name: DB_SYNC_POOL_SIZE
+              value: "1"
+            - name: DB_SYNC_MAX_OVERFLOW
+              value: "1"
+            {{- include "trustedoss.extraEnv" . | nindent 12 }}
+          volumeMounts:
+            {{- if (.Values.worker.containerSecurityContext).readOnlyRootFilesystem }}
+            - name: home
+              mountPath: /home/trustedoss
+            - name: tmp
+              mountPath: /tmp
+            {{- end }}
+            - name: workspace
+              mountPath: {{ .Values.workspace.mountPath }}
+            {{- include "trustedoss.backups.volumeMount" . | nindent 12 }}
+            {{- include "trustedoss.securityChecks.volumeMount" . | nindent 12 }}
+            {{- include "trustedoss.extraVolumeMounts" . | nindent 12 }}
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - celery -A tasks.celery_app inspect ping --timeout=5 -d celery@$HOSTNAME > /dev/null 2>&1
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 15
+          resources:
+            {{- toYaml .Values.worker.securityCheck.resources | nindent 12 }}
+      volumes:
+        {{- if (.Values.worker.containerSecurityContext).readOnlyRootFilesystem }}
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        {{- end }}
+        - name: workspace
+          {{- if .Values.workspace.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.workspace.persistence.existingClaim | default (printf "%s-workspace" (include "trustedoss.fullname" .)) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- include "trustedoss.backups.volume" . | nindent 8 }}
+        {{- include "trustedoss.securityChecks.volume" . | nindent 8 }}
+        {{- include "trustedoss.extraVolumes" . | nindent 8 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

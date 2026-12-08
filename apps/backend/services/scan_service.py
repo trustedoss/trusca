@@ -581,7 +581,7 @@ def _guarded_paths() -> list[str]:
     return paths
 
 
-def _check_disk_guard() -> None:
+def _check_disk_guard(extra_paths: tuple[str, ...] = ()) -> None:
     """Raise :class:`ScanDiskFull` if any guarded volume is past the hard limit.
 
     Blocking: ``os.statvfs`` is a syscall. This is the body that runs in a
@@ -600,7 +600,7 @@ def _check_disk_guard() -> None:
     over the limit raises regardless.
     """
     limit = _disk_hard_limit_pct()
-    for path in _guarded_paths():
+    for path in [*_guarded_paths(), *extra_paths]:
         try:
             stat = os.statvfs(path)
         except OSError as exc:
@@ -628,7 +628,7 @@ def _check_disk_guard() -> None:
             )
 
 
-async def check_disk_guard() -> None:
+async def check_disk_guard(extra_paths: tuple[str, ...] = ()) -> None:
     """Run the disk guard off the event loop. Raises :class:`ScanDiskFull`.
 
     ``os.statvfs`` returns in microseconds on a local filesystem, but the
@@ -642,7 +642,7 @@ async def check_disk_guard() -> None:
 
     A hung thread still leaks a thread, but the loop keeps serving.
     """
-    await asyncio.to_thread(_check_disk_guard)
+    await asyncio.to_thread(_check_disk_guard, extra_paths)
 
 
 # ---------------------------------------------------------------------------

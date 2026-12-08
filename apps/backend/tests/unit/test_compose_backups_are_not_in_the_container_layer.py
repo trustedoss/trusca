@@ -61,19 +61,15 @@ def _resolved(value: str) -> str:
 def _services_touching_backups(filename: str) -> dict[str, dict[str, Any]]:
     """Return the services that read or write the backup store.
 
-    Derived from the file rather than from a fixed list of names, because the
-    two stacks do not agree on them: production splits the workers into
-    worker-scan / worker-default, dev runs a single celery-worker. A service
-    is in scope when it sets BACKUPS_ROOT, which is how each file declares
-    that the store is part of that container's job. That also makes the first
-    test below meaningful: a service that touches backups without setting the
-    variable would not be in this mapping, so it is checked separately against
-    the names each file actually declares.
+    The backend serves the files, and the backup tasks run on whichever service
+    consumes the security check queue. The other workers inherit BACKUPS_ROOT
+    from the shared environment and never open it.
     """
     return {
         name: service
         for name, service in (_document(filename).get("services") or {}).items()
         if ((service or {}).get("environment") or {}).get("BACKUPS_ROOT")
+        and (name == "backend" or "trustedoss.security_check" in str(service.get("command")))
     }
 
 
@@ -106,7 +102,7 @@ def test_production_names_the_services_that_touch_backups() -> None:
 
     unset = sorted(
         name
-        for name in ("backend", "worker-scan", "worker-default")
+        for name in ("backend", "worker-security-check")
         if not ((services.get(name) or {}).get("environment") or {}).get("BACKUPS_ROOT")
     )
 

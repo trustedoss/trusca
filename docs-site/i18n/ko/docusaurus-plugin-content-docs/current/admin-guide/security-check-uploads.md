@@ -1,0 +1,96 @@
+---
+id: security-check-uploads
+title: 보안 검사 결과 업로드
+description: SARIF 업로드를 처리하는 작업자, 저장소, 상한, 백업 동작을 설명합니다.
+sidebar_label: 보안 검사 결과 업로드
+---
+
+# 보안 검사 결과 업로드
+
+CI 작업은 SARIF 2.1.0 결과를
+`POST /v1/projects/{project_id}/security-checks/sarif`로 보내고,
+`GET /v1/security-check-runs/{run_id}`에서 처리 상태를 조회할 수 있습니다. 이
+문서는 운영자가 알아야 할 구성을 설명합니다.
+
+## 작업자
+
+`worker-security-check`(Compose 서비스이자 Helm Deployment)만
+`trustedoss.security_check` 큐를 소비합니다. 큰 문서 하나가 메모리 대부분을
+쓰기 때문에 한 번에 작업 하나만 실행하며 메모리 상한은 3 GiB입니다. 백업,
+복원, 10분마다 도는 업로드 파일 정리도 이 작업자가 실행합니다. 그래서 백업이나
+복원이 오래 걸리면 업로드 처리가 늦어지고, 큰 업로드가 이어지면 백업과 복원이
+늦어집니다.
+
+상한은 `WORKER_SECURITY_CHECK_MEMORY_LIMIT`(Compose) 또는
+`worker.securityCheck.resources`(Helm)로 바꿉니다.
+
+## 저장소
+
+업로드 파일은 `security-checks-data` 볼륨(Compose) 또는
+`<release>-security-checks` 클레임(Helm)에 저장하며, backend와
+`worker-security-check`가 마운트합니다.
+
+| 볼륨 안의 경로 | 내용 | 백업 포함 |
+|---|---|---|
+| `incoming/` | 처리를 기다리는 업로드 원본입니다. 비밀 값이 들어 있을 수 있으며, 처리한 뒤 삭제합니다. | 제외 |
+| `<프로젝트 id>/` | 증적으로 보관하는 정리본입니다. | 포함 |
+
+정리본에는 보존 기간이 없습니다. 오래됐다는 이유로 삭제하는 작업이 없어서
+볼륨과 백업이 계속 커집니다. 여유 공간을 확인하고 이를 감안해 볼륨 크기를
+정하십시오.
+
+볼륨 전체를 스냅샷으로 뜨면 `incoming/`도 담깁니다. 이런 스냅샷은 비밀 값이
+들어 있을 수 있는 자료로 다루십시오.
+
+## 상한
+
+| 상한 | 기본값 |
+|---|---|
+| 요청 본문 | 10 MiB(`SECURITY_CHECK_UPLOAD_MAX_BYTES`) |
+| 역방향 프록시의 본문 상한 | 11 MiB(Compose는 `SECURITY_CHECK_PROXY_MAX_BODY_BYTES`, Helm은 `proxy-body-size` Ingress 주석) |
+| 진행 중인 업로드 | API 키나 사용자당 6건, API 프로세스당 24건 |
+| 프로젝트 하나에서 처리를 기다리는 실행 | 200건 |
+
+프로세스의 업로드 자리와 대기 실행의 4분의 1은 해당 프로젝트의 기준 업로드
+키만 쓸 수 있습니다. 그 밖의 업로드는 18건, 150건에서 503을 받습니다.
+
+Helm의 `proxy-body-size` 주석은 Ingress 전체에 적용됩니다. 그래서 업로드 경로만이
+아니라 그 Ingress의 모든 경로가 이 크기의 본문을 받습니다.
+
+요청 상한을 올리면 프록시 상한도 함께 올리십시오. 프록시 상한을 넘는 요청은
+API에 닿기 전에 프록시가 거절합니다.
+
+## 응답 순서 {#response-order}
+
+API는 다음 순서에서 처음 해당하는 응답을 돌려줍니다. 인증(401), 읽기 전용
+키(403), 프로젝트 열람 권한(404), 역할(403), 호출 빈도(429)를 먼저 확인합니다.
+그다음 본문의 크기(413), 형식(415), 내용(422)을 보고, 마지막으로 프로젝트나
+실행의 상태(409)를 확인합니다. 서버 용량에 따른 응답(429, 503)은 본문을 읽기
+전에 나가며, 본문이 너무 느리게 도착하면 408을 받습니다. 408, 429, 503은 다시
+시도하십시오.
+
+<!-- docs-uat: id=security-check-upload-401 kind=api method=POST url=/v1/projects/00000000-0000-0000-0000-000000000000/security-checks/sarif expect=status:401 tier=nightly -->
+- 토큰이 없으면 프로젝트와 본문에 관계없이 401입니다.
+
+<!-- docs-uat: id=security-check-upload-404 kind=api method=POST auth=admin url=/v1/projects/00000000-0000-0000-0000-000000000000/security-checks/sarif expect=status:404 tier=nightly -->
+- 볼 수 없는 프로젝트는 본문이 잘못됐더라도 404입니다.
+
+<!-- docs-uat: id=security-check-upload-415 kind=api method=POST auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/sarif expect=status:415 tier=nightly -->
+- 업로드할 수 있는 프로젝트에 `multipart/form-data`가 아닌 본문을 보내면 415입니다.
+
+<!-- docs-uat: id=security-check-run-404 kind=api auth=admin url=/v1/security-check-runs/00000000-0000-0000-0000-000000000000 expect=status:404 tier=nightly -->
+- 볼 수 없는 실행 id는 404입니다.
+
+## 모니터링
+
+`QUEUE_BACKLOG_METRICS_ENABLED`를 켜면 `/metrics`가 이 큐를
+`trusca_broker_queue_backlog{queue="trustedoss.security_check"}`로 보고하고,
+적체 알림은 `QUEUE_BACKLOG_ALERT_SECURITY_CHECK_QUEUE_THRESHOLD`를 기준으로
+삼습니다. 이 볼륨을 포함해 감시하는 디스크가 `DISK_HARD_LIMIT_PCT`를 넘으면 새
+업로드를 503으로 거절합니다.
+
+## 복원 직후
+
+백업 시점에 처리를 기다리던 업로드의 원본은 백업에 없습니다. 해당 실행은
+실패로 끝나므로 CI 작업이 다시 업로드해야 합니다.
+[백업과 복원](./backup-and-restore.md)을 참고하십시오.

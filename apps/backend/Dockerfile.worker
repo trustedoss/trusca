@@ -1288,9 +1288,10 @@ RUN set -eux; \
              /home/trustedoss/.npm /home/trustedoss/.m2 \
              /home/trustedoss/.nuget/packages /home/trustedoss/go \
              /workspace /tmp/trustedoss /var/lib/trivy /app \
-             /opt/trustedoss/backups; \
+             /opt/trustedoss/backups /var/lib/trustedoss/security-checks; \
     chown -R 1000:1000 /home/trustedoss /workspace /tmp/trustedoss \
-                       /var/lib/trivy /app /opt/trustedoss/backups
+                       /var/lib/trivy /app /opt/trustedoss/backups \
+                       /var/lib/trustedoss/security-checks
 
 # Application source. The dev compose bind-mounts ./apps/backend:/app on top
 # of this so the COPY here only matters for one-off `docker run` and prod.

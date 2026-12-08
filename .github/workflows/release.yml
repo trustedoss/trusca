@@ -829,7 +829,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "release-gate: booting ${IMAGE_REGISTRY}/trusca-*:${IMAGE_TAG}"
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml pull backend worker-scan worker-default frontend
+          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml pull backend worker-scan worker-default worker-security-check frontend
 
           # Cold-boot tolerance — mirror how production actually recovers, don't
           # out-run it. On a FRESH postgres volume the official image runs initdb
@@ -850,7 +850,7 @@ jobs:
           # pre-gate: during initdb it answers on the socket before the real server
           # accepts network connections, giving a false-ready.)
           docker-compose -f docker-compose.yml -f docker-compose.smoke.yml up -d \
-            postgres redis backend worker-scan worker-default beat frontend || true
+            postgres redis backend worker-scan worker-default worker-security-check beat frontend || true
 
       # Reused from install-uat.yml — the smoke overlay publishes backend :8000,
       # so we poll the host port directly (production routes this via Traefik).
@@ -870,7 +870,7 @@ jobs:
               # transient - start now that their `depends_on backend:
               # service_healthy` is satisfied.
               docker-compose -f docker-compose.yml -f docker-compose.smoke.yml up -d \
-                postgres redis backend worker-scan worker-default beat frontend
+                postgres redis backend worker-scan worker-default worker-security-check beat frontend
               docker-compose -f docker-compose.yml -f docker-compose.smoke.yml ps
               exit 0
             fi

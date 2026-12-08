@@ -109,38 +109,42 @@ def test_task_routes_does_not_route_a_non_scan_task() -> None:
 
 
 def test_the_security_check_queue_and_task_match_the_contract() -> None:
+    from tasks.backup import restore_backup_task, run_backup_task
     from tasks.celery_app import (
         _SECURITY_CHECK_QUEUE,
         _SECURITY_CHECK_TASK_NAMES,
         create_celery_app,
     )
     from tasks.security_check_ingest import security_check_ingest_task
+    from tasks.security_check_reclaim import security_check_reclaim_task
 
     contract = _load_contract()
     queue = str(contract["security_check_queue"])
     names = {str(name) for name in contract["security_check_task_names"]}
     assert _SECURITY_CHECK_QUEUE == queue
-    assert set(_SECURITY_CHECK_TASK_NAMES) == names == {security_check_ingest_task.name}
+    assert set(_SECURITY_CHECK_TASK_NAMES) == names == {
+        security_check_ingest_task.name,
+        security_check_reclaim_task.name,
+        run_backup_task.name,
+        restore_backup_task.name,
+    }
     routes = create_celery_app().conf.task_routes
     for name in names:
         assert routes[name] == {"queue": queue}
 
 
-def test_the_security_check_reclaim_beat_stays_on_the_default_queue() -> None:
-    """It must not wait behind the documents it watches."""
+def test_the_security_check_reclaim_beat_does_not_pile_up() -> None:
+    """It shares a one-task-at-a-time worker, so unstarted copies expire."""
     from tasks.celery_app import create_celery_app
     from tasks.security_check_reclaim import security_check_reclaim_task
 
     app = create_celery_app()
-    assert security_check_reclaim_task.name not in app.conf.task_routes
     [entry] = [
         e
         for e in app.conf.beat_schedule.values()
         if e["task"] == security_check_reclaim_task.name
     ]
-    assert "options" not in entry
-    assert entry["schedule"].run_every.total_seconds() == 600
-
+    assert entry["options"] == {"expires": 600}
 
 def test_scan_task_names_match_the_real_task_modules_name_kwarg() -> None:
     """Cross-checks the contract's ``scan_task_names`` against the actual

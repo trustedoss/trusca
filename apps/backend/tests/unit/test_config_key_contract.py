@@ -338,6 +338,8 @@ NOT_PASSED_TO_CONTAINERS: dict[str, str] = {
     "WORKER_DEFAULT_REPLICAS": "compose",
     "WORKER_REPLICAS": "compose",
     "WORKER_SCAN_QUEUES": "compose",
+    "WORKER_SECURITY_CHECK_MEMORY_LIMIT": "compose",
+    "SECURITY_CHECK_PROXY_MAX_BODY_BYTES": "compose",
     "CDXGEN_VERSION": "image",
     "EXTRACTCODE_LIBARCHIVE_PATH": "image",
     "TYPECODE_LIBMAGIC_PATH": "image",
@@ -522,6 +524,7 @@ UNPARSED_ANCHOR_ENTRIES: dict[str, str] = {
     "DATABASE_URL_APP": "falls back to DATABASE_URL",
     "WORKSPACE_HOST_PATH": "fixed to the workspace mount, /workspace",
     "BACKUPS_ROOT": "fixed to the backups-data volume mount",
+    "SECURITY_CHECK_STORAGE_PATH": "fixed to the security-checks-data volume mount",
 }
 
 _COMPOSE_DEFAULT = re.compile(r"^\$\{(?P<key>[A-Z][A-Z0-9_]*)(?P<op>:-)?(?P<default>[^${}]*)\}$")

@@ -128,6 +128,11 @@ COPY --chown=trustedoss:trustedoss . /app
 
 # Drop privileges before runtime. The non-root user owns /app so alembic
 # can write to its tmp staging area at upgrade time.
+# SECURITY_CHECK_STORAGE_PATH. A named volume or a fresh PVC takes its
+# ownership from the image directory it covers.
+RUN mkdir -p /var/lib/trustedoss/security-checks \
+    && chown 1000:1000 /var/lib/trustedoss/security-checks
+
 USER trustedoss
 
 EXPOSE 8000

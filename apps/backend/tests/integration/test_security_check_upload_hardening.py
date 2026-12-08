@@ -27,7 +27,7 @@ import services.scan_service as scan_service
 import services.security_check_capacity as capacity
 import services.security_check_rejections as rejections_module
 import services.security_check_upload_service as upload_service
-from models import APIKey, AuditLog, User
+from models import APIKey, AuditLog, SecurityCheckRun, User
 from services.security_check_access import assess_baseline
 from tests._db_required import migrate_to_head
 from tests._helpers import (
@@ -740,7 +740,7 @@ async def test_parsing_does_not_run_on_the_shared_thread_pool(client, world, mon
 # ---------------------------------------------------------------------------
 
 
-def _full_disk() -> None:
+def _full_disk(extra_paths: tuple[str, ...] = ()) -> None:
     raise scan_service.ScanDiskFull("disk usage 99.1% on /srv/secret-mount >= 90.0%")
 
 
@@ -931,3 +931,73 @@ async def test_a_failing_visibility_check_names_nothing_and_keeps_the_answer(
     assert response.status_code == 422, response.text
     [row] = await rejections_of(db_factory, user_id=world.developer.id)
     assert row.project_id is None
+
+
+# ---------------------------------------------------------------------------
+# Capacity kept for baseline keys
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("resend", [False, True])
+async def test_a_baseline_key_can_use_the_reserved_backlog(
+    client, db_factory, world, monkeypatch, resend
+) -> None:
+    monkeypatch.setattr(upload_service, "security_check_max_pending_runs_per_project", lambda: 4)
+    evidence_id, evidence = await issue_key(
+        db_factory, issuer=world.developer, project_id=world.project.id
+    )
+    await designate(db_factory, project_id=world.project.id, api_key_id=evidence_id)
+    _other_id, other = await issue_key(
+        db_factory, issuer=world.developer, project_id=world.project.id
+    )
+    if resend:
+        # A run that failed on the server's side, from each caller, holding the
+        # document about to be sent again.
+        for token in (other, evidence):
+            run_id = await seed_run(
+                db_factory,
+                project_id=world.project.id,
+                principal=await principal_id_of(db_factory, token),
+                run_key="again",
+                status="failed",
+                failure_code="storage_error",
+            )
+            async with db_factory() as session:
+                run = await session.get(SecurityCheckRun, run_id)
+                run.document_sha256 = hashlib.sha256(SARIF).hexdigest()
+                await session.commit()
+    for _ in range(3):
+        await seed_run(
+            db_factory, project_id=world.project.id, principal=uuid.uuid4(), run_key=None
+        )
+    fields = {"check_type": "sast", "run_key": "again"}
+
+    refused = await post_upload(client, world.project.id, other, fields=fields)
+    accepted = await post_upload(client, world.project.id, evidence, fields=fields)
+
+    assert refused.status_code == 503, refused.text
+    assert refused.json()["title"] == "Processing Backlog Full"
+    assert accepted.status_code == 202, accepted.text
+
+
+@pytest.mark.parametrize("revoked", [False, True])
+async def test_a_baseline_key_can_use_the_reserved_slots(
+    client, db_factory, world, monkeypatch, revoked
+) -> None:
+    monkeypatch.setattr(capacity, "security_check_max_inflight_per_process", lambda: 4)
+    evidence_id, evidence = await issue_key(
+        db_factory, issuer=world.developer, project_id=world.project.id
+    )
+    await designate(
+        db_factory, project_id=world.project.id, api_key_id=evidence_id, revoked=revoked
+    )
+    held = [capacity.upload_slots.hold(f"held-{n}") for n in range(3)]
+    for slot in held:
+        slot.__enter__()
+    try:
+        response = await post_upload(client, world.project.id, evidence)
+    finally:
+        for slot in held:
+            slot.__exit__(None, None, None)
+
+    assert response.status_code == (503 if revoked else 202), response.text

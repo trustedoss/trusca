@@ -50,7 +50,9 @@ The worker pod ships with the Trivy DB and downloads / refreshes it from `ghcr.i
 | redis | Deployment | Optional bundle (`redis.bundled`). |
 | migrate | Job (pre-install / pre-upgrade hook) | `alembic upgrade head` as the owner role. |
 | ingress | Ingress | cert-manager TLS; API + SPA routing. |
-| backups | PersistentVolumeClaim | Backup store (`BACKUPS_ROOT`) shared by the backend and the workers. See [Backups on a Helm install](../admin-guide/backup-and-restore.md#helm). |
+| worker-security-check | Deployment | Processes SARIF uploads and runs backup and restore. See [Security check uploads](../admin-guide/security-check-uploads.md). |
+| security-checks | PersistentVolumeClaim | Uploaded security check files, shared by the backend and `worker-security-check`. |
+| backups | PersistentVolumeClaim | Backup store (`BACKUPS_ROOT`) shared by the backend and the security check worker. See [Backups on a Helm install](../admin-guide/backup-and-restore.md#helm). |
 | worker-scan | NetworkPolicy (on with `networkPolicy.enabled`, which the default engine requires) | Egress limits for the scan worker. See [Network policy](#network-policy). |
 | backend | ServiceMonitor (optional, off) | Prometheus Operator scrape target. See [Metrics](#metrics). |
 
