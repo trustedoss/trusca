@@ -95,8 +95,10 @@ directory (`GIT_STRATEGY: empty`), so that files committed to the repository are
 never uploaded. An older runner checks the repository out anyway, and the job
 then skips the upload with a warning.
 
-Set the variables under **Settings, CI/CD, Variables**, and give each key an
-environment scope:
+Set the variables under **Settings, CI/CD, Variables**. The environment scopes
+below apply only to templates from releases newer than 0.25.0. With 0.25.0 or
+earlier, keep the scope of both keys at `*`, or the jobs receive no key and the
+upload is skipped.
 
 | Variable | Environment scope | Flags |
 |---|---|---|
@@ -110,8 +112,9 @@ too, so the [SCA job](./gitlab-ci.md) keeps receiving the key. A job of yours
 that uses the key, or that replaces `environment`, needs a matching scope.
 Variables left at the default scope (`*`) keep working and reach every job.
 
-- Templates of release 0.25.0 and earlier declare no environment. With them,
-  leave the scope at `*`, or add `environment` to your jobs yourself.
+- Environment-scoped variables are not visible in `rules:`, so a job whose
+  condition tests a key variable must change that condition, or it drops out of
+  the pipeline.
 - If you use `trusca-sarif-baseline` without a baseline key, it uploads with
   `TRUSTEDOSS_API_KEY`. Add that variable a second time with the scope
   `trusca-baseline`, or the job skips the upload.

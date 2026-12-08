@@ -63,11 +63,11 @@ GitLab 프로젝트에서 **Settings → CI/CD → Variables → Add variable**.
 - Value — 전체 Key(`tos_<prefix>_<secret>`)
 - Type — `Variable`
 - Flags — **Masked**(yes), **Protected**(이 키를 쓰는 파이프라인이 모두 보호된 ref에서 돌 때만. MR 파이프라인은 보통 그렇지 않습니다)
-- Environment scope: `trusca-upload`
+- Environment scope: `trusca-upload`. 0.25.0보다 새 릴리스의 템플릿을 쓸 때만 지정합니다. 0.25.0 이하(이 문서의 `v0.25.0` include 포함)에서는 `*`로 둡니다. 범위를 지정하면 잡이 Key를 받지 못합니다
 
 masked 플래그는 잡 로그에 Key가 그대로 노출되는 것을 막습니다.
 
-환경 범위를 지정하면 `trusca-upload` 환경을 선언한 잡만 Key를 받습니다. `.trustedoss-sca`는 이 환경을 `action: access`로 선언하며, 배포 기록은 생기지 않습니다. 기본 범위(`*`)도 그대로 동작하고, 이때는 파이프라인의 모든 잡이 Key를 받습니다. 0.25.0 이하 릴리스의 템플릿은 환경을 선언하지 않으므로, 이 템플릿을 쓰면 범위를 `*`로 두거나 잡에 `environment`를 추가하세요. 환경 범위는 브랜치에서 `.gitlab-ci.yml`을 고칠 수 있는 사람을 막지 못합니다. 그 사람은 환경을 선언해 Protected가 아닌 Key를 읽을 수 있습니다. SARIF 업로드와 두 번째 Key는 [SARIF 결과 업로드](./sarif-upload.md#gitlab-ci)를 보세요.
+환경 범위를 지정하면 `trusca-upload` 환경을 선언한 잡만 Key를 받습니다. `.trustedoss-sca`는 이 환경을 `action: access`로 선언하며, 배포 기록은 생기지 않습니다. 기본 범위(`*`)도 그대로 동작하고, 이때는 파이프라인의 모든 잡이 Key를 받습니다. 환경 범위를 지정한 변수는 `rules:`에서 보이지 않습니다. Key 변수를 조건으로 쓰는 잡은 조건을 바꿔야 하며, 바꾸지 않으면 파이프라인에서 빠집니다. 환경 범위는 브랜치에서 `.gitlab-ci.yml`을 고칠 수 있는 사람을 막지 못합니다. 그 사람은 환경을 선언해 Protected가 아닌 Key를 읽을 수 있습니다. SARIF 업로드와 두 번째 Key는 [SARIF 결과 업로드](./sarif-upload.md#gitlab-ci)를 보세요.
 
 ### 3. URL과 프로젝트 ID 설정
 

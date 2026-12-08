@@ -64,11 +64,11 @@ In your GitLab project: **Settings → CI/CD → Variables → Add variable**.
 - Value: the full key (`tos_<prefix>_<secret>`)
 - Type: `Variable`
 - Flags: **Masked** (yes), **Protected** (only if every pipeline that uses the key runs on a protected ref; merge request pipelines usually do not)
-- Environment scope: `trusca-upload`
+- Environment scope: `trusca-upload`, only if your template is from a release newer than 0.25.0. With 0.25.0 or earlier (including the `v0.25.0` include on this page), keep `*`, or the job receives no key
 
 The masked flag prevents the key from appearing verbatim in job logs.
 
-With the environment scope, only jobs that declare the `trusca-upload` environment receive the key. `.trustedoss-sca` declares it with `action: access`, which creates no deployment. The default scope (`*`) keeps working, and every job in the pipeline then receives the key. Templates of release 0.25.0 and earlier declare no environment, so with them leave the scope at `*` or add `environment` to your job. The scope does not stop someone who can edit `.gitlab-ci.yml` on a branch: they can declare the environment and read a key that is not Protected. For SARIF uploads and their second key, see [Upload SARIF results](./sarif-upload.md#gitlab-ci).
+With the environment scope, only jobs that declare the `trusca-upload` environment receive the key. `.trustedoss-sca` declares it with `action: access`, which creates no deployment. The default scope (`*`) keeps working, and every job in the pipeline then receives the key. Environment-scoped variables are not visible in `rules:`, so a job whose condition tests the key variable must change that condition, or it drops out of the pipeline. The scope does not stop someone who can edit `.gitlab-ci.yml` on a branch: they can declare the environment and read a key that is not Protected. For SARIF uploads and their second key, see [Upload SARIF results](./sarif-upload.md#gitlab-ci).
 
 ### 3. Set the URL and project ID
 

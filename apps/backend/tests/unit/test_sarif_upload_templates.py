@@ -419,6 +419,6 @@ def test_the_guides_give_the_templates_environment_scopes(locale_root: str) -> N
         assert f"| `{variable}` | `{GITLAB_ENVIRONMENTS[job]}` |" in sarif, variable
     sca = (root / "gitlab-ci.md").read_text(encoding="utf-8")
     scope = GITLAB_ENVIRONMENTS[".trustedoss-sca"]
-    assert re.search(rf"^- Environment scope: `{scope}`$", sca, re.MULTILINE)
+    assert re.search(rf"^- Environment scope: `{scope}`[,.] .*0\.25\.0", sca, re.MULTILINE)
     inline = next(b for b in re.findall(r"```yaml\n(.*?)```", sca, re.DOTALL) if "alpine" in b)
     assert f"name: {scope}\n    action: access\n" in inline
