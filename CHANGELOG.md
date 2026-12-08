@@ -85,6 +85,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - With Helm, the engine worker tried to download the Trivy database on start and
   logged a failure after several minutes.
 - Jenkins template: the `sh` steps run on agents whose `sh` is dash.
+- GitLab CI template: the job reads the verdict and the reason from its own
+  shell variables and writes a new `trustedoss.env` on each run.
+
+### Security
+
+- The upload APIs (backup restore, SBOM ingest, source archive, VEX import) check
+  permission before they read the request body.
 
 ## [0.24.0] - 2026-12-08
 
