@@ -20,7 +20,9 @@ TRUSCA does not run one connection pool against Postgres - it runs several, one 
 |---|---|---|
 | Backend (FastAPI, async) | `DB_POOL_SIZE` (default 5) + `DB_MAX_OVERFLOW` (default 3) | uvicorn workers per container (`UVICORN_WORKERS`, default 4) × backend containers/pods |
 | Celery worker (sync) | `DB_SYNC_POOL_SIZE` (default 3) + `DB_SYNC_MAX_OVERFLOW` (default 3) | worker containers/pods, summed across `worker-scan` and `worker-default` if you run the split queues |
-| Celery beat (sync) | same `DB_SYNC_*` knobs as the worker | always 1 - beat is a singleton by design, never scaled |
+| BomLens engine worker (`worker-engine`) | fixed 1 + 1, set on the service; `DB_SYNC_*` does not apply | engine worker containers/pods |
+| Security check worker (`worker-security-check`) | fixed 1 + 1 | security check worker containers/pods |
+| Celery beat (sync) | fixed 1 + 1 | always 1 - beat is a singleton by design, never scaled |
 | Migration job (`alembic upgrade head`) | none - runs with SQLAlchemy's `NullPool`, one connection at a time | not part of the pool formula; covered by the fixed admin allowance below |
 
 Each uvicorn worker is a separate OS process with its own engine and its own pool, which is why the backend row multiplies by worker count *and* container count rather than just one of the two. A single backend container running the default 4 uvicorn workers already opens up to `4 x (5 + 3) = 32` connections on its own, before a second container or a Celery process enters the picture.
@@ -30,39 +32,44 @@ Each uvicorn worker is a separate OS process with its own engine and its own poo
 ```
 backend_conns = backend_replicas x uvicorn_workers x (DB_POOL_SIZE + DB_MAX_OVERFLOW)
 worker_conns  = worker_replicas  x (DB_SYNC_POOL_SIZE + DB_SYNC_MAX_OVERFLOW)
-beat_conns    = 1                x (DB_SYNC_POOL_SIZE + DB_SYNC_MAX_OVERFLOW)
+security_check_conns = security_check_replicas x 2
+engine_conns  = engine_replicas  x 2
+beat_conns    = 2
 
-total = backend_conns + worker_conns + beat_conns + 5 (admin/migration headroom)
+total = backend_conns + worker_conns + security_check_conns + engine_conns + beat_conns
+        + 5 (admin/migration headroom)
 
 require: total <= Postgres max_connections
 ```
 
-`worker_replicas` is the sum of every Celery worker container you run - `worker-scan` and `worker-default` both open the same per-process connection count (they share the one `DB_SYNC_*` config), so the formula treats them as one pool of replicas rather than tracking the two queues separately. The fixed 5-connection admin headroom covers the migration job's `NullPool` connection plus a `psql` session or two from an operator's shell; it is not itself a knob.
+`worker_replicas` is the sum of your `worker-scan` and `worker-default` containers - `worker-scan` and `worker-default` both open the same per-process connection count (they share the one `DB_SYNC_*` config), so the formula treats them as one pool of replicas rather than tracking the two queues separately. The fixed 5-connection admin headroom covers the migration job's `NullPool` connection plus a `psql` session or two from an operator's shell; it is not itself a knob.
 
 This is the same formula the backend's own boot-time check runs against Postgres' actual `SHOW max_connections`, and the same one the Helm chart's `NOTES.txt` computes in template arithmetic - a test cross-checks the two stay in agreement, so this page is not describing a separate, docs-only model.
 
 ## Worked examples
 
-`worker-security-check` runs with its own pool of 1 + 1, so it is a separate `security check` term, not part of `worker_replicas`.
+`worker-security-check` and `worker-engine` run with their own pool of 1 + 1, so each is a separate term, not part of `worker_replicas`.
 
-**Default production Compose** (1 backend container × 4 uvicorn workers, 1 `worker-scan` + 1 `worker-default` + 1 `worker-security-check` replica):
+**Default production Compose** (1 backend container × 4 uvicorn workers, 1 `worker-scan` + 1 `worker-default` + 1 `worker-security-check` + 1 `worker-engine` replica):
 
 ```
 backend = 1 x 4 x (5 + 3) = 32
 worker  = (1 + 1) x (3 + 3) = 12
 security check = 1 x (1 + 1) = 2
-beat    = 1 x (3 + 3) = 6
-total   = 32 + 12 + 2 + 6 + 5 = 57   (fits Postgres' default max_connections=100)
+engine  = 1 x (1 + 1) = 2
+beat    = 1 x (1 + 1) = 2
+total   = 32 + 12 + 2 + 2 + 2 + 5 = 55   (fits Postgres' default max_connections=100)
 ```
 
-**Default Helm chart** (2 backend pods × 4 uvicorn workers, `worker.scan.replicaCount=2` + `worker.default.replicaCount=1` + `worker.securityCheck.replicaCount=1`):
+**Default Helm chart** (2 backend pods × 4 uvicorn workers, `worker.scan.replicaCount=2` + `worker.default.replicaCount=1` + `worker.securityCheck.replicaCount=1` + `worker.engine.replicaCount=1`):
 
 ```
 backend = 2 x 4 x (5 + 3) = 64
 worker  = (2 + 1) x (3 + 3) = 18
 security check = 1 x (1 + 1) = 2
-beat    = 1 x (3 + 3) = 6
-total   = 64 + 18 + 2 + 6 + 5 = 95   (fits max_connections=100, little headroom left)
+engine  = 1 x (1 + 1) = 2
+beat    = 1 x (1 + 1) = 2
+total   = 64 + 18 + 2 + 2 + 2 + 5 = 93   (fits max_connections=100, little headroom left)
 ```
 
 **Dev Compose** (1 backend container, no `--workers` flag, one shared `celery-worker` service - dev is not split into `worker-scan`/`worker-default`):
@@ -70,16 +77,16 @@ total   = 64 + 18 + 2 + 6 + 5 = 95   (fits max_connections=100, little headroom 
 ```
 backend = 1 x 1 x (5 + 3) = 8
 worker  = 1 x (3 + 3) = 6
-beat    = 1 x (3 + 3) = 6
-total   = 8 + 6 + 6 + 5 = 25   (fits max_connections=100 comfortably)
+beat    = 1 x (1 + 1) = 2
+total   = 8 + 6 + 2 + 5 = 21   (fits max_connections=100 comfortably)
 ```
 
 ## Size your own deployment
 
-1. Count your actual process shape: backend containers/pods, `UVICORN_WORKERS`, and the sum of every Celery worker container you run (both queues if you use the split).
+1. Count your actual process shape: backend containers/pods, `UVICORN_WORKERS`, and the sum of your scan and default worker containers (both queues if you use the split), plus the engine and security check workers.
 2. Run the formula above with your `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_SYNC_POOL_SIZE` / `DB_SYNC_MAX_OVERFLOW` (defaults if unset).
 3. Compare `total` against your Postgres instance's `max_connections`. If it does not fit, either raise `max_connections` (roughly 10 MB of RAM per connection) or bring the fleet shape down before scaling further.
-4. If you cannot read your own replica count from an env var (plain Compose has no such variable), set `CONN_BUDGET_BACKEND_REPLICAS` / `CONN_BUDGET_WORKER_REPLICAS` to match how you actually deploy, so the backend's own boot-time warning stays accurate instead of assuming its 1-container default. These two knobs only feed that estimate - they do not change how many containers run.
+4. If you cannot read your own replica count from an env var (plain Compose has no such variable), set `CONN_BUDGET_BACKEND_REPLICAS` / `CONN_BUDGET_WORKER_REPLICAS` / `CONN_BUDGET_ENGINE_REPLICAS` to match how you actually deploy, so the backend's own boot-time warning stays accurate instead of assuming its 1-container default. These knobs only feed that estimate - they do not change how many containers run.
 
 Each pool knob is independently clamped (200 for a pool size, 200 for overflow) so a single fat-fingered value cannot exhaust `max_connections` on its own; raising a knob past that ceiling is logged at WARNING and clamped down rather than applied.
 
@@ -114,7 +121,7 @@ The Helm chart's bundled Postgres is a single Pod with no replication - suitable
 
 ### Boot log shows `connection_budget.over_max_connections`
 
-The logged fields (`backend_conns`, `worker_conns`, `beat_conns`, `total_with_headroom`, `max_connections`) show exactly which term pushed the total over. Either raise Postgres' `max_connections` or reduce the offending replica count / pool size before scaling further. This is a warning, not a boot failure - the backend still starts, because the estimate is based on the `CONN_BUDGET_*` hints an operator sets, not a live count, and a wrong hint should not take the deployment down.
+The logged fields (`backend_conns`, `worker_conns`, `engine_conns`, `beat_conns`, `total_with_headroom`, `max_connections`) show exactly which term pushed the total over. Either raise Postgres' `max_connections` or reduce the offending replica count / pool size before scaling further. This is a warning, not a boot failure - the backend still starts, because the estimate is based on the `CONN_BUDGET_*` hints an operator sets, not a live count, and a wrong hint should not take the deployment down.
 
 ### `QueuePool limit of size X overflow Y reached` at runtime
 

@@ -19,6 +19,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   with limits under `ingress.uploads`. If you raised `proxy-body-size` for one of
   those uploads, set the matching `bodySize`. ingress-nginx then matches every
   path of the host as a regular expression.
+- **Beat and the engine worker now use a database pool of 1 + 1**, whatever
+  `DB_SYNC_POOL_SIZE` / `env.dbPool.syncSize` is set to. The connection budget
+  had left out the engine worker, and the Helm defaults reached 101 of
+  PostgreSQL's 100 connections; they now reach 93. PostgreSQL settings are
+  unchanged.
 
 ### Added
 

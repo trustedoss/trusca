@@ -187,7 +187,7 @@ def test_conn_budget_hints_default_to_the_prod_compose_shape() -> None:
     from core.config import conn_budget_backend_replicas, conn_budget_worker_replicas
 
     assert conn_budget_backend_replicas() == 1
-    assert conn_budget_worker_replicas() == 1
+    assert conn_budget_worker_replicas() == 2
 
 
 def test_conn_budget_hints_read_env_at_call_time() -> None:

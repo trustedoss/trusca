@@ -20,7 +20,9 @@ TRUSCA는 Postgres에 대해 커넥션 풀 하나만 쓰지 않습니다. 프로
 |---|---|---|
 | 백엔드(FastAPI, async) | `DB_POOL_SIZE`(기본 5) + `DB_MAX_OVERFLOW`(기본 3) | 컨테이너당 uvicorn 워커 수(`UVICORN_WORKERS`, 기본 4) x 백엔드 컨테이너/파드 수 |
 | Celery 워커(sync) | `DB_SYNC_POOL_SIZE`(기본 3) + `DB_SYNC_MAX_OVERFLOW`(기본 3) | 워커 컨테이너/파드 수. 분리된 큐를 쓴다면 `worker-scan`과 `worker-default`를 합산 |
-| Celery beat(sync) | 워커와 같은 `DB_SYNC_*` 설정 | 항상 1 - beat는 설계상 싱글턴이며 절대 스케일하지 않습니다 |
+| BomLens 엔진 워커(`worker-engine`) | 1 + 1 고정. 서비스에 직접 설정하며 `DB_SYNC_*`는 적용되지 않습니다 | 엔진 워커 컨테이너/파드 수 |
+| 보안 점검 워커(`worker-security-check`) | 1 + 1 고정 | 보안 점검 워커 컨테이너/파드 수 |
+| Celery beat(sync) | 1 + 1 고정 | 항상 1 - beat는 설계상 싱글턴이며 절대 스케일하지 않습니다 |
 | 마이그레이션 job(`alembic upgrade head`) | 없음 - SQLAlchemy `NullPool`로 한 번에 연결 하나만 사용 | 풀 공식에 들어가지 않고, 아래 고정 admin 여유분에서 다룹니다 |
 
 uvicorn 워커 하나하나가 자기만의 엔진과 풀을 가진 별도 OS 프로세스이기 때문에, 백엔드 행은 워커 수와 컨테이너 수 둘 다를 곱합니다. 기본값인 uvicorn 워커 4개짜리 백엔드 컨테이너 하나만으로도 이미 `4 x (5 + 3) = 32`개의 커넥션을 엽니다. 두 번째 컨테이너나 Celery 프로세스가 끼기도 전에 말입니다.
@@ -30,39 +32,44 @@ uvicorn 워커 하나하나가 자기만의 엔진과 풀을 가진 별도 OS �
 ```
 backend_conns = backend_replicas x uvicorn_workers x (DB_POOL_SIZE + DB_MAX_OVERFLOW)
 worker_conns  = worker_replicas  x (DB_SYNC_POOL_SIZE + DB_SYNC_MAX_OVERFLOW)
-beat_conns    = 1                x (DB_SYNC_POOL_SIZE + DB_SYNC_MAX_OVERFLOW)
+security_check_conns = security_check_replicas x 2
+engine_conns  = engine_replicas  x 2
+beat_conns    = 2
 
-total = backend_conns + worker_conns + beat_conns + 5 (admin/마이그레이션 여유분)
+total = backend_conns + worker_conns + security_check_conns + engine_conns + beat_conns
+        + 5 (admin/마이그레이션 여유분)
 
 요구 조건: total <= Postgres max_connections
 ```
 
-`worker_replicas`는 실행 중인 모든 Celery 워커 컨테이너의 합입니다. `worker-scan`과 `worker-default`는 같은 `DB_SYNC_*` 설정을 공유하므로 프로세스당 커넥션 수가 동일하고, 그래서 이 공식은 두 큐를 따로 추적하지 않고 레플리카 풀 하나로 취급합니다. 고정된 5개짜리 admin 여유분은 마이그레이션 job의 `NullPool` 커넥션 하나와 운영자가 여는 `psql` 세션 한두 개를 위한 것이며, 그 자체가 설정 항목은 아닙니다.
+`worker_replicas`는 `worker-scan`과 `worker-default` 컨테이너의 합입니다. `worker-scan`과 `worker-default`는 같은 `DB_SYNC_*` 설정을 공유하므로 프로세스당 커넥션 수가 동일하고, 그래서 이 공식은 두 큐를 따로 추적하지 않고 레플리카 풀 하나로 취급합니다. 고정된 5개짜리 admin 여유분은 마이그레이션 job의 `NullPool` 커넥션 하나와 운영자가 여는 `psql` 세션 한두 개를 위한 것이며, 그 자체가 설정 항목은 아닙니다.
 
 이것은 백엔드 자체의 부팅 시 검사가 Postgres의 실제 `SHOW max_connections`를 대상으로 돌리는 것과 같은 공식이고, Helm 차트의 `NOTES.txt`가 템플릿 산술로 계산하는 것과도 같습니다. 테스트가 둘이 계속 일치하는지 교차 검증하므로, 이 페이지가 별도의, 문서에만 있는 모델을 설명하는 것이 아닙니다.
 
 ## 계산 예시
 
-`worker-security-check`는 연결 풀을 1 + 1로 따로 설정하므로 위 합계와 별도로 `security check` 항에 셉니다.
+`worker-security-check`와 `worker-engine`은 연결 풀을 1 + 1로 따로 설정하므로 `worker_replicas`에 넣지 않고 각각의 항으로 셉니다.
 
-**기본 프로덕션 Compose** (백엔드 컨테이너 1개 x uvicorn 워커 4개, `worker-scan` 레플리카 1개 + `worker-default` 레플리카 1개 + `worker-security-check` 레플리카 1개):
+**기본 프로덕션 Compose** (백엔드 컨테이너 1개 x uvicorn 워커 4개, `worker-scan` 레플리카 1개 + `worker-default` 레플리카 1개 + `worker-security-check` 레플리카 1개 + `worker-engine` 레플리카 1개):
 
 ```
 backend = 1 x 4 x (5 + 3) = 32
 worker  = (1 + 1) x (3 + 3) = 12
 security check = 1 x (1 + 1) = 2
-beat    = 1 x (3 + 3) = 6
-total   = 32 + 12 + 2 + 6 + 5 = 57   (Postgres 기본값 max_connections=100 안에 들어옵니다)
+engine  = 1 x (1 + 1) = 2
+beat    = 1 x (1 + 1) = 2
+total   = 32 + 12 + 2 + 2 + 2 + 5 = 55   (Postgres 기본값 max_connections=100 안에 들어옵니다)
 ```
 
-**기본 Helm 차트** (백엔드 파드 2개 x uvicorn 워커 4개, `worker.scan.replicaCount=2` + `worker.default.replicaCount=1` + `worker.securityCheck.replicaCount=1`):
+**기본 Helm 차트** (백엔드 파드 2개 x uvicorn 워커 4개, `worker.scan.replicaCount=2` + `worker.default.replicaCount=1` + `worker.securityCheck.replicaCount=1` + `worker.engine.replicaCount=1`):
 
 ```
 backend = 2 x 4 x (5 + 3) = 64
 worker  = (2 + 1) x (3 + 3) = 18
 security check = 1 x (1 + 1) = 2
-beat    = 1 x (3 + 3) = 6
-total   = 64 + 18 + 2 + 6 + 5 = 95   (max_connections=100 안에 들어오지만 여유가 많지 않습니다)
+engine  = 1 x (1 + 1) = 2
+beat    = 1 x (1 + 1) = 2
+total   = 64 + 18 + 2 + 2 + 2 + 5 = 93   (max_connections=100 안에 들어오지만 여유가 많지 않습니다)
 ```
 
 **Dev Compose** (백엔드 컨테이너 1개, `--workers` 플래그 없음, `celery-worker` 서비스 하나만 공유 - dev는 `worker-scan`/`worker-default`로 분리돼 있지 않습니다):
@@ -70,16 +77,16 @@ total   = 64 + 18 + 2 + 6 + 5 = 95   (max_connections=100 안에 들어오지만
 ```
 backend = 1 x 1 x (5 + 3) = 8
 worker  = 1 x (3 + 3) = 6
-beat    = 1 x (3 + 3) = 6
-total   = 8 + 6 + 6 + 5 = 25   (max_connections=100 안에 여유 있게 들어옵니다)
+beat    = 1 x (1 + 1) = 2
+total   = 8 + 6 + 2 + 5 = 21   (max_connections=100 안에 여유 있게 들어옵니다)
 ```
 
 ## 여러분의 배포를 산정하기
 
-1. 실제 프로세스 구성을 세십시오: 백엔드 컨테이너/파드 수, `UVICORN_WORKERS`, 그리고 실행 중인 모든 Celery 워커 컨테이너의 합(두 큐로 나눠 쓴다면 둘 다).
+1. 실제 프로세스 구성을 세십시오: 백엔드 컨테이너/파드 수, `UVICORN_WORKERS`, 스캔 워커와 기본 워커 컨테이너의 합(두 큐로 나눠 쓴다면 둘 다), 그리고 엔진 워커와 보안 점검 워커 수.
 2. 위 공식에 여러분의 `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_SYNC_POOL_SIZE` / `DB_SYNC_MAX_OVERFLOW`(설정하지 않았다면 기본값)를 넣어 계산하십시오.
 3. `total`을 Postgres 인스턴스의 `max_connections`와 비교하십시오. 맞지 않으면 `max_connections`를 올리거나(커넥션당 대략 10 MB RAM) 더 확장하기 전에 구성 규모를 먼저 줄이십시오.
-4. 자신의 레플리카 수를 환경 변수로 읽을 방법이 없다면(일반 Compose에는 그런 변수가 없습니다) `CONN_BUDGET_BACKEND_REPLICAS` / `CONN_BUDGET_WORKER_REPLICAS`를 실제 배포 형태에 맞게 설정하십시오. 그래야 백엔드 자체의 부팅 시 경고가 컨테이너 1개짜리 기본값을 가정하는 대신 정확해집니다. 이 두 값은 그 추정치에만 반영되며, 실제로 몇 개의 컨테이너가 도는지를 바꾸지는 않습니다.
+4. 자신의 레플리카 수를 환경 변수로 읽을 방법이 없다면(일반 Compose에는 그런 변수가 없습니다) `CONN_BUDGET_BACKEND_REPLICAS` / `CONN_BUDGET_WORKER_REPLICAS` / `CONN_BUDGET_ENGINE_REPLICAS`를 실제 배포 형태에 맞게 설정하십시오. 그래야 백엔드 자체의 부팅 시 경고가 컨테이너 1개짜리 기본값을 가정하는 대신 정확해집니다. 이 값들은 그 추정치에만 반영되며, 실제로 몇 개의 컨테이너가 도는지를 바꾸지는 않습니다.
 
 각 풀 설정은 독립적으로 상한이 걸려 있어(풀 크기 200, overflow 200) 값 하나를 잘못 입력했다고 `max_connections`가 통째로 고갈되지는 않습니다. 이 상한을 넘겨 값을 올리면 그대로 적용되는 대신 WARNING으로 로깅되고 상한으로 눌립니다.
 
@@ -114,7 +121,7 @@ Helm 차트의 번들 Postgres는 복제 없는 단일 Pod입니다. 평가용�
 
 ### 부팅 로그에 `connection_budget.over_max_connections`가 찍힙니다
 
-로깅된 필드(`backend_conns`, `worker_conns`, `beat_conns`, `total_with_headroom`, `max_connections`)가 어느 항목이 total을 밀어 올렸는지 정확히 보여 줍니다. 더 확장하기 전에 Postgres의 `max_connections`를 올리거나 문제가 된 레플리카 수 / 풀 크기를 줄이십시오. 이건 경고이지 부팅 실패가 아닙니다. 이 추정치는 실시간 카운트가 아니라 운영자가 설정한 `CONN_BUDGET_*` 힌트를 근거로 하므로, 힌트 값이 틀렸다고 배포 자체를 내려서는 안 되기 때문입니다.
+로깅된 필드(`backend_conns`, `worker_conns`, `engine_conns`, `beat_conns`, `total_with_headroom`, `max_connections`)가 어느 항목이 total을 밀어 올렸는지 정확히 보여 줍니다. 더 확장하기 전에 Postgres의 `max_connections`를 올리거나 문제가 된 레플리카 수 / 풀 크기를 줄이십시오. 이건 경고이지 부팅 실패가 아닙니다. 이 추정치는 실시간 카운트가 아니라 운영자가 설정한 `CONN_BUDGET_*` 힌트를 근거로 하므로, 힌트 값이 틀렸다고 배포 자체를 내려서는 안 되기 때문입니다.
 
 ### 런타임에 `QueuePool limit of size X overflow Y reached`가 뜹니다
 

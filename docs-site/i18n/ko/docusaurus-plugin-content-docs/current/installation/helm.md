@@ -523,6 +523,9 @@ ingress-nginx에서는 큰 파일을 올리는 경로마다 Ingress를 하나씩
 - `ingress.className`이 비어 있거나 `nginx`가 들어간 경우에만 만듭니다. 다른
   클래스를 쓰면 해당 컨트롤러의 상한을 직접 설정하십시오. Ingress를 하나만 두려면
   `ingress.uploads.enabled=false`로 설정합니다.
+- F5 NGINX Ingress Controller를 쓰면 예방 차원에서 `ingress.uploads.enabled=false`로
+  설정하십시오(시험하지 않았습니다). 이 컨트롤러는 한 호스트의 Ingress 여러 개를
+  병합하지 않습니다.
 - `helm upgrade --reuse-values`는 `ingress.uploads`를 가져오지 않습니다.
   `--reset-then-reuse-values`를 쓰거나 values 파일을 지정하십시오.
 

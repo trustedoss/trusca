@@ -202,8 +202,9 @@ x-backend-env: &backend-env
   # scales the backend service; WORKER_REPLICAS below only takes effect
   # under Swarm), so those two stay informational-only.
   CONN_BUDGET_BACKEND_REPLICAS: ${CONN_BUDGET_BACKEND_REPLICAS:-1}
-  CONN_BUDGET_WORKER_REPLICAS: ${CONN_BUDGET_WORKER_REPLICAS:-1}
+  CONN_BUDGET_WORKER_REPLICAS: ${CONN_BUDGET_WORKER_REPLICAS:-2}
   CONN_BUDGET_SECURITY_CHECK_REPLICAS: ${CONN_BUDGET_SECURITY_CHECK_REPLICAS:-1}
+  CONN_BUDGET_ENGINE_REPLICAS: ${CONN_BUDGET_ENGINE_REPLICAS:-1}
   # Scan-trigger abuse controls. Per-user rate limit (slowapi "<n>/<period>")
   # and per-team concurrent (queued+running) scan cap (0 disables).
   SCAN_TRIGGER_RATE_LIMIT: ${SCAN_TRIGGER_RATE_LIMIT:-20/minute}
@@ -916,7 +917,7 @@ services:
   #
   # SIZING: total Postgres connections from the worker fleet =
   #   (WORKER_REPLICAS + WORKER_DEFAULT_REPLICAS) x (DB_SYNC_POOL_SIZE + DB_SYNC_MAX_OVERFLOW).
-  # Add the backend + beat draw and stay under Postgres `max_connections`
+  # Add the backend, beat, engine and security check draw and stay under Postgres `max_connections`
   # (100); see the formula block in .env.example (core.connection_budget is
   # the oracle both derive from). WORKER_REPLICAS keeps its pre-split name
   # (worker-scan is the direct continuation of the pre-split single worker's
@@ -1191,6 +1192,9 @@ services:
       - backups-data:/opt/trustedoss/backups
     environment:
       <<: *backend-env
+      # Beat only publishes messages. Counted by the connection budget.
+      DB_SYNC_POOL_SIZE: "1"
+      DB_SYNC_MAX_OVERFLOW: "1"
     # RUN EXACTLY ONE. Celery beat holds no lock: every beat process fires the
     # whole schedule on its own clock, so a second one double-enqueues every
     # periodic task. `docker-compose up --scale beat=2`, or two hosts each
@@ -1298,6 +1302,9 @@ services:
     stop_grace_period: 4200s
     environment:
       <<: *backend-env
+      # Engine tasks open one session at a time. Counted by the connection budget.
+      DB_SYNC_POOL_SIZE: "1"
+      DB_SYNC_MAX_OVERFLOW: "1"
       # Trivy does not run in this container.
       TRIVY_DB_BOOTSTRAP_ON_START: "false"
       DOCKER_HOST: tcp://docker-socket-proxy:2375

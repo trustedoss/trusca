@@ -264,13 +264,15 @@ env:
   # 2 x 4 x 30 = 240 connections against Postgres' default 100. Mind the
   # budget (see NOTES.txt, which renders from the same formula as
   # apps/backend/core/connection_budget.py). The backend clamps each value.
+  # The engine worker, the security check worker and beat are fixed at 1 + 1
+  # in their Deployments and do not follow syncSize / syncMaxOverflow.
   # -------------------------------------------------------------------------
   dbPool:
     size: 5             # DB_POOL_SIZE
     maxOverflow: 3      # DB_MAX_OVERFLOW
     timeout: 30         # DB_POOL_TIMEOUT
     recycle: 1800       # DB_POOL_RECYCLE
-    syncSize: 3         # DB_SYNC_POOL_SIZE (per worker AND per beat pod)
+    syncSize: 3         # DB_SYNC_POOL_SIZE (worker-scan and worker-default)
     syncMaxOverflow: 3  # DB_SYNC_MAX_OVERFLOW
     syncTimeout: 30     # DB_SYNC_POOL_TIMEOUT
     syncRecycle: 1800   # DB_SYNC_POOL_RECYCLE
