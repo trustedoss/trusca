@@ -38,6 +38,7 @@ from core.errors import problem_response
 from core.pagination import PAGE_MAX
 from core.security import CurrentUser, require_role
 from schemas.api_key import (
+    APIKeyBaselineDesignation,
     APIKeyCreateIn,
     APIKeyCreateOut,
     APIKeyListItem,
@@ -54,7 +55,7 @@ from services.api_key_service import (
     revoke_api_key,
 )
 from services.security_check_project_errors import SecurityCheckProblem
-from services.security_check_read_service import key_upload_rejections
+from services.security_check_read_service import designations_of_keys, key_upload_rejections
 from services.service_account_service import ServiceAccountError
 
 router = APIRouter(prefix="/v1/api-keys", tags=["api-keys"])
@@ -201,8 +202,17 @@ async def list_api_keys_endpoint(
     except APIKeyError as exc:
         return _problem_for_api_key_error(request, exc)
 
+    designated = await designations_of_keys(session, actor, [r.id for r in rows])
+    items = []
+    for row in rows:
+        item = APIKeyListItem.model_validate(row)
+        item.baseline_designations = [
+            APIKeyBaselineDesignation(project_id=p, project_name=n, check_type=c)
+            for p, n, c in designated.get(row.id, [])
+        ]
+        items.append(item)
     body = APIKeyListPage(
-        items=[APIKeyListItem.model_validate(r) for r in rows],
+        items=items,
         total=total,
         page=page,
         page_size=page_size,

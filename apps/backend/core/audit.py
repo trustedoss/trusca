@@ -403,6 +403,19 @@ def _changed_columns(instance: object) -> dict[str, Any]:
     return out
 
 
+def _composite_key(instance: object) -> dict[str, Any]:
+    """The key columns of a row whose primary key has more than one.
+
+    ``target_id`` holds only the first, so an update diff has to carry the rest
+    to say which row changed.
+    """
+    mapper = inspect(instance).mapper  # type: ignore[union-attr]
+    if len(mapper.primary_key) < 2:
+        return {}
+    keys = [mapper.get_property_by_column(column).key for column in mapper.primary_key]
+    return {key: getattr(instance, key) for key in keys}
+
+
 def _augment_status_transition(instance: object, diff: dict[str, Any]) -> dict[str, Any]:
     """Record previous_status / new_status when a ``status`` column changed (M-7).
 
@@ -459,7 +472,7 @@ def _build_audit_row(*, op: str, instance: object, ctx: dict[str, Any]) -> dict[
 
     action = build_audit_action(op)
     if op == "update":
-        diff = _changed_columns(instance)
+        diff = {**_composite_key(instance), **_changed_columns(instance)}
         diff = _augment_status_transition(instance, diff)
         # M-5: a soft delete (archived_at NULL→ts) is semantically a delete;
         # record it as ``archive`` (and the reverse as ``unarchive``) so the

@@ -1,0 +1,200 @@
+{
+  "view": { "label": "DevSecOps view", "posture": "Status", "ci": "CI integration" },
+  "load_failed": "Could not load the security checks.",
+  "reported_note": "Results, commits and run times are the values CI reported. The last run is ordered by the time the portal received it.",
+  "processing_note": "An upload is still being processed. This view updates when it ends.",
+  "check": {
+    "secret_detection": "Secret detection",
+    "sast": "SAST",
+    "sca": "SCA",
+    "container": "Container",
+    "iac": "IaC",
+    "dast": "DAST"
+  },
+  "state": {
+    "covered": "Applied",
+    "stale": "Stale",
+    "failed": "Last run failed",
+    "never": "No runs",
+    "not_applicable": "Not applicable"
+  },
+  "trigger": {
+    "pull_request": "Pull request",
+    "push": "Push",
+    "schedule": "Schedule",
+    "manual": "Manual",
+    "other": "Other"
+  },
+  "outcome": {
+    "passed": "Pass reported",
+    "failed": "Failure reported",
+    "unknown": "Not reported"
+  },
+  "processing": {
+    "queued": "Queued",
+    "processing": "Processing",
+    "completed": "Processed",
+    "failed": "Processing failed"
+  },
+  "source": { "self_scan": "TRUSCA scan" },
+  "maturity": {
+    "title": "DevSecOps maturity",
+    "level_1": "Level 1: none",
+    "level_2": "Level 2: basic",
+    "level_3": "Level 3: systematic",
+    "with_not_applicable": "(including {{count}} not applicable)",
+    "missing": "Missing for level {{level}}: {{checks}}",
+    "next_pending": "The rule for level 4 is not defined yet.",
+    "open_tab": "Open the DevSecOps tab"
+  },
+  "no_runs": {
+    "text": "No check has reported a run yet.",
+    "ci": "Set up CI integration",
+    "sample": "Trusted OSS pipeline sample"
+  },
+  "table": {
+    "caption": "State of the six security checks",
+    "expand": "Details",
+    "details_for": "Details of {{check}}",
+    "check": "Check",
+    "tool": "Tool",
+    "state": "State",
+    "last_run": "Last run",
+    "trigger": "Trigger",
+    "outcome": "Reported result",
+    "runs_30d": "Runs, 30 days",
+    "baseline_key": "Baseline key",
+    "reported_time": "Reported run:",
+    "designated": "Designated: {{count}}",
+    "not_designated": "Not designated"
+  },
+  "detail": {
+    "counts_baseline": "Counts add up the current baseline run of each verdict unit ({{count}}).",
+    "counts_last_run": "No baseline run exists, so these are the counts of the last run.",
+    "no_runs": "No run on record.",
+    "no_original": "The original document of a secret detection upload is not kept.",
+    "vulnerabilities": "Open the Vulnerabilities tab",
+    "recent_runs": "Last 5 runs",
+    "rules": "Results by rule in the last processed run ({{shown}} of {{total}} rules)",
+    "suppressed": "Suppressed by the tool: {{count}}",
+    "truncated": "Only part of the results was stored",
+    "ci_run": "CI run"
+  },
+  "declare": {
+    "open": "Declare not applicable",
+    "title": "Declare {{check}} not applicable",
+    "description": "The check drops out of the maturity requirement. The reason, your name and the time are recorded.",
+    "confirm": "Declare",
+    "withdraw": "Withdraw declaration",
+    "withdraw_title": "Withdraw the declaration for {{check}}",
+    "withdraw_description": "The check counts again. The reason is recorded.",
+    "blocked_role": "A team admin or higher can change this.",
+    "blocked_always_applies": "This check applies to every project."
+  },
+  "declared": { "title": "Declared not applicable", "unknown_person": "A removed account" },
+  "dialog": { "cancel": "Cancel", "reason": "Reason", "failed": "Could not save the change." },
+  "stage": {
+    "title": "Where each check ran",
+    "note": "Runs of the last 30 days. A push counts as build, a schedule as after deployment, and every DAST run as after deployment.",
+    "pre_commit": "Pre-commit",
+    "pull_request": "Pull request",
+    "build": "Build",
+    "post_deploy": "After deployment",
+    "cell": {
+      "ran": "Ran: {{count}}",
+      "no_record": "Recommended, no record",
+      "not_recommended": "Not a recommended stage",
+      "not_uploaded": "Recommended, not uploaded here",
+      "not_applicable": "Not applicable"
+    }
+  },
+  "ci": {
+    "values": "Values for CI variables",
+    "key_from_integrations": "Create a read and write key on the Integrations page",
+    "example": "Upload step",
+    "example_note": "Run the step even when the tool fails, and let an upload error warn without failing the job. Change check_type for each tool. A baseline job uses its own key on the default branch.",
+    "system": { "github": "GitHub Actions", "gitlab": "GitLab CI", "jenkins": "Jenkins" },
+    "units": "Current baseline run of each verdict unit",
+    "warn_expiry": "The baseline key {{key}} has expired or expires within 14 days. Replace it before uploads stop counting.",
+    "warn_branch": "A baseline run of {{check}} reports a branch other than the default branch ({{branch}}).",
+    "warn_rules": "The last {{check}} run lists no rules, so results that disappear can only be judged while the tool version stays the same."
+  },
+  "keys": {
+    "title": "API keys for this project",
+    "hidden": "API keys are shown to developers and higher. The values above are what an upload needs.",
+    "rejection_help": "Refusals that name no project (an inactive issuer, a read-only key, a wrong project id) show only on the key list. An expired, revoked or wrong key leaves no record, so check the key state and the CI log.",
+    "manage": "Open the key list",
+    "empty": "No key you can see reaches this project.",
+    "truncated": "Only the 100 newest keys are shown.",
+    "name": "Key",
+    "scope": "Scope",
+    "scope_org": "Organization",
+    "scope_team": "Team",
+    "scope_project": "Project",
+    "read_only": "Read only",
+    "read_write": "Read and write",
+    "can_upload": "Can upload",
+    "yes": "Yes",
+    "no": "No",
+    "baseline": "Baseline key for",
+    "expires": "Expires",
+    "never_expires": "Never",
+    "rejections": "Refused, last 24 hours",
+    "times": "Count: {{count}}"
+  },
+  "baseline": {
+    "title": "Baseline upload keys",
+    "description": "Only uploads with a designated key count as evidence that a result was resolved.",
+    "empty": "No key is designated for this check.",
+    "active": "Designated",
+    "revoked": "Revoked",
+    "invalid": "Invalid baseline key",
+    "designate": "Designate a key",
+    "designate_title": "Designate a baseline key for {{check}}",
+    "replace": "Replace",
+    "replace_title": "Replace the baseline key of {{check}}",
+    "revoke": "Revoke",
+    "revoke_title": "Revoke the designation of {{key}}",
+    "revoke_description": "Later uploads with this key stop counting as evidence. Earlier runs keep their standing.",
+    "blocked_role": "A team admin or higher can designate keys.",
+    "secret_hint": "Keep this key in a place only default branch jobs can read: a GitHub environment secret or a GitLab protected variable. A service account key is recommended.",
+    "pick_key": "API key",
+    "no_candidates": "No other key can upload to this project.",
+    "declare_legend": "The jobs that use this key",
+    "declaration": {
+      "default_branch": "Run on the default branch only",
+      "full_scope": "Scan the whole repository or scan target, not a diff",
+      "unfiltered": "Build the SARIF without a severity filter or ignore settings"
+    },
+    "note": "Note (optional)",
+    "ineligible": {
+      "key_not_usable": "This key cannot upload to the project: it is read only, expired, out of scope or its issuer is gone.",
+      "issuer_role_insufficient": "Choose a service account key or a key issued by a team admin."
+    }
+  },
+  "uploads": {
+    "title": "Recent uploads",
+    "note": "A request the server refused has no run and is not in this table.",
+    "empty": "No upload has been received yet.",
+    "received": "Received",
+    "check": "Check",
+    "tool": "Tool",
+    "processing": "Processing",
+    "outcome": "Reported result",
+    "evidence": "Evidence",
+    "yes": "Evidence",
+    "no": "Not evidence",
+    "undecided": "Not decided"
+  },
+  "reason": {
+    "jwt_upload": "Uploaded with a user session",
+    "not_designated_key": "The key is not designated",
+    "designation_invalid": "The designation is no longer valid",
+    "pull_request_trigger": "Pull request run",
+    "self_scan": "TRUSCA's own scan",
+    "processing_failed": "Processing failed",
+    "tool_execution_failed": "The tool reported a failed execution",
+    "truncated": "Only part of the results was stored",
+    "results_missing": "The document has no results list"
+  }
+}

@@ -16,6 +16,7 @@ import enDashboard from "@/locales/en/dashboard.json";
 import enExternalPackageLookup from "@/locales/en/external_package_lookup.json";
 import enGroups from "@/locales/en/groups.json";
 import enIntegrations from "@/locales/en/integrations.json";
+import enDevsecops from "@/locales/en/devsecops.json";
 import enInventory from "@/locales/en/inventory.json";
 import enNotifications from "@/locales/en/notifications.json";
 import enPolicies from "@/locales/en/policies.json";
@@ -35,6 +36,7 @@ import koDashboard from "@/locales/ko/dashboard.json";
 import koExternalPackageLookup from "@/locales/ko/external_package_lookup.json";
 import koGroups from "@/locales/ko/groups.json";
 import koIntegrations from "@/locales/ko/integrations.json";
+import koDevsecops from "@/locales/ko/devsecops.json";
 import koInventory from "@/locales/ko/inventory.json";
 import koNotifications from "@/locales/ko/notifications.json";
 import koPolicies from "@/locales/ko/policies.json";
@@ -68,6 +70,7 @@ void i18n
         external_package_lookup: enExternalPackageLookup,
         groups: enGroups,
         integrations: enIntegrations,
+        devsecops: enDevsecops,
       inventory: enInventory,
         notifications: enNotifications,
         policies: enPolicies,
@@ -89,6 +92,7 @@ void i18n
         external_package_lookup: koExternalPackageLookup,
         groups: koGroups,
         integrations: koIntegrations,
+        devsecops: koDevsecops,
       inventory: koInventory,
         notifications: koNotifications,
         policies: koPolicies,
@@ -113,6 +117,7 @@ void i18n
       "external_package_lookup",
       "groups",
       "integrations",
+      "devsecops",
     "inventory",
       "notifications",
       "policies",

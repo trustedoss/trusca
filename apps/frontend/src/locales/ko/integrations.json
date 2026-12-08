@@ -4,6 +4,12 @@
     "subtitle": "CI/CD 스캔용 API 키와 저장소 웹훅을 관리합니다."
   },
   "api_keys": {
+    "baseline": {
+      "revoke_warning": "이 키는 근거 키입니다. 폐기하면 이 키로 올린 결과가 더는 근거가 되지 않습니다.",
+      "designated": "근거 키로 지정",
+      "rejected": "24시간 거절 {{count}}건",
+      "reason": "{{status}} {{type}} {{count}}건"
+    },
     "section_title": "API 키",
     "section_description": "GitHub Action / GitLab 템플릿 / Jenkins 파이프라인에서 이 토큰을 사용하세요. 키가 노출되면 즉시 폐기하세요.",
     "create_button": "API 키 생성",

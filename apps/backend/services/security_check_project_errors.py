@@ -168,17 +168,42 @@ class DesignationProjectArchived(SecurityCheckProblem):
         super().__init__("the project is archived; designate a baseline key after restoring it")
 
 
+class NotApplicableNotAllowed(SecurityCheckProblem):
+    """Secret detection and SCA apply to every project (maturity level 2)."""
+
+    status_code = 422
+    title = "Check Always Applies"
+    type_uri = PROBLEM_BASE + "security-check-not-applicable-forbidden"
+
+    def __init__(self, check_type: str) -> None:
+        super().__init__(
+            "this check cannot be declared not applicable",
+            extensions={"check_type": check_type},
+        )
+
+
+class DeclarationProjectArchived(SecurityCheckProblem):
+    status_code = 409
+    title = "Project Archived"
+    type_uri = PROBLEM_BASE + "security-check-project-archived"
+
+    def __init__(self) -> None:
+        super().__init__("the project is archived; declare after restoring it")
+
+
 __all__ = [
     "ApiKeyNotFound",
     "BaselineKeyAlreadyDesignated",
     "BaselineKeyIneligible",
     "DeclarationIncomplete",
+    "DeclarationProjectArchived",
     "DesignationAlreadyRevoked",
     "DesignationNotFound",
     "DesignationProjectArchived",
     "DocumentFailedVerification",
     "DocumentUnavailable",
     "InvalidCursor",
+    "NotApplicableNotAllowed",
     "ProjectNotVisible",
     "RoleInsufficient",
     "RunNotInProject",

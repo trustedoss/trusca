@@ -135,6 +135,12 @@ class APIKeyCreateOut(BaseModel):
     )
 
 
+class APIKeyBaselineDesignation(BaseModel):
+    project_id: UUID
+    project_name: str
+    check_type: str
+
+
 class APIKeyListItem(BaseModel):
     """List-row shape — never includes the plaintext or the hash."""
 
@@ -179,6 +185,13 @@ class APIKeyListItem(BaseModel):
     )
     revoked_at: datetime | None
     expires_at: datetime | None = None
+    baseline_designations: list[APIKeyBaselineDesignation] = Field(
+        default_factory=list,
+        description=(
+            "Active security check baseline upload key designations of this key, "
+            "only for projects the caller can see. Filled by the list only."
+        ),
+    )
 
     model_config = ConfigDict(from_attributes=True)
 

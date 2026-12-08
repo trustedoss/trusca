@@ -1,0 +1,196 @@
+{
+  "view": { "label": "DevSecOps 보기", "posture": "현황", "ci": "CI 연동" },
+  "load_failed": "게이트 정보를 불러오지 못했습니다.",
+  "reported_note": "결과, 커밋, 실행 시각은 CI가 보고한 값입니다. 마지막 실행은 포털이 받은 시각을 기준으로 정합니다.",
+  "processing_note": "처리 중인 업로드가 있습니다. 처리가 끝나면 화면을 다시 읽습니다.",
+  "check": {
+    "secret_detection": "시크릿 탐지",
+    "sast": "SAST",
+    "sca": "SCA",
+    "container": "컨테이너",
+    "iac": "IaC",
+    "dast": "DAST"
+  },
+  "state": {
+    "covered": "적용",
+    "stale": "오래됨",
+    "failed": "마지막 실행 실패",
+    "never": "기록 없음",
+    "not_applicable": "해당 없음"
+  },
+  "trigger": {
+    "pull_request": "PR",
+    "push": "푸시",
+    "schedule": "일정",
+    "manual": "수동",
+    "other": "기타"
+  },
+  "outcome": { "passed": "통과 보고", "failed": "실패 보고", "unknown": "보고 없음" },
+  "processing": {
+    "queued": "대기 중",
+    "processing": "처리 중",
+    "completed": "처리 완료",
+    "failed": "처리 실패"
+  },
+  "source": { "self_scan": "TRUSCA 스캔" },
+  "maturity": {
+    "title": "DevSecOps 성숙도",
+    "level_1": "수준 1 없음",
+    "level_2": "수준 2 기본",
+    "level_3": "수준 3 체계화",
+    "with_not_applicable": "(해당 없음 {{count}}개 포함)",
+    "missing": "수준 {{level}}까지 남은 게이트: {{checks}}",
+    "next_pending": "수준 4 판정 기준은 준비 중입니다.",
+    "open_tab": "DevSecOps 탭 열기"
+  },
+  "no_runs": {
+    "text": "실행 기록을 보낸 게이트가 아직 없습니다.",
+    "ci": "CI 연동 설정",
+    "sample": "Trusted OSS 파이프라인 샘플"
+  },
+  "table": {
+    "caption": "여섯 게이트의 상태",
+    "expand": "상세",
+    "details_for": "{{check}} 상세",
+    "check": "게이트",
+    "tool": "도구",
+    "state": "상태",
+    "last_run": "마지막 실행",
+    "trigger": "계기",
+    "outcome": "보고된 결과",
+    "runs_30d": "30일 실행",
+    "baseline_key": "근거 키",
+    "reported_time": "보고된 실행:",
+    "designated": "지정 {{count}}개",
+    "not_designated": "미지정"
+  },
+  "detail": {
+    "counts_baseline": "판정 단위 {{count}}개의 현재 근거 실행을 합한 건수입니다.",
+    "counts_last_run": "근거 실행이 없어 마지막 실행의 건수를 표시합니다.",
+    "no_runs": "실행 기록이 없습니다.",
+    "no_original": "시크릿 탐지 업로드의 원본 문서는 보관하지 않습니다.",
+    "vulnerabilities": "취약점 탭 열기",
+    "recent_runs": "최근 실행 5건",
+    "rules": "마지막으로 처리한 실행의 규칙별 결과(규칙 {{total}}개 중 {{shown}}개)",
+    "suppressed": "도구가 억제한 결과 {{count}}건",
+    "truncated": "결과 일부만 저장했습니다",
+    "ci_run": "CI 실행"
+  },
+  "declare": {
+    "open": "해당 없음 선언",
+    "title": "{{check}} 해당 없음 선언",
+    "description": "성숙도 요건에서 이 게이트를 제외합니다. 근거, 선언자, 시각을 기록합니다.",
+    "confirm": "선언",
+    "withdraw": "선언 해제",
+    "withdraw_title": "{{check}} 선언 해제",
+    "withdraw_description": "이 게이트를 다시 요건에 넣습니다. 해제 사유를 기록합니다.",
+    "blocked_role": "팀 관리자 이상만 바꿀 수 있습니다.",
+    "blocked_always_applies": "모든 프로젝트에 적용되는 게이트입니다."
+  },
+  "declared": { "title": "해당 없음으로 선언한 게이트", "unknown_person": "삭제된 계정" },
+  "dialog": { "cancel": "취소", "reason": "사유", "failed": "변경을 저장하지 못했습니다." },
+  "stage": {
+    "title": "게이트별 실행 시점",
+    "note": "최근 30일 실행입니다. 푸시는 빌드, 일정 실행은 배포 후, DAST 실행은 모두 배포 후로 셉니다.",
+    "pre_commit": "pre-commit",
+    "pull_request": "PR",
+    "build": "빌드",
+    "post_deploy": "배포 후",
+    "cell": {
+      "ran": "실행 {{count}}회",
+      "no_record": "권장 위치, 기록 없음",
+      "not_recommended": "권장 위치 아님",
+      "not_uploaded": "권장 위치, 업로드 대상 아님",
+      "not_applicable": "해당 없음"
+    }
+  },
+  "ci": {
+    "values": "CI 변수에 넣을 값",
+    "key_from_integrations": "통합 화면에서 읽기 쓰기 키를 만듭니다",
+    "example": "업로드 단계",
+    "example_note": "도구가 실패해도 이 단계를 실행하고, 업로드에 실패하면 잡은 실패시키지 말고 경고만 남깁니다. 도구마다 check_type을 바꿉니다. 근거 잡은 기본 브랜치에서 전용 키를 씁니다.",
+    "system": { "github": "GitHub Actions", "gitlab": "GitLab CI", "jenkins": "Jenkins" },
+    "units": "판정 단위별 현재 근거 실행",
+    "warn_expiry": "근거 키 {{key}}가 만료되었거나 14일 안에 만료됩니다. 업로드가 근거에서 빠지기 전에 교체하십시오.",
+    "warn_branch": "{{check}}의 근거 실행 중에 기본 브랜치({{branch}})가 아닌 브랜치를 보고한 실행이 있습니다.",
+    "warn_rules": "{{check}}의 마지막 실행에 규칙 목록이 없습니다. 사라진 결과는 도구 버전이 같을 때만 판정할 수 있습니다."
+  },
+  "keys": {
+    "title": "이 프로젝트의 API 키",
+    "hidden": "API 키는 개발자 이상에게만 보입니다. 업로드에는 위의 값을 씁니다.",
+    "rejection_help": "프로젝트를 특정할 수 없는 거절(비활성 발급자, 읽기 전용 키, 잘못된 프로젝트 id)은 키 목록에만 보입니다. 만료되었거나 폐기했거나 잘못된 키는 기록이 남지 않으므로 키 상태와 CI 로그를 확인하십시오.",
+    "manage": "키 목록 열기",
+    "empty": "이 프로젝트에 닿는 키 중에 볼 수 있는 것이 없습니다.",
+    "truncated": "최근 키 100개만 표시합니다.",
+    "name": "키",
+    "scope": "범위",
+    "scope_org": "조직",
+    "scope_team": "팀",
+    "scope_project": "프로젝트",
+    "read_only": "읽기 전용",
+    "read_write": "읽기 쓰기",
+    "can_upload": "업로드 가능",
+    "yes": "가능",
+    "no": "불가",
+    "baseline": "근거 키로 지정된 게이트",
+    "expires": "만료",
+    "never_expires": "없음",
+    "rejections": "최근 24시간 거절",
+    "times": "{{count}}건"
+  },
+  "baseline": {
+    "title": "근거 업로드 키",
+    "description": "지정한 키로 올린 결과만 해결 판단의 근거가 됩니다.",
+    "empty": "이 게이트에 지정한 키가 없습니다.",
+    "active": "지정됨",
+    "revoked": "해제됨",
+    "invalid": "근거 키 무효",
+    "designate": "키 지정",
+    "designate_title": "{{check}} 근거 키 지정",
+    "replace": "교체",
+    "replace_title": "{{check}} 근거 키 교체",
+    "revoke": "해제",
+    "revoke_title": "{{key}} 지정 해제",
+    "revoke_description": "이후 이 키로 올린 결과는 근거가 아닙니다. 이전 실행의 자격은 바뀌지 않습니다.",
+    "blocked_role": "팀 관리자 이상만 키를 지정할 수 있습니다.",
+    "secret_hint": "이 키는 기본 브랜치 잡만 읽을 수 있는 곳(GitHub 환경 비밀, GitLab 보호 변수)에 두십시오. 서비스 계정 키를 권장합니다.",
+    "pick_key": "API 키",
+    "no_candidates": "이 프로젝트에 업로드할 수 있는 다른 키가 없습니다.",
+    "declare_legend": "이 키를 쓰는 잡의 구성",
+    "declaration": {
+      "default_branch": "기본 브랜치에서만 실행합니다",
+      "full_scope": "변경분이 아니라 저장소나 검사 대상 전체를 검사합니다",
+      "unfiltered": "심각도 필터와 무시 설정 없이 SARIF를 만듭니다"
+    },
+    "note": "메모(선택)",
+    "ineligible": {
+      "key_not_usable": "이 키는 이 프로젝트에 업로드할 수 없습니다. 읽기 전용이거나 만료되었거나, 범위 밖이거나 발급자가 없습니다.",
+      "issuer_role_insufficient": "서비스 계정 키나 팀 관리자가 발급한 키를 고르십시오."
+    }
+  },
+  "uploads": {
+    "title": "최근 업로드",
+    "note": "서버가 거절한 요청은 실행이 생기지 않아 이 표에 없습니다.",
+    "empty": "받은 업로드가 아직 없습니다.",
+    "received": "받은 시각",
+    "check": "게이트",
+    "tool": "도구",
+    "processing": "처리",
+    "outcome": "보고된 결과",
+    "evidence": "근거 여부",
+    "yes": "근거",
+    "no": "근거 아님",
+    "undecided": "미정"
+  },
+  "reason": {
+    "jwt_upload": "사용자 로그인으로 업로드",
+    "not_designated_key": "지정하지 않은 키",
+    "designation_invalid": "지정이 더는 유효하지 않음",
+    "pull_request_trigger": "PR 실행",
+    "self_scan": "TRUSCA 자체 스캔",
+    "processing_failed": "처리 실패",
+    "tool_execution_failed": "도구가 실행 실패를 보고",
+    "truncated": "결과 일부만 저장",
+    "results_missing": "문서에 결과 목록이 없음"
+  }
+}

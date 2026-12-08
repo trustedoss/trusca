@@ -281,6 +281,7 @@
     ["POST", "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys"],
     ["POST", "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{designation_id}/revoke"],
     ["GET", "/v1/api-keys/{api_key_id}/upload-rejections"],
+    ["PUT", "/v1/projects/{project_id}/security-checks/{check_type}/settings"],
     ["POST", "/v1/projects/{project_id}/security-checks/sarif"],
     [
       "GET",

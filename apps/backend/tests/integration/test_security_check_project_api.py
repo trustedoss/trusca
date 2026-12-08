@@ -23,8 +23,8 @@ from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import api.v1.security_checks as upload_module
 import services.security_check_baseline_service as baseline_service
@@ -248,6 +248,7 @@ ROUTES = (
     "list-keys",
     "designate",
     "revoke",
+    "settings",
 )
 _VIEW = {"summary", "runs", "rules"}
 _EVIDENCE = _VIEW | {"document", "upload-keys", "list-keys"}
@@ -271,6 +272,12 @@ async def call(
     headers: dict[str, str],
 ) -> Response:
     root = base(project_id)
+    if route == "settings":
+        return await client.put(
+            f"{root}/iac/settings",
+            json={"not_applicable": True, "reason": "no infrastructure code"},
+            headers=headers,
+        )
     if route == "designate":
         return await client.post(
             f"{root}/iac/baseline-keys", json=designation_body(key_id), headers=headers
@@ -326,8 +333,9 @@ async def test_permission_comes_before_state_on_every_route(
             expected[route] = 404
         elif route not in ALLOWED[caller]:
             expected[route] = 403
-        elif route == "designate":
-            expected[route] = 409 if state == "archived" else 201
+        elif route in ("designate", "settings"):
+            ok = 201 if route == "designate" else 200
+            expected[route] = 409 if state == "archived" else ok
         elif route == "revoke":
             expected[route] = 204
         else:
@@ -1064,3 +1072,202 @@ async def test_a_service_account_key_names_the_person_who_made_it(
     assert response.status_code == 201, response.text
     assert response.json()["key_kind"] == "service_account"
     assert response.json()["key_minted_by_user_id"] == str(admin.id)
+
+
+# ---------------------------------------------------------------------------
+# Not applicable declarations
+# ---------------------------------------------------------------------------
+
+
+async def declare(
+    client: AsyncClient,
+    world: World,
+    check_type: str = "iac",
+    *,
+    not_applicable: bool = True,
+    reason: Any = "no infrastructure code",
+    who: str = "group_admin",
+) -> Response:
+    return await client.put(
+        f"{base(world.project.id)}/{check_type}/settings",
+        json={"not_applicable": not_applicable, "reason": reason},
+        headers=auth(world.people[who]),
+    )
+
+
+async def setting_audits(factory: Any, project_id: uuid.UUID) -> list[Any]:
+    async with factory() as session:
+        rows = await session.execute(
+            select(AuditLog)
+            .where(
+                AuditLog.target_table == "project_security_check_settings",
+                AuditLog.target_id == str(project_id),
+            )
+            .order_by(AuditLog.created_at)
+        )
+        return list(rows.scalars())
+
+
+async def test_declaring_and_withdrawing_is_committed_and_audited(
+    client, db_factory, world
+) -> None:
+    admin = world.people["group_admin"]
+
+    declared = await declare(client, world, reason="  no infrastructure code  ")
+
+    assert declared.status_code == 200, declared.text
+    assert declared.json()["declared_by_display_name"] == "Person group_admin"
+    async with db_factory() as session:
+        row = await session.get(ProjectSecurityCheckSetting, (world.project.id, "iac"))
+        assert row is not None
+        assert (row.not_applicable, row.reason, row.updated_by_user_id) == (
+            True,
+            "no infrastructure code",
+            admin.id,
+        )
+    iac = next(g for g in (await summary(client, world))["gates"] if g["check_type"] == "iac")
+    assert iac["state"] == "not_applicable"
+
+    # Repeating the same declaration writes nothing.
+    assert (await declare(client, world)).status_code == 200
+    assert len(await setting_audits(db_factory, world.project.id)) == 1
+
+    withdrawn = await declare(client, world, not_applicable=False, reason="added terraform")
+
+    assert withdrawn.status_code == 200, withdrawn.text
+    assert withdrawn.json()["reason"] is None
+    created, updated = await setting_audits(db_factory, world.project.id)
+    assert (created.action, updated.action) == ("create", "update")
+    assert updated.group_id == world.team.id and updated.actor_user_id == admin.id
+    # The key's second column is in the update diff: target_id is the project.
+    assert updated.diff["check_type"] == "iac"
+    assert updated.diff["reason"] == "added terraform"
+    iac = next(g for g in (await summary(client, world))["gates"] if g["check_type"] == "iac")
+    assert iac["state"] == "never" and iac["not_applicable"] is None
+
+
+async def test_withdrawing_what_was_never_declared_writes_nothing(
+    client, db_factory, world
+) -> None:
+    response = await declare(client, world, not_applicable=False)
+
+    assert response.status_code == 200, response.text
+    async with db_factory() as session:
+        assert await session.get(ProjectSecurityCheckSetting, (world.project.id, "iac")) is None
+
+
+@pytest.mark.parametrize("not_applicable", [True, False])
+@pytest.mark.parametrize("check_type", ["secret_detection", "sca"])
+async def test_secret_detection_and_sca_always_apply(
+    client, world, check_type, not_applicable
+) -> None:
+    response = await declare(client, world, check_type, not_applicable=not_applicable)
+
+    assert response.status_code == 422, response.text
+    assert response.json()["type"] == PROBLEMS + "not-applicable-forbidden"
+
+
+@pytest.mark.parametrize("check_type", ["secret_detection", "iac"])
+@pytest.mark.parametrize(("who", "status"), [("outsider", 404), ("developer_admin_elsewhere", 403)])
+async def test_permission_comes_before_the_check_type_rule(
+    client, world, who, status, check_type
+) -> None:
+    response = await declare(client, world, check_type, who=who)
+
+    assert response.status_code == status, response.text
+
+
+@pytest.mark.parametrize("reason", [None, "", "   ", "x" * 501, "a\x00b"])
+async def test_a_declaration_needs_a_reason(client, db_factory, world, reason) -> None:
+    response = await declare(client, world, reason=reason)
+
+    assert response.status_code == 422, response.text
+    async with db_factory() as session:
+        assert await session.get(ProjectSecurityCheckSetting, (world.project.id, "iac")) is None
+
+
+async def test_an_archived_project_can_still_withdraw(client, db_factory, world) -> None:
+    assert (await declare(client, world)).status_code == 200
+    await archive(db_factory, world.project.id)
+
+    again = await declare(client, world, reason="other")
+    withdrawn = await declare(client, world, not_applicable=False)
+
+    assert again.status_code == 409
+    assert again.json()["type"] == PROBLEMS + "project-archived"
+    assert withdrawn.status_code == 200, withdrawn.text
+
+
+async def test_two_first_declarations_at_once(
+    client, db_factory, world, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = AsyncSession.get
+
+    # Hold the gap between "is there a row" and the insert open, so that
+    # without the lock both requests insert.
+    async def slow(self: AsyncSession, entity: Any, *args: Any, **kwargs: Any) -> Any:
+        found = await real(self, entity, *args, **kwargs)
+        if entity is ProjectSecurityCheckSetting:
+            await asyncio.sleep(0.5)
+        return found
+
+    monkeypatch.setattr(AsyncSession, "get", slow)
+
+    responses = await asyncio.gather(declare(client, world), declare(client, world))
+
+    assert [r.status_code for r in responses] == [200, 200]
+    assert len(await setting_audits(db_factory, world.project.id)) == 1
+
+
+# ---------------------------------------------------------------------------
+# What the screens read
+# ---------------------------------------------------------------------------
+
+
+async def test_summary_names_the_current_baseline_run_of_each_unit(
+    client, db_factory, world
+) -> None:
+    assert (await designate(client, world)).status_code == 201
+    await upload(client, world)
+    newest = await upload(client, world, run_key="second")
+
+    sast = next(g for g in (await summary(client, world))["gates"] if g["check_type"] == "sast")
+
+    assert [u["run_id"] for u in sast["baseline_units"]] == [str(newest)]
+    assert sast["baseline_units"][0]["ref"] == "main"
+    assert sast["last_run"]["rules_listing"] is not None
+
+
+@pytest.mark.parametrize(
+    ("who", "shown"), [("group_admin", True), ("developer", True), ("outsider", False)]
+)
+async def test_key_list_shows_designations_of_visible_projects_only(
+    client, db_factory, world, who, shown
+) -> None:
+    assert (await designate(client, world)).status_code == 201
+    # A key its holder sees as its issuer, designated on a project they cannot.
+    if who == "outsider":
+        async with db_factory() as session:
+            await session.execute(
+                update(APIKey)
+                .where(APIKey.id == world.key_id)
+                .values(created_by_user_id=world.people[who].id)
+            )
+            await session.commit()
+
+    response = await client.get("/v1/api-keys", headers=auth(world.people[who]))
+
+    assert response.status_code == 200, response.text
+    (item,) = [k for k in response.json()["items"] if k["id"] == str(world.key_id)]
+    expected = (
+        [
+            {
+                "project_id": str(world.project.id),
+                "project_name": world.project.name,
+                "check_type": "sast",
+            }
+        ]
+        if shown
+        else []
+    )
+    assert item["baseline_designations"] == expected

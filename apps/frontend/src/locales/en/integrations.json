@@ -4,6 +4,12 @@
     "subtitle": "Manage API keys for CI/CD scanning and configure repository webhooks."
   },
   "api_keys": {
+    "baseline": {
+      "revoke_warning": "This key is a baseline key. After revocation its uploads no longer count as evidence.",
+      "designated": "Baseline key for",
+      "rejected": "Refused in 24 hours: {{count}}",
+      "reason": "{{status}} {{type}}, count {{count}}"
+    },
     "section_title": "API keys",
     "section_description": "Use these tokens with the GitHub Action / GitLab template / Jenkins pipeline. Revoke immediately if a key is exposed.",
     "create_button": "Create API key",
