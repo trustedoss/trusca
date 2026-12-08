@@ -7,6 +7,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- The GitLab CI template jobs declare the `trusca-upload` and `trusca-baseline`
+  environments (`action: access`), so the API key variables can be limited to
+  these jobs with an environment scope. Unscoped variables work as before. See
+  the SARIF upload and GitLab CI guides.
+
 ## [0.25.0] - 2026-12-09
 
 ### Upgrade notes

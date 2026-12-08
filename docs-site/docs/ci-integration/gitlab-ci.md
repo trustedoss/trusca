@@ -64,8 +64,11 @@ In your GitLab project: **Settings → CI/CD → Variables → Add variable**.
 - Value: the full key (`tos_<prefix>_<secret>`)
 - Type: `Variable`
 - Flags: **Masked** (yes), **Protected** (only if every pipeline that uses the key runs on a protected ref; merge request pipelines usually do not)
+- Environment scope: `trusca-upload`
 
 The masked flag prevents the key from appearing verbatim in job logs.
+
+With the environment scope, only jobs that declare the `trusca-upload` environment receive the key. `.trustedoss-sca` declares it with `action: access`, which creates no deployment. The default scope (`*`) keeps working, and every job in the pipeline then receives the key. Templates of release 0.25.0 and earlier declare no environment, so with them leave the scope at `*` or add `environment` to your job. The scope does not stop someone who can edit `.gitlab-ci.yml` on a branch: they can declare the environment and read a key that is not Protected. For SARIF uploads and their second key, see [Upload SARIF results](./sarif-upload.md#gitlab-ci).
 
 ### 3. Set the URL and project ID
 
@@ -145,6 +148,9 @@ If you need to copy and inline the job — for instance because your runner cann
 .trustedoss-sca:
   image: alpine:3.20
   stage: test
+  environment:
+    name: trusca-upload
+    action: access
   before_script:
     - apk add --no-cache curl jq bash ca-certificates
   script:
@@ -203,7 +209,7 @@ MRs whose SCA job (the one extending `.trustedoss-sca`) is failing cannot be mer
 
 ### `Authorization` header is missing in the included job
 
-GitLab strips empty variables. Confirm `TRUSTEDOSS_API_KEY` is defined for the relevant environment / branch. The variable's "Protected" flag means it is only injected on protected refs — adjust if you also want it on regular MRs.
+GitLab strips empty variables. Confirm `TRUSTEDOSS_API_KEY` is defined for the relevant environment / branch: its environment scope must be `*` or match the job's `environment` (`trusca-upload` in the template). The variable's "Protected" flag means it is only injected on protected refs, so adjust if you also want it on regular MRs.
 
 ### MR note is not posted
 

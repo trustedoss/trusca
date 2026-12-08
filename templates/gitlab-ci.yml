@@ -20,6 +20,12 @@
 #   TRUSTEDOSS_API_KEY        tos_<prefix>_<secret>   (Masked)
 #   TRUSTEDOSS_PROJECT_ID     UUID from the project's Settings tab
 #
+# Set the environment scope of TRUSTEDOSS_API_KEY to `trusca-upload`, so that
+# only jobs declaring that environment receive it. The SCA job and the upload
+# job below declare it. An unscoped variable (`*`) also works, and every job in
+# the pipeline then receives it. Someone who can edit .gitlab-ci.yml on a branch
+# can declare the environment and read a key that is not Protected.
+#
 # Optional:
 #   TRUSTEDOSS_SCAN_KIND          source | container          (default: source)
 #   TRUSTEDOSS_IMAGE_REF          image the portal pulls; required when
@@ -37,6 +43,10 @@
 # without re-declaring the full script.
 .trustedoss-sca:
   stage: test
+  # Receives variables scoped to this environment; creates no deployment.
+  environment:
+    name: trusca-upload
+    action: access
   # curlimages/curl ships curl + ash. We add jq via apk because the curl image
   # is a `scratch`-derived distroless and does not bundle it.
   image: curlimages/curl:8.4.0@sha256:4a3396ae573c44932d06ba33f8696db4429c419da87cbdc82965ee96a37dd0af
@@ -427,14 +437,21 @@
 #
 # Needs GitLab Runner 17.3 or later.
 #
-# TRUSTEDOSS_API_KEY uploads from merge request pipelines, so it must not be a
-# Protected variable if those run on unprotected branches.
-# TRUSTEDOSS_BASELINE_API_KEY must be Protected and Masked, with the default
-# branch protected. In TRUSCA, on the project's DevSecOps tab, designate it as
-# the baseline key for each check. A service account key is recommended.
+# TRUSTEDOSS_API_KEY (environment scope `trusca-upload`) uploads from merge
+# request pipelines, so it must not be a Protected variable if those run on
+# unprotected branches.
+# TRUSTEDOSS_BASELINE_API_KEY (environment scope `trusca-baseline`) must be
+# Protected and Masked, with the default branch protected. In TRUSCA, on the
+# project's DevSecOps tab, designate it as the baseline key for each check. A
+# service account key is recommended.
+# If you use the baseline job without a baseline key, it uploads with
+# TRUSTEDOSS_API_KEY, which then also needs to reach `trusca-baseline`.
 # =============================================================================
 .trustedoss-sarif:
   stage: .post
+  environment:
+    name: trusca-upload
+    action: access
   image: curlimages/curl:8.4.0@sha256:4a3396ae573c44932d06ba33f8696db4429c419da87cbdc82965ee96a37dd0af
   allow_failure: true
   # Start from an empty directory, so that only the artifacts of this pipeline
@@ -565,6 +582,9 @@
 .trustedoss-sarif-baseline:
   extends: .trustedoss-sarif
   resource_group: trusca-baseline-upload
+  environment:
+    name: trusca-baseline
+    action: access
   variables:
     TRUSTEDOSS_BASELINE_JOB: "true"
   rules:

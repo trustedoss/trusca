@@ -63,8 +63,11 @@ GitLab 프로젝트에서 **Settings → CI/CD → Variables → Add variable**.
 - Value — 전체 Key(`tos_<prefix>_<secret>`)
 - Type — `Variable`
 - Flags — **Masked**(yes), **Protected**(이 키를 쓰는 파이프라인이 모두 보호된 ref에서 돌 때만. MR 파이프라인은 보통 그렇지 않습니다)
+- Environment scope: `trusca-upload`
 
 masked 플래그는 잡 로그에 Key가 그대로 노출되는 것을 막습니다.
+
+환경 범위를 지정하면 `trusca-upload` 환경을 선언한 잡만 Key를 받습니다. `.trustedoss-sca`는 이 환경을 `action: access`로 선언하며, 배포 기록은 생기지 않습니다. 기본 범위(`*`)도 그대로 동작하고, 이때는 파이프라인의 모든 잡이 Key를 받습니다. 0.25.0 이하 릴리스의 템플릿은 환경을 선언하지 않으므로, 이 템플릿을 쓰면 범위를 `*`로 두거나 잡에 `environment`를 추가하세요. 환경 범위는 브랜치에서 `.gitlab-ci.yml`을 고칠 수 있는 사람을 막지 못합니다. 그 사람은 환경을 선언해 Protected가 아닌 Key를 읽을 수 있습니다. SARIF 업로드와 두 번째 Key는 [SARIF 결과 업로드](./sarif-upload.md#gitlab-ci)를 보세요.
 
 ### 3. URL과 프로젝트 ID 설정
 
@@ -144,6 +147,9 @@ trustedoss:scan-container:
 .trustedoss-sca:
   image: alpine:3.20
   stage: test
+  environment:
+    name: trusca-upload
+    action: access
   before_script:
     - apk add --no-cache curl jq bash ca-certificates
   script:
@@ -202,7 +208,7 @@ SCA 잡(`.trustedoss-sca`를 extend한 잡)이 실패하는 MR은 머지할 수 
 
 ### include된 잡에 `Authorization` 헤더가 빠짐
 
-GitLab은 빈 변수를 제거합니다. 관련 환경 / 브랜치에 `TRUSTEDOSS_API_KEY`가 정의되어 있는지 확인하세요. 변수의 "Protected" 플래그는 보호된 ref에만 주입됨을 의미하므로 — 일반 MR에도 필요하면 조정.
+GitLab은 빈 변수를 제거합니다. 관련 환경 / 브랜치에 `TRUSTEDOSS_API_KEY`가 정의되어 있는지 확인하세요. 변수의 환경 범위가 `*`이거나 잡의 `environment`(템플릿은 `trusca-upload`)와 일치해야 합니다. 변수의 "Protected" 플래그는 보호된 ref에만 주입됨을 의미하므로 — 일반 MR에도 필요하면 조정.
 
 ### MR 노트가 게시되지 않음
 
