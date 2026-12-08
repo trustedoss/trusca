@@ -43,7 +43,7 @@ PROD_COMPOSE = ConnectionBudget(
     uvicorn_workers=4,  # Dockerfile.prod CMD --workers 4, no override
     pool_size=5,
     max_overflow=3,
-    worker_replicas=1,  # WORKER_REPLICAS default
+    worker_replicas=2,  # worker-scan + worker-default
     sync_pool_size=3,
     sync_max_overflow=3,
     max_connections=100,  # no `command:` tuning on the postgres service
@@ -69,7 +69,7 @@ DEMO_COMPOSE = ConnectionBudget(
     uvicorn_workers=2,  # explicit `--workers 2` override
     pool_size=5,  # explicit DB_POOL_SIZE override (matches the new base default)
     max_overflow=5,  # explicit DB_MAX_OVERFLOW override
-    worker_replicas=1,  # `deploy.replicas: 1`
+    worker_replicas=2,  # worker-scan + worker-default
     sync_pool_size=3,  # not overridden -> base default
     sync_max_overflow=3,  # not overridden -> base default
     max_connections=60,  # `-c max_connections=60`
@@ -230,6 +230,8 @@ def _clean_env() -> Iterator[None]:
         "UVICORN_WORKERS",
         "CONN_BUDGET_BACKEND_REPLICAS",
         "CONN_BUDGET_WORKER_REPLICAS",
+        "CONN_BUDGET_SECURITY_CHECK_REPLICAS",
+        "CONN_BUDGET_ENGINE_REPLICAS",
     ]
     saved = {k: os.environ.get(k) for k in keys}
     for k in keys:

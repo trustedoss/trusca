@@ -464,9 +464,10 @@ def conn_budget_worker_replicas() -> int:
     `deploy.replicas` (plain `docker-compose up` ignores it; operators scale
     with `--scale worker=N` instead), so it cannot double as this hint. Set
     this to match whichever scaling method you actually use; the Helm chart
-    sets it from `.Values.worker.replicaCount` (default 2).
+    sets it to the scan and default worker replica counts. Default 2, the
+    compose shape (one `worker-scan` and one `worker-default`).
     """
-    return _int_env("CONN_BUDGET_WORKER_REPLICAS", 1, minimum=1, maximum=_MAX_CONN_BUDGET_REPLICAS)
+    return _int_env("CONN_BUDGET_WORKER_REPLICAS", 2, minimum=1, maximum=_MAX_CONN_BUDGET_REPLICAS)
 
 
 def conn_budget_security_check_replicas() -> int:
