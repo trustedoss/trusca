@@ -46,11 +46,13 @@ from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy import select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from core.db import sync_session_scope
 from models import Membership, Project, Scan, User
 from services import scan_outcome
+from services.security_check_self_scan import record_self_scan_run
 from tasks._progress import publish_progress
 from tasks.scan_retention import (
     supersede_prior_ref_scans,
@@ -208,7 +210,22 @@ def claim_success(session: Session, scan: Scan) -> bool:
         log.info("scan_success_not_recorded_over_other_state", scan_id=str(scan.id))
         return False
     session.refresh(scan)
+    _record_security_check_run(session, scan)
     return True
+
+
+def _record_security_check_run(session: Session, scan: Scan) -> None:
+    """Add the scan's security check record to the success transaction.
+
+    In a savepoint: the record is secondary, so a database refusal (a worker
+    started ahead of the migration, say) must not undo the success. The upgrade
+    script's one-off step records the latest scans again.
+    """
+    try:
+        with session.begin_nested():
+            record_self_scan_run(session, scan)
+    except SQLAlchemyError:
+        log.error("self_scan_run_not_recorded", scan_id=str(scan.id), exc_info=True)
 
 
 def mark_succeeded(scan_uuid: uuid.UUID) -> None:
@@ -247,9 +264,7 @@ def mark_succeeded(scan_uuid: uuid.UUID) -> None:
     publish_progress(scan_uuid, step="succeeded", percent=100)
 
 
-def set_stage(
-    scan_uuid: uuid.UUID, stage: str, percent: int | None, *, timed: bool = True
-) -> None:
+def set_stage(scan_uuid: uuid.UUID, stage: str, percent: int | None, *, timed: bool = True) -> None:
     """Advance a scan to ``stage`` and fan out the progress frame.
 
     ``percent`` is the stage's progress percent, supplied explicitly by the

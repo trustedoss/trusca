@@ -81,6 +81,27 @@ API는 다음 순서에서 처음 해당하는 응답을 돌려줍니다. 인증
 <!-- docs-uat: id=security-check-run-404 kind=api auth=admin url=/v1/security-check-runs/00000000-0000-0000-0000-000000000000 expect=status:404 tier=nightly -->
 - 볼 수 없는 실행 id는 404입니다.
 
+## 포털 자체 스캔의 기록 {#self-scan-records}
+
+스캔이 성공하면 보안 검사 실행 기록도 하나 남습니다. 소스 스캔과 SBOM(Software
+Bill of Materials) 스캔은 `sca` 검사에, 컨테이너 스캔은 `container` 검사에
+남습니다. 이 기록의 출처 값은 `self_scan`이고, 스캔이 끝난 시점의 열린 취약점
+건수를 담습니다. 근거 실행으로는 쓰지 않습니다. 실패하거나 취소한 스캔은 기록을
+남기지 않습니다.
+
+업그레이드 전에 실행한 스캔은 `scripts/upgrade.sh`가 프로젝트마다 마지막으로
+성공한 스캔을 한 번 기록합니다. 그보다 앞선 이력은 채우지 않습니다. 다른
+방법(Helm, 새 이미지로 `docker-compose up`)으로 업그레이드했다면 마이그레이션 뒤에
+이 단계를 직접 실행하세요. 여러 번 실행해도 안전합니다.
+
+<!-- docs-uat: id=security-check-self-scan-backfill kind=shell ctx=host tier=manual waiver=operator-step-with-release-placeholder -->
+```bash
+# Docker Compose
+docker-compose exec backend python -m scripts.backfill_self_scan_runs
+# Helm
+kubectl exec deploy/<release>-backend -- python -m scripts.backfill_self_scan_runs
+```
+
 ## 모니터링
 
 `QUEUE_BACKLOG_METRICS_ENABLED`를 켜면 `/metrics`가 이 큐를

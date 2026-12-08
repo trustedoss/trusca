@@ -551,7 +551,7 @@ INVARIANTS: list[tuple[str, Callable[[World], object]]] = [
     ("ck_security_check_runs_commit_sha", lambda w: w.run(commit_sha="a" * 39)),
     ("ck_security_check_runs_document_sha256", lambda w: w.run(document_sha256="A" * 64)),
     ("ck_security_check_runs_upload_has_document", lambda w: w.run(document_sha256=None)),
-    ("ck_security_check_runs_scan_only_for_trusca_scan", lambda w: w.run(scan_id=w.scan.id)),
+    ("ck_security_check_runs_scan_only_for_self_scan", lambda w: w.run(scan_id=w.scan.id)),
     (
         "ck_security_check_runs_eligible_is_clean",
         lambda w: w.run(baseline_eligible=True, processing_status="processing"),
@@ -673,7 +673,7 @@ def test_valid_shapes_the_invariants_allow(world: World) -> None:
     world.run(commit_sha="0123456789abcdef" * 4)
     world.run(commit_sha="a" * 40)
     world.run(
-        source="trusca_scan", scan_id=world.scan.id, document_sha256=None, document_bytes=None
+        source="self_scan", scan_id=world.scan.id, document_sha256=None, document_bytes=None
     )
     world.run(baseline_eligible=True, processing_status="completed")
     world.run(
@@ -752,11 +752,11 @@ def test_a_run_key_needs_a_principal(world: World) -> None:
 
 
 def test_a_row_without_a_run_key_may_have_no_principal(world: World) -> None:
-    """``trusca_scan`` rows have neither."""
+    """``self_scan`` rows have neither."""
     _accepts(
         world,
         lambda: world.run(
-            source="trusca_scan",
+            source="self_scan",
             document_sha256=None,
             document_bytes=None,
             scan_id=world.scan.id,
@@ -949,7 +949,7 @@ def test_deleting_a_finding_cascades_its_occurrences(world: World) -> None:
 
 def test_deleting_a_scan_nulls_the_run_scan_id(world: World) -> None:
     run_id = world.run(
-        source="trusca_scan", scan_id=world.scan.id, document_sha256=None, document_bytes=None
+        source="self_scan", scan_id=world.scan.id, document_sha256=None, document_bytes=None
     )
     world.s.commit()
 

@@ -81,6 +81,26 @@ and 503.
 <!-- docs-uat: id=security-check-run-404 kind=api auth=admin url=/v1/security-check-runs/00000000-0000-0000-0000-000000000000 expect=status:404 tier=nightly -->
 - A run id you cannot see gets 404.
 
+## Records of the portal's own scans {#self-scan-records}
+
+A succeeded scan also leaves a security check run: source and SBOM scans for
+the `sca` check, container scans for `container`. The run has the source value
+`self_scan` and the open vulnerability counts at the time the scan finished. It
+is not a baseline run, and failed or cancelled scans leave none.
+
+For scans made before an upgrade, `scripts/upgrade.sh` records the latest
+succeeded scan of each project once. Older history is not filled in. If you
+upgrade another way (Helm, or `docker-compose up` with new images), run the step
+yourself after the migrations. It is safe to repeat.
+
+<!-- docs-uat: id=security-check-self-scan-backfill kind=shell ctx=host tier=manual waiver=operator-step-with-release-placeholder -->
+```bash
+# Docker Compose
+docker-compose exec backend python -m scripts.backfill_self_scan_runs
+# Helm
+kubectl exec deploy/<release>-backend -- python -m scripts.backfill_self_scan_runs
+```
+
 ## Monitoring
 
 With `QUEUE_BACKLOG_METRICS_ENABLED`, `/metrics` reports the queue as

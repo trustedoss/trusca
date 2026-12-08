@@ -14,6 +14,7 @@
 #   4. Purge removed DT task names from the broker (NACK-loop guard).
 #   5. stop, rm, up -d - every container is created fresh; named volumes stay.
 #   6. Run alembic upgrade head.
+#   6.5 Record the latest scans as security check runs (idempotent).
 #   7. Wait for /health to return 200.
 #
 # CLAUDE.md compliance:
@@ -478,6 +479,19 @@ ok "containers running"
 title "Database migration"
 docker-compose "${COMPOSE_ARGS[@]}" exec -T backend alembic upgrade head
 ok "schema is at HEAD"
+
+# ---------------------------------------------------------------------------
+# 6.5 One-off data: security check records for scans made before the upgrade
+# ---------------------------------------------------------------------------
+# Safe to run on every upgrade: a scan that already has its record is skipped.
+# A failure does not stop the upgrade, since the portal works without them.
+title "Security check records for earlier scans"
+if docker-compose "${COMPOSE_ARGS[@]}" exec -T backend python -m scripts.backfill_self_scan_runs; then
+  ok "records are in place"
+else
+  warn "could not record them. Run this once the stack is healthy:"
+  note "  docker-compose ${COMPOSE_ARGS[*]} exec backend python -m scripts.backfill_self_scan_runs"
+fi
 
 # ---------------------------------------------------------------------------
 # 7. Health probe

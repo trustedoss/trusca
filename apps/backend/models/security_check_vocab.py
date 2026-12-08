@@ -4,7 +4,8 @@
 
 One module so the normalizer (P1-2), the upload parser (P1-3a) and the
 schema all read the same tuples. Each tuple here also exists as a ``CHECK``
-constraint written out literally in migration 0095, because a migration is
+constraint written out literally in a migration (0095 unless a later one
+replaced it), because a migration is
 frozen at the moment it ships and must not change meaning when this module
 does. The two copies are held together by
 ``tests/unit/test_security_check_vocab_contract.py`` (migration literals vs
@@ -43,8 +44,8 @@ CHECK_TYPE_VALUES: tuple[str, ...] = (
 #: project reach level 3 without running either.
 NOT_APPLICABLE_FORBIDDEN_CHECK_TYPES: tuple[str, ...] = ("secret_detection", "sca")
 
-#: Where a run row came from: a SARIF upload, or TRUSCA's own scan (P1-4).
-RUN_SOURCE_VALUES: tuple[str, ...] = ("sarif_upload", "trusca_scan")
+#: Where a run row came from: a SARIF upload, or the portal's own scan (P1-4).
+RUN_SOURCE_VALUES: tuple[str, ...] = ("sarif_upload", "self_scan")
 
 #: CI-reported trigger (spec 2.2). Merge request and change request builds
 #: are reported as ``pull_request``.
@@ -63,14 +64,14 @@ PROCESSING_STATUS_VALUES: tuple[str, ...] = ("queued", "processing", "completed"
 DEFAULT_PROCESSING_STATUS = "queued"
 
 #: Reason codes decided by the API before the document is read (spec 4.4).
-#: ``trusca_scan`` is set by the self-scan link, which runs on the API side of
+#: ``self_scan`` is set by the self-scan link, which runs on the API side of
 #: the split in the spec's table.
 BASELINE_INELIGIBLE_API_REASONS: tuple[str, ...] = (
     "jwt_upload",
     "not_designated_key",
     "designation_invalid",
     "pull_request_trigger",
-    "trusca_scan",
+    "self_scan",
 )
 
 #: Reason codes decided by the normalizer once the document is processed.

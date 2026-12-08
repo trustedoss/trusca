@@ -89,6 +89,9 @@ def patch_session(monkeypatch: pytest.MonkeyPatch) -> Any:
         yield _FakeSession(scan)
 
     monkeypatch.setattr("tasks._scan_pipeline.sync_session_scope", _scope)
+    # The fake session cannot hold the security check record; it has its own
+    # tests against Postgres (test_security_check_self_scan).
+    monkeypatch.setattr("tasks._scan_pipeline._record_security_check_run", lambda *_: None)
     return scan
 
 
