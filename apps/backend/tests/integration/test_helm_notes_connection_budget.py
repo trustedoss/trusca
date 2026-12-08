@@ -129,6 +129,7 @@ def _budget_from_env(env: dict[str, int], *, max_connections: int = 100) -> Conn
         max_overflow=env["DB_MAX_OVERFLOW"],
         worker_replicas=env["CONN_BUDGET_WORKER_REPLICAS"],
         security_check_replicas=env["CONN_BUDGET_SECURITY_CHECK_REPLICAS"],
+        engine_replicas=env["CONN_BUDGET_ENGINE_REPLICAS"],
         sync_pool_size=env["DB_SYNC_POOL_SIZE"],
         sync_max_overflow=env["DB_SYNC_MAX_OVERFLOW"],
         max_connections=max_connections,
@@ -186,9 +187,10 @@ def test_rendered_env_matches_the_python_oracle_at_chart_defaults() -> None:
     assert budget.sync_max_overflow == 3
     assert budget.backend_conns == 64  # 2 x 4 x (5 + 3)
     assert budget.worker_conns == 18  # 3 x (3 + 3)
-    assert budget.beat_conns == 6  # 1 x (3 + 3)
-    assert budget.total_connections == 90
-    assert budget.total_with_headroom == 95
+    assert budget.engine_conns == 0  # this render pins the in-process engine
+    assert budget.beat_conns == 2  # 1 x (1 + 1)
+    assert budget.total_connections == 86
+    assert budget.total_with_headroom == 91
     assert not budget.over_budget
 
 
@@ -217,7 +219,7 @@ def test_rendered_env_reflects_replicacount_overrides() -> None:
     budget = _budget_from_env(env)
     assert budget.backend_replicas == 4
     assert budget.worker_replicas == 6
-    assert budget.total_connections == 4 * 4 * 8 + 6 * 6 + 2 + 6  # 128 + 36 + 2 + 6 = 172
+    assert budget.total_connections == 4 * 4 * 8 + 6 * 6 + 2 + 2  # 128 + 36 + 2 + 2 = 168
     assert budget.over_budget
 
 
@@ -285,3 +287,122 @@ def test_the_security_check_worker_runs_with_the_pool_the_budget_counts() -> Non
         SECURITY_CHECK_WORKER_CONNS
     )
     assert env["TRIVY_DB_BOOTSTRAP_ON_START"] == "false"
+
+
+# ---------------------------------------------------------------------------
+# Every workload that holds a database pool is in the budget.
+#
+# The tests above build the budget from the env hints, so a Deployment that no
+# hint describes is invisible to them (the engine worker was). The tests below
+# start from the rendered Deployments instead and add up what they can open.
+# ---------------------------------------------------------------------------
+
+# What the chart's default engine needs in order to render.
+_ENGINE_SET = [
+    "--set",
+    "networkPolicy.enabled=true",
+    "--set",
+    "networkPolicy.workerEngine.apiServerEgress[0].to[0].ipBlock.cidr=10.0.0.1/32",
+    "--set",
+    "networkPolicy.workerEngine.apiServerEgress[0].ports[0].port=6443",
+]
+
+
+def _helm_template(chart: Path, *args: str) -> list[dict]:
+    assert HELM is not None
+    # _REQUIRED_SET pins the in-process engine; drop that to render the defaults.
+    required = _REQUIRED_SET[: -len(INPROCESS_ENGINE_SET)]
+    cmd = [HELM, "template", "trustedoss-golden", str(chart), *required, *_ENGINE_SET, *args]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+    assert result.returncode == 0, result.stderr
+    return [doc for doc in yaml.safe_load_all(result.stdout) if doc]
+
+
+def _connections_of_rendered_workloads(docs: list[dict]) -> dict[str, int]:
+    config = next(
+        d["data"]
+        for d in docs
+        if d["kind"] == "ConfigMap" and d["metadata"]["name"].endswith("-env")
+    )
+    found: dict[str, int] = {}
+    for doc in docs:
+        if doc["kind"] not in {"Deployment", "StatefulSet", "DaemonSet"}:
+            continue
+        for container in doc["spec"]["template"]["spec"]["containers"]:
+            own = {e["name"]: e.get("value") for e in container.get("env", [])}
+            if "DATABASE_URL" not in own:
+                continue
+            env = {**config, **own}
+            component = doc["metadata"]["labels"]["app.kubernetes.io/component"]
+            if component == "backend":
+                per_pod = int(env["UVICORN_WORKERS"]) * (
+                    int(env["DB_POOL_SIZE"]) + int(env["DB_MAX_OVERFLOW"])
+                )
+            else:
+                per_pod = int(env["DB_SYNC_POOL_SIZE"]) + int(env["DB_SYNC_MAX_OVERFLOW"])
+            found[component] = doc["spec"].get("replicas", 1) * per_pod
+    return found
+
+
+def _notes_total(tmp_path: Path, *args: str) -> int:
+    """NOTES.txt's own TOTAL. `helm template` skips that file, so render a copy."""
+    chart = tmp_path / "chart"
+    shutil.copytree(CHART_DIR, chart)
+    shutil.copy(NOTES_PATH, chart / "notes-source.txt")
+    (chart / "templates" / "zz-notes.yaml").write_text(
+        "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: notes-probe\ndata:\n"
+        '  notes: |\n    {{- tpl (.Files.Get "notes-source.txt") . | nindent 4 }}\n'
+    )
+    docs = _helm_template(chart, *args)
+    notes = next(d for d in docs if d["metadata"]["name"] == "notes-probe")["data"]["notes"]
+    match = re.search(r"TOTAL\s+=\s+(\d+)", notes)
+    assert match, notes
+    return int(match.group(1))
+
+
+@pytest.mark.skipif(HELM is None, reason="helm binary not available")
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        (),
+        ("--set", "worker.engine.replicaCount=3"),
+        (
+            "--set",
+            "env.scan.engine=inprocess",
+            "--set",
+            "env.scan.containerEngine=inprocess",
+            "--set",
+            "worker.engine.enabled=false",
+        ),
+    ],
+    ids=["defaults", "three-engine-workers", "no-engine"],
+)
+def test_every_database_workload_is_in_the_budget(
+    tmp_path: Path, overrides: tuple[str, ...]
+) -> None:
+    docs = _helm_template(CHART_DIR, *overrides)
+    workloads = _connections_of_rendered_workloads(docs)
+    assert {"backend", "worker-scan", "worker-default", "beat"} <= set(workloads)
+
+    env: dict[str, int] = {}
+    for doc in docs:
+        if doc["kind"] == "ConfigMap" and doc["metadata"]["name"].endswith("-env"):
+            env.update(
+                {k: int(v) for k, v in doc["data"].items() if re.fullmatch(r"\d+", str(v))}
+            )
+        if doc["kind"] == "Deployment" and doc["metadata"]["name"].endswith("-backend"):
+            for item in doc["spec"]["template"]["spec"]["containers"][0]["env"]:
+                if item["name"] == "UVICORN_WORKERS":
+                    env["UVICORN_WORKERS"] = int(item["value"])
+    budget = _budget_from_env(env)
+
+    assert budget.total_connections == sum(workloads.values()), workloads
+    assert _notes_total(tmp_path, *overrides) == sum(workloads.values()), workloads
+
+
+@pytest.mark.skipif(HELM is None, reason="helm binary not available")
+def test_the_default_install_stays_under_the_notes_warning() -> None:
+    """NOTES.txt warns once total + 5 passes 95 of PostgreSQL's 100."""
+    workloads = _connections_of_rendered_workloads(_helm_template(CHART_DIR))
+    assert "worker-engine" in workloads
+    assert sum(workloads.values()) + 5 <= 95, workloads

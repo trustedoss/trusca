@@ -71,6 +71,12 @@ spec:
             {{- include "trustedoss.extraEnvFrom" . | nindent 12 }}
           env:
             {{- include "trustedoss.runtimeSecretEnv" . | nindent 12 }}
+            # Engine tasks open one session at a time. The connection budget
+            # (NOTES.txt, core/connection_budget.py) counts these.
+            - name: DB_SYNC_POOL_SIZE
+              value: "1"
+            - name: DB_SYNC_MAX_OVERFLOW
+              value: "1"
             # Remote control is off, as for the compose engine worker: a revoke
             # would not stop a scan the worker is running, and the reaper and
             # the scan row's own status do that instead.

@@ -476,6 +476,11 @@ def conn_budget_security_check_replicas() -> int:
     )
 
 
+def conn_budget_engine_replicas() -> int:
+    """BomLens engine workers in the deployment, for the connection budget."""
+    return _int_env("CONN_BUDGET_ENGINE_REPLICAS", 1, minimum=0, maximum=_MAX_CONN_BUDGET_REPLICAS)
+
+
 def db_sync_pool_timeout_seconds() -> int:
     """Connection-acquire timeout (seconds) for the Celery sync engine."""
     return _int_env("DB_SYNC_POOL_TIMEOUT", 30, minimum=1, maximum=_MAX_POOL_TIMEOUT_SECONDS)

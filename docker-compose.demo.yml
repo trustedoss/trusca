@@ -139,6 +139,8 @@ services:
       # warning (main.py) reads to know this container runs 2, not the
       # image's baked-in default of 4.
       UVICORN_WORKERS: "2"
+      # The demo does not start the engine worker.
+      CONN_BUDGET_ENGINE_REPLICAS: "0"
     mem_limit: 512m
     deploy:
       resources:

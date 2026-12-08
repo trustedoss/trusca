@@ -48,6 +48,7 @@ PROD_COMPOSE = ConnectionBudget(
     sync_max_overflow=3,
     max_connections=100,  # no `command:` tuning on the postgres service
     security_check_replicas=1,  # worker-security-check, pool 1 + 1
+    engine_replicas=1,  # worker-engine, pool 1 + 1
 )
 
 DEV_COMPOSE = ConnectionBudget(
@@ -91,6 +92,7 @@ HELM_DEFAULT = ConnectionBudget(
     sync_max_overflow=3,  # env.dbPool.syncMaxOverflow
     max_connections=100,  # statefulset-postgres.yaml applies no tuning
     security_check_replicas=1,  # worker-security-check, pool 1 + 1
+    engine_replicas=1,  # worker.engine.replicaCount, pool 1 + 1
 )
 
 KNOWN_DEPLOYMENTS = [PROD_COMPOSE, DEV_COMPOSE, DEMO_COMPOSE, HELM_DEFAULT]
@@ -161,8 +163,8 @@ def test_backend_processes_multiplies_replicas_by_uvicorn_workers() -> None:
     assert budget.backend_processes == 8
     assert budget.backend_conns == 8 * 8  # 8 processes x (5 + 3)
     assert budget.worker_conns == 6  # 1 x (3 + 3)
-    assert budget.beat_conns == 6  # 1 (default) x (3 + 3)
-    assert budget.total_connections == 64 + 6 + 6
+    assert budget.beat_conns == 2  # 1 (default) x the fixed 1 + 1
+    assert budget.total_connections == 64 + 6 + 2
     assert budget.total_with_headroom == budget.total_connections + 5  # default headroom
 
 

@@ -96,6 +96,8 @@ data:
   CONN_BUDGET_WORKER_REPLICAS: {{ add .Values.worker.scan.replicaCount .Values.worker.default.replicaCount | quote }}
   # Counted apart: this worker runs with a pool of 1 + 1.
   CONN_BUDGET_SECURITY_CHECK_REPLICAS: {{ .Values.worker.securityCheck.replicaCount | quote }}
+  # The engine worker, also on a pool of 1 + 1.
+  CONN_BUDGET_ENGINE_REPLICAS: {{ ternary .Values.worker.engine.replicaCount 0 .Values.worker.engine.enabled | quote }}
 
   # ---- Scan controls (B1 + A1) ----
   SCAN_TRIGGER_RATE_LIMIT: {{ .Values.env.scan.triggerRateLimit | quote }}

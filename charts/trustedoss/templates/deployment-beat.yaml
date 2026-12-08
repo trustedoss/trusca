@@ -62,6 +62,12 @@ spec:
             {{- include "trustedoss.extraEnvFrom" . | nindent 12 }}
           env:
             {{- include "trustedoss.runtimeSecretEnv" . | nindent 12 }}
+            # Beat only publishes messages. The connection budget
+            # (NOTES.txt, core/connection_budget.py) counts these.
+            - name: DB_SYNC_POOL_SIZE
+              value: "1"
+            - name: DB_SYNC_MAX_OVERFLOW
+              value: "1"
             {{- include "trustedoss.extraEnv" . | nindent 12 }}
           {{- $beatSealed := (.Values.beat.containerSecurityContext).readOnlyRootFilesystem }}
           {{- if or $beatSealed .Values.env.extraVolumes }}

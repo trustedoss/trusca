@@ -15,7 +15,12 @@ template arithmetic and a golden test cross-checks the two agree).
 
     total = backend_replicas * uvicorn_workers * (pool_size + max_overflow)
           + worker_replicas  * (sync_pool_size + sync_max_overflow)
-          + beat_replicas    * (sync_pool_size + sync_max_overflow)
+          + security_check_replicas * 2
+          + engine_replicas  * 2
+          + beat_replicas    * 2
+
+The security check worker, the engine worker and beat run with a fixed pool of
+1 + 1 that docker-compose.yml and the chart set on them.
 
 ``backend_replicas * uvicorn_workers`` is the process count for the FastAPI
 tier: each uvicorn worker is a separate OS process with its own SQLAlchemy
@@ -34,6 +39,10 @@ if TYPE_CHECKING:
 #: DB_SYNC_POOL_SIZE + DB_SYNC_MAX_OVERFLOW of the security check worker, as
 #: docker-compose.yml and the chart set them.
 SECURITY_CHECK_WORKER_CONNS = 2
+#: The same, for the BomLens engine worker. Its tasks open one session at a time.
+ENGINE_WORKER_CONNS = 2
+#: The same, for Celery beat, which only publishes messages.
+BEAT_CONNS = 2
 
 
 @dataclass(frozen=True)
@@ -65,6 +74,8 @@ class ConnectionBudget:
     admin_headroom: int = 5
     #: Security check workers, which run with their own small pool.
     security_check_replicas: int = 0
+    #: BomLens engine workers, also with their own small pool.
+    engine_replicas: int = 0
 
     @property
     def backend_processes(self) -> int:
@@ -83,12 +94,16 @@ class ConnectionBudget:
         return self.security_check_replicas * SECURITY_CHECK_WORKER_CONNS
 
     @property
+    def engine_conns(self) -> int:
+        return self.engine_replicas * ENGINE_WORKER_CONNS
+
+    @property
     def beat_conns(self) -> int:
-        return self.beat_replicas * (self.sync_pool_size + self.sync_max_overflow)
+        return self.beat_replicas * BEAT_CONNS
 
     @property
     def total_connections(self) -> int:
-        """`backend + worker + beat`, WITHOUT the admin headroom.
+        """Every process's pool added up, WITHOUT the admin headroom.
 
         This is the number the W2 regression contract compares against
         `max_connections`: "process count x (pool + overflow) + worker +
@@ -100,6 +115,7 @@ class ConnectionBudget:
             self.backend_conns
             + self.worker_conns
             + self.security_check_conns
+            + self.engine_conns
             + self.beat_conns
         )
 
@@ -123,6 +139,7 @@ class ConnectionBudget:
             "worker_replicas": self.worker_replicas,
             "worker_conns": self.worker_conns,
             "security_check_conns": self.security_check_conns,
+            "engine_conns": self.engine_conns,
             "beat_conns": self.beat_conns,
             "admin_headroom": self.admin_headroom,
             "total_with_headroom": self.total_with_headroom,
@@ -158,6 +175,7 @@ def current_process_budget(*, max_connections: int) -> ConnectionBudget:
         max_overflow=config.db_max_overflow(),
         worker_replicas=config.conn_budget_worker_replicas(),
         security_check_replicas=config.conn_budget_security_check_replicas(),
+        engine_replicas=config.conn_budget_engine_replicas(),
         sync_pool_size=config.db_sync_pool_size(),
         sync_max_overflow=config.db_sync_max_overflow(),
         max_connections=max_connections,

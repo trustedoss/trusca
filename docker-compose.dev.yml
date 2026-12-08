@@ -97,6 +97,8 @@ x-backend-env: &backend-env
   # full explanation).
   CONN_BUDGET_BACKEND_REPLICAS: ${CONN_BUDGET_BACKEND_REPLICAS:-1}
   CONN_BUDGET_WORKER_REPLICAS: ${CONN_BUDGET_WORKER_REPLICAS:-1}
+  # Dev has no engine worker.
+  CONN_BUDGET_ENGINE_REPLICAS: ${CONN_BUDGET_ENGINE_REPLICAS:-0}
   # Scan-trigger abuse controls.
   SCAN_TRIGGER_RATE_LIMIT: ${SCAN_TRIGGER_RATE_LIMIT:-20/minute}
   SCAN_CONCURRENCY_CAP_PER_TEAM: ${SCAN_CONCURRENCY_CAP_PER_TEAM:-10}
@@ -625,6 +627,9 @@ services:
     command: celery -A tasks.celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule
     environment:
       <<: *backend-env
+      # Beat only publishes messages. Counted by the connection budget.
+      DB_SYNC_POOL_SIZE: "1"
+      DB_SYNC_MAX_OVERFLOW: "1"
     volumes:
       - ./apps/backend:/app
       # Marathon bundle 3 (D2) — beat imports tasks.backup at startup;

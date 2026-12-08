@@ -535,6 +535,8 @@ so that only those paths accept large bodies:
 - They are created only when `ingress.className` is empty or contains `nginx`.
   With another class name, set your controller's own limits. Set
   `ingress.uploads.enabled=false` to keep a single Ingress.
+- With the F5 NGINX Ingress Controller, set `ingress.uploads.enabled=false` as a
+  precaution (not tested): it does not merge several Ingresses for one host.
 - `helm upgrade --reuse-values` does not pick up `ingress.uploads`; use
   `--reset-then-reuse-values` or pass your values file.
 

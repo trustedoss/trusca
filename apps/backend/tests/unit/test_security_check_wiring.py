@@ -439,6 +439,45 @@ def test_the_security_check_worker_pool_is_the_one_the_budget_counts() -> None:
     )
 
 
+def test_every_compose_database_service_is_in_the_budget() -> None:
+    """Add up the pools of the services that get a database URL, one each."""
+    from core.connection_budget import ConnectionBudget
+
+    def default(value: str) -> int:
+        match = re.fullmatch(r"\$\{\w+:-(\d+)\}", str(value))
+        return int(match.group(1) if match else value)
+
+    services = _compose("docker-compose.yml")["services"]
+    opened: dict[str, int] = {}
+    for name, service in services.items():
+        env = service.get("environment") or {}
+        if not isinstance(env, dict) or "DB_SYNC_POOL_SIZE" not in env:
+            continue
+        if name == "backend":
+            opened[name] = default(env["UVICORN_WORKERS"]) * (
+                default(env["DB_POOL_SIZE"]) + default(env["DB_MAX_OVERFLOW"])
+            )
+        else:
+            opened[name] = default(env["DB_SYNC_POOL_SIZE"]) + default(env["DB_SYNC_MAX_OVERFLOW"])
+    assert "worker-engine" in opened
+
+    env = services["backend"]["environment"]
+    budget = ConnectionBudget(
+        name="docker-compose.yml",
+        backend_replicas=default(env["CONN_BUDGET_BACKEND_REPLICAS"]),
+        uvicorn_workers=default(env["UVICORN_WORKERS"]),
+        pool_size=default(env["DB_POOL_SIZE"]),
+        max_overflow=default(env["DB_MAX_OVERFLOW"]),
+        worker_replicas=default(env["CONN_BUDGET_WORKER_REPLICAS"]),
+        security_check_replicas=default(env["CONN_BUDGET_SECURITY_CHECK_REPLICAS"]),
+        engine_replicas=default(env["CONN_BUDGET_ENGINE_REPLICAS"]),
+        sync_pool_size=default(env["DB_SYNC_POOL_SIZE"]),
+        sync_max_overflow=default(env["DB_SYNC_MAX_OVERFLOW"]),
+        max_connections=100,
+    )
+    assert budget.total_connections == sum(opened.values()), opened
+
+
 @pytest.mark.parametrize(
     ("member", "refused"),
     [
