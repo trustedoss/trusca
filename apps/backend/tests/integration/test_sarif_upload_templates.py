@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 import uvicorn
+import yaml  # type: ignore[import-untyped]
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import api.v1.security_checks as api_module
@@ -36,6 +37,7 @@ from tests._sarif_templates import (
     HEAD_SHA,
     SHELLS,
     ci_environment,
+    read_template,
     step_environment,
     stub_tools,
     upload_script,
@@ -43,8 +45,6 @@ from tests._sarif_templates import (
 from tests._security_check_upload import SARIF, designate, issue_key, runs_of
 
 pytestmark = pytest.mark.integration
-
-GITLAB_IMAGE = "curlimages/curl:8.4.0"
 
 EXPECTED = {
     "github": {
@@ -165,7 +165,10 @@ async def test_the_template_step_creates_the_run(
 
     assert code == 0, output
     assert "sast accepted (HTTP 202)" in output, output
-    assert "WARNING" not in output, output
+    # The test server is http, which the step points out; nothing else is wrong.
+    assert [line for line in output.splitlines() if "WARNING" in line] == [
+        "WARNING: TRUSCA upload: TRUSTEDOSS_API_URL is http, so the API key travels unencrypted"
+    ], output
     for key in (setup["ordinary"], setup["baseline"]):
         assert key not in output
         assert key not in argv_log.read_text()
@@ -217,9 +220,10 @@ async def test_the_gitlab_step_runs_in_the_image_the_template_names(
     work.chmod(0o755)
     # `--rm` removes the container; the names alone go on the command line.
     passed = [flag for name in values for flag in ("--env", name)]
+    image = yaml.safe_load(read_template("gitlab-ci.yml"))[".trustedoss-sarif"]["image"]
     command = [
         "docker", "run", "--rm", "--network", "host", "--volume", f"{work}:/work",
-        "--workdir", "/work", *passed, GITLAB_IMAGE, "sh", "-e", "-c",
+        "--workdir", "/work", *passed, image, "sh", "-e", "-c",
         upload_script("gitlab"),
     ]  # fmt: skip
 

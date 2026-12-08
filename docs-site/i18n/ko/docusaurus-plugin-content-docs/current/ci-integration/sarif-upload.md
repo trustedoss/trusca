@@ -74,6 +74,9 @@ sast:
   artifacts:
     when: always
     paths: [trustedoss-sarif/]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 trusca-sarif:
   extends: .trustedoss-sarif
@@ -82,7 +85,15 @@ trusca-sarif-baseline:
   extends: .trustedoss-sarif-baseline
 ```
 
-업로드 잡은 `.post` 단계에서 실행되며 앞선 잡의 아티팩트를 받습니다. 변수는
+업로드 잡은 `.post` 단계에서 실행되며 앞선 잡의 아티팩트를 받습니다. GitLab은 `.post`
+잡만으로는 파이프라인을 만들지 않으므로, 위 예시처럼 스캐너 잡마다 MR과 기본 브랜치
+rules를 지정합니다.
+
+업로드 잡에는 GitLab Runner 17.3 이상이 필요합니다. 저장소에 커밋된 파일이 업로드되지
+않도록 빈 디렉터리에서 시작합니다(`GIT_STRATEGY: empty`). 그보다 낮은 버전의 Runner는
+저장소를 체크아웃하며, 이때 업로드 잡은 경고를 남기고 업로드를 건너뜁니다.
+
+ 변수는
 **Settings, CI/CD, Variables**에서 설정합니다. `TRUSTEDOSS_BASELINE_API_KEY`는
 **Protected**와 **Masked**로 만들고 기본 브랜치를 보호합니다. MR 파이프라인이 보호되지
 않은 브랜치에서 돌면 `TRUSTEDOSS_API_KEY`는 Protected로 만들지 않습니다.
@@ -109,10 +120,12 @@ trusca-sarif-baseline:
   알립니다.
 - 잡을 실패시키지 않습니다. 업로드가 거절되면 서버의 `type`과 `detail`을 담은
   경고를 로그에 남깁니다.
-- 408, 429, 503은 `Retry-After`만큼 기다려 최대 세 번 다시 보냅니다. 같은 실행을
+- 408, 429, 503은 `Retry-After`만큼 기다려 최대 세 번 다시 보냅니다. 모든 파일의 요청과
+  대기 시간은 합쳐서 `TRUSTEDOSS_UPLOAD_TIME_LIMIT`초(기본 600)를 넘지 않습니다. 같은 실행을
   다시 보내도 실행 기록이 하나 더 생기지 않습니다.
 - API 키를 `curl`의 표준 입력으로 넘기므로 키가 프로세스 인자나 로그에 남지
   않습니다.
+- `TRUSTEDOSS_API_URL`이 `http`이면 키가 암호화되지 않고 전송되므로 경고를 남깁니다.
 - CI 실행 링크는 `https`일 때만 보냅니다.
 - PR·MR 잡은 근거 업로드 키를 사용하지 않습니다.
 - 기본 브랜치 잡의 키가 해당 검사에 지정돼 있지 않아도 업로드는 되고, 경고를
@@ -137,6 +150,14 @@ DevSecOps 탭에서 Group Admin이 검사별로
 모든 스캐너의 버전을 고정합니다. 도구 버전을 알 수 없거나 바뀌면, 사라진 결과가
 해결된 것인지 도구가 더는 찾지 않는 것인지 구분할 수 없습니다. 시크릿 탐지는 전체
 이력을 가져오고 보고서의 값을 가립니다.
+
+## 키를 읽을 수 있는 대상 {#key-access}
+
+업로드와 같은 잡에서 실행되는 스캐너는 그 잡의 키를 읽을 수 있습니다. 신뢰할 수 없는
+스캐너는 키가 없는 별도 잡에서 실행해 SARIF 파일을 아티팩트로 넘기고, 두 번째 잡에서
+업로드합니다. Jenkins에서는 PR 빌드를 다른 빌드가 쓰지 않는 에이전트에서 실행합니다.
+TRUSCA는 업로드에 담긴 키 말고는 보낸 주체를 구별하지 못합니다. 근거 판정을 보호하는
+수단은 어떤 잡이 근거 업로드 비밀을 읽을 수 있는지를 CI가 통제하는 것입니다.
 
 ## 나눠서 검사하기 {#scan-target}
 

@@ -53,12 +53,16 @@ describe("upload examples and CI templates", () => {
     expect(shared).toContain(path);
     for (const text of [example, shared]) {
       expect(text).toContain('header = "Authorization: Bearer %s"');
-      expect(text).toContain("curl -K -");
+      expect(text).toContain("curl -q -K -");
       expect(text).not.toMatch(/-H\s+"Authorization/);
       expect(text).toContain("type=application/gzip");
     }
     // The file part goes last, after every field.
     expect(example.lastIndexOf("--form-string")).toBeLessThan(example.indexOf('-F "sarif=@'));
+  });
+
+  it("turns tracing off before the Jenkins example reads the key", () => {
+    expect(UPLOAD_EXAMPLES.jenkins).toMatch(/sh '''\n\s*set \+x\n/);
   });
 
   it("keeps the Jenkins backslashes through the Groovy string", () => {

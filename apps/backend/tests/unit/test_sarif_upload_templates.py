@@ -231,6 +231,73 @@ def test_no_result_file_is_a_warning(tmp_path: Path, server: Server) -> None:
     assert server.requests == []
 
 
+def baseline_job(gitlab: dict[str, Any]) -> dict[str, Any]:
+    job: dict[str, Any] = gitlab[".trustedoss-sarif-baseline"]
+    return job
+
+
+def test_gitlab_does_not_upload_from_a_checkout(tmp_path: Path, server: Server) -> None:
+    """A runner older than 17.3 ignores the empty strategy and checks out, so
+    a committed result file would sit where the artifacts go."""
+    (tmp_path / "work" / ".git").mkdir(parents=True)
+
+    done, _ = run_step("gitlab", tmp_path, server)
+
+    assert done.returncode == 0, done.stderr
+    assert "upload skipped: the job has a checkout" in done.stdout
+    assert server.requests == []
+
+
+def test_waiting_stays_within_the_time_limit(tmp_path: Path, server: Server) -> None:
+    server.answers = [(503, {"Retry-After": "100"}, "{}")] * 4
+
+    done, _ = run_step("gitlab", tmp_path, server, TRUSTEDOSS_UPLOAD_TIME_LIMIT="20")
+
+    assert done.returncode == 0, done.stderr
+    assert len(server.requests) == 1
+    assert "was not accepted (HTTP 503)" in done.stdout
+
+
+def test_nothing_is_sent_after_the_time_limit(tmp_path: Path, server: Server) -> None:
+    done, _ = run_step("gitlab", tmp_path, server, TRUSTEDOSS_UPLOAD_TIME_LIMIT="0")
+
+    assert done.returncode == 0, done.stderr
+    assert "time limit reached, sast was not sent" in done.stdout
+    assert server.requests == []
+
+
+def test_an_http_url_is_warned_about(tmp_path: Path, server: Server) -> None:
+    done, argv = run_step("gitlab", tmp_path, server)
+
+    assert "the API key travels unencrypted" in done.stdout
+    # `-q` only works as the first argument: no curlrc can add to the call.
+    assert argv.startswith("-q ")
+
+
+@pytest.mark.parametrize(
+    "locale_root",
+    ["docs-site/docs", "docs-site/i18n/ko/docusaurus-plugin-content-docs/current"],
+)
+def test_the_guide_gives_scanner_jobs_the_upload_jobs_rules(locale_root: str) -> None:
+    """`.post` jobs alone create no pipeline."""
+    import yaml  # type: ignore[import-untyped]
+
+    from tests._sarif_templates import repo_root
+
+    guide = (repo_root() / locale_root / "ci-integration" / "sarif-upload.md").read_text(
+        encoding="utf-8"
+    )
+    blocks = re.findall(r"```yaml\n(.*?)```", guide, re.DOTALL)
+    example = yaml.safe_load(next(b for b in blocks if "trusca-sarif:" in b))
+    gitlab = yaml.safe_load(read_template("gitlab-ci.yml"))
+    wanted = {
+        rule["if"]
+        for name in (".trustedoss-sarif", ".trustedoss-sarif-baseline")
+        for rule in gitlab[name]["rules"]
+    }
+    assert {rule["if"] for rule in example["sast"]["rules"]} == wanted
+
+
 def test_the_check_types_are_the_server_vocabulary() -> None:
     from models.security_check_vocab import CHECK_TYPE_VALUES
 
@@ -250,7 +317,8 @@ def test_ci_wiring_the_contract_requires() -> None:
     assert "'trusca-baseline' || 'trusca-upload'" in job["environment"]
     assert job["permissions"] == {"contents": "read", "actions": "read"}
     upload = next(s for s in job["steps"] if s.get("name") == "Upload SARIF to TRUSCA")
-    assert upload["if"] == "always()"
+    assert upload["if"] == "always() && steps.prepare.outcome == 'success'"
+    assert any(s.get("id") == "prepare" for s in job["steps"])
     assert upload["continue-on-error"] is True
     assert "pull_request" not in upload["env"]["TRUSTEDOSS_BASELINE_JOB"]
     # Only the upload step sees the keys.
@@ -263,7 +331,13 @@ def test_ci_wiring_the_contract_requires() -> None:
     upload_job = gitlab[".trustedoss-sarif"]
     assert upload_job["stage"] == ".post"
     assert upload_job["allow_failure"] is True
-    assert re.search(r":\d+\.\d+\.\d+$", upload_job["image"])
+    assert re.search(r":\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$", upload_job["image"])
+    assert gitlab[".trustedoss-sca"]["image"] == upload_job["image"]
+    # Only this pipeline's artifacts are in the directory.
+    assert upload_job["variables"]["GIT_STRATEGY"] == "empty"
+    assert upload_job["cache"] == []
+    assert "variables" in baseline_job(gitlab)
+    assert "GIT_STRATEGY" not in baseline_job(gitlab)["variables"]
     assert [r["when"] for r in upload_job["rules"]] == ["always"]
     baseline = gitlab[".trustedoss-sarif-baseline"]
     assert baseline["resource_group"]
@@ -273,7 +347,14 @@ def test_ci_wiring_the_contract_requires() -> None:
 
     jenkins = read_template("Jenkinsfile.example")
     assert "disableConcurrentBuilds()" in jenkins
-    assert "!env.CHANGE_ID && env.BRANCH_NAME == env.TRUSTEDOSS_DEFAULT_BRANCH" in jenkins
+    assert (
+        "!env.CHANGE_ID && !env.TAG_NAME && env.BRANCH_NAME == env.TRUSTEDOSS_DEFAULT_BRANCH"
+        in jenkins
+    )
+    # The baseline credential is bound inside catchError, and a failure there
+    # still leaves the ordinary upload.
+    wrapped = jenkins[jenkins.index("catchError(buildResult: 'SUCCESS'") :]
+    assert wrapped.index("withCredentials") < wrapped.index("if (!sent)")
     assert "currentBuild.timeInMillis" in jenkins
     # A reused workspace is cleared before anything may be uploaded from it.
     assert jenkins.index("rm -rf trustedoss-sarif") < jenkins.index(
@@ -302,5 +383,6 @@ def test_the_guide_names_every_variable_a_user_sets(locale_root: str) -> None:
         "TRUSTEDOSS_BASELINE_CREDENTIAL",
         "TRUSTEDOSS_DEFAULT_BRANCH",
         "TRUSTEDOSS_SCAN_TARGET",
+        "TRUSTEDOSS_UPLOAD_TIME_LIMIT",
     ):
         assert name in guide, name

@@ -14,7 +14,7 @@ function curl(fields: [string, string][]): string {
     "gzip -c results.sarif > results.sarif.gz",
     // The key goes to curl on stdin, so it is not in the process arguments.
     "printf 'header = \"Authorization: Bearer %s\"\\n' \"$TRUSTEDOSS_API_KEY\" |",
-    '  curl -K - --fail-with-body -sS -X POST \\',
+    '  curl -q -K - --fail-with-body -sS -X POST \\',
     '  "$TRUSTEDOSS_API_URL/v1/projects/$TRUSTEDOSS_PROJECT_ID/security-checks/sarif" \\',
     ...fields.map(([name, value]) => `  --form-string ${name}=${value} \\`),
     '  -F "sarif=@results.sarif.gz;type=application/gzip"',
@@ -68,6 +68,7 @@ ${indent(
   jenkins: `post {
   always {
     sh '''
+      set +x
 ${indent(
   groovy(curl([
     ["check_type", "sast"],

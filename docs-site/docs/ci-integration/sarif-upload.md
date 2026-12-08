@@ -75,6 +75,9 @@ sast:
   artifacts:
     when: always
     paths: [trustedoss-sarif/]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 trusca-sarif:
   extends: .trustedoss-sarif
@@ -84,7 +87,15 @@ trusca-sarif-baseline:
 ```
 
 The upload jobs run in the `.post` stage and receive the artifacts of the
-earlier jobs. Set the variables under **Settings, CI/CD, Variables**. Make
+earlier jobs. GitLab creates no pipeline from `.post` jobs alone, so give each
+scanner job rules for merge requests and the default branch, as above.
+
+The upload jobs need GitLab Runner 17.3 or later. They start from an empty
+directory (`GIT_STRATEGY: empty`), so that files committed to the repository are
+never uploaded. An older runner checks the repository out anyway, and the job
+then skips the upload with a warning.
+
+ Set the variables under **Settings, CI/CD, Variables**. Make
 `TRUSTEDOSS_BASELINE_API_KEY` **Protected** and **Masked**, and protect the
 default branch. If merge request pipelines run on unprotected branches,
 `TRUSTEDOSS_API_KEY` must not be Protected.
@@ -111,9 +122,12 @@ revision would report a commit that exists only on the build agent.
 - It never fails the job. A refused upload leaves a warning with the server's
   `type` and `detail` in the log.
 - It retries 408, 429 and 503 up to three times, waiting for `Retry-After`.
-  Sending the same run again does not create a second run.
+  Requests and waits for all files stay within `TRUSTEDOSS_UPLOAD_TIME_LIMIT`
+  seconds (default 600). Sending the same run again does not create a second run.
 - It passes the API key to `curl` on standard input, so the key is not in the
   process arguments or the log.
+- It warns when `TRUSTEDOSS_API_URL` is `http`, because the key is then sent
+  unencrypted.
 - It sends the link to the CI run only when that link is `https`.
 - Pull request and merge request jobs never use the baseline key.
 - A default branch job whose key is not designated for a check still uploads,
@@ -139,6 +153,16 @@ Pin the version of every scanner. When a tool's version is unknown or changes,
 a result that disappears cannot be told apart from a result the tool stopped
 looking for. For secret detection, fetch the full history and redact the values
 in the report.
+
+## Who can read the keys {#key-access}
+
+A scanner that runs in the same job as the upload can read the keys of that
+job. If you do not trust a scanner, run it in a separate job that has no key,
+pass its SARIF file on as an artifact, and upload from a second job. In Jenkins,
+also run pull request builds on agents that other builds do not use. TRUSCA
+cannot tell who sent an upload beyond the key that came with it: what protects
+the evidence is your CI system's control over which jobs can read the baseline
+secret.
 
 ## Scanning in parts {#scan-target}
 
