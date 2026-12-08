@@ -36,7 +36,8 @@
     "compliance": "Compliance",
     "settings": "Settings",
     "releases": "Releases",
-    "reports": "Reports"
+    "reports": "Reports",
+    "devsecops": "DevSecOps"
   },
   "compliance": {
     "summary": "{{loaded}} of {{total}} licenses shown",

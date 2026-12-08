@@ -67,6 +67,14 @@ export interface APIKeyListItem {
   expires_at: string | null;
   last_used_at: string | null;
   revoked_at: string | null;
+  /** Checks, per visible project, for which this key is a baseline key. */
+  baseline_designations?: APIKeyBaselineDesignation[];
+}
+
+export interface APIKeyBaselineDesignation {
+  project_id: string;
+  project_name: string;
+  check_type: string;
 }
 
 export interface APIKeyListPage {

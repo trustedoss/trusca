@@ -10,6 +10,7 @@
 ``GET    /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys``     developer
 ``POST   /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys``     group_admin
 ``POST   .../security-checks/{check_type}/baseline-keys/{id}/revoke``              group_admin
+``PUT    /v1/projects/{project_id}/security-checks/{check_type}/settings``          group_admin
 
 These take a signed-in user's token only. An API key is what a CI job holds,
 and a CI job must not be able to make its own key the one whose uploads count
@@ -43,11 +44,14 @@ from schemas.security_check_read import (
     ProjectSecuritySummary,
     RuleCount,
     RunPage,
+    SecurityCheckSettingRead,
+    SecurityCheckSettingUpdate,
     Trigger,
     UploadKeyList,
 )
 from services import security_check_baseline_service as baseline
 from services import security_check_read_service as reads
+from services import security_check_settings_service as settings
 from services.security_check_project_access import (
     EVIDENCE_MIN_ROLE,
     MANAGE_MIN_ROLE,
@@ -301,6 +305,32 @@ async def revoke_baseline_key(
     except SecurityCheckProblem as exc:
         return _problem(request, exc)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put(
+    "/{check_type}/settings",
+    response_model=SecurityCheckSettingRead,
+    summary="Declare a check not applicable to a project, or withdraw it",
+    responses={
+        409: _described("The project is archived."),
+        422: _described("Secret detection and SCA always apply, or the body is invalid."),
+    },
+)
+async def set_check_applicability(
+    project_id: uuid.UUID,
+    check_type: CheckType,
+    payload: SecurityCheckSettingUpdate,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    actor: CurrentUser = Depends(require_role(MANAGE_MIN_ROLE)),
+) -> SecurityCheckSettingRead | JSONResponse:
+    try:
+        access = await authorize_project(session, actor, project_id, minimum_role=MANAGE_MIN_ROLE)
+        return await settings.set_applicability(
+            session, actor, access.project, check_type, payload
+        )
+    except SecurityCheckProblem as exc:
+        return _problem(request, exc)
 
 
 __all__ = ["router"]

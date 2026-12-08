@@ -40,6 +40,8 @@ import { GovernanceBand } from "@/features/projects/components/GovernanceBand";
 import { SnapshotBanner } from "@/features/projects/components/SnapshotBanner";
 import { SourceTab } from "@/features/projects/components/SourceTab";
 import { VulnerabilitiesTab } from "@/features/projects/components/VulnerabilitiesTab";
+import { DevSecOpsTab } from "@/features/projects/devsecops/DevSecOpsTab";
+import { OverviewMaturityBand } from "@/features/projects/devsecops/MaturityBand";
 import { projectErrorMessageKey } from "@/features/projects/lib/projectErrorMessage";
 import { releaseLabel } from "@/features/projects/lib/releaseLabel";
 import { SbomIngestDialog } from "@/features/scan/SbomIngestDialog";
@@ -91,6 +93,7 @@ const ALLOWED_TABS = new Set([
   "vulnerabilities",
   "source",
   "compliance",
+  "devsecops",
   "reports",
   "settings",
 ]);
@@ -383,6 +386,10 @@ export function ProjectDetailPage() {
           merged.delete("rpt_page");
           merged.delete("rpt_section");
         }
+        if (target !== "devsecops") {
+          // The sub view of the DevSecOps tab.
+          merged.delete("view");
+        }
         if (target === "overview") {
           merged.delete("tab");
         } else {
@@ -454,6 +461,7 @@ export function ProjectDetailPage() {
           "rpt_type",
           "rpt_page",
           "vuln_section",
+          "view",
         ]) {
           next.delete(key);
         }
@@ -574,7 +582,7 @@ export function ProjectDetailPage() {
           {isHistorical ? null : <GovernanceBand projectId={projectId} />}
 
           <Tabs value={activeTab} onValueChange={setTab}>
-            {/* W4-C - 8-tab strip. The IA overhaul collapsed Licenses +
+            {/* W4-C - The tab strip. The IA overhaul collapsed Licenses +
             Obligations into Compliance, SBOM into Reports, and Remediation
             into Vulnerabilities. Legacy `?tab=` tokens still land on the
             right surface via `redirectLegacyTab`. */}
@@ -619,6 +627,12 @@ export function ProjectDetailPage() {
                 {t("tabs.compliance")}
               </TabsTrigger>
               <TabsTrigger
+                value="devsecops"
+                data-testid="project-detail-tab-devsecops"
+              >
+                {t("tabs.devsecops")}
+              </TabsTrigger>
+              <TabsTrigger
                 value="reports"
                 data-testid="project-detail-tab-reports"
               >
@@ -633,6 +647,12 @@ export function ProjectDetailPage() {
             </TabsList>
 
             <TabsContent value="overview">
+              {/* Live state, so not shown over a pinned snapshot. */}
+              {isHistorical ? null : (
+                <div className="px-4 pt-4 sm:px-6">
+                  <OverviewMaturityBand projectId={projectId} />
+                </div>
+              )}
               <OverviewTab
                 projectId={projectId}
                 project={project}
@@ -701,6 +721,13 @@ export function ProjectDetailPage() {
                     ? () => setSourceDialogOpen(true)
                     : undefined
                 }
+              />
+            </TabsContent>
+            <TabsContent value="devsecops">
+              <DevSecOpsTab
+                projectId={projectId}
+                role={overview.data?.current_user_role}
+                defaultBranch={project?.default_branch ?? null}
               />
             </TabsContent>
             <TabsContent value="reports">

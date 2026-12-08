@@ -57,6 +57,7 @@ class SecurityCheckRunItem(BaseModel):
                     "baseline_ineligible_reasons": [],
                     "tool_execution_failed": False,
                     "truncated": False,
+                    "rules_listing": "full",
                     "result_count": 8,
                     "counts": {
                         "critical": 0,
@@ -93,6 +94,9 @@ class SecurityCheckRunItem(BaseModel):
     baseline_ineligible_reasons: list[str]
     tool_execution_failed: bool
     truncated: bool
+    rules_listing: str | None = Field(
+        description="`full`, `fired_only`, `absent` or `not_applicable`. Null until processed."
+    )
     result_count: int
     counts: SeverityCounts
     tool_notification_count: int
@@ -114,6 +118,17 @@ class NotApplicableDeclaration(BaseModel):
     reason: str
     declared_by_display_name: str | None
     declared_at: datetime
+
+
+class BaselineUnit(BaseModel):
+    """The current baseline run of one verdict unit (tool family and target)."""
+
+    tool_family: str | None
+    scan_target: str
+    run_id: uuid.UUID
+    ref: str | None
+    commit_sha: str | None
+    received_at: datetime
 
 
 class GateSummary(BaseModel):
@@ -141,6 +156,9 @@ class GateSummary(BaseModel):
     baseline_unit_count: int = Field(
         description="Verdict units (tool family and scan target) with a baseline run."
     )
+    baseline_units: list[BaselineUnit] = Field(
+        description="The current baseline run of each verdict unit, at most 50 per check."
+    )
     baseline_key_count: int = Field(
         description="Active baseline upload keys designated for this check."
     )
@@ -159,6 +177,35 @@ class ProjectSecuritySummary(BaseModel):
     applied_window_days: int
     maturity: MaturityRead
     gates: list[GateSummary] = Field(description="Always the six checks, in a fixed order.")
+
+
+class SecurityCheckSettingUpdate(BaseModel):
+    """Declare a check not applicable, or withdraw the declaration. Both need a
+    reason, in the body so it stays out of access logs."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{"not_applicable": True, "reason": "no infrastructure code"}]
+        },
+    )
+
+    not_applicable: bool
+    # No NUL: the database cannot store it.
+    reason: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\x00]*$"
+        ),
+    ]
+
+
+class SecurityCheckSettingRead(BaseModel):
+    check_type: str
+    not_applicable: bool
+    reason: str | None = Field(description="Of the standing declaration. Null without one.")
+    declared_by_display_name: str | None
+    declared_at: datetime | None
 
 
 class RuleCount(BaseModel):
@@ -305,6 +352,7 @@ __all__ = [
     "BaselineKeyCreate",
     "BaselineKeyRead",
     "BaselineKeyRevoke",
+    "BaselineUnit",
     "CheckType",
     "GateSummary",
     "KeyUploadRejections",
@@ -315,6 +363,8 @@ __all__ = [
     "RuleCount",
     "RunPage",
     "SecurityCheckRunItem",
+    "SecurityCheckSettingRead",
+    "SecurityCheckSettingUpdate",
     "SeverityCounts",
     "Trigger",
     "UploadKeyItem",

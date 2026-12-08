@@ -36,7 +36,8 @@
     "compliance": "컴플라이언스",
     "settings": "설정",
     "releases": "릴리스",
-    "reports": "보고서"
+    "reports": "보고서",
+    "devsecops": "DevSecOps"
   },
   "compliance": {
     "summary": "{{total}}개 중 {{loaded}}개 표시",

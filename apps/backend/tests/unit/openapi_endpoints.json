@@ -883,6 +883,10 @@
     "obligation_id",
     "project_id"
   ],
+  "PUT /v1/projects/{project_id}/security-checks/{check_type}/settings": [
+    "check_type",
+    "project_id"
+  ],
   "PUT /v1/report-format-templates/org/{organization_id}": [
     "organization_id"
   ],

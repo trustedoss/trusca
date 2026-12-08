@@ -1029,3 +1029,47 @@ async def test_baseline_key_conflicts_stay_behind_the_permission_gate(
     assert answers[caller.id] == (403 if actor_kind == "developer" else 404)
     # The state really is a conflict for someone allowed to act.
     assert answers[admin.id] == 409
+
+
+@pytest.mark.parametrize("actor_kind", ["outsider", "developer"])
+async def test_declaration_on_an_archived_project_stays_behind_the_permission_gate(
+    db_session: AsyncSession, actor_kind: str
+) -> None:
+    from datetime import UTC, datetime
+
+    from httpx import ASGITransport, AsyncClient
+
+    from api.v1.security_check_projects import router
+    from tests._security_check_upload import build_app, jwt_for
+
+    org = await make_organization(db_session)
+    team = await make_team(db_session, organization=org)
+    elsewhere = await make_team(db_session, organization=org)
+    project = await make_project(db_session, team=team)
+    admin = await make_user(db_session)
+    await make_membership(db_session, user=admin, team=team, role="group_admin")
+    caller = await make_user(db_session)
+    await make_membership(db_session, user=caller, team=elsewhere, role="group_admin")
+    if actor_kind == "developer":
+        await make_membership(db_session, user=caller, team=team, role="developer")
+    project.archived_at = datetime.now(tz=UTC)
+    await db_session.commit()
+
+    app = build_app()
+    app.include_router(router)
+    answers = {}
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        for who in (caller, admin):
+            response = await client.put(
+                f"/v1/projects/{project.id}/security-checks/iac/settings",
+                json={"not_applicable": True, "reason": "x"},
+                headers={"authorization": f"Bearer {jwt_for(who)}"},
+            )
+            answers[who.id] = response.status_code
+    if getattr(app.state, "engine", None) is not None:
+        await app.state.engine.dispose()
+
+    assert answers[caller.id] == (403 if actor_kind == "developer" else 404)
+    assert answers[admin.id] == 409

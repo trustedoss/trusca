@@ -45,6 +45,7 @@ from models.auth import Group
 from models.scan import VULN_SEVERITY_VALUES
 from models.security_check_vocab import CHECK_TYPE_VALUES, TRIGGER_VALUES
 from schemas.security_check_read import (
+    BaselineUnit,
     GateSummary,
     KeyUploadRejections,
     MaturityRead,
@@ -83,6 +84,8 @@ RECENT_RUN_DAYS = 30
 #: Hour buckets that make up "the last 24 hours" of upload rejections.
 REJECTION_WINDOW_HOURS = 24
 UPLOAD_KEY_DEFAULT_LIMIT = 50
+#: Verdict units listed per check in the summary; the count is not capped.
+BASELINE_UNIT_LIMIT = 50
 UPLOAD_KEY_MAX_LIMIT = 100
 
 
@@ -112,6 +115,7 @@ def run_item(run: SecurityCheckRun) -> SecurityCheckRunItem:
         baseline_ineligible_reasons=list(run.baseline_ineligible_reasons),
         tool_execution_failed=run.tool_execution_failed,
         truncated=run.truncated,
+        rules_listing=run.rules_listing,
         result_count=run.result_count,
         counts=_counts_of(run),
         tool_notification_count=run.tool_notification_count,
@@ -178,9 +182,9 @@ async def _tools(
 
 async def _baseline_counts(
     session: AsyncSession, project_id: uuid.UUID
-) -> dict[str, tuple[int, SeverityCounts]]:
-    """Per check: how many verdict units have a baseline run, and the summed
-    counts of the newest one of each (upload contract 5.3, order key
+) -> dict[str, tuple[int, SeverityCounts, list[BaselineUnit]]]:
+    """Per check: how many verdict units have a baseline run, the summed counts
+    of the newest one of each, and which run that is (upload contract 5.3, order key
     ``(e, received_at, id)``). The commit rule of 5.3 belongs to the stage 2
     resolution and is not applied to a display total."""
     run = SecurityCheckRun
@@ -190,7 +194,16 @@ async def _baseline_counts(
     )
     columns = [getattr(run, f"{s}_count").label(f"{s}_count") for s in VULN_SEVERITY_VALUES]
     newest = (
-        select(run.check_type, *columns)
+        select(
+            run.check_type,
+            run.tool_family,
+            run.scan_target,
+            run.id.label("run_id"),
+            run.ref,
+            run.commit_sha,
+            run.received_at,
+            *columns,
+        )
         .where(run.project_id == project_id, run.baseline_eligible.is_(True))
         .distinct(run.check_type, run.tool_family, run.scan_target)
         .order_by(
@@ -204,16 +217,29 @@ async def _baseline_counts(
         .subquery()
     )
     rows = await session.execute(
-        select(
-            newest.c.check_type,
-            func.count(),
-            *[func.sum(newest.c[f"{s}_count"]) for s in VULN_SEVERITY_VALUES],
-        ).group_by(newest.c.check_type)
+        select(newest).order_by(newest.c.check_type, newest.c.tool_family, newest.c.scan_target)
     )
-    out: dict[str, tuple[int, SeverityCounts]] = {}
-    for row in rows.all():
-        totals = {s: int(v or 0) for s, v in zip(VULN_SEVERITY_VALUES, row[2:], strict=True)}
-        out[row[0]] = (int(row[1]), SeverityCounts(**totals))
+    units: dict[str, list[BaselineUnit]] = {}
+    totals: dict[str, dict[str, int]] = {}
+    for row in rows.mappings():
+        check_type = row["check_type"]
+        units.setdefault(check_type, []).append(
+            BaselineUnit(
+                tool_family=row["tool_family"],
+                scan_target=row["scan_target"],
+                run_id=row["run_id"],
+                ref=row["ref"],
+                commit_sha=row["commit_sha"],
+                received_at=row["received_at"],
+            )
+        )
+        total = totals.setdefault(check_type, dict.fromkeys(VULN_SEVERITY_VALUES, 0))
+        for severity in VULN_SEVERITY_VALUES:
+            total[severity] += int(row[f"{severity}_count"] or 0)
+    out = {
+        check_type: (len(found), SeverityCounts(**totals[check_type]), found[:BASELINE_UNIT_LIMIT])
+        for check_type, found in units.items()
+    }
     return out
 
 
@@ -262,12 +288,14 @@ async def project_summary(session: AsyncSession, project: Project) -> ProjectSec
         run = last.get(check_type)
         basis: Literal["baseline_runs", "last_run", "none"]
         if check_type in baseline:
-            units, counts = baseline[check_type]
+            units, counts, unit_runs = baseline[check_type]
             basis = "baseline_runs"
         elif run is not None:
             units, counts, basis = 0, _counts_of(run), "last_run"
+            unit_runs = []
         else:
             units, counts, basis = 0, SeverityCounts(), "none"
+            unit_runs = []
         tool = tools.get(check_type)
         summaries.append(
             GateSummary(
@@ -284,6 +312,7 @@ async def project_summary(session: AsyncSession, project: Project) -> ProjectSec
                 counts=counts,
                 counts_basis=basis,
                 baseline_unit_count=units,
+                baseline_units=unit_runs,
                 baseline_key_count=keys.get(check_type, 0),
             )
         )
@@ -627,6 +656,32 @@ async def list_upload_keys(
     return UploadKeyList(items=items, limit=limit, truncated=len(rows) > limit)
 
 
+async def designations_of_keys(
+    session: AsyncSession, actor: CurrentUser, api_key_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[tuple[uuid.UUID, str, str]]]:
+    """``(project_id, project_name, check_type)`` of the active designations of
+    these keys. A project the actor cannot see is left out: seeing a key (an
+    org key's issuer, say) is not seeing every project it was designated on."""
+    if not api_key_ids:
+        return {}
+    super_reach = super_admin_group_filter(actor, Project.team_id)
+    visible = or_(
+        group_scoped_subquery_predicate(Project.team_id, actor.team_ids),
+        *([super_reach] if super_reach is not None else []),
+    )
+    designation = ProjectSecurityCheckBaselineKey
+    rows = await session.execute(
+        select(designation.api_key_id, Project.id, Project.name, designation.check_type)
+        .join(Project, Project.id == designation.project_id)
+        .where(designation.api_key_id.in_(api_key_ids), designation.revoked_at.is_(None), visible)
+        .order_by(Project.name, Project.id, designation.check_type)
+    )
+    out: dict[uuid.UUID, list[tuple[uuid.UUID, str, str]]] = {}
+    for key_id, project_id, name, check_type in rows.all():
+        out.setdefault(key_id, []).append((project_id, name, check_type))
+    return out
+
+
 async def key_upload_rejections(
     session: AsyncSession, actor: CurrentUser, api_key_id: uuid.UUID
 ) -> KeyUploadRejections:
@@ -658,6 +713,7 @@ __all__ = [
     "UPLOAD_KEY_MAX_LIMIT",
     "cleaned_document",
     "decode_cursor",
+    "designations_of_keys",
     "encode_cursor",
     "key_upload_rejections",
     "list_runs",

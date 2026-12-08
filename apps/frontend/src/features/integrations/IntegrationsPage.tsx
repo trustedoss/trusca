@@ -31,6 +31,7 @@ import { Badge } from "@/components/primer/badge";
 import { Button } from "@/components/primer/Button";
 import { Skeleton } from "@/components/primer/Skeleton";
 import { useToast } from "@/components/primer/toast";
+import { KeyUploadInfo } from "@/features/integrations/KeyUploadInfo";
 import { CreateApiKeyDialog } from "@/features/integrations/CreateApiKeyDialog";
 import { RevealApiKeyDialog } from "@/features/integrations/RevealApiKeyDialog";
 import { RevokeApiKeyDialog } from "@/features/integrations/RevokeApiKeyDialog";
@@ -431,6 +432,7 @@ export function IntegrationsPage() {
                           >
                             <td className="max-w-[200px] truncate pl-6 pr-3">
                               <span className="font-medium">{row.name}</span>
+                              <KeyUploadInfo apiKey={row} />
                             </td>
                             <td className="px-3">
                               <ScopeBadge scope={row.scope} />

@@ -9,7 +9,9 @@
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/primer/Button";
+import { Notice } from "@/components/primer/Notice";
 import { PrimerDialog } from "@/components/primer/PrimerDialog";
+import { BaselineList } from "@/features/integrations/KeyUploadInfo";
 import type { APIKeyListItem } from "@/types/apiKey";
 
 interface RevokeApiKeyDialogProps {
@@ -69,6 +71,12 @@ export function RevokeApiKeyDialog({
           {target.name} <span className="text-muted-foreground">·</span>{" "}
           {target.key_prefix}…
         </p>
+      ) : null}
+      {target?.baseline_designations?.length ? (
+        <Notice tone="warning" data-testid="integrations-revoke-baseline">
+          {t("api_keys.baseline.revoke_warning")}
+          <BaselineList designations={target.baseline_designations} />
+        </Notice>
       ) : null}
     </PrimerDialog>
   );
