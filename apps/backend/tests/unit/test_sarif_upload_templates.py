@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml  # type: ignore[import-untyped]
 
 from tests._sarif_templates import (
     BEGIN,
@@ -25,6 +26,7 @@ from tests._sarif_templates import (
     ci_environment,
     jenkins_upload_block,
     read_template,
+    repo_root,
     step_environment,
     stub_tools,
     upload_script,
@@ -280,10 +282,6 @@ def test_an_http_url_is_warned_about(tmp_path: Path, server: Server) -> None:
 )
 def test_the_guide_gives_scanner_jobs_the_upload_jobs_rules(locale_root: str) -> None:
     """`.post` jobs alone create no pipeline."""
-    import yaml  # type: ignore[import-untyped]
-
-    from tests._sarif_templates import repo_root
-
     guide = (repo_root() / locale_root / "ci-integration" / "sarif-upload.md").read_text(
         encoding="utf-8"
     )
@@ -308,8 +306,6 @@ def test_the_check_types_are_the_server_vocabulary() -> None:
 
 def test_ci_wiring_the_contract_requires() -> None:
     """The parts around the shell, which no test here can execute."""
-    import yaml  # type: ignore[import-untyped]
-
     github_text = read_template("github-actions-sarif.yml.example")
     github = yaml.safe_load(github_text)
     assert github["concurrency"]["cancel-in-progress"] is False
@@ -370,8 +366,6 @@ def test_ci_wiring_the_contract_requires() -> None:
     ],
 )
 def test_the_guide_names_every_variable_a_user_sets(locale_root: str) -> None:
-    from tests._sarif_templates import repo_root
-
     guide = (repo_root() / locale_root / "ci-integration" / "sarif-upload.md").read_text(
         encoding="utf-8"
     )
@@ -386,3 +380,45 @@ def test_the_guide_names_every_variable_a_user_sets(locale_root: str) -> None:
         "TRUSTEDOSS_UPLOAD_TIME_LIMIT",
     ):
         assert name in guide, name
+
+
+#: GitLab environment each job that reads a key declares, and so the scope a
+#: user gives the variable.
+GITLAB_ENVIRONMENTS = {
+    ".trustedoss-sca": "trusca-upload",
+    ".trustedoss-sarif": "trusca-upload",
+    ".trustedoss-sarif-baseline": "trusca-baseline",
+}
+
+
+def test_every_gitlab_job_that_reads_a_key_declares_its_environment() -> None:
+    """A scoped variable reaches only jobs that declare the environment, so a
+    job left without one stops receiving the key."""
+    gitlab = yaml.safe_load(read_template("gitlab-ci.yml"))
+    reading = set()
+    for name, job in gitlab.items():
+        parent = gitlab.get(job.get("extends", ""), {})
+        if "TRUSTEDOSS_API_KEY" in str(job.get("script", parent.get("script", ""))):
+            reading.add(name)
+    assert reading == set(GITLAB_ENVIRONMENTS)
+    for name, environment in GITLAB_ENVIRONMENTS.items():
+        assert gitlab[name]["environment"] == {"name": environment, "action": "access"}, name
+
+
+@pytest.mark.parametrize(
+    "locale_root",
+    ["docs-site/docs", "docs-site/i18n/ko/docusaurus-plugin-content-docs/current"],
+)
+def test_the_guides_give_the_templates_environment_scopes(locale_root: str) -> None:
+    root = repo_root() / locale_root / "ci-integration"
+    sarif = (root / "sarif-upload.md").read_text(encoding="utf-8")
+    for variable, job in (
+        ("TRUSTEDOSS_API_KEY", ".trustedoss-sarif"),
+        ("TRUSTEDOSS_BASELINE_API_KEY", ".trustedoss-sarif-baseline"),
+    ):
+        assert f"| `{variable}` | `{GITLAB_ENVIRONMENTS[job]}` |" in sarif, variable
+    sca = (root / "gitlab-ci.md").read_text(encoding="utf-8")
+    scope = GITLAB_ENVIRONMENTS[".trustedoss-sca"]
+    assert re.search(rf"^- Environment scope: `{scope}`[,.] .*0\.25\.0", sca, re.MULTILINE)
+    inline = next(b for b in re.findall(r"```yaml\n(.*?)```", sca, re.DOTALL) if "alpine" in b)
+    assert f"name: {scope}\n    action: access\n" in inline

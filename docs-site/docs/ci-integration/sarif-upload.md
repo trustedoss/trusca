@@ -37,7 +37,7 @@ whether the job passed. One file holds the output of one tool.
 | `TRUSTEDOSS_API_URL` | Base URL of your TRUSCA server |
 | `TRUSTEDOSS_PROJECT_ID` | Project UUID, shown in the CI integration view of the DevSecOps tab |
 | `TRUSTEDOSS_API_KEY` | A read-write [API key](../admin-guide/api-keys.md), used by pull request and merge request jobs |
-| `TRUSTEDOSS_BASELINE_API_KEY` | The key whose uploads count as evidence, readable by default branch jobs only |
+| `TRUSTEDOSS_BASELINE_API_KEY` | The key whose uploads count as evidence. Keep it where pull request and merge request jobs cannot read it |
 | `TRUSTEDOSS_SCAN_TARGET` | Empty for a whole-repository scan. See [scanning in parts](#scan-target) |
 
 The key's issuer, or its service account, needs the Developer role or higher on
@@ -95,10 +95,33 @@ directory (`GIT_STRATEGY: empty`), so that files committed to the repository are
 never uploaded. An older runner checks the repository out anyway, and the job
 then skips the upload with a warning.
 
- Set the variables under **Settings, CI/CD, Variables**. Make
-`TRUSTEDOSS_BASELINE_API_KEY` **Protected** and **Masked**, and protect the
-default branch. If merge request pipelines run on unprotected branches,
-`TRUSTEDOSS_API_KEY` must not be Protected.
+Set the variables under **Settings, CI/CD, Variables**. The environment scopes
+below apply only to templates from releases newer than 0.25.0. With 0.25.0 or
+earlier, keep the scope of both keys at `*`, or the jobs receive no key and the
+upload is skipped.
+
+| Variable | Environment scope | Flags |
+|---|---|---|
+| `TRUSTEDOSS_API_KEY` | `trusca-upload` | **Masked**. Not Protected if merge request pipelines run on unprotected branches |
+| `TRUSTEDOSS_BASELINE_API_KEY` | `trusca-baseline` | **Protected** and **Masked** |
+
+Protect the default branch. The template jobs declare these environments with
+`action: access`, which creates no deployment, so a scoped key reaches them and
+not the other jobs of the pipeline. `.trustedoss-sca` declares `trusca-upload`
+too, so the [SCA job](./gitlab-ci.md) keeps receiving the key. A job of yours
+that uses the key, or that replaces `environment`, needs a matching scope.
+Variables left at the default scope (`*`) keep working and reach every job.
+
+- Environment-scoped variables are not visible in `rules:`, so a job whose
+  condition tests a key variable must change that condition, or it drops out of
+  the pipeline.
+- If you use `trusca-sarif-baseline` without a baseline key, it uploads with
+  `TRUSTEDOSS_API_KEY`. Add that variable a second time with the scope
+  `trusca-baseline`, or the job skips the upload.
+- A scope does not restrict the people who write the pipeline. Someone who can
+  edit `.gitlab-ci.yml` on a branch can declare `trusca-upload` and read a key
+  that is not Protected. A Protected variable also reaches pipelines on every
+  other protected branch and tag, so limit who can push to them.
 
 ## Jenkins {#jenkins}
 
@@ -158,7 +181,10 @@ in the report.
 
 A scanner that runs in the same job as the upload can read the keys of that
 job. If you do not trust a scanner, run it in a separate job that has no key,
-pass its SARIF file on as an artifact, and upload from a second job. In Jenkins,
+pass its SARIF file on as an artifact, and upload from a second job. In GitLab,
+a job has no key only when the key variables have an
+[environment scope](#gitlab-ci) and the job does not declare that environment.
+In Jenkins,
 also run pull request builds on agents that other builds do not use. TRUSCA
 cannot tell who sent an upload beyond the key that came with it: what protects
 the evidence is your CI system's control over which jobs can read the baseline

@@ -37,7 +37,7 @@ GitLab CI, Jenkins 템플릿으로 그 단계를 설정하는 방법을 설명�
 | `TRUSTEDOSS_API_URL` | TRUSCA 서버의 기본 URL |
 | `TRUSTEDOSS_PROJECT_ID` | 프로젝트 UUID. DevSecOps 탭의 CI 연동 화면에 표시됩니다 |
 | `TRUSTEDOSS_API_KEY` | 읽기·쓰기 [API 키](../admin-guide/api-keys.md). PR·MR 잡이 사용합니다 |
-| `TRUSTEDOSS_BASELINE_API_KEY` | 업로드가 근거로 인정되는 키. 기본 브랜치 잡만 읽을 수 있게 둡니다 |
+| `TRUSTEDOSS_BASELINE_API_KEY` | 업로드가 근거로 인정되는 키. PR·MR 잡이 읽을 수 없는 곳에 둡니다 |
 | `TRUSTEDOSS_SCAN_TARGET` | 저장소 전체를 검사하면 비워 둡니다. [나눠서 검사하기](#scan-target) 참고 |
 
 키 발급자(서비스 계정 키는 서비스 계정)는 프로젝트 팀에서 Developer 이상의 역할이
@@ -93,10 +93,31 @@ rules를 지정합니다.
 않도록 빈 디렉터리에서 시작합니다(`GIT_STRATEGY: empty`). 그보다 낮은 버전의 Runner는
 저장소를 체크아웃하며, 이때 업로드 잡은 경고를 남기고 업로드를 건너뜁니다.
 
- 변수는
-**Settings, CI/CD, Variables**에서 설정합니다. `TRUSTEDOSS_BASELINE_API_KEY`는
-**Protected**와 **Masked**로 만들고 기본 브랜치를 보호합니다. MR 파이프라인이 보호되지
-않은 브랜치에서 돌면 `TRUSTEDOSS_API_KEY`는 Protected로 만들지 않습니다.
+변수는 **Settings, CI/CD, Variables**에서 설정합니다. 아래 환경 범위(environment
+scope)는 0.25.0보다 새 릴리스의 템플릿에만 적용합니다. 0.25.0 이하에서는 두 키의 범위를
+`*`로 둡니다. 범위를 지정하면 잡이 키를 받지 못해 업로드를 건너뜁니다.
+
+| 변수 | 환경 범위 | 플래그 |
+|---|---|---|
+| `TRUSTEDOSS_API_KEY` | `trusca-upload` | **Masked**. MR 파이프라인이 보호되지 않은 브랜치에서 돌면 Protected로 만들지 않습니다 |
+| `TRUSTEDOSS_BASELINE_API_KEY` | `trusca-baseline` | **Protected**와 **Masked** |
+
+기본 브랜치는 보호합니다. 템플릿 잡은 이 환경을 `action: access`로 선언하며, 배포
+기록은 생기지 않습니다. 따라서 범위를 지정한 키는 이 잡들에 전달되고 파이프라인의 다른
+잡에는 전달되지 않습니다. `.trustedoss-sca`도 `trusca-upload`를 선언하므로
+[SCA 잡](./gitlab-ci.md)은 계속 키를 받습니다. 키를 쓰는 잡을 직접 만들었거나
+`environment`를 바꾼 잡이 있으면 그에 맞는 범위가 필요합니다. 기본 범위(`*`)로 둔
+변수는 그대로 동작하며 모든 잡에 전달됩니다.
+
+- 환경 범위를 지정한 변수는 `rules:`에서 보이지 않습니다. 키 변수를 조건으로 쓰는
+  잡은 조건을 바꿔야 하며, 바꾸지 않으면 파이프라인에서 빠집니다.
+- 근거 업로드 키 없이 `trusca-sarif-baseline`을 쓰면 `TRUSTEDOSS_API_KEY`로
+  업로드합니다. 같은 이름의 변수를 `trusca-baseline` 범위로 하나 더 추가합니다.
+  추가하지 않으면 잡이 업로드를 건너뜁니다.
+- 환경 범위는 파이프라인을 작성하는 사람을 제한하지 않습니다. 브랜치에서
+  `.gitlab-ci.yml`을 고칠 수 있는 사람은 `trusca-upload`를 선언해 Protected가 아닌 키를
+  읽을 수 있습니다. Protected 변수는 다른 보호 브랜치와 보호 태그의 파이프라인에도
+  전달되므로, 그곳에 푸시할 수 있는 사람을 제한합니다.
 
 ## Jenkins {#jenkins}
 
@@ -155,7 +176,9 @@ DevSecOps 탭에서 Group Admin이 검사별로
 
 업로드와 같은 잡에서 실행되는 스캐너는 그 잡의 키를 읽을 수 있습니다. 신뢰할 수 없는
 스캐너는 키가 없는 별도 잡에서 실행해 SARIF 파일을 아티팩트로 넘기고, 두 번째 잡에서
-업로드합니다. Jenkins에서는 PR 빌드를 다른 빌드가 쓰지 않는 에이전트에서 실행합니다.
+업로드합니다. GitLab에서는 키 변수에
+[환경 범위](#gitlab-ci)를 지정하고 그 잡이 해당 환경을 선언하지 않아야 키가 없는 잡이
+됩니다. Jenkins에서는 PR 빌드를 다른 빌드가 쓰지 않는 에이전트에서 실행합니다.
 TRUSCA는 업로드에 담긴 키 말고는 보낸 주체를 구별하지 못합니다. 근거 판정을 보호하는
 수단은 어떤 잡이 근거 업로드 비밀을 읽을 수 있는지를 CI가 통제하는 것입니다.
 
