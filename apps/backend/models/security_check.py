@@ -383,6 +383,14 @@ class SecurityCheckRun(Base):
             postgresql_where=text("baseline_eligible"),
         ),
         Index("ix_security_check_runs_project_ref", "project_id", "ref"),
+        # The run history of a project, newest first, with the id as tie
+        # breaker so a keyset page never skips or repeats a row (0101).
+        Index(
+            "ix_security_check_runs_project_received",
+            "project_id",
+            text("received_at DESC"),
+            text("id DESC"),
+        ),
         # Stale-run reclaim and the queue view. Small by construction.
         Index(
             "ix_security_check_runs_pending",
@@ -921,6 +929,8 @@ class ProjectSecurityCheckBaselineKey(Base):
         UUID_PK, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     revoke_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    #: Why a person revoked it (0101). Required by the API for ``manual``.
+    revoke_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     __table_args__ = (
         CheckConstraint(
@@ -942,6 +952,10 @@ class ProjectSecurityCheckBaselineKey(Base):
         CheckConstraint(
             "(revoked_at IS NULL) = (revoke_reason IS NULL)",
             name="ck_project_security_check_baseline_keys_revoked_pair",
+        ),
+        CheckConstraint(
+            "revoke_note IS NULL OR (revoked_at IS NOT NULL AND btrim(revoke_note) <> '')",
+            name="ck_project_security_check_baseline_keys_revoke_note",
         ),
         Index(
             "uq_project_security_check_baseline_keys_active",

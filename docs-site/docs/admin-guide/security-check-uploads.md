@@ -81,6 +81,74 @@ and 503.
 <!-- docs-uat: id=security-check-run-404 kind=api auth=admin url=/v1/security-check-runs/00000000-0000-0000-0000-000000000000 expect=status:404 tier=nightly -->
 - A run id you cannot see gets 404.
 
+## Reading the results {#reading-results}
+
+These endpoints take a signed-in user's access token. An API key gets 401: the
+key a CI job holds cannot read the project's results or designate itself.
+
+| Endpoint, under `/v1/projects/{project_id}/security-checks` | Role | Returns |
+|---|---|---|
+| (the path itself) | Viewer | State of the six checks and the maturity level |
+| `/runs` | Viewer | Run history, newest first (`check_type`, `ref`, `trigger`, `baseline_eligible`, `limit` up to 100, `cursor`) |
+| `/runs/{run_id}/rules` | Viewer | Result counts by rule |
+| `/runs/{run_id}/document` | Developer | The cleaned SARIF copy, gzip compressed |
+| `/upload-keys` | Developer | API keys that could upload, whether each can now, and its refusals |
+| `/{check_type}/baseline-keys` | Developer to read, Group Admin to change | Baseline upload keys |
+
+`GET /v1/api-keys/{key_id}/upload-rejections` lists everything refused for one
+key in the last 24 hours, for whoever can see the key.
+
+A download is checked against the stored SHA-256 first. A copy that fails the
+check is not sent, and the answer is 500.
+
+<!-- docs-uat: id=security-check-summary-401 kind=api url=/v1/projects/00000000-0000-0000-0000-000000000000/security-checks expect=status:401 tier=nightly -->
+- Without a token, the summary answers 401.
+
+<!-- docs-uat: id=security-check-summary-200 kind=api auth=admin url=/v1/projects/${PROJECT_ID}/security-checks expect=status:200 tier=nightly -->
+- For a project you can see, the summary answers 200, also before any upload.
+
+<!-- docs-uat: id=security-check-document-404 kind=api auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/runs/00000000-0000-0000-0000-000000000000/document expect=status:404 tier=nightly -->
+- A run that is not of the project gets 404.
+
+## Check states and maturity {#check-states}
+
+| State | Meaning |
+|---|---|
+| `covered` | The newest success is within its window |
+| `stale` | The newest success is older than its window |
+| `failed` | The newest attempt failed and nothing succeeded after it |
+| `never` | No success on record |
+| `not_applicable` | Declared not applicable to the project, with a reason |
+
+The window is `DEVSECOPS_APPLIED_WINDOW_DAYS` (30). For the portal's own scans
+of a project with a scan schedule it is twice the schedule's period plus 15
+minutes. A job that reports findings is not a failure.
+
+Level 2 asks for `secret_detection` and `sca`. Level 3 adds `sast`, `container`
+and `iac`. `covered` and `stale` count, unless the newest success is older than
+`DEVSECOPS_MATURITY_MAX_AGE_DAYS` (365). A check that is not applicable is not
+asked for. `dast` is shown but not required, and level 4 has no rule yet.
+
+## Baseline upload keys {#baseline-keys}
+
+A Group Admin designates, per check, the API keys whose uploads count as
+evidence. The key must be read-write, reach the project, and be issued by a
+Group Admin of the project or by a service account that holds that role. The
+request also states that the jobs using the key run on the default branch, scan
+everything and do not filter the SARIF.
+
+`POST` with `replaces` revokes the old designation in the same request. `DELETE`
+takes a `reason` query parameter, which can appear in proxy access logs.
+Designations are kept after they are revoked. Narrowing a key to read-only
+revokes its designations. A key that later expires or loses its issuer's role
+stays listed with `valid: false`.
+
+An archived project refuses a new designation with 409. Designating the same key
+twice for a check, or revoking a designation twice, is also 409.
+
+<!-- docs-uat: id=security-check-baseline-422 kind=api method=POST auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/sast/baseline-keys expect=status:422 tier=nightly -->
+- A designation request without a body is refused with 422.
+
 ## Records of the portal's own scans {#self-scan-records}
 
 A succeeded scan also leaves a security check run: source and SBOM scans for

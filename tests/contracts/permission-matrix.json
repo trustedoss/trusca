@@ -1167,6 +1167,51 @@
       "path": "/ws/scans/{scan_id}",
       "gate": "authed",
       "note": "Not an APIRoute: authentication is an in-band auth frame carrying the same access token, followed by a team-membership check on the scan's project. Declared here so the WebSocket surface is not a blind spot in the inventory."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}/security-checks",
+      "gate": "role>=viewer"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}/security-checks/runs",
+      "gate": "role>=viewer"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}/security-checks/runs/{run_id}/rules",
+      "gate": "role>=viewer"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}/security-checks/runs/{run_id}/document",
+      "gate": "role>=developer"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}/security-checks/upload-keys",
+      "gate": "role>=developer"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys",
+      "gate": "role>=developer"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys",
+      "gate": "role>=group_admin"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{designation_id}",
+      "gate": "role>=group_admin"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/api-keys/{api_key_id}/upload-rejections",
+      "gate": "role>=developer"
     }
   ]
 }
