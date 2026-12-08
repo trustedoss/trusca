@@ -7,7 +7,8 @@
 #
 # Usage: scripts/ci/security-check-smoke.sh <state-file>
 #   state-file: JSON with "project_id" (written by upgrade-smoke.sh seed).
-# Environment: ADMIN_EMAIL, ADMIN_PASSWORD, DOMAIN, and what backup.sh needs.
+# Environment: ADMIN_EMAIL, ADMIN_PASSWORD, DOMAIN, POSTGRES_USER, POSTGRES_DB, and
+# what backup.sh needs.
 set -euo pipefail
 
 STATE_FILE="${1:?usage: security-check-smoke.sh <state-file>}"
@@ -29,6 +30,23 @@ container() {
 }
 
 project="$(json_field "$STATE_FILE" project_id)"
+
+# upgrade.sh records the scan the previous release ran, once, however often the
+# one-off step is repeated. This tells upgrade.sh's step apart from the success
+# hook only while the previous release has no hook of its own (up to 0.24.x).
+self_scan_runs() {
+  docker exec "$(container postgres)" psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -tAc \
+    "select check_type || ':' || count(*) from security_check_runs
+     where project_id = '${project}' and source = 'self_scan' group by check_type"
+}
+for attempt in upgrade repeat; do
+  found="$(self_scan_runs)"
+  if [ "$found" != "sca:1" ]; then
+    echo "::error::after ${attempt}, the earlier scan's records are '${found}', expected 'sca:1'"
+    exit 1
+  fi
+  docker exec "$(container backend)" python -m scripts.backfill_self_scan_runs
+done
 "${CURL[@]}" -f -o "$WORK_DIR/login.json" -X POST "${BASE_URL}/auth/login" \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"${ADMIN_EMAIL}\",\"password\":\"${ADMIN_PASSWORD}\"}"

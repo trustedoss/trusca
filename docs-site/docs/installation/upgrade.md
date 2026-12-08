@@ -59,7 +59,8 @@ Flow:
 2. **`docker-compose pull`** — fetches the new images.
 3. **`docker-compose stop`, `rm -f`, `up -d`**: creates every container again. docker-compose 1.29 cannot recreate an existing container on Docker Engine 26 or later. `rm` is run without `-v`, so volumes stay.
 4. **`alembic upgrade head`** — applies any new migrations.
-5. **Health probe** — polls `/health` for up to 60 seconds.
+5. **Records of earlier scans**: records the latest succeeded scan of each project as a [security check run](../admin-guide/security-check-uploads.md#self-scan-records). Safe to repeat, and a failure only prints a warning.
+6. **Health probe**: polls `/health` for up to 60 seconds.
 
 A successful run ends with:
 
