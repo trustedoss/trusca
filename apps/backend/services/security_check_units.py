@@ -55,16 +55,9 @@ class UnitSelection:
     keep: frozenset[uuid.UUID]
 
 
-def select_current(runs: Sequence[BaselineRun]) -> UnitSelection:
-    """Apply contract 5.3 to the baseline runs of one unit, in arrival order.
-
-    A run with a larger order key takes over, unless its commit is that of an
-    earlier baseline run behind the current one and not the current one's (an
-    old commit built again). Such a run is not used, and the earlier run that
-    shows it is old is kept with the current one. The run with the largest
-    order key is kept too: it is the one the summary counts.
-    """
-    ordered = sorted(runs, key=lambda r: (r.received_at, r.id))
+def _replay(ordered: Sequence[BaselineRun]) -> tuple[BaselineRun, set[uuid.UUID]]:
+    """The current run after ``ordered`` (arrival order), and for each refused
+    old commit the earlier run that shows it is old."""
     current = ordered[0]
     seen: list[BaselineRun] = []
     witnesses: set[uuid.UUID] = set()
@@ -83,8 +76,43 @@ def select_current(runs: Sequence[BaselineRun]) -> UnitSelection:
             else:
                 current = run
         seen.append(run)
+    return current, witnesses
+
+
+def _arrival(runs: Sequence[BaselineRun]) -> list[BaselineRun]:
+    return sorted(runs, key=lambda r: (r.received_at, r.id))
+
+
+def select_current(runs: Sequence[BaselineRun]) -> UnitSelection:
+    """Apply contract 5.3 to the baseline runs of one unit, in arrival order.
+
+    A run with a larger order key takes over, unless its commit is that of an
+    earlier baseline run behind the current one and not the current one's (an
+    old commit built again). Such a run is not used, and the earlier run that
+    shows it is old is kept with the current one. The run with the largest
+    order key is kept too: it is the one the summary counts.
+    """
+    ordered = _arrival(runs)
+    current, witnesses = _replay(ordered)
     newest = max(ordered, key=lambda r: r.order_key)
     return UnitSelection(current, frozenset({current.id, newest.id, *witnesses}))
+
+
+def removable(runs: Sequence[BaselineRun], candidates: set[uuid.UUID]) -> set[uuid.UUID]:
+    """Which ``candidates`` can be removed with the current run staying the same.
+
+    Which runs decided it depends on the whole history, so each removal is
+    tried against what would be left, oldest first.
+    """
+    left = _arrival(runs)
+    current = _replay(left)[0]
+    gone: set[uuid.UUID] = set()
+    for run in [r for r in left if r.id in candidates and r.id != current.id]:
+        trial = [r for r in left if r.id != run.id]
+        if _replay(trial)[0].id == current.id:
+            left = trial
+            gone.add(run.id)
+    return gone
 
 
 def is_active(selection: UnitSelection, now: datetime) -> bool:
@@ -133,6 +161,7 @@ __all__ = [
     "BaselineRun",
     "UnitSelection",
     "is_active",
+    "removable",
     "select_current",
     "unit_counts_statement",
     "unit_warnings",

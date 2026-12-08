@@ -57,7 +57,13 @@ from models import (
 )
 from services import security_check_files as files
 from services.security_check_ingest_service import TERMINAL_STATUSES, acquire_judgment_lock
-from services.security_check_units import BaselineRun, is_active, select_current
+from services.security_check_units import (
+    BaselineRun,
+    UnitSelection,
+    is_active,
+    removable,
+    select_current,
+)
 
 log = structlog.get_logger("security_check.retention")
 
@@ -87,10 +93,9 @@ class Summary:
         return dict(self.__dict__)
 
 
-def protected_run_ids(
+def _active_units(
     session: Session, project_id: uuid.UUID, check_type: str, now: datetime
-) -> set[uuid.UUID]:
-    """Runs no step may touch: what each active verdict unit stands on."""
+) -> list[tuple[list[BaselineRun], UnitSelection]]:
     run = SecurityCheckRun
     rows = session.execute(
         select(
@@ -111,11 +116,17 @@ def protected_run_ids(
         units.setdefault((family, target), []).append(
             BaselineRun(run_id, received_at, executed_at, commit_sha)
         )
+    selected = [(runs, select_current(runs)) for runs in units.values()]
+    return [(runs, selection) for runs, selection in selected if is_active(selection, now)]
+
+
+def protected_run_ids(
+    session: Session, project_id: uuid.UUID, check_type: str, now: datetime
+) -> set[uuid.UUID]:
+    """Runs no step may touch: what each active verdict unit stands on."""
     protected: set[uuid.UUID] = set()
-    for runs in units.values():
-        selection = select_current(runs)
-        if is_active(selection, now):
-            protected |= selection.keep
+    for _, selection in _active_units(session, project_id, check_type, now):
+        protected |= selection.keep
     return protected
 
 
@@ -214,9 +225,15 @@ def delete_old_runs(
         statement = statement.where(run.id.not_in(keep))
     locked = session.execute(statement).all()
     ids = [row.id for row in locked]
+    # A row that is not a protected one may still be what keeps the current run
+    # current.
+    for runs, _ in _active_units(session, project_id, check_type, now):
+        of_unit = {r.id for r in runs} & set(ids)
+        needed = of_unit - removable(runs, of_unit)
+        ids = [i for i in ids if i not in needed]
     if not ids:
         return []
-    _require_storage([row.document_path for row in locked])
+    _require_storage([row.document_path for row in locked if row.id in set(ids)])
     session.execute(
         delete(run).where(run.id.in_(ids)), execution_options={"synchronize_session": False}
     )

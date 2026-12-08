@@ -193,6 +193,20 @@ def test_old_run_rows_are_removed_except_what_a_unit_stands_on(project) -> None:
         assert not copy_of(project.id, gone).exists()
 
 
+def test_a_run_row_that_decides_the_current_run_stays(project) -> None:
+    """Without ``second``, the old commit built again would count as current."""
+    first = upload(project.id, days=62, baseline=True, commit_sha="a" * 40)
+    second = upload(project.id, days=61, baseline=True, commit_sha="b" * 40)
+    rebuilt = upload(project.id, days=50, baseline=True, commit_sha="a" * 40)
+    late = upload(project.id, days=49, baseline=True, commit_sha="c" * 40, executed_at=ago(51))
+
+    run_task()
+    run_task()
+
+    assert all(exists_run(r) for r in (first, second, rebuilt, late))
+    assert intact(project.id, late)
+
+
 def test_the_newest_record_of_the_portals_own_scans_stays(project) -> None:
     """Their scan rows are long gone: ``scan_id`` is null."""
 

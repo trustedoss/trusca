@@ -34,6 +34,7 @@ from models import (
     User,
 )
 from models.auth import Group
+from services.group_service import effective_role_at
 from services.security_check_access import key_meets_baseline_conditions
 from services.security_check_units import (
     NEW_UNITS_WINDOW_DAYS,
@@ -65,24 +66,31 @@ class Alert:
 
 
 async def _admins(session: AsyncSession, team_id: uuid.UUID) -> list[uuid.UUID]:
-    teams = [team_id]
+    """People whose role at the project's group is group admin. The nearest
+    membership decides, so a demotion in the group overrides a parent's role."""
+    path: list[uuid.UUID] = []
     if group_cascade_enabled():
-        path = (
+        found = (
             await session.execute(select(Group.path).where(Group.id == team_id))
         ).scalar_one_or_none()
-        teams += list(path or [])
+        path = list(found or [])
     rows = await session.execute(
-        select(Membership.user_id)
+        select(Membership.user_id, Membership.team_id, Membership.role)
         .join(User, User.id == Membership.user_id)
         .where(
-            Membership.team_id.in_(teams),
-            Membership.role == "group_admin",
+            Membership.team_id.in_([team_id, *path]),
             User.is_active.is_(True),
             User.is_service_account.is_(False),
         )
-        .distinct()
     )
-    return list(rows.scalars())
+    roles: dict[uuid.UUID, dict[uuid.UUID, str]] = {}
+    for user_id, group_id, role in rows:
+        roles.setdefault(user_id, {})[group_id] = role
+    return [
+        user_id
+        for user_id, direct in roles.items()
+        if effective_role_at(direct, path, team_id) == "group_admin"
+    ]
 
 
 async def _told(

@@ -196,6 +196,31 @@ def test_an_archived_project_says_nothing(world) -> None:
     assert inbox(world.admin) == []
 
 
+async def test_the_nearest_role_decides_who_is_told(
+    db_factory: async_sessionmaker[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GROUP_CASCADE_ENABLED", "true")
+    async with db_factory() as session:
+        org = await make_organization(session)
+        parent = await make_team(session, organization=org)
+        child = await make_team(session, organization=org, parent=parent)
+        project = await make_project(session, team=child)
+        owner, demoted, issuer = [await make_user(session) for _ in range(3)]
+        await make_membership(session, user=owner, team=parent, role="group_admin")
+        await make_membership(session, user=demoted, team=parent, role="group_admin")
+        await make_membership(session, user=demoted, team=child, role="developer")
+        await make_membership(session, user=issuer, team=child, role="group_admin")
+    key_id, _ = await issue_key(db_factory, issuer=issuer, project_id=project.id)
+    await designate(db_factory, project_id=project.id, api_key_id=key_id)
+    change_key(key_id, revoked_at=datetime.now(tz=UTC))
+
+    run_task()
+
+    assert keys_of(owner) == ["security_check_baseline_key_invalid"]
+    assert keys_of(issuer) == ["security_check_baseline_key_invalid"]
+    assert inbox(demoted) == []
+
+
 def test_a_service_account_without_a_steward_is_reported(world) -> None:
     with sync_session_scope() as session:
         account = User(

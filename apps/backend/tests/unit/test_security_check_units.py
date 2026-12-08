@@ -5,6 +5,7 @@ warning limits and the beat entries of the two jobs built on them."""
 
 from __future__ import annotations
 
+import random
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -12,6 +13,7 @@ import pytest
 
 from services.security_check_units import (
     BaselineRun,
+    removable,
     select_current,
     unit_warnings,
 )
@@ -59,6 +61,41 @@ def test_the_same_commit_run_again_takes_over() -> None:
 
 def test_a_run_without_a_commit_is_ordered_by_key_alone() -> None:
     assert select_current([run(1, "a"), run(2, "b"), (last := run(3))]).current == last
+
+
+def test_a_run_that_decided_the_answer_is_not_removable() -> None:
+    first, second = run(1, "a"), run(2, "b")
+    rebuilt, late = run(500, "a"), run(501, "c", executed=499)
+    history = [first, second, rebuilt, late]
+    assert select_current(history).current == late
+    assert second.id not in removable(history, {second.id})
+
+
+def test_removing_never_moves_the_current_run() -> None:
+    """Retention offers the old runs a batch at a time and reads the survivors
+    again before the next one."""
+    rng = random.Random(7)
+    removed = 0
+    for _ in range(4000):
+        history = [
+            run(day, rng.choice(["a", "b", "c", None]), executed=day - rng.randrange(4))
+            for day in range(rng.randrange(1, 9))
+        ]
+        current = select_current(history).current
+        left = list(history)
+        for cutoff in (3, 6, 9):
+            keep = select_current(left).keep
+            old = {
+                r.id
+                for r in left
+                if r.id not in keep and r.received_at < START + timedelta(days=cutoff)
+            }
+            gone = removable(left, old)
+            removed += len(gone)
+            left = [r for r in left if r.id not in gone]
+            assert select_current(left).current == current, history
+    # It must not satisfy the above by removing nothing.
+    assert removed > 5000
 
 
 def test_warnings(monkeypatch: pytest.MonkeyPatch) -> None:
