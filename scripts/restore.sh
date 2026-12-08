@@ -127,11 +127,12 @@ fi
 # ---------------------------------------------------------------------------
 # 3b. Security check files (optional)
 # ---------------------------------------------------------------------------
-# A named volume, replaced through a one-off security check worker. incoming/
-# is left as it is: it is never part of a backup.
+# A named volume, replaced through a one-off backend container, which every
+# compose file has. --entrypoint skips the start-up migration. incoming/ is left
+# as it is: it is never part of a backup.
 if [[ -f "$BACKUP_DIR/security-checks.tar.gz" ]]; then
   title "Restoring security check files"
-  docker-compose -f docker-compose.yml run --rm --no-deps -T worker-security-check sh -ec '
+  docker-compose -f docker-compose.yml run --rm --no-deps -T --entrypoint sh backend -ec '
     cd "${SECURITY_CHECK_STORAGE_PATH:-/var/lib/trustedoss/security-checks}"
     find . -mindepth 1 -maxdepth 1 ! -name incoming ! -name lost+found -exec rm -rf {} +
     tar --no-overwrite-dir --no-same-owner -xzf -
