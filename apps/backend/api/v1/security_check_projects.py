@@ -9,7 +9,7 @@
 ``GET    /v1/projects/{project_id}/security-checks/upload-keys``              developer
 ``GET    /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys``     developer
 ``POST   /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys``     group_admin
-``DELETE /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{id}``  group_admin
+``POST   .../security-checks/{check_type}/baseline-keys/{id}/revoke``              group_admin
 
 These take a signed-in user's token only. An API key is what a CI job holds,
 and a CI job must not be able to make its own key the one whose uploads count
@@ -38,6 +38,7 @@ from core.security import CurrentUser, require_role
 from schemas.security_check_read import (
     BaselineKeyCreate,
     BaselineKeyRead,
+    BaselineKeyRevoke,
     CheckType,
     ProjectSecuritySummary,
     RuleCount,
@@ -276,28 +277,26 @@ async def create_baseline_key(
         return _problem(request, exc)
 
 
-@router.delete(
-    "/{check_type}/baseline-keys/{designation_id}",
+@router.post(
+    "/{check_type}/baseline-keys/{designation_id}/revoke",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
     summary="Revoke a baseline upload key designation",
     responses={409: _described("The designation was already revoked.")},
 )
-async def delete_baseline_key(
+async def revoke_baseline_key(
     project_id: uuid.UUID,
     check_type: CheckType,
     designation_id: uuid.UUID,
+    payload: BaselineKeyRevoke,
     request: Request,
-    reason: str = Query(
-        min_length=1, max_length=500, pattern=r"\S", description="Why it is revoked."
-    ),
     session: AsyncSession = Depends(get_db),
     actor: CurrentUser = Depends(require_role(MANAGE_MIN_ROLE)),
 ) -> Response:
     try:
         access = await authorize_project(session, actor, project_id, minimum_role=MANAGE_MIN_ROLE)
         await baseline.revoke_designation(
-            session, actor, access.project, check_type, designation_id, note=reason.strip()
+            session, actor, access.project, check_type, designation_id, note=payload.reason
         )
     except SecurityCheckProblem as exc:
         return _problem(request, exc)

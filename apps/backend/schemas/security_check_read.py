@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 #: The six check types, as a path and query parameter type. Mirrors
 #: ``models.security_check_vocab.CHECK_TYPE_VALUES``; a unit test holds the two.
@@ -240,11 +240,27 @@ class BaselineKeyCreate(BaseModel):
     declared_unfiltered: bool = Field(
         description="They build the SARIF without a severity filter or ignore settings."
     )
-    declaration_note: str | None = Field(default=None, max_length=500)
+    # No NUL: the database cannot store it.
+    declaration_note: str | None = Field(default=None, max_length=500, pattern=r"^[^\x00]*$")
     replaces: uuid.UUID | None = Field(
         default=None,
         description="Active designation this one replaces. It is revoked in the same transaction.",
     )
+
+
+class BaselineKeyRevoke(BaseModel):
+    """Why a designation is revoked. In the body, so it stays out of access logs."""
+
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"reason": "the CI job was removed"}]}
+    )
+
+    reason: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\x00]*$"
+        ),
+    ]
 
 
 class BaselineKeyRead(BaseModel):
@@ -288,6 +304,7 @@ class KeyUploadRejections(BaseModel):
 __all__ = [
     "BaselineKeyCreate",
     "BaselineKeyRead",
+    "BaselineKeyRevoke",
     "CheckType",
     "GateSummary",
     "KeyUploadRejections",

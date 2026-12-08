@@ -279,7 +279,7 @@
     ["GET", "/v1/projects/{project_id}/security-checks/upload-keys"],
     ["GET", "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys"],
     ["POST", "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys"],
-    ["DELETE", "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{designation_id}"],
+    ["POST", "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{designation_id}/revoke"],
     ["GET", "/v1/api-keys/{api_key_id}/upload-rejections"],
     ["POST", "/v1/projects/{project_id}/security-checks/sarif"],
     [

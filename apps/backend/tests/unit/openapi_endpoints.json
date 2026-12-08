@@ -55,12 +55,6 @@
     "obligation_id",
     "project_id"
   ],
-  "DELETE /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{designation_id}": [
-    "check_type",
-    "designation_id",
-    "project_id",
-    "reason"
-  ],
   "DELETE /v1/report-format-templates/org/{organization_id}": [
     "organization_id"
   ],
@@ -806,6 +800,11 @@
   ],
   "POST /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys": [
     "check_type",
+    "project_id"
+  ],
+  "POST /v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{designation_id}/revoke": [
+    "check_type",
+    "designation_id",
     "project_id"
   ],
   "POST /v1/projects/{project_id}/source-archive": [

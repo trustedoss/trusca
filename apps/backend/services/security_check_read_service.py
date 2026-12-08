@@ -314,12 +314,17 @@ def encode_cursor(received_at: datetime, run_id: uuid.UUID) -> str:
 def decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
     try:
         raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))
-        stamp, run_id = json.loads(raw)
-        moment = datetime.fromisoformat(stamp)
+        parts = json.loads(raw)
+        if not (
+            isinstance(parts, list) and len(parts) == 2 and all(isinstance(p, str) for p in parts)
+        ):
+            raise InvalidCursor()
+        moment = datetime.fromisoformat(parts[0])
         if moment.tzinfo is None:
             raise InvalidCursor()
-        return moment, uuid.UUID(run_id)
-    except (binascii.Error, ValueError, TypeError):
+        # The driver converts to UTC; a time at the edge of the range overflows there.
+        return moment.astimezone(UTC), uuid.UUID(parts[1])
+    except (binascii.Error, ValueError, OverflowError, RecursionError):
         raise InvalidCursor() from None
 
 

@@ -1204,8 +1204,8 @@
       "gate": "role>=group_admin"
     },
     {
-      "method": "DELETE",
-      "path": "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{designation_id}",
+      "method": "POST",
+      "path": "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys/{designation_id}/revoke",
       "gate": "role>=group_admin"
     },
     {

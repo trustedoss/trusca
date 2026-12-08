@@ -1017,8 +1017,8 @@ async def test_baseline_key_conflicts_stay_behind_the_permission_gate(
         for who in (caller, admin):
             headers = {"authorization": f"Bearer {jwt_for(who)}"}
             if surface == "revoke-revoked":
-                response = await client.delete(
-                    f"{url}/{designation_id}", params={"reason": "x"}, headers=headers
+                response = await client.post(
+                    f"{url}/{designation_id}/revoke", json={"reason": "x"}, headers=headers
                 )
             else:
                 response = await client.post(url, json=body, headers=headers)

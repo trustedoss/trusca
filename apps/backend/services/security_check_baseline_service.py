@@ -23,9 +23,9 @@ from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.audit import bind_audit_team
 from core.pagination import PageParams
 from core.security import CurrentUser
 from models import APIKey, AuditLog, Project, ProjectSecurityCheckBaselineKey, User
@@ -258,15 +258,9 @@ async def designate(
         designated_by_user_id=actor.id,
     )
     session.add(row)
-    try:
-        await session.commit()
-    except IntegrityError:
-        # Another request designated the same key in between.
-        await session.rollback()
-        winner = await _active_id(session, project.id, check_type, payload.api_key_id)
-        if winner is None:
-            raise
-        raise BaselineKeyAlreadyDesignated(str(winner)) from None
+    # No unique violation to catch: the lock on the key row, held to here,
+    # makes a second designation of this key wait and then find this one.
+    await session.commit()
     await session.refresh(row)
     log.info(
         "security_check.baseline_key.designated",
@@ -309,18 +303,21 @@ async def revoke_designations_of_key(
     The caller has already written the key row (which is what serialises this
     against :func:`designate`) and owns the transaction.
     """
-    rows = list(
-        (
-            await session.execute(
-                select(Designation)
-                .where(Designation.api_key_id == api_key_id, Designation.revoked_at.is_(None))
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            )
-        ).scalars()
-    )
-    for row in rows:
+    rows = (
+        await session.execute(
+            select(Designation, Project.team_id)
+            .join(Project, Project.id == Designation.project_id)
+            .where(Designation.api_key_id == api_key_id, Designation.revoked_at.is_(None))
+            .with_for_update(of=Designation)
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    for row, team_id in rows:
+        # One flush per row: the audit listener takes the team from the context
+        # at flush time, and the rows can belong to different teams.
+        bind_audit_team(team_id)
         _revoke(row, by=by, reason="key_narrowed_read_only")
+        await session.flush()
     return len(rows)
 
 

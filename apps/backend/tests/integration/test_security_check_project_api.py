@@ -9,6 +9,8 @@ that saw none of them.
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import functools
 import gzip
 import json
@@ -25,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import api.v1.security_checks as upload_module
+import services.security_check_baseline_service as baseline_service
 from api.v1.api_keys import router as api_keys_router
 from api.v1.security_check_projects import router as project_router
 from core.security import hash_password
@@ -56,6 +59,9 @@ from tests._security_check_upload import (
     post_upload,
     seed_run,
     update_row,
+)
+from tests._security_check_upload import (
+    designate as seed_designation,
 )
 from tests.unit.integrations.sarif import _fixtures as fx
 
@@ -208,9 +214,9 @@ async def revoke(
     who: str = "group_admin",
     reason: str | None = "rotated out",
 ) -> Response:
-    return await client.delete(
-        f"{base(world.project.id)}/sast/baseline-keys/{designation_id}",
-        params={} if reason is None else {"reason": reason},
+    return await client.post(
+        f"{base(world.project.id)}/sast/baseline-keys/{designation_id}/revoke",
+        json={} if reason is None else {"reason": reason},
         headers=auth(world.people[who]),
     )
 
@@ -270,9 +276,9 @@ async def call(
             f"{root}/iac/baseline-keys", json=designation_body(key_id), headers=headers
         )
     if route == "revoke":
-        return await client.delete(
-            f"{root}/sast/baseline-keys/{designation_id}",
-            params={"reason": "x"},
+        return await client.post(
+            f"{root}/sast/baseline-keys/{designation_id}/revoke",
+            json={"reason": "x"},
             headers=headers,
         )
     path = {
@@ -534,12 +540,21 @@ async def test_history_filters(client, db_factory, world) -> None:
     assert await ids(baseline_eligible="false") == {str(pushed), str(scheduled)}
 
 
+def cursor_of(value: Any) -> str:
+    return base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip("=")
+
+
 @pytest.mark.parametrize(
     "params",
     [
         {"cursor": "not-a-cursor"},
         {"cursor": "WyIyMDI2LTAxLTAxVDAwOjAwOjAwIiwgIngiXQ"},
         {"cursor": "W10"},
+        {"cursor": cursor_of(["2026-01-01T00:00:00+00:00", 1])},
+        {"cursor": cursor_of([1, str(uuid.UUID(int=1))])},
+        {"cursor": cursor_of({"a": "b", "c": "d"})},
+        {"cursor": cursor_of(["0001-01-01T00:00:00+23:59", str(uuid.UUID(int=1))])},
+        {"cursor": cursor_of(["9999-12-31T23:59:59-23:59", str(uuid.UUID(int=1))])},
         {"limit": 0},
         {"limit": 101},
         {"check_type": "nope"},
@@ -874,7 +889,7 @@ async def test_designate_revoke_designate_again(client, db_factory, world) -> No
     ]
 
 
-@pytest.mark.parametrize("reason", [None, "", "   ", "x" * 501])
+@pytest.mark.parametrize("reason", [None, "", "   ", "x" * 501, "a\x00b"])
 async def test_revoking_needs_a_reason(client, db_factory, world, reason) -> None:
     first = (await designate(client, world)).json()
 
@@ -965,6 +980,62 @@ async def test_narrowing_a_key_revokes_its_designations(client, db_factory, worl
             )
         ).all()
     assert len(updates) == 2
+
+
+async def test_two_designations_of_one_key_at_once(
+    client, db_factory, world, monkeypatch
+) -> None:
+    real = baseline_service._minted_by
+
+    async def slow(session: Any, api_key: Any) -> Any:
+        # Between the duplicate check and the insert: without the lock on the
+        # key row both requests would pass the check.
+        await asyncio.sleep(0.5)
+        return await real(session, api_key)
+
+    monkeypatch.setattr(baseline_service, "_minted_by", slow)
+
+    responses = await asyncio.gather(designate(client, world), designate(client, world))
+
+    assert sorted(r.status_code for r in responses) == [201, 409]
+    assert len(await designations(db_factory, world.project.id)) == 1
+
+
+async def test_narrowing_audits_each_revocation_under_its_projects_team(
+    client, db_factory, world
+) -> None:
+    async with db_factory() as session:
+        other_team = await session.get(type(world.other_team), world.other_team.id)
+        elsewhere = await make_project(session, team=other_team)
+    expected = {}
+    for project, team_id in ((world.project, world.team.id), (elsewhere, world.other_team.id)):
+        for check_type in ("sast", "iac"):
+            row_id = await seed_designation(
+                db_factory,
+                project_id=project.id,
+                api_key_id=world.key_id,
+                check_type=check_type,
+            )
+            expected[str(row_id)] = team_id
+
+    response = await client.patch(
+        f"/v1/api-keys/{world.key_id}",
+        json={"permission_breadth": "read_only"},
+        headers=auth(world.people["group_admin"]),
+    )
+
+    assert response.status_code == 200, response.text
+    async with db_factory() as session:
+        rows = await session.execute(
+            select(AuditLog.target_id, AuditLog.group_id).where(
+                AuditLog.target_table == "project_security_check_baseline_keys",
+                AuditLog.target_id.in_(expected),
+                AuditLog.action == "update",
+            )
+        )
+        got = rows.all()
+    assert len(got) == 4
+    assert dict(got) == expected
 
 
 async def test_a_service_account_key_names_the_person_who_made_it(

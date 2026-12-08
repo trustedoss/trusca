@@ -137,9 +137,9 @@ Group Admin of the project or by a service account that holds that role. The
 request also states that the jobs using the key run on the default branch, scan
 everything and do not filter the SARIF.
 
-`POST` with `replaces` revokes the old designation in the same request. `DELETE`
-takes a `reason` query parameter, which can appear in proxy access logs.
-Designations are kept after they are revoked. Narrowing a key to read-only
+`POST` with `replaces` revokes the old designation in the same request. To
+revoke one, `POST` to `.../baseline-keys/{designation_id}/revoke` with a
+`reason` in the JSON body. Designations are kept after they are revoked. Narrowing a key to read-only
 revokes its designations. A key that later expires or loses its issuer's role
 stays listed with `valid: false`.
 
@@ -148,6 +148,9 @@ twice for a check, or revoking a designation twice, is also 409.
 
 <!-- docs-uat: id=security-check-baseline-422 kind=api method=POST auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/sast/baseline-keys expect=status:422 tier=nightly -->
 - A designation request without a body is refused with 422.
+
+<!-- docs-uat: id=security-check-baseline-revoke-422 kind=api method=POST auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/sast/baseline-keys/00000000-0000-0000-0000-000000000000/revoke expect=status:422 tier=nightly -->
+- A revoke request without a reason is refused with 422.
 
 ## Records of the portal's own scans {#self-scan-records}
 

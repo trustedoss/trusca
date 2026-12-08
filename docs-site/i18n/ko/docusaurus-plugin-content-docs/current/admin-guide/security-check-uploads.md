@@ -139,9 +139,9 @@ Group Admin은 점검마다 업로드를 근거로 인정할 API 키를 지정�
 작업이 기본 브랜치에서 실행되고, 전체를 스캔하며, SARIF를 걸러 내지 않는다는
 점도 함께 선언합니다.
 
-`replaces`를 넣어 `POST`하면 이전 지정을 같은 요청에서 해제합니다. `DELETE`는
-쿼리 매개변수 `reason`을 받으며, 이 값은 프록시 접근 로그에 남을 수 있습니다.
-해제한 지정도 목록에 남습니다. 키를 읽기 전용으로 좁히면 그 키의 지정이
+`replaces`를 넣어 `POST`하면 이전 지정을 같은 요청에서 해제합니다. 지정을
+해제할 때는 `.../baseline-keys/{designation_id}/revoke`로 `POST`하고 JSON 본문에
+`reason`을 넣습니다. 해제한 지정도 목록에 남습니다. 키를 읽기 전용으로 좁히면 그 키의 지정이
 해제됩니다. 지정한 뒤 만료됐거나 발급자가 역할을 잃은 키는 `valid: false`로
 남습니다.
 
@@ -150,6 +150,9 @@ Group Admin은 점검마다 업로드를 근거로 인정할 API 키를 지정�
 
 <!-- docs-uat: id=security-check-baseline-422 kind=api method=POST auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/sast/baseline-keys expect=status:422 tier=nightly -->
 - 본문 없이 지정을 요청하면 422로 거절합니다.
+
+<!-- docs-uat: id=security-check-baseline-revoke-422 kind=api method=POST auth=admin url=/v1/projects/${PROJECT_ID}/security-checks/sast/baseline-keys/00000000-0000-0000-0000-000000000000/revoke expect=status:422 tier=nightly -->
+- 사유 없이 해제를 요청하면 422로 거절합니다.
 
 ## 포털 자체 스캔의 기록 {#self-scan-records}
 
