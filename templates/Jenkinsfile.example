@@ -63,12 +63,14 @@ pipeline {
         TRUSTEDOSS_SCAN_TARGET = ''
     }
 
+    // The sh steps stay POSIX: an agent's `sh` may be dash, which has no
+    // pipefail and whose `echo` rewrites the backslashes in a JSON answer.
     stages {
 
         stage('Preflight') {
             steps {
                 sh '''
-                    set -euo pipefail
+                    set -eu
                     if ! command -v jq >/dev/null 2>&1; then
                         echo "FATAL: jq is required on this agent."
                         echo "Install with 'apt-get install -y jq' or 'apk add jq'."
@@ -122,7 +124,7 @@ pipeline {
                         returnStdout: true,
                         script: '''
                             set +x
-                            set -euo pipefail
+                            set -eu
                             api="${TRUSTEDOSS_API_URL%/}"
                             body=$(jq -nc --arg kind "$TRUSTEDOSS_SCAN_KIND" \
                                 --arg ref "${TRUSTEDOSS_REF:-}" \
@@ -161,17 +163,17 @@ pipeline {
                                     "${api}/v1/projects/${TRUSTEDOSS_PROJECT_ID}/scans" \
                                     -d "$body") || true
 
-                                http_code=$(echo "$response" | tail -n1)
-                                json_body=$(echo "$response" | sed '$d')
+                                http_code=$(printf '%s\\n' "$response" | tail -n1)
+                                json_body=$(printf '%s\\n' "$response" | sed '$d')
                                 case "$http_code" in
                                     200|202)
-                                        SCAN_ID=$(echo "$json_body" | jq -er '.id')
+                                        SCAN_ID=$(printf '%s\\n' "$json_body" | jq -er '.id')
                                         ;;
                                     409)
-                                        SCAN_ID=$(echo "$json_body" | jq -r '.active_scan_id // empty')
+                                        SCAN_ID=$(printf '%s\\n' "$json_body" | jq -r '.active_scan_id // empty')
                                         if [ -z "$SCAN_ID" ]; then
                                             echo "FATAL: a scan is already active for this ref but the portal did not name it:" >&2
-                                            echo "$json_body" >&2
+                                            printf '%s\\n' "$json_body" >&2
                                             exit 1
                                         fi
                                         echo "Attaching to the scan already running for this ref: $SCAN_ID" >&2
@@ -179,7 +181,7 @@ pipeline {
                                     429)
                                         if [ "$ATTEMPT" -ge 4 ]; then
                                             echo "FATAL: still rate-limited after $ATTEMPT attempts:" >&2
-                                            echo "$json_body" >&2
+                                            printf '%s\\n' "$json_body" >&2
                                             exit 1
                                         fi
                                         WAIT=$(grep -i '^retry-after:' "$HEADERS" | tail -n1 | tr -d '\\r' | awk '{print $2}')
@@ -191,7 +193,7 @@ pipeline {
                                         ;;
                                     *)
                                         echo "FATAL: unexpected HTTP $http_code from scan trigger:" >&2
-                                        echo "$json_body" >&2
+                                        printf '%s\\n' "$json_body" >&2
                                         exit 1
                                         ;;
                                 esac
@@ -208,7 +210,7 @@ pipeline {
             steps {
                 sh '''
                     set +x
-                    set -euo pipefail
+                    set -eu
                     api="${TRUSTEDOSS_API_URL%/}"
                     deadline=$(( $(date +%s) + TRUSTEDOSS_POLL_TIMEOUT ))
                     while :; do
@@ -218,21 +220,21 @@ pipeline {
                             -w "\\n%{http_code}" \
                             "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}")
 
-                        http_code=$(echo "$response" | tail -n1)
-                        json_body=$(echo "$response" | sed '$d')
+                        http_code=$(printf '%s\\n' "$response" | tail -n1)
+                        json_body=$(printf '%s\\n' "$response" | sed '$d')
                         if [ "$http_code" != "200" ]; then
                             echo "FATAL: unexpected HTTP $http_code from scan status:"
-                            echo "$json_body"
+                            printf '%s\\n' "$json_body"
                             exit 1
                         fi
-                        scan_status=$(echo "$json_body" | jq -r '.status')
-                        progress=$(echo "$json_body" | jq -r '.progress_percent // 0')
-                        step=$(echo "$json_body" | jq -r '.current_step // "?"')
+                        scan_status=$(printf '%s\\n' "$json_body" | jq -r '.status')
+                        progress=$(printf '%s\\n' "$json_body" | jq -r '.progress_percent // 0')
+                        step=$(printf '%s\\n' "$json_body" | jq -r '.current_step // "?"')
                         echo "[$(date -u +%H:%M:%S)] status=$scan_status progress=${progress}% step=$step"
                         case "$scan_status" in
                             succeeded) break ;;
                             failed|cancelled)
-                                err=$(echo "$json_body" | jq -r '.error_message // "(no error message)"')
+                                err=$(printf '%s\\n' "$json_body" | jq -r '.error_message // "(no error message)"')
                                 echo "FATAL: scan ended with status=$scan_status: $err"
                                 exit 1
                                 ;;
@@ -258,7 +260,7 @@ pipeline {
                         returnStdout: true,
                         script: '''
                             set +x
-                            set -euo pipefail
+                            set -eu
                             api="${TRUSTEDOSS_API_URL%/}"
                             # Pin the verdict to the ref this build scanned —
                             # see the trigger stage. --get + --data-urlencode
@@ -274,14 +276,14 @@ pipeline {
                             response=$(printf 'header = "Authorization: Bearer %s"\\n' "$TRUSTEDOSS_API_KEY" |
                                 curl "$@")
 
-                            http_code=$(echo "$response" | tail -n1)
-                            json_body=$(echo "$response" | sed '$d')
+                            http_code=$(printf '%s\\n' "$response" | tail -n1)
+                            json_body=$(printf '%s\\n' "$response" | sed '$d')
                             if [ "$http_code" != "200" ]; then
                                 echo "FATAL: unexpected HTTP $http_code from gate-result:" >&2
-                                echo "$json_body" >&2
+                                printf '%s\\n' "$json_body" >&2
                                 exit 1
                             fi
-                            echo "$json_body"
+                            printf '%s\\n' "$json_body"
                         '''
                     ).trim()
 
@@ -332,7 +334,7 @@ pipeline {
                 // step prints the warning but never returns non-zero.
                 sh '''
                     set +x
-                    set -euo pipefail
+                    set -eu
                     api="${TRUSTEDOSS_API_URL%/}"
                     # CHANGE_URL example: https://github.com/owner/repo/pull/42
                     # We extract owner/repo from CHANGE_URL — the multibranch
@@ -356,18 +358,18 @@ pipeline {
                         "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}/post-pr-comment" \
                         -d "$body") || {
                             echo "WARN: PR-comment post failed (advisory, continuing):"
-                            echo "$response"
+                            printf '%s\\n' "$response"
                             exit 0
                         }
-                    http_code=$(echo "$response" | tail -n1)
-                    json_body=$(echo "$response" | sed '$d')
+                    http_code=$(printf '%s\\n' "$response" | tail -n1)
+                    json_body=$(printf '%s\\n' "$response" | sed '$d')
                     if [ "$http_code" != "200" ]; then
                         echo "WARN: unexpected HTTP $http_code from post-pr-comment (continuing):"
-                        echo "$json_body"
+                        printf '%s\\n' "$json_body"
                         exit 0
                     fi
-                    status_value=$(echo "$json_body" | jq -r '.status')
-                    url=$(echo "$json_body" | jq -r '.comment_url // ""')
+                    status_value=$(printf '%s\\n' "$json_body" | jq -r '.status')
+                    url=$(printf '%s\\n' "$json_body" | jq -r '.comment_url // ""')
                     echo "PR comment $status_value${url:+ — $url}"
                 '''
             }

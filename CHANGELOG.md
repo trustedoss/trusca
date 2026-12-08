@@ -25,6 +25,21 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Retention of security check data (`SECURITY_CHECK_*_RETENTION_DAYS`) and
   in-app warnings to Group Admins about baseline upload keys and scan targets.
 
+### Changed
+
+- The GitLab CI and Jenkins scan steps give `curl` the API key on stdin and run
+  it with `-q`, so they no longer read `.curlrc`. Set a proxy or CA with
+  environment variables such as `HTTPS_PROXY` and `CURL_CA_BUNDLE`.
+
+### Fixed
+
+- GitLab CI template: a failed gate now ends the job with exit code 1 on every
+  pipeline, and advisory mode (`TRUSTEDOSS_FAIL_ON_GATE=false`) no longer fails
+  on the gate reason.
+- Jenkins template: the `sh` steps run on agents whose `sh` is dash.
+- If you copied either template, copy it again. If you include the GitLab
+  template by URL, move to the release that contains this change.
+
 ## [0.24.0] - 2026-12-08
 
 ### Upgrade notes

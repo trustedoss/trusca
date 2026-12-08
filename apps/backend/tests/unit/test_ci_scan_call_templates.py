@@ -92,6 +92,7 @@ def gitlab_script() -> str:
 
 def jenkins_script(step: str) -> str:
     stage = {
+        "preflight": "stage('Preflight')",
         "trigger": "stage('Trigger TrustedOSS scan')",
         "status": "stage('Wait for scan to finish')",
         "gate": "stage('Evaluate gate')",
@@ -138,12 +139,14 @@ def run(
         "CHANGE_URL": "https://github.example.com/acme/app/pull/7",
     }
     env.update(values)
-    # How each CI starts the shell; Jenkins traces commands. The Jenkins steps
-    # set `pipefail`, which not every `sh` has, so bash stands in for it.
+    if env["CI_PROJECT_PATH"] == "":
+        del env["CI_PROJECT_PATH"]  # unset, which `set -u` refuses
+    # How each CI starts the shell. A Jenkins agent's `sh` may be dash, the
+    # strictest of the usual ones, and Jenkins traces commands.
     shell = (
         ["bash", "-eo", "pipefail", "-c", gitlab_script()]
         if ci == "gitlab"
-        else ["bash", "--posix", "-xe", "-c", jenkins_script(step)]
+        else ["dash", "-xe", "-c", jenkins_script(step)]
     )
     done = subprocess.run(
         shell,
@@ -186,14 +189,90 @@ def test_a_key_that_would_break_the_curl_config_stops_the_build(
     assert portal.requests == []
 
 
-@pytest.mark.parametrize(("gate", "code"), [("pass", 0), ("fail", 1)])
-def test_gitlab_applies_the_verdict(gate: str, code: int, tmp_path: Path, portal: Portal) -> None:
-    portal.answers = {"gate": [(200, json.dumps({"gate": gate}))]}
+def failing_gate(reason: str | None) -> list[tuple[int, str]]:
+    return [(200, json.dumps({"gate": "fail", "reason": reason}))]
 
-    done, _ = run("gitlab", "gate", tmp_path, portal)
 
-    assert done.returncode == code, done.stdout + done.stderr
-    assert ("gate FAILED" if code else "gate passed") in done.stdout
+def server_reason() -> str:
+    """The sentence the portal really sends: spaces, `;` and parentheses."""
+    from services.policy_gate import _build_reason
+
+    reason = _build_reason(2, 1, kev_gate_count=1)
+    assert reason and ";" in reason and "(" in reason
+    return reason
+
+
+#: Every way through the MR comment step, which sits before the verdict.
+COMMENT_PATHS: dict[str, tuple[dict[str, str], list[tuple[int, str]]]] = {
+    "posted": ({}, []),
+    "push pipeline": ({"CI_PIPELINE_SOURCE": "push"}, []),
+    "comment off": ({"TRUSTEDOSS_POST_MR_COMMENT": "false"}, []),
+    "post refused": ({}, [(500, "{}")]),
+    "not a 200": ({}, [(201, "{}")]),
+    "unreadable answer": ({}, [(200, "<html>")]),
+    "step breaks": ({"CI_PROJECT_PATH": ""}, []),
+}
+
+
+@pytest.mark.parametrize("path", COMMENT_PATHS)
+# Without a reason too: a reason that broke the shell would also exit non-zero.
+@pytest.mark.parametrize("with_reason", [True, False], ids=["reason", "no reason"])
+def test_gitlab_fails_a_failed_gate_on_every_path(
+    path: str, with_reason: bool, tmp_path: Path, portal: Portal
+) -> None:
+    values, comment = COMMENT_PATHS[path]
+    reason = server_reason() if with_reason else None
+    portal.answers = {"gate": failing_gate(reason), "comment": list(comment)}
+
+    done, _ = run("gitlab", "gate", tmp_path, portal, **values)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "gate FAILED" in done.stdout
+    assert f"Reason: {reason or '(none)'}" in done.stdout
+    if with_reason:
+        dotenv = (tmp_path / "trustedoss.env").read_text()
+        assert f"TRUSTEDOSS_GATE_REASON={reason}\n" in dotenv
+
+
+@pytest.mark.parametrize("path", COMMENT_PATHS)
+def test_gitlab_advisory_mode_passes_a_failed_gate(
+    path: str, tmp_path: Path, portal: Portal
+) -> None:
+    values, comment = COMMENT_PATHS[path]
+    portal.answers = {"gate": failing_gate(server_reason()), "comment": list(comment)}
+
+    done, _ = run("gitlab", "gate", tmp_path, portal, TRUSTEDOSS_FAIL_ON_GATE="false", **values)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "gate passed" in done.stdout
+
+
+def test_gitlab_passes_a_passing_gate_on_a_push(tmp_path: Path, portal: Portal) -> None:
+    done, _ = run("gitlab", "gate", tmp_path, portal, CI_PIPELINE_SOURCE="push")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "gate passed" in done.stdout
+
+
+def test_jenkins_preflight_runs(tmp_path: Path, portal: Portal) -> None:
+    done, _ = run("jenkins", "preflight", tmp_path, portal)
+
+    assert done.returncode == 0, done.stderr
+
+
+def test_jenkins_keeps_the_backslashes_of_an_answer(tmp_path: Path, portal: Portal) -> None:
+    answer = {"gate": "fail", "reason": 'a\\b "c"\nd\te'}
+    portal.answers = {
+        "status": [(200, json.dumps({"status": "succeeded", "current_step": "x\ny"}))],
+        "gate": [(200, json.dumps(answer))],
+    }
+
+    polled, _ = run("jenkins", "status", tmp_path, portal)
+    done, _ = run("jenkins", "gate", tmp_path, portal)
+
+    assert polled.returncode == 0, polled.stderr
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == answer
 
 
 @pytest.mark.parametrize(

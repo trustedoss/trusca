@@ -270,10 +270,10 @@
       critical=$(echo "$json_body" | jq -r '.critical_cve_count // 0')
       forbidden=$(echo "$json_body" | jq -r '.forbidden_license_count // 0')
       outcome=$(echo "$json_body" | jq -r '.component_outcome // ""')
-      # Only known words reach trustedoss.env, which later steps source as
-      # shell. A verdict that is neither pass nor fail closes the gate: the
-      # job stops here rather than letting step 5 read it as a pass. An
-      # unknown component outcome is only informative and is written empty.
+      # Only known words reach trustedoss.env, which later jobs read. A
+      # verdict that is neither pass nor fail closes the gate: the job stops
+      # here rather than letting step 5 read it as a pass. An unknown
+      # component outcome is only informative and is written empty.
       case "$gate" in
         pass|fail) ;;
         *)
@@ -297,78 +297,90 @@
           echo "WARNING: TRUSCA found no components and no dependency manifest it reads (empty_no_manifests). Check that TRUSCA supports this build system before treating gate=$gate as a pass."
           ;;
       esac
+      # The steps below share this shell and read these variables. They must
+      # not source the lines written here: the reason has spaces.
+      TRUSTEDOSS_GATE="$gate"
+      TRUSTEDOSS_GATE_CRITICAL="$critical"
+      TRUSTEDOSS_GATE_FORBIDDEN="$forbidden"
+      TRUSTEDOSS_GATE_REASON="$(printf '%s' "$reason" | tr -d '\r\n')"
       {
         echo "TRUSTEDOSS_GATE=$gate"
         echo "TRUSTEDOSS_COMPONENT_OUTCOME=$outcome"
         echo "TRUSTEDOSS_GATE_CRITICAL=$critical"
         echo "TRUSTEDOSS_GATE_FORBIDDEN=$forbidden"
         # Newlines in `reason` are stripped — the contract is single-line.
-        echo "TRUSTEDOSS_GATE_REASON=$(printf '%s' "$reason" | tr -d '\r\n')"
+        echo "TRUSTEDOSS_GATE_REASON=$TRUSTEDOSS_GATE_REASON"
       } >> trustedoss.env
 
     # -------------------------------------------------------------------------
     # 4) Post MR comment (only on merge_request_event pipelines)
     # -------------------------------------------------------------------------
     - |
-      set -euo pipefail
-      # shellcheck disable=SC1091
-      . ./trustedoss.env
-      if [ "$TRUSTEDOSS_POST_MR_COMMENT" != "true" ]; then
-        echo "MR comment disabled (TRUSTEDOSS_POST_MR_COMMENT=$TRUSTEDOSS_POST_MR_COMMENT)"
-        exit 0
-      fi
-      if [ "${CI_PIPELINE_SOURCE:-}" != "merge_request_event" ]; then
-        echo "Not a merge_request_event pipeline (source=${CI_PIPELINE_SOURCE:-unset}); skipping MR comment"
-        exit 0
-      fi
-
-      api="${TRUSTEDOSS_API_URL%/}"
-      # CI_PROJECT_PATH is the project's full path, including any groups it
-      # nests under, which is what the portal wants for repo_full_name.
-      # CI_MERGE_REQUEST_IID is the MR number (per-project, the human-visible
-      # "!123"), not the instance-wide id.
-      #
-      # provider is sent explicitly. It defaults to "github" server-side so
-      # that integrations written before GitLab was supported keep working,
-      # which means a GitLab pipeline that leaves it out gets a GitHub error
-      # about a project it never named. The response reports when the default
-      # was assumed, but saying it here means never seeing that.
-      body=$(jq -nc \
-        --arg repo "$CI_PROJECT_PATH" \
-        --argjson pr "$CI_MERGE_REQUEST_IID" \
-        '{provider: "gitlab", repo_full_name: $repo, pr_number: $pr, dry_run: false}')
-
-      response=$(printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
-        curl -q -K - --fail-with-body -sS -X POST \
-        -H "Content-Type: application/json" \
-        -H "Accept: application/json" \
-        -w "\n%{http_code}" \
-        "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}/post-pr-comment" \
-        -d "$body") || {
-          # Advisory step — never fail the gate because GitLab.com had a blip.
-          echo "WARN: MR-comment post failed:"
-          echo "$response"
+      # Advisory. GitLab runs every entry in one shell, so an `exit` here would
+      # end the job before the verdict below. The subshell keeps it local.
+      set +e
+      (
+        set -euo pipefail
+        if [ "$TRUSTEDOSS_POST_MR_COMMENT" != "true" ]; then
+          echo "MR comment disabled (TRUSTEDOSS_POST_MR_COMMENT=$TRUSTEDOSS_POST_MR_COMMENT)"
           exit 0
-        }
+        fi
+        if [ "${CI_PIPELINE_SOURCE:-}" != "merge_request_event" ]; then
+          echo "Not a merge_request_event pipeline (source=${CI_PIPELINE_SOURCE:-unset}); skipping MR comment"
+          exit 0
+        fi
 
-      http_code=$(echo "$response" | tail -n1)
-      json_body=$(echo "$response" | sed '$d')
-      if [ "$http_code" != "200" ]; then
-        echo "WARN: unexpected HTTP $http_code from post-pr-comment (continuing):"
-        echo "$json_body"
-        exit 0
+        api="${TRUSTEDOSS_API_URL%/}"
+        # CI_PROJECT_PATH is the project's full path, including any groups it
+        # nests under, which is what the portal wants for repo_full_name.
+        # CI_MERGE_REQUEST_IID is the MR number (per-project, the human-visible
+        # "!123"), not the instance-wide id.
+        #
+        # provider is sent explicitly. It defaults to "github" server-side so
+        # that integrations written before GitLab was supported keep working,
+        # which means a GitLab pipeline that leaves it out gets a GitHub error
+        # about a project it never named. The response reports when the default
+        # was assumed, but saying it here means never seeing that.
+        body=$(jq -nc \
+          --arg repo "$CI_PROJECT_PATH" \
+          --argjson pr "$CI_MERGE_REQUEST_IID" \
+          '{provider: "gitlab", repo_full_name: $repo, pr_number: $pr, dry_run: false}')
+
+        response=$(printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
+          curl -q -K - --fail-with-body -sS -X POST \
+          -H "Content-Type: application/json" \
+          -H "Accept: application/json" \
+          -w "\n%{http_code}" \
+          "${api}/v1/scans/${TRUSTEDOSS_SCAN_ID}/post-pr-comment" \
+          -d "$body") || {
+            # Advisory step: never fail the gate because GitLab.com had a blip.
+            echo "WARN: MR-comment post failed:"
+            echo "$response"
+            exit 0
+          }
+
+        http_code=$(echo "$response" | tail -n1)
+        json_body=$(echo "$response" | sed '$d')
+        if [ "$http_code" != "200" ]; then
+          echo "WARN: unexpected HTTP $http_code from post-pr-comment (continuing):"
+          echo "$json_body"
+          exit 0
+        fi
+        status_value=$(echo "$json_body" | jq -r '.status')
+        url=$(echo "$json_body" | jq -r '.comment_url // ""')
+        echo "MR comment $status_value${url:+ - $url}"
+      )
+      comment_status=$?
+      set -e
+      if [ "$comment_status" -ne 0 ]; then
+        echo "WARN: MR comment step ended with status $comment_status (continuing)"
       fi
-      status_value=$(echo "$json_body" | jq -r '.status')
-      url=$(echo "$json_body" | jq -r '.comment_url // ""')
-      echo "MR comment $status_value${url:+ — $url}"
 
     # -------------------------------------------------------------------------
     # 5) Apply gate result — last step, single source of truth on the verdict
     # -------------------------------------------------------------------------
     - |
       set -euo pipefail
-      # shellcheck disable=SC1091
-      . ./trustedoss.env
       if [ "$TRUSTEDOSS_FAIL_ON_GATE" = "true" ] && [ "$TRUSTEDOSS_GATE" = "fail" ]; then
         echo "TrustedOSS gate FAILED — critical=$TRUSTEDOSS_GATE_CRITICAL forbidden=$TRUSTEDOSS_GATE_FORBIDDEN"
         echo "Reason: ${TRUSTEDOSS_GATE_REASON:-(none)}"
