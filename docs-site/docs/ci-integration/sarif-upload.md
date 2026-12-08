@@ -12,7 +12,7 @@ TRUSCA records the results of six security checks on a project's
 an upload step sends their SARIF 2.1.0 output to TRUSCA. This page sets up that
 step with the templates for GitHub Actions, GitLab CI and Jenkins.
 
-The upload API and these templates come with the release after 0.24.0.
+The upload API and these templates require TRUSCA 0.25.0 or later.
 
 ## What your scanners write {#result-files}
 

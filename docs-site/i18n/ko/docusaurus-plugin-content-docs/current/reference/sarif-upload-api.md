@@ -12,7 +12,7 @@ API를 직접 호출하는 CI 연동을 만드는 사람이 대상입니다. 준
 [보안 검사 결과 업로드](../ci-integration/sarif-upload.md)를 봅니다.
 :::
 
-업로드 API는 0.24.0 다음 릴리스에 포함됩니다.
+업로드 API는 TRUSCA 0.25.0부터 쓸 수 있습니다.
 
 ```
 POST /v1/projects/{project_id}/security-checks/sarif

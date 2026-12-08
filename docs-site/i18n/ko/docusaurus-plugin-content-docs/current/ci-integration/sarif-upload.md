@@ -12,7 +12,7 @@ TRUSCA는 여섯 가지 보안 검사의 결과를 프로젝트의
 업로드 단계가 SARIF 2.1.0 출력을 TRUSCA로 보냅니다. 이 문서는 GitHub Actions,
 GitLab CI, Jenkins 템플릿으로 그 단계를 설정하는 방법을 설명합니다.
 
-업로드 API와 이 템플릿은 0.24.0 다음 릴리스부터 제공합니다.
+업로드 API와 이 템플릿은 TRUSCA 0.25.0부터 쓸 수 있습니다.
 
 ## 스캐너가 쓰는 파일 {#result-files}
 
