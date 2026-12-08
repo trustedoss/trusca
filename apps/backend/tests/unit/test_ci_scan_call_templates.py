@@ -138,11 +138,12 @@ def run(
         "CHANGE_URL": "https://github.example.com/acme/app/pull/7",
     }
     env.update(values)
-    # How each CI starts the shell; Jenkins traces commands.
+    # How each CI starts the shell; Jenkins traces commands. The Jenkins steps
+    # set `pipefail`, which not every `sh` has, so bash stands in for it.
     shell = (
         ["bash", "-eo", "pipefail", "-c", gitlab_script()]
         if ci == "gitlab"
-        else ["sh", "-xe", "-c", jenkins_script(step)]
+        else ["bash", "--posix", "-xe", "-c", jenkins_script(step)]
     )
     done = subprocess.run(
         shell,
