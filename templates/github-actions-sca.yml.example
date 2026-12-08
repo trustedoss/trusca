@@ -11,6 +11,9 @@
 #       TRUSTEDOSS_API_URL        https://trustedoss.example.com
 #       TRUSTEDOSS_PROJECT_ID     UUID from the project's Settings tab
 #
+# To upload SARIF from your own scanners as well, see
+# github-actions-sarif.yml.example next to this file.
+#
 # That's it. The job runs on every PR and every push to `main`, and turns the
 # check red when the gate fails.
 
@@ -40,7 +43,7 @@ jobs:
       # needs no write scope here.
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       - name: TrustedOSS SCA scan
         uses: trustedoss/trusca/actions/scan@v0.24.0

@@ -62,7 +62,7 @@ GitLab 프로젝트에서 **Settings → CI/CD → Variables → Add variable**.
 - Key — `TRUSTEDOSS_API_KEY`
 - Value — 전체 Key(`tos_<prefix>_<secret>`)
 - Type — `Variable`
-- Flags — **Masked**(yes), **Protected**(`main` 한정 권장)
+- Flags — **Masked**(yes), **Protected**(이 키를 쓰는 파이프라인이 모두 보호된 ref에서 돌 때만. MR 파이프라인은 보통 그렇지 않습니다)
 
 masked 플래그는 잡 로그에 Key가 그대로 노출되는 것을 막습니다.
 

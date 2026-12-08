@@ -63,7 +63,7 @@ In your GitLab project: **Settings → CI/CD → Variables → Add variable**.
 - Key: `TRUSTEDOSS_API_KEY`
 - Value: the full key (`tos_<prefix>_<secret>`)
 - Type: `Variable`
-- Flags: **Masked** (yes), **Protected** (recommended for `main` only)
+- Flags: **Masked** (yes), **Protected** (only if every pipeline that uses the key runs on a protected ref; merge request pipelines usually do not)
 
 The masked flag prevents the key from appearing verbatim in job logs.
 

@@ -20,6 +20,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 - SARIF 2.1.0 upload API for security check results. See the administrator
   guide, "Security check uploads". Backups include the cleaned copies.
+- CI templates with an optional step that uploads SARIF results (GitHub Actions,
+  GitLab CI, Jenkins), and a guide, "Upload security check results".
 - Retention of security check data (`SECURITY_CHECK_*_RETENTION_DAYS`) and
   in-app warnings to Group Admins about baseline upload keys and scan targets.
 

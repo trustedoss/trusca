@@ -7,16 +7,17 @@
 # Usage:
 #
 #   include:
-#     - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/main/templates/gitlab-ci.yml'
+#     - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/<release-tag>/templates/gitlab-ci.yml'
 #
 #   trustedoss-sca:
 #     extends: .trustedoss-sca
 #
-# Required CI/CD variables (Settings → CI/CD → Variables, set Masked +
-# Protected as appropriate):
+# Required CI/CD variables (Settings → CI/CD → Variables, Masked). Mark
+# TRUSTEDOSS_API_KEY Protected only if every pipeline that uses it runs on a
+# protected ref; merge request pipelines usually do not.
 #
 #   TRUSTEDOSS_API_URL        https://trustedoss.example.com
-#   TRUSTEDOSS_API_KEY        tos_<prefix>_<secret>   (Masked, Protected)
+#   TRUSTEDOSS_API_KEY        tos_<prefix>_<secret>   (Masked)
 #   TRUSTEDOSS_PROJECT_ID     UUID from the project's Settings tab
 #
 # Optional:
@@ -36,7 +37,7 @@
   stage: test
   # curlimages/curl ships curl + ash. We add jq via apk because the curl image
   # is a `scratch`-derived distroless and does not bundle it.
-  image: curlimages/curl:8.4.0
+  image: curlimages/curl:8.4.0@sha256:4a3396ae573c44932d06ba33f8696db4429c419da87cbdc82965ee96a37dd0af
   variables:
     TRUSTEDOSS_SCAN_KIND: "source"
     TRUSTEDOSS_IMAGE_REF: ""
@@ -379,3 +380,170 @@
     # `.gitlab-ci.yml` if you want a different policy.
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+# =============================================================================
+# Optional: upload your security checks' SARIF results
+#
+#   my-sast:
+#     script: [...]   # writes trustedoss-sarif/sast.sarif
+#     rules:          # without these, no merge request pipeline is created
+#       - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+#       - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+#     artifacts:
+#       when: always
+#       paths: [trustedoss-sarif/]
+#
+#   trusca-sarif:
+#     extends: .trustedoss-sarif
+#
+#   trusca-sarif-baseline:
+#     extends: .trustedoss-sarif-baseline
+#
+# File names are <check_type>.sarif: secret_detection, sast, sca, container,
+# iac, dast. A <check_type>.exit file with the tool's exit code is optional.
+#
+# Needs GitLab Runner 17.3 or later.
+#
+# TRUSTEDOSS_API_KEY uploads from merge request pipelines, so it must not be a
+# Protected variable if those run on unprotected branches.
+# TRUSTEDOSS_BASELINE_API_KEY must be Protected and Masked, with the default
+# branch protected. In TRUSCA, on the project's DevSecOps tab, designate it as
+# the baseline key for each check. A service account key is recommended.
+# =============================================================================
+.trustedoss-sarif:
+  stage: .post
+  image: curlimages/curl:8.4.0@sha256:4a3396ae573c44932d06ba33f8696db4429c419da87cbdc82965ee96a37dd0af
+  allow_failure: true
+  # Start from an empty directory, so that only the artifacts of this pipeline
+  # can be uploaded, not files committed to the repository (GitLab Runner 17.3).
+  cache: []
+  variables:
+    GIT_STRATEGY: empty
+    # Set one value per job when you scan parts of the repository separately.
+    TRUSTEDOSS_SCAN_TARGET: ""
+  script:
+    - |
+      # An older runner ignores GIT_STRATEGY: empty and checks the repository out.
+      if [ -e .git ]; then
+        echo "WARNING: TRUSCA upload skipped: the job has a checkout (needs GitLab Runner 17.3 or later)"
+        exit 0
+      fi
+      case "${CI_PIPELINE_SOURCE:-}" in
+        merge_request_event) TRUSTEDOSS_TRIGGER=pull_request ;;
+        push | schedule) TRUSTEDOSS_TRIGGER="$CI_PIPELINE_SOURCE" ;;
+        web | api) TRUSTEDOSS_TRIGGER=manual ;;
+        *) TRUSTEDOSS_TRIGGER=other ;;
+      esac
+      TRUSTEDOSS_COMMIT_SHA="${CI_MERGE_REQUEST_SOURCE_BRANCH_SHA:-$CI_COMMIT_SHA}"
+      TRUSTEDOSS_UPLOAD_REF="${CI_COMMIT_REF_NAME:-}"
+      TRUSTEDOSS_UPLOAD_RUN="$CI_PIPELINE_ID-$CI_JOB_ID"
+      TRUSTEDOSS_CI_RUN_URL="${CI_JOB_URL:-}"
+      TRUSTEDOSS_EXECUTED_AT="${CI_PIPELINE_CREATED_AT:-}"
+      # >>> trusca-sarif-upload
+      # Uploads each $TRUSTEDOSS_SARIF_DIR/<check_type>.sarif to TRUSCA. The GitHub
+      # Actions, GitLab CI and Jenkins templates carry a copy of this block, so change
+      # them together. It never fails the job, and the API key reaches curl on stdin,
+      # not on its command line.
+      (
+        set +ex
+        warn() { echo "WARNING: TRUSCA upload: $*"; }
+        dir="${TRUSTEDOSS_SARIF_DIR:-trustedoss-sarif}"
+        key="${TRUSTEDOSS_API_KEY:-}"
+        baseline=false
+        if [ "${TRUSTEDOSS_BASELINE_JOB:-}" = "true" ] && [ "${TRUSTEDOSS_TRIGGER:-}" != "pull_request" ]; then
+          if [ -n "${TRUSTEDOSS_BASELINE_API_KEY:-}" ]; then
+            key="$TRUSTEDOSS_BASELINE_API_KEY"
+            baseline=true
+          else
+            warn "TRUSTEDOSS_BASELINE_API_KEY is not set, so these runs are not evidence"
+          fi
+        fi
+        if [ -z "${TRUSTEDOSS_API_URL:-}" ] || [ -z "${TRUSTEDOSS_PROJECT_ID:-}" ] || [ -z "$key" ]; then
+          echo "TRUSCA upload skipped: set TRUSTEDOSS_API_URL, TRUSTEDOSS_PROJECT_ID and an API key"
+          exit 0
+        fi
+        case "$key" in
+          *[!A-Za-z0-9._-]*) warn "the API key has unexpected characters"; exit 0 ;;
+        esac
+        url="${TRUSTEDOSS_API_URL%/}/v1/projects/$TRUSTEDOSS_PROJECT_ID/security-checks/sarif"
+        case "$TRUSTEDOSS_API_URL" in
+          http://*) warn "TRUSTEDOSS_API_URL is http, so the API key travels unencrypted" ;;
+        esac
+        # The server refuses a run link that is not https.
+        run_url="${TRUSTEDOSS_CI_RUN_URL:-}"
+        case "$run_url" in https://*) ;; *) run_url="" ;; esac
+        target="${TRUSTEDOSS_SCAN_TARGET:-}"
+        work="$(mktemp -d)" || { warn "no temporary directory"; exit 0; }
+        trap 'rm -rf "$work"' EXIT
+        found=false
+        # Requests and retry waits together, for all files, stay within this.
+        deadline=$(($(date +%s) + ${TRUSTEDOSS_UPLOAD_TIME_LIMIT:-600}))
+        for check in secret_detection sast sca container iac dast; do
+          [ -f "$dir/$check.sarif" ] || continue
+          found=true
+          if [ "$(date +%s)" -ge "$deadline" ]; then
+            warn "time limit reached, $check was not sent"
+            continue
+          fi
+          gzip -c "$dir/$check.sarif" > "$work/body.gz" || { warn "cannot compress $check"; continue; }
+          outcome=unknown
+          if [ -f "$dir/$check.exit" ]; then
+            code=""
+            read -r code < "$dir/$check.exit"
+            case "$code" in 0) outcome=passed ;; ?*) outcome=failed ;; esac
+          fi
+          run_key=""
+          if [ -n "${TRUSTEDOSS_UPLOAD_RUN:-}" ]; then
+            run_key="$TRUSTEDOSS_UPLOAD_RUN-${target:-all}-$check"
+          fi
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            : > "$work/headers"
+            : > "$work/answer"
+            left=$((deadline - $(date +%s)))
+            [ "$left" -le 180 ] || left=180
+            [ "$left" -ge 1 ] || left=1
+            status="$(printf 'header = "Authorization: Bearer %s"\n' "$key" |
+              curl -q -K - -sS --connect-timeout 20 --max-time "$left" -X POST "$url" -D "$work/headers" -o "$work/answer" -w '%{http_code}' --form-string "check_type=$check" --form-string "scan_target=$target" --form-string "commit_sha=${TRUSTEDOSS_COMMIT_SHA:-}" --form-string "executed_at=${TRUSTEDOSS_EXECUTED_AT:-}" --form-string "trigger=${TRUSTEDOSS_TRIGGER:-other}" --form-string "run_key=$run_key" --form-string "ref=${TRUSTEDOSS_UPLOAD_REF:-}" --form-string "ci_run_url=$run_url" --form-string "reported_outcome=$outcome" -F "sarif=@$work/body.gz;type=application/gzip")"
+            case "$status" in
+              408 | 429 | 503)
+                delay="$(grep -i '^retry-after:' "$work/headers" | tail -n 1 | tr -cd '0-9')"
+                delay="${delay:-10}"
+                if [ "$attempt" -le 3 ] && [ $(($(date +%s) + delay)) -lt "$deadline" ]; then
+                  echo "TRUSCA upload: $check got HTTP $status, retrying in ${delay}s"
+                  sleep "$delay"
+                  continue
+                fi
+                ;;
+            esac
+            break
+          done
+          case "$status" in
+            200 | 202)
+              echo "TRUSCA upload: $check accepted (HTTP $status) $(cat "$work/answer")"
+              if [ "$baseline" = true ] && grep -q '"baseline_designated": *false' "$work/answer"; then
+                warn "this key is not a baseline upload key for $check"
+              fi
+              ;;
+            *)
+              warn "$check was not accepted (HTTP $status) $(head -c 2000 "$work/answer")"
+              ;;
+          esac
+        done
+        [ "$found" = true ] || warn "no <check_type>.sarif file in $dir"
+        exit 0
+      )
+      # <<< trusca-sarif-upload
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+
+.trustedoss-sarif-baseline:
+  extends: .trustedoss-sarif
+  resource_group: trusca-baseline-upload
+  variables:
+    TRUSTEDOSS_BASELINE_JOB: "true"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: always
