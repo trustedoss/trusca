@@ -65,14 +65,21 @@ def _query_names(query: str) -> str:
 
 
 #: A web URL inside another one, written with one slash or percent-encoded
-#: (once), which :func:`scrub_urls` does not read.
+#: (once), and an encoded ``//`` without a scheme, none of which
+#: :func:`scrub_urls` reads.
+#:
+#: Known limits, left as they are: encoded twice; one slash with a scheme that
+#: is not a web one, or with a scheme letter encoded; and an encoded ``//`` with
+#: no scheme and no ``:`` in the userinfo.
 _NESTED_WEB_PREFIX = re.compile(
-    r"(?:https?|wss?|ftp)(?::|%3A)(?:/|%2F)++", re.IGNORECASE
+    r"(?:https?|wss?|ftp)(?::|%3A)(?:/|%2F)++|(?:%2F){2}", re.IGNORECASE
 )
-#: What can hold its userinfo: no slash, query or fragment, written either way.
-#: Possessive, because a backtracking repeat keeps state for every character and
-#: a URI in a document can be tens of megabytes.
-_NESTED_AUTHORITY = re.compile(r"(?>[^/?#\s%]++|%(?!2F|3F|23))*+", re.IGNORECASE)
+#: What can hold the userinfo. Behind literal slashes, an encoded ``/ ? #`` is
+#: part of a password; behind encoded ones, it ends the authority. Possessive,
+#: because a backtracking repeat keeps state for every character and a URI in a
+#: document can be tens of megabytes.
+_LITERAL_AUTHORITY = re.compile(r"[^/?#\s]*+")
+_ENCODED_AUTHORITY = re.compile(r"(?>[^/?#\s%]++|%(?!2F|3F|23))*+", re.IGNORECASE)
 
 
 def _scrub_nested(value: str) -> str:
@@ -83,10 +90,17 @@ def _scrub_nested(value: str) -> str:
         start = prefix.end()
         if start < done:
             continue
-        authority = _NESTED_AUTHORITY.match(value, start)
-        run = authority.group() if authority else ""
+        written = prefix.group()
+        authority = _LITERAL_AUTHORITY if written.endswith("/") else _ENCODED_AUTHORITY
+        found = authority.match(value, start)
+        run = found.group() if found else ""
         at, encoded = run.rfind("@"), run.rfind("%40")
         end = max(at + 1 if at >= 0 else 0, encoded + 3 if encoded >= 0 else 0)
+        # Without a scheme, only ``user:password@`` is taken for userinfo.
+        if end and written.startswith("%"):
+            userinfo = run[:end].lower()
+            if ":" not in userinfo and "%3a" not in userinfo:
+                end = 0
         if end:
             kept.append(value[done:start])
             done = start + end

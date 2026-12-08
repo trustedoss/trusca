@@ -31,6 +31,11 @@ if TYPE_CHECKING:
     import structlog
 
 
+#: DB_SYNC_POOL_SIZE + DB_SYNC_MAX_OVERFLOW of the security check worker, as
+#: docker-compose.yml and the chart set them.
+SECURITY_CHECK_WORKER_CONNS = 2
+
+
 @dataclass(frozen=True)
 class ConnectionBudget:
     """One deployment's connection-pool shape.
@@ -58,6 +63,8 @@ class ConnectionBudget:
     # first written; kept as a named field rather than folded into the
     # `max_connections` comparison so a caller can see it explicitly.
     admin_headroom: int = 5
+    #: Security check workers, which run with their own small pool.
+    security_check_replicas: int = 0
 
     @property
     def backend_processes(self) -> int:
@@ -70,6 +77,10 @@ class ConnectionBudget:
     @property
     def worker_conns(self) -> int:
         return self.worker_replicas * (self.sync_pool_size + self.sync_max_overflow)
+
+    @property
+    def security_check_conns(self) -> int:
+        return self.security_check_replicas * SECURITY_CHECK_WORKER_CONNS
 
     @property
     def beat_conns(self) -> int:
@@ -85,7 +96,12 @@ class ConnectionBudget:
         stricter number the boot-time warning and the sizing-formula worked
         examples use.
         """
-        return self.backend_conns + self.worker_conns + self.beat_conns
+        return (
+            self.backend_conns
+            + self.worker_conns
+            + self.security_check_conns
+            + self.beat_conns
+        )
 
     @property
     def total_with_headroom(self) -> int:
@@ -106,6 +122,7 @@ class ConnectionBudget:
             "backend_conns": self.backend_conns,
             "worker_replicas": self.worker_replicas,
             "worker_conns": self.worker_conns,
+            "security_check_conns": self.security_check_conns,
             "beat_conns": self.beat_conns,
             "admin_headroom": self.admin_headroom,
             "total_with_headroom": self.total_with_headroom,
@@ -140,6 +157,7 @@ def current_process_budget(*, max_connections: int) -> ConnectionBudget:
         pool_size=config.db_pool_size(),
         max_overflow=config.db_max_overflow(),
         worker_replicas=config.conn_budget_worker_replicas(),
+        security_check_replicas=config.conn_budget_security_check_replicas(),
         sync_pool_size=config.db_sync_pool_size(),
         sync_max_overflow=config.db_sync_max_overflow(),
         max_connections=max_connections,

@@ -780,14 +780,8 @@ def _extract_workspace_archive(source_tar_gz: Path) -> None:
     workspace = _workspace_host_path()
     dest_parent = workspace.parent
     dest_parent.mkdir(parents=True, exist_ok=True)
-    # Wipe the existing workspace dir so the extract starts clean
-    # (matches restore.sh's ``rm -rf`` step).
-    if workspace.exists():
-        if workspace.is_symlink() or not workspace.is_dir():
-            raise RestoreTaskError(
-                f"workspace path is not a regular directory: {workspace}"
-            )
-        shutil.rmtree(workspace)
+    if workspace.exists() and (workspace.is_symlink() or not workspace.is_dir()):
+        raise RestoreTaskError(f"workspace path is not a regular directory: {workspace}")
 
     # Path traversal + size caps are enforced by the getmembers() preflight
     # loop below and by filter="data" inside extractall (Python 3.12+).
@@ -813,6 +807,16 @@ def _extract_workspace_archive(source_tar_gz: Path) -> None:
                 raise RestoreTaskError(
                     f"workspace member {member.name!r} escapes destination"
                 ) from exc
+        # Replace the entries and keep the directory: it is usually a volume
+        # mount point, which cannot be removed.
+        if workspace.is_dir():
+            for child in workspace.iterdir():
+                if child.name == "lost+found":
+                    continue
+                if child.is_dir() and not child.is_symlink():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
         # Re-iterate to extract — tarfile.extractall accepts a `filter`
         # callable for member transform/reject; here we already vetted
         # above, so plain extractall with the data filter is fine.

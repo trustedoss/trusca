@@ -9,6 +9,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Upgrade notes
 
+- **Do not upgrade while a backup or restore is running.** The containers are
+  stopped and created again, which cuts the task off.
 - **A new service, `worker-security-check`, and a new volume are created.** It
   uses up to 3 GiB of memory (`WORKER_SECURITY_CHECK_MEMORY_LIMIT`) and now runs
   backup and restore. With Helm, the chart adds a Deployment and a

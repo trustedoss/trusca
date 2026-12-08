@@ -28,6 +28,14 @@ HOST = "https://scan.example"
         f"https:%2F%2Fuser:{PASSWORD}@in.example",
         f"https://user:{PASSWORD}%40in.example/x",
         f"wss%3A%2F%2Fuser%3Aa%40{PASSWORD}%40in.example",
+        f"https:/user:a%2F{PASSWORD}@in.example/x",
+        f"https:/user:a%3F{PASSWORD}@in.example",
+        f"https:/user:a%23{PASSWORD}@in.example",
+        f"%2F%2Fuser%3A{PASSWORD}%40in.example",
+        f"%2f%2fuser:{PASSWORD}@in.example",
+        # The encoded ``//`` is found whatever stands before it.
+        f"%68ttps%3A%2F%2Fuser%3A{PASSWORD}%40in.example",
+        f"ssh%3A%2F%2Fuser%3A{PASSWORD}%40in.example",
     ],
 )
 @pytest.mark.parametrize("place", ["{}/go/{}", "{}/go?{}"])
@@ -39,7 +47,13 @@ def test_a_nested_password_is_removed(nested: str, place: str) -> None:
 
 @pytest.mark.parametrize(
     "path",
-    ["/npm/@scope/pkg", "/mail/a%40b.example", "/u/http-docs%40x", "/https:/in.example/a@b"],
+    [
+        "/npm/@scope/pkg",
+        "/mail/a%40b.example",
+        "/u/http-docs%40x",
+        "/https:/in.example/a@b",
+        "/r/%2F%2Fcdn.example%40x",
+    ],
 )
 def test_an_at_sign_that_is_no_userinfo_stays(path: str) -> None:
     assert normalize_dast_url(HOST + path) == HOST + path
@@ -50,12 +64,12 @@ def test_an_at_sign_that_is_no_userinfo_stays(path: str) -> None:
     [
         # Encoded twice.
         f"https%253A%252F%252Fuser%253A{PASSWORD}%2540in.example",
-        # No scheme.
-        f"%2F%2Fuser%3A{PASSWORD}%40in.example",
-        # A scheme letter encoded.
-        f"%68ttps%3A%2F%2Fuser%3A{PASSWORD}%40in.example",
-        # Not a web scheme, encoded or with one slash.
-        f"ssh%3A%2F%2Fuser%3A{PASSWORD}%40in.example",
+        # No scheme and no user name.
+        f"%2F%2F{PASSWORD}%40in.example",
+        # A scheme letter or another scheme, with one encoded slash.
+        f"%68ttps%3A%2Fuser%3A{PASSWORD}%40in.example",
+        f"ssh%3A%2Fuser%3A{PASSWORD}%40in.example",
+        # Not a web scheme, with one slash.
         f"ssh:/user:{PASSWORD}@in.example",
     ],
 )

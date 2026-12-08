@@ -62,7 +62,12 @@ done
 [[ -f "$BACKUP_DIR/postgres.sql.gz" ]] || fail "missing $BACKUP_DIR/postgres.sql.gz"
 
 if [[ -f "$BACKUP_DIR/security-checks.tar.gz" ]]; then
-  gzip -t "$BACKUP_DIR/security-checks.tar.gz" || fail "security-checks.tar.gz is damaged"
+  # Read in full before any service stops or any file is removed.
+  security_check_members=$(tar -tzf "$BACKUP_DIR/security-checks.tar.gz") \
+    || fail "security-checks.tar.gz is damaged"
+  if grep -qE '^/|(^|/)\.\.(/|$)|^(\./)?(incoming|lost\+found)(/|$)' <<<"$security_check_members"; then
+    fail "security-checks.tar.gz holds entries a backup does not write"
+  fi
 fi
 
 command -v docker-compose >/dev/null 2>&1 || fail "docker-compose (V1) is required."

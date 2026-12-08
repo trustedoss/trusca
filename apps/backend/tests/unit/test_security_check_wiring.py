@@ -11,6 +11,7 @@ through. Each promise is a line in a script or a YAML file.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -98,6 +99,35 @@ def test_backup_then_restore_brings_back_the_cleaned_copies_only(
     assert (storage / PROJECT / "run.sarif.gz").read_text() == "cleaned"
     assert not later.exists()
     assert (storage / "incoming" / "run.sarif.gz").exists()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores directory permissions")
+def test_restore_does_not_need_to_remove_the_workspace_directory(
+    storage: Path,
+    tmp_path: Path,
+    stubbed_backup: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A volume mount point cannot be removed. A read-only parent makes the
+    same removal fail here, and the later steps must still run."""
+    parent = tmp_path / "mount"
+    workspace = parent / "workspace"
+    (workspace / "scan").mkdir(parents=True)
+    (workspace / "scan" / "file").write_text("kept")
+    monkeypatch.setenv("WORKSPACE_HOST_PATH", str(workspace))
+    name = backup._run_backup(None, kind="manual", actor_user_id=None)["name"]
+    (workspace / "later").write_text("not in the backup")
+    (storage / PROJECT / "run.sarif.gz").write_text("changed later")
+
+    parent.chmod(0o555)
+    try:
+        backup._run_restore(None, name=name, actor_user_id=str(uuid.uuid4()))
+    finally:
+        parent.chmod(0o755)
+
+    assert (workspace / "scan" / "file").read_text() == "kept"
+    assert not (workspace / "later").exists()
+    assert (storage / PROJECT / "run.sarif.gz").read_text() == "cleaned"
 
 
 def test_a_changed_security_check_archive_is_not_restored(
@@ -390,3 +420,62 @@ def test_the_proxy_limits_leave_the_api_to_judge_the_documented_size(
     values = yaml.safe_load((REPO_ROOT / "charts/trustedoss/values.yaml").read_text())
     size = values["ingress"]["annotations"]["nginx.ingress.kubernetes.io/proxy-body-size"]
     assert int(size.removesuffix("m")) * 1024 * 1024 > config.security_check_upload_max_bytes()
+
+
+@pytest.mark.parametrize("service", ["worker-security-check", "worker-engine"])
+def test_a_worker_that_never_runs_trivy_downloads_no_database(service: str) -> None:
+    environment = _compose("docker-compose.yml")["services"][service]["environment"]
+    assert environment["TRIVY_DB_BOOTSTRAP_ON_START"] == "false"
+    demo = _compose("docker-compose.demo.yml")["services"][service].get("environment", {})
+    assert "TRIVY_DB_BOOTSTRAP_ON_START" not in demo
+
+
+def test_the_security_check_worker_pool_is_the_one_the_budget_counts() -> None:
+    from core.connection_budget import SECURITY_CHECK_WORKER_CONNS
+
+    env = _compose("docker-compose.yml")["services"]["worker-security-check"]["environment"]
+    assert int(env["DB_SYNC_POOL_SIZE"]) + int(env["DB_SYNC_MAX_OVERFLOW"]) == (
+        SECURITY_CHECK_WORKER_CONNS
+    )
+
+
+@pytest.mark.parametrize(
+    ("member", "refused"),
+    [
+        (None, "is damaged"),
+        ("./incoming/planted", "does not write"),
+        ("../outside", "does not write"),
+        ("/etc/planted", "does not write"),
+        ("./a/run.sarif.gz", None),
+    ],
+)
+def test_restore_sh_reads_the_archive_before_it_changes_anything(
+    tmp_path: Path, member: str | None, refused: str | None
+) -> None:
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "restore.sh").write_text((REPO_ROOT / "scripts" / "restore.sh").read_text())
+    directory = tmp_path / "backup"
+    directory.mkdir()
+    (directory / "postgres.sql.gz").write_bytes(b"x")
+    archive = directory / "security-checks.tar.gz"
+    if member is None:
+        archive.write_bytes(b"not a tar")
+    else:
+        with tarfile.open(archive, "w:gz") as tf:
+            tf.addfile(tarfile.TarInfo(member))
+    # No .env beside the copied script, so a run that gets past the check
+    # stops there, before docker-compose is used.
+    run = subprocess.run(  # noqa: S603
+        ["bash", str(scripts / "restore.sh"), "--confirm", str(directory)],  # noqa: S607
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    output = run.stdout + run.stderr
+    assert run.returncode != 0
+    if refused:
+        assert refused in output, output
+    else:
+        assert "security-checks.tar.gz" not in output, output

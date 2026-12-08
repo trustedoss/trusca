@@ -203,6 +203,7 @@ x-backend-env: &backend-env
   # under Swarm), so those two stay informational-only.
   CONN_BUDGET_BACKEND_REPLICAS: ${CONN_BUDGET_BACKEND_REPLICAS:-1}
   CONN_BUDGET_WORKER_REPLICAS: ${CONN_BUDGET_WORKER_REPLICAS:-1}
+  CONN_BUDGET_SECURITY_CHECK_REPLICAS: ${CONN_BUDGET_SECURITY_CHECK_REPLICAS:-1}
   # Scan-trigger abuse controls. Per-user rate limit (slowapi "<n>/<period>")
   # and per-team concurrent (queued+running) scan cap (0 disables).
   SCAN_TRIGGER_RATE_LIMIT: ${SCAN_TRIGGER_RATE_LIMIT:-20/minute}
@@ -1135,6 +1136,11 @@ services:
     stop_grace_period: 3900s
     environment:
       <<: *backend-env
+      # Trivy does not run in this container.
+      TRIVY_DB_BOOTSTRAP_ON_START: "false"
+      # One task at a time needs two connections at most.
+      DB_SYNC_POOL_SIZE: "1"
+      DB_SYNC_MAX_OVERFLOW: "1"
     volumes:
       - security-checks-data:/var/lib/trustedoss/security-checks
       - backups-data:/opt/trustedoss/backups
@@ -1285,6 +1291,8 @@ services:
     stop_grace_period: 4200s
     environment:
       <<: *backend-env
+      # Trivy does not run in this container.
+      TRIVY_DB_BOOTSTRAP_ON_START: "false"
       DOCKER_HOST: tcp://docker-socket-proxy:2375
       # No broadcast control commands: a message on the broker cannot drive
       # the one worker that reaches the Docker API. A cancelled engine scan

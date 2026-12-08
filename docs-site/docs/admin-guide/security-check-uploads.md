@@ -18,7 +18,8 @@ operator runs for that.
 consumer of the `trustedoss.security_check` queue. It runs one task at a time
 with a 3 GiB memory limit, because one large document takes most of it. The
 same worker runs backup, restore and the ten-minutely cleanup of upload files,
-so a long backup delays the processing of uploads.
+so a long backup or restore delays the processing of uploads, and a run of
+large uploads delays a backup or restore.
 
 Change the limit with `WORKER_SECURITY_CHECK_MEMORY_LIMIT` (Compose) or
 `worker.securityCheck.resources` (Helm).
@@ -34,6 +35,10 @@ Uploaded files live in the `security-checks-data` volume (Compose) or the
 | `incoming/` | Uploads waiting to be processed, exactly as received. They can contain secrets. Removed after processing. | No |
 | `<project id>/` | Cleaned copies, kept as evidence. | Yes |
 
+Cleaned copies have no retention period: nothing deletes them by age, so the
+volume and the backups keep growing. Watch the free space and size the volume
+for that.
+
 A snapshot of the whole volume includes `incoming/`. Handle such snapshots as
 material that can hold secrets.
 
@@ -48,6 +53,9 @@ material that can hold secrets.
 
 A quarter of the process slots and of the waiting runs is kept for the
 project's baseline upload keys, so other uploads reach 503 at 18 and 150.
+
+In Helm the `proxy-body-size` annotation applies to the whole Ingress, so every
+path of that Ingress accepts bodies of that size, not only the upload path.
 
 If you raise the request limit, raise the proxy limit with it. A request above
 the proxy limit is refused by the proxy before the API sees it.

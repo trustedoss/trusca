@@ -54,14 +54,16 @@ configmap-env.yaml's CONN_BUDGET_WORKER_REPLICAS hint uses.
 {{- $backendPerPodConns := add .Values.env.dbPool.size .Values.env.dbPool.maxOverflow }}
 {{- $syncPerProcConns := add .Values.env.dbPool.syncSize .Values.env.dbPool.syncMaxOverflow }}
 {{- $backendConns := mul (mul .Values.backend.replicaCount .Values.backend.uvicornWorkers) $backendPerPodConns }}
-{{- $workerReplicas := add .Values.worker.scan.replicaCount .Values.worker.default.replicaCount .Values.worker.securityCheck.replicaCount }}
+{{- $workerReplicas := add .Values.worker.scan.replicaCount .Values.worker.default.replicaCount }}
 {{- $workerConns := mul $workerReplicas $syncPerProcConns }}
 {{- $beatConns := mul 1 $syncPerProcConns }}
-{{- $totalConns := add (add $backendConns $workerConns) $beatConns }}
+{{- $securityCheckConns := mul .Values.worker.securityCheck.replicaCount 2 }}
+{{- $totalConns := add (add (add $backendConns $workerConns) $beatConns) $securityCheckConns }}
 {{- $headroomConns := add $totalConns 5 }}
 Postgres connection budget (keep under Postgres max_connections, default 100):
   backend = {{ .Values.backend.replicaCount }} pod(s) x {{ .Values.backend.uvicornWorkers }} uvicorn worker(s) x ({{ .Values.env.dbPool.size }} + {{ .Values.env.dbPool.maxOverflow }}) = {{ $backendConns }}
-  worker  = ({{ .Values.worker.scan.replicaCount }} scan + {{ .Values.worker.default.replicaCount }} default + {{ .Values.worker.securityCheck.replicaCount }} security check = {{ $workerReplicas }}) x ({{ .Values.env.dbPool.syncSize }} + {{ .Values.env.dbPool.syncMaxOverflow }}) = {{ $workerConns }}
+  worker  = ({{ .Values.worker.scan.replicaCount }} scan + {{ .Values.worker.default.replicaCount }} default = {{ $workerReplicas }}) x ({{ .Values.env.dbPool.syncSize }} + {{ .Values.env.dbPool.syncMaxOverflow }}) = {{ $workerConns }}
+  security check = {{ .Values.worker.securityCheck.replicaCount }} x (1 + 1) = {{ $securityCheckConns }}
   beat    = 1 x ({{ .Values.env.dbPool.syncSize }} + {{ .Values.env.dbPool.syncMaxOverflow }}) = {{ $beatConns }}
   TOTAL   = {{ $totalConns }}  ({{ $headroomConns }} with ~5 admin/headroom)
 {{- if gt $headroomConns 95 }}

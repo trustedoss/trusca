@@ -43,22 +43,26 @@ total = backend_conns + worker_conns + beat_conns + 5 (admin/마이그레이션 
 
 ## 계산 예시
 
+`worker-security-check`는 연결 풀을 1 + 1로 따로 설정하므로 위 합계와 별도로 `security check` 항에 셉니다.
+
 **기본 프로덕션 Compose** (백엔드 컨테이너 1개 x uvicorn 워커 4개, `worker-scan` 레플리카 1개 + `worker-default` 레플리카 1개 + `worker-security-check` 레플리카 1개):
 
 ```
 backend = 1 x 4 x (5 + 3) = 32
-worker  = (1 + 1 + 1) x (3 + 3) = 18
+worker  = (1 + 1) x (3 + 3) = 12
+security check = 1 x (1 + 1) = 2
 beat    = 1 x (3 + 3) = 6
-total   = 32 + 18 + 6 + 5 = 61   (Postgres 기본값 max_connections=100 안에 들어옵니다)
+total   = 32 + 12 + 2 + 6 + 5 = 57   (Postgres 기본값 max_connections=100 안에 들어옵니다)
 ```
 
 **기본 Helm 차트** (백엔드 파드 2개 x uvicorn 워커 4개, `worker.scan.replicaCount=2` + `worker.default.replicaCount=1` + `worker.securityCheck.replicaCount=1`):
 
 ```
 backend = 2 x 4 x (5 + 3) = 64
-worker  = (2 + 1 + 1) x (3 + 3) = 24
+worker  = (2 + 1) x (3 + 3) = 18
+security check = 1 x (1 + 1) = 2
 beat    = 1 x (3 + 3) = 6
-total   = 64 + 24 + 6 + 5 = 99   (max_connections=100 안에 들어오지만 여유가 많지 않습니다)
+total   = 64 + 18 + 2 + 6 + 5 = 95   (max_connections=100 안에 들어오지만 여유가 많지 않습니다)
 ```
 
 **Dev Compose** (백엔드 컨테이너 1개, `--workers` 플래그 없음, `celery-worker` 서비스 하나만 공유 - dev는 `worker-scan`/`worker-default`로 분리돼 있지 않습니다):

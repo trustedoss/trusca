@@ -84,6 +84,15 @@ spec:
             {{- include "trustedoss.runtimeSecretEnv" . | nindent 12 }}
             {{- include "trustedoss.backups.env" . | nindent 12 }}
             {{- include "trustedoss.securityChecks.env" . | nindent 12 }}
+            # Trivy does not run in this container.
+            - name: TRIVY_DB_BOOTSTRAP_ON_START
+              value: "false"
+            # One task at a time needs two connections at most. The connection
+            # budget (NOTES.txt, core/connection_budget.py) counts these.
+            - name: DB_SYNC_POOL_SIZE
+              value: "1"
+            - name: DB_SYNC_MAX_OVERFLOW
+              value: "1"
             {{- include "trustedoss.extraEnv" . | nindent 12 }}
           volumeMounts:
             {{- if (.Values.worker.containerSecurityContext).readOnlyRootFilesystem }}
