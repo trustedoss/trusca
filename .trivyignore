@@ -1172,17 +1172,23 @@ CVE-2026-84445 exp:2027-03-09
 #   whichever is sooner.
 CVE-2026-56851 exp:2026-11-01
 
-# node-tar 7.5.22: 20 HIGH advisories published 2026-12, CVE-2026-140229..140252
+# node-tar 7.5.22: 22 HIGH advisories published 2026-12, CVE-2026-140118,
+# CVE-2026-140119 and CVE-2026-140229..140252
 # Targets: node_modules/tar inside @cyclonedx/cdxgen and inside npm.
 # Fix: tar 8.x (CVE-2026-140242 also 7.5.24). tar 8 requires Node >= 22 (this
-#   image runs Node 20), and neither the latest cdxgen (12.9.3) nor the latest
-#   npm (12.2.3) depends on it yet. Category-2.
+#   image runs Node 20), and neither the latest cdxgen (@cdxgen/cdxgen 13.9.0)
+#   nor the latest npm (12.2.3) depends on it yet. Category-2.
 # Reach: cdxgen calls tar only for container image and .tar inputs
 #   (lib/managers/docker.js); we always pass a source directory. npm's copy is
 #   NOT fully unreached: lockfile generation (`npm install --package-lock-only`)
 #   unpacks a dependency that is declared as a tarball file or URL. Accepted
 #   for a short period only, hence the 30 day expiry.
+#   CVE-2026-140118 / -140119 (heap exhaustion from a deeply nested linkpath
+#   during extraction, fixed only in 8.0.0) are denial of service only and
+#   have the same reach.
 # Re-evaluate: when cdxgen or npm ships with tar >= 8, or at expiry.
+CVE-2026-140118 exp:2027-01-07
+CVE-2026-140119 exp:2027-01-07
 CVE-2026-140229 exp:2027-01-07
 CVE-2026-140230 exp:2027-01-07
 CVE-2026-140231 exp:2027-01-07
