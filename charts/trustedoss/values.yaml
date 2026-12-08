@@ -32,7 +32,7 @@ image:
   # Frontend image (React SPA on nginx, listens on :8080).
   frontendRepository: ghcr.io/trustedoss/trusca-frontend
   # Tag applied to ALL three images. Kept in lock-step with Chart.yaml appVersion.
-  tag: "0.24.0"
+  tag: "0.25.0"
   # Optional per-image digests (`sha256:` + 64 hex characters). A digest pins
   # the exact image bytes: when set, that image renders as
   # `<repository>@<digest>` and `tag` is not used for it. Left empty, the

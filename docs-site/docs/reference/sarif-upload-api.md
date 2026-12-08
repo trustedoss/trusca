@@ -12,7 +12,7 @@ Authors of CI integrations that call the API directly. To use the ready-made
 templates, see [Upload security check results](../ci-integration/sarif-upload.md).
 :::
 
-The upload API comes with the release after 0.24.0.
+The upload API requires TRUSCA 0.25.0 or later.
 
 ```
 POST /v1/projects/{project_id}/security-checks/sarif

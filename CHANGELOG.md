@@ -7,35 +7,66 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-09
+
 ### Upgrade notes
 
 - **Do not upgrade while a backup or restore is running.** The containers are
   stopped and created again, which cuts the task off.
-- **A new service, `worker-security-check`, and a new volume are created.** It
-  uses up to 3 GiB of memory (`WORKER_SECURITY_CHECK_MEMORY_LIMIT`) and now runs
-  backup and restore. With Helm, the chart adds a Deployment and a
-  `ReadWriteMany`-capable claim for the backend and this worker.
+- **Database migrations 0098 to 0102 are applied.** They are forward-only. To go
+  back, restore the backup taken before the upgrade; see the upgrade guide.
+- **A new service, `worker-security-check`, and a new volume
+  (`security-checks-data`) are created.** The worker uses up to 3 GiB of memory
+  (`WORKER_SECURITY_CHECK_MEMORY_LIMIT`) and now runs backup and restore. No new
+  `.env` setting is required.
+- **Helm adds a Deployment and a 10 GiB claim** mounted by the backend and the
+  new worker, with the access mode and storage class of the workspace volume
+  unless you set `securityChecks.persistence`. With
+  `workspace.persistence.existingClaim`, set
+  `securityChecks.persistence.storageClassName` yourself. Do not upgrade with
+  `--reuse-values`, which leaves out the new values; use
+  `--reset-then-reuse-values` or pass your values file.
 - **Helm on ingress-nginx gets four more Ingresses**, one per large upload path,
   with limits under `ingress.uploads`. If you raised `proxy-body-size` for one of
   those uploads, set the matching `bodySize`. ingress-nginx then matches every
-  path of the host as a regular expression.
+  path of the host as a regular expression. With the F5 NGINX Ingress
+  Controller, set `ingress.uploads.enabled=false` (not tested with it).
+- **Copy the CI templates again.** If you include the GitLab template by URL or
+  use the GitHub Action, move the ref to `v0.25.0`. For an advisory
+  (non-blocking) gate, set `TRUSTEDOSS_FAIL_ON_GATE=false` (`fail-on-gate:
+  false` for the Action). The GitLab CI and Jenkins steps no longer read
+  `.curlrc`.
 - **Beat and the engine worker now use a database pool of 1 + 1**, whatever
   `DB_SYNC_POOL_SIZE` / `env.dbPool.syncSize` is set to. The connection budget
   had left out the engine worker, and the Helm defaults reached 101 of
   PostgreSQL's 100 connections; they now reach 93. PostgreSQL settings are
   unchanged.
+- **Without `scripts/upgrade.sh` (Helm, or `docker-compose` by hand), run
+  `python -m scripts.backfill_self_scan_runs` in the backend once** to record
+  the latest earlier scans on the DevSecOps tab.
 
 ### Added
 
-- SARIF 2.1.0 upload API for security check results. See the administrator
-  guide, "Security check uploads". Backups include the cleaned copies.
+- SARIF 2.1.0 upload API for the results of six security checks (secret
+  detection, SAST, SCA, container, IaC and DAST). See the guides "Security check
+  uploads" and "SARIF upload API".
+- DevSecOps tab on each project: the state of each check, a maturity level, run
+  history, CI setup, baseline upload keys and "not applicable" declarations.
+- Read API for security check runs, rule counts, cleaned documents and upload
+  keys.
+- Successful source, SBOM and container scans are recorded as security check
+  runs.
 - CI templates with an optional step that uploads SARIF results (GitHub Actions,
   GitLab CI, Jenkins), and a guide, "Upload security check results".
 - Retention of security check data (`SECURITY_CHECK_*_RETENTION_DAYS`) and
   in-app warnings to Group Admins about baseline upload keys and scan targets.
+- Guide steps for creating the first administrator on a Helm install.
 
 ### Changed
 
+- Backup and restore run on `worker-security-check`. Backups, including
+  `scripts/backup.sh`, contain the cleaned copies of uploaded documents, not
+  uploads still waiting to be processed.
 - The GitLab CI and Jenkins scan steps give `curl` the API key on stdin and run
   it with `-q`, so they no longer read `.curlrc`. Set a proxy or CA with
   environment variables such as `HTTPS_PROXY` and `CURL_CA_BUNDLE`.
@@ -48,22 +79,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-- GitLab CI template: the job reads the verdict and the reason from its own
-  shell variables and writes a new `trustedoss.env` on each run.
-- Jenkins template: the `sh` steps run on agents whose `sh` is dash.
-- If you copied either template, copy it again. If you include the GitLab
-  template by URL, move to the release that contains this change.
 - Restoring a backup from the administrator screen always failed with 422.
-- With Helm, backup, SBOM and source archive uploads over 11 MiB failed with 413.
+- With Helm on ingress-nginx, large uploads (backup, SBOM, source archive)
+  failed with 413 at the controller's default limit.
 - With Helm, the engine worker tried to download the Trivy database on start and
   logged a failure after several minutes.
-- The DevSecOps tab showed an older upload's tool for a check whose last run was
-  the portal's own scan.
-
-### Security
-
-- The upload APIs (backup restore, SBOM ingest, source archive, VEX import) check
-  permission before they read the request body.
+- Jenkins template: the `sh` steps run on agents whose `sh` is dash.
 
 ## [0.24.0] - 2026-12-08
 

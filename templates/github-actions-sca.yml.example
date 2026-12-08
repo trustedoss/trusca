@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       - name: TrustedOSS SCA scan
-        uses: trustedoss/trusca/actions/scan@v0.24.0
+        uses: trustedoss/trusca/actions/scan@v0.25.0
         with:
           api-url: ${{ vars.TRUSTEDOSS_API_URL }}
           api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
