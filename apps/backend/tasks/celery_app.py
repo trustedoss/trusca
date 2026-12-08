@@ -198,6 +198,9 @@ _TASK_INCLUDES = [
     # and the beat that sends lost runs again and removes leftover files.
     "tasks.security_check_ingest",
     "tasks.security_check_reclaim",
+    # Retention (same queue, it removes files) and the warnings to group admins.
+    "tasks.security_check_retention",
+    "tasks.security_check_alerts",
 ]
 
 # S3 (concurrency-scaling-plan-2026-08-22.md §3.2/§4, S3 row): the two queue
@@ -247,6 +250,7 @@ _SECURITY_CHECK_QUEUE = "trustedoss.security_check"
 _SECURITY_CHECK_TASK_NAMES = (
     "trustedoss.security_check_ingest",
     "trustedoss.security_check_reclaim",
+    "trustedoss.security_check_retention",
     "trustedoss.backup.run",
     "trustedoss.backup.restore",
 )
@@ -402,6 +406,8 @@ def _build_beat_schedule() -> dict[str, dict[str, object]]:
         queue (each worker cleans its own cache mount)
       - ``trustedoss.stale_scan_reaper``            : every 30 minutes
       - ``trustedoss.security_check_reclaim``       : every 10 minutes
+      - ``trustedoss.security_check_retention``     : every 6 hours at :30
+      - ``trustedoss.security_check_alerts``        : daily at 03:10 UTC
       - ``trustedoss.backup.run``                   — daily at 00:00 UTC
       - ``trustedoss.vulnerability_rematch_enqueue`` — every 6h at :15
       - ``trustedoss.kev_catalog_refresh``          — daily at 01:45 UTC
@@ -511,6 +517,19 @@ def _base_beat_schedule() -> dict[str, dict[str, object]]:
             "task": "trustedoss.security_check_reclaim",
             "schedule": _schedule(timedelta(minutes=10)),
             "options": {"expires": 600},
+        },
+        # security_check retention. Six-hourly and time-boxed, because it shares
+        # the one-at-a-time worker with uploads and backups.
+        "security-check-retention-six-hourly": {
+            "task": "trustedoss.security_check_retention",
+            "schedule": crontab(minute=30, hour="*/6"),
+            "options": {"expires": 6 * 3600},
+        },
+        # security_check: baseline keys about to stop working and unstable
+        # scan_target values, to the project's group admins.
+        "security-check-alerts-daily": {
+            "task": "trustedoss.security_check_alerts",
+            "schedule": crontab(hour=3, minute=10),
         },
         # D6 (N17): hand the audit trail to the configured collector, a batch
         # at a time. Every five minutes rather than hourly because the point

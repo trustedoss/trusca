@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 TRUSCA contributors
+"""Verdict units: which baseline run each one stands on, and when there are too
+many of them.
+
+A verdict unit is ``(project_id, check_type, tool_family, scan_target)`` (upload
+contract 5). Retention, the summary and the warning notification read the same
+rules from here.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import Select, func, select
+
+from core.config import security_check_target_retire_days, security_check_targets_warn
+from models import SecurityCheckRun
+
+#: This many units first seen within the window is the second warning.
+NEW_UNITS_WARN = 3
+NEW_UNITS_WINDOW_DAYS = 7
+
+WARNING_TOO_MANY = "too_many_targets"
+WARNING_MANY_NEW = "many_new_targets"
+
+
+@dataclass(frozen=True)
+class BaselineRun:
+    """The columns of a baseline-eligible run the order key needs."""
+
+    id: uuid.UUID
+    received_at: datetime
+    executed_at: datetime | None
+    commit_sha: str | None
+
+    @property
+    def order_key(self) -> tuple[datetime, datetime, uuid.UUID]:
+        """Upload contract 5.3: ``(e, received_at, run_id)``."""
+        executed = self.executed_at
+        e = executed if executed is not None and executed <= self.received_at else self.received_at
+        return (e, self.received_at, self.id)
+
+
+@dataclass(frozen=True)
+class UnitSelection:
+    """``current`` is the run the judgement uses. ``keep`` also holds what a
+    later reading needs to arrive at the same answer."""
+
+    current: BaselineRun
+    keep: frozenset[uuid.UUID]
+
+
+def select_current(runs: Sequence[BaselineRun]) -> UnitSelection:
+    """Apply contract 5.3 to the baseline runs of one unit, in arrival order.
+
+    A run with a larger order key takes over, unless its commit is that of an
+    earlier baseline run behind the current one and not the current one's (an
+    old commit built again). Such a run is not used, and the earlier run that
+    shows it is old is kept with the current one. The run with the largest
+    order key is kept too: it is the one the summary counts.
+    """
+    ordered = sorted(runs, key=lambda r: (r.received_at, r.id))
+    current = ordered[0]
+    seen: list[BaselineRun] = []
+    witnesses: set[uuid.UUID] = set()
+    for run in ordered:
+        if run is not current and run.order_key > current.order_key:
+            older = [
+                x
+                for x in seen
+                if run.commit_sha is not None
+                and run.commit_sha != current.commit_sha
+                and x.commit_sha == run.commit_sha
+                and x.order_key < current.order_key
+            ]
+            if older:
+                witnesses.add(max(older, key=lambda r: r.order_key).id)
+            else:
+                current = run
+        seen.append(run)
+    newest = max(ordered, key=lambda r: r.order_key)
+    return UnitSelection(current, frozenset({current.id, newest.id, *witnesses}))
+
+
+def is_active(selection: UnitSelection, now: datetime) -> bool:
+    retire = timedelta(days=security_check_target_retire_days())
+    return selection.current.received_at >= now - retire
+
+
+def unit_counts_statement(now: datetime, project_id: uuid.UUID | None = None) -> Select[Any]:
+    """Per ``(project_id, check_type)``: ``active`` units and ``new`` ones."""
+    run = SecurityCheckRun
+    per_unit = select(
+        run.project_id,
+        run.check_type,
+        func.min(run.received_at).label("first_at"),
+        func.max(run.received_at).label("last_at"),
+    ).where(run.baseline_eligible.is_(True))
+    if project_id is not None:
+        per_unit = per_unit.where(run.project_id == project_id)
+    units = per_unit.group_by(
+        run.project_id, run.check_type, run.tool_family, run.scan_target
+    ).subquery()
+    retired_before = now - timedelta(days=security_check_target_retire_days())
+    new_since = now - timedelta(days=NEW_UNITS_WINDOW_DAYS)
+    return select(
+        units.c.project_id,
+        units.c.check_type,
+        func.count().filter(units.c.last_at >= retired_before).label("active"),
+        func.count().filter(units.c.first_at >= new_since).label("new"),
+    ).group_by(units.c.project_id, units.c.check_type)
+
+
+def unit_warnings(active: int, new: int) -> list[str]:
+    warnings = []
+    if active > security_check_targets_warn():
+        warnings.append(WARNING_TOO_MANY)
+    if new >= NEW_UNITS_WARN:
+        warnings.append(WARNING_MANY_NEW)
+    return warnings
+
+
+__all__ = [
+    "NEW_UNITS_WARN",
+    "NEW_UNITS_WINDOW_DAYS",
+    "WARNING_MANY_NEW",
+    "WARNING_TOO_MANY",
+    "BaselineRun",
+    "UnitSelection",
+    "is_active",
+    "select_current",
+    "unit_counts_statement",
+    "unit_warnings",
+]

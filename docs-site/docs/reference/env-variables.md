@@ -217,6 +217,11 @@ See [Nested groups](../admin-guide/users-and-teams.md) for the cascade's user-fa
 | `SECURITY_CHECK_UPLOAD_MAX_BYTES` | `10485760` | `config.py` | Largest upload request body, held to 1 MiB .. 32 MiB. |
 | `DEVSECOPS_APPLIED_WINDOW_DAYS` | `30` | `config.py` | Days a successful security check run keeps the check at `covered` in the project summary. After that it reads `stale`. Held to 1 .. 3650. |
 | `DEVSECOPS_MATURITY_MAX_AGE_DAYS` | `365` | `config.py` | Days after which the last success of a security check no longer counts toward the project's maturity level. Held to 1 .. 3650. |
+| `SECURITY_CHECK_RUN_RETENTION_DAYS` | `400` | `config.py` | Days a security check run record is kept. Held to 30 .. 3650. |
+| `SECURITY_CHECK_RESULT_RETENTION_DAYS` | `90` | `config.py` | Days an upload keeps its results and cleaned copy, unless it is among the newest of its kind. Also how long a finding no baseline run has seen is kept. Held to 7 .. 3650. |
+| `SECURITY_CHECK_RESULT_KEEP_RUNS` | `5` | `config.py` | Newest completed runs per tool, scan target and ref that keep their results whatever their age. Held to 1 .. 1000. |
+| `SECURITY_CHECK_TARGET_RETIRE_DAYS` | `90` | `config.py` | A scan target whose current baseline run is older than this is no longer protected from cleanup. Held to 7 .. 3650. |
+| `SECURITY_CHECK_TARGETS_WARN` | `20` | `config.py` | Active scan targets of one project and check above which Group Admins are warned. See [retention and warnings](../admin-guide/security-check-uploads.md#retention). |
 | `SECURITY_CHECK_PROXY_MAX_BODY_BYTES` | `11534336` | `docker-compose.yml` | Body limit of the upload path at Traefik. Keep it above the previous value. |
 | `WORKER_SECURITY_CHECK_MEMORY_LIMIT` | `3g` | `docker-compose.yml` | Memory limit of `worker-security-check`. |
 | `ORT_RULES_PATH` | `/opt/trustedoss/ort/rules.kts` | `docker-compose.yml` | Legacy path inside the worker, vestigial after the ORT stage was removed. Nothing reads it and the file it names no longer exists — license-tier classification comes from `_LICENSE_CATEGORY_DEFAULTS` in `apps/backend/tasks/scan_source.py`. |

@@ -127,7 +127,7 @@ If you have multiple portal tabs open, each polls independently — the unread s
 
 ## Triggers
 
-Eight distinct triggers fire notifications:
+These triggers fire notifications:
 
 | Trigger | When it fires |
 |---|---|
@@ -140,8 +140,9 @@ Eight distinct triggers fire notifications:
 | `policy_gate_failed` | A CI build gate fails (Critical CVE or forbidden license blocks the build). |
 | `vuln_sla_breach` | Open findings on a project's latest succeeded scan crossed their remediation-SLA due date since the previous daily sweep (02:45 UTC; a missed run is caught up by the next one, up to 7 days back). Each alert covers one project and links to its Vulnerabilities tab pre-filtered to overdue. It goes to every active member of the owning team. Archived projects are skipped. See [Remediation SLA and aging](./vulnerabilities.md#sla). |
 | `malicious_detected` | A component already present in a project's latest succeeded scan was named by a newly published malicious-package advisory (weekly re-check, Sundays 02:40 UTC). No scan produces this finding — nobody re-scans an old release. Delivered to every member of the owning team. Treat it as an incident, not an upgrade: the published artifact is the attack, so remove it and rotate any credential the build had access to. See [Malicious packages](./components-and-licenses.md#known-malicious-packages). |
+| `security_check` | Sent daily to the Group Admins of a project when a baseline upload key is expiring or no longer valid, its service account has no steward, or a check has too many scan targets. See [Security check uploads](../admin-guide/security-check-uploads.md#warnings). |
 
-Channel selection is global — the **Preferences** tab decides which channels deliver every trigger. Two exceptions: `vuln_sla_breach` and `malicious_detected` are delivered **in-app only** (your in-app preference is still respected); it never goes out via email, Slack, or Teams.
+Channel selection is global: the **Preferences** tab decides which channels deliver every trigger. Three exceptions: `vuln_sla_breach`, `malicious_detected` and `security_check` are delivered **in-app only** (your in-app preference is still respected); they never go out via email, Slack, or Teams.
 
 ## Verify it worked
 

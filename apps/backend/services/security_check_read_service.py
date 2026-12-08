@@ -76,6 +76,7 @@ from services.security_check_project_errors import (
     InvalidCursor,
     RunNotInProject,
 )
+from services.security_check_units import unit_counts_statement, unit_warnings
 
 log = structlog.get_logger("security_check.read")
 
@@ -216,14 +217,34 @@ async def _baseline_counts(
         )
         .subquery()
     )
+    # Counts and sums are taken over every unit; only the listing is capped,
+    # and the database caps it.
+    whole = newest.c.check_type
+    numbered = select(
+        newest,
+        func.count().over(partition_by=whole).label("unit_total"),
+        *(
+            func.sum(newest.c[f"{s}_count"]).over(partition_by=whole).label(f"{s}_total")
+            for s in VULN_SEVERITY_VALUES
+        ),
+        func.row_number()
+        .over(partition_by=whole, order_by=(newest.c.tool_family, newest.c.scan_target))
+        .label("position"),
+    ).subquery()
     rows = await session.execute(
-        select(newest).order_by(newest.c.check_type, newest.c.tool_family, newest.c.scan_target)
+        select(numbered)
+        .where(numbered.c.position <= BASELINE_UNIT_LIMIT)
+        .order_by(numbered.c.check_type, numbered.c.position)
     )
-    units: dict[str, list[BaselineUnit]] = {}
-    totals: dict[str, dict[str, int]] = {}
+    out: dict[str, tuple[int, SeverityCounts, list[BaselineUnit]]] = {}
     for row in rows.mappings():
         check_type = row["check_type"]
-        units.setdefault(check_type, []).append(
+        if check_type not in out:
+            totals = SeverityCounts(
+                **{s: int(row[f"{s}_total"] or 0) for s in VULN_SEVERITY_VALUES}
+            )
+            out[check_type] = (int(row["unit_total"]), totals, [])
+        out[check_type][2].append(
             BaselineUnit(
                 tool_family=row["tool_family"],
                 scan_target=row["scan_target"],
@@ -233,14 +254,14 @@ async def _baseline_counts(
                 received_at=row["received_at"],
             )
         )
-        total = totals.setdefault(check_type, dict.fromkeys(VULN_SEVERITY_VALUES, 0))
-        for severity in VULN_SEVERITY_VALUES:
-            total[severity] += int(row[f"{severity}_count"] or 0)
-    out = {
-        check_type: (len(found), SeverityCounts(**totals[check_type]), found[:BASELINE_UNIT_LIMIT])
-        for check_type, found in units.items()
-    }
     return out
+
+
+async def _unit_warnings(
+    session: AsyncSession, project_id: uuid.UUID, now: datetime
+) -> dict[str, list[str]]:
+    rows = await session.execute(unit_counts_statement(now, project_id))
+    return {check_type: unit_warnings(active, new) for _, check_type, active, new in rows.all()}
 
 
 async def _declarations(
@@ -271,6 +292,7 @@ async def project_summary(session: AsyncSession, project: Project) -> ProjectSec
     last = await _last_runs(session, project.id)
     tools = await _tools(session, project.id)
     baseline = await _baseline_counts(session, project.id)
+    warnings = await _unit_warnings(session, project.id, now)
     declared = await _declarations(session, project.id)
     key_rows = await session.execute(
         select(ProjectSecurityCheckBaselineKey.check_type, func.count())
@@ -313,6 +335,7 @@ async def project_summary(session: AsyncSession, project: Project) -> ProjectSec
                 counts_basis=basis,
                 baseline_unit_count=units,
                 baseline_units=unit_runs,
+                baseline_unit_warnings=warnings.get(check_type, []),
                 baseline_key_count=keys.get(check_type, 0),
             )
         )

@@ -448,6 +448,40 @@ async def test_summary_sums_the_newest_baseline_run_of_each_unit(
     assert sast["counts"]["high"] == 2 + 3 + 7
 
 
+async def test_summary_counts_every_unit_and_lists_a_capped_number(
+    client, db_factory, world, monkeypatch
+) -> None:
+    monkeypatch.setattr("services.security_check_read_service.BASELINE_UNIT_LIMIT", 2)
+    monkeypatch.setenv("SECURITY_CHECK_TARGETS_WARN", "3")
+    for index, target in enumerate(("d", "a", "c", "b")):
+        run_id = await seed_run(
+            db_factory,
+            project_id=world.project.id,
+            principal=uuid.uuid4(),
+            run_key=None,
+            status="completed",
+        )
+        await update_row(
+            db_factory,
+            SecurityCheckRun,
+            run_id,
+            scan_target=target,
+            high_count=index + 1,
+            result_count=index + 1,
+            baseline_eligible=True,
+            baseline_ineligible_reasons=[],
+        )
+
+    gates = {g["check_type"]: g for g in (await summary(client, world))["gates"]}
+
+    sast = gates["sast"]
+    assert sast["baseline_unit_count"] == 4
+    assert sast["counts"]["high"] == 1 + 2 + 3 + 4
+    assert [u["scan_target"] for u in sast["baseline_units"]] == ["a", "b"]
+    assert sast["baseline_unit_warnings"] == ["too_many_targets", "many_new_targets"]
+    assert gates["sca"]["baseline_unit_warnings"] == []
+
+
 async def test_summary_shows_who_declared_a_check_not_applicable(
     client, db_factory, world
 ) -> None:

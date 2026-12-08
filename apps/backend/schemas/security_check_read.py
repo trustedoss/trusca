@@ -159,6 +159,13 @@ class GateSummary(BaseModel):
     baseline_units: list[BaselineUnit] = Field(
         description="The current baseline run of each verdict unit, at most 50 per check."
     )
+    baseline_unit_warnings: list[str] = Field(
+        description=(
+            "`too_many_targets` (more active verdict units than the limit) and "
+            "`many_new_targets` (three or more new ones in seven days). Either "
+            "usually means `scan_target` changes from run to run."
+        )
+    )
     baseline_key_count: int = Field(
         description="Active baseline upload keys designated for this check."
     )

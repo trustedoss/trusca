@@ -213,6 +213,11 @@ CI 빌드 게이트는 기본적으로 Critical CVE와 금지 라이선스에서
 | `SECURITY_CHECK_UPLOAD_MAX_BYTES` | `10485760` | `config.py` | 업로드 요청 본문의 최대 크기입니다. 1 MiB에서 32 MiB 사이로 제한합니다. |
 | `DEVSECOPS_APPLIED_WINDOW_DAYS` | `30` | `config.py` | 보안 점검 실행이 성공한 뒤 프로젝트 요약에서 `covered`(적용)로 보이는 기간(일)입니다. 이 기간이 지나면 `stale`(오래됨)로 보입니다. 1에서 3650 사이로 제한합니다. |
 | `DEVSECOPS_MATURITY_MAX_AGE_DAYS` | `365` | `config.py` | 보안 점검의 마지막 성공이 이 기간(일)보다 오래되면 프로젝트의 성숙도 수준에 더 이상 반영하지 않습니다. 1에서 3650 사이로 제한합니다. |
+| `SECURITY_CHECK_RUN_RETENTION_DAYS` | `400` | `config.py` | 보안 점검 실행 기록을 보존하는 일수입니다. 30에서 3650 사이로 제한합니다. |
+| `SECURITY_CHECK_RESULT_RETENTION_DAYS` | `90` | `config.py` | 업로드의 결과 행과 정리본을 보존하는 일수입니다(같은 종류의 최신 실행은 제외). 근거 실행에서 보이지 않은 결과의 보존 기간이기도 합니다. 7에서 3650 사이로 제한합니다. |
+| `SECURITY_CHECK_RESULT_KEEP_RUNS` | `5` | `config.py` | 도구, 검사 대상, ref마다 나이와 관계없이 결과를 남기는 최신 완료 실행 수입니다. 1에서 1000 사이로 제한합니다. |
+| `SECURITY_CHECK_TARGET_RETIRE_DAYS` | `90` | `config.py` | 현재 근거 실행이 이보다 오래된 검사 대상은 정리에서 보호하지 않습니다. 7에서 3650 사이로 제한합니다. |
+| `SECURITY_CHECK_TARGETS_WARN` | `20` | `config.py` | 한 프로젝트와 검사의 활성 검사 대상이 이 수를 넘으면 Group Admin에게 경고합니다. [보존 기간과 경고](../admin-guide/security-check-uploads.md#retention)를 참고하십시오. |
 | `SECURITY_CHECK_PROXY_MAX_BODY_BYTES` | `11534336` | `docker-compose.yml` | Traefik에서 업로드 경로에 거는 본문 상한입니다. 위 값보다 크게 두십시오. |
 | `WORKER_SECURITY_CHECK_MEMORY_LIMIT` | `3g` | `docker-compose.yml` | `worker-security-check`의 메모리 상한입니다. |
 | `ORT_RULES_PATH` | `/opt/trustedoss/ort/rules.kts` | `docker-compose.yml` | worker 내부 레거시 경로로, ORT 단계 제거 후 잔재입니다. 읽는 곳이 없고 가리키는 파일도 이제 없습니다. 라이선스 단계 분류는 `apps/backend/tasks/scan_source.py`의 `_LICENSE_CATEGORY_DEFAULTS`에서 옵니다. |

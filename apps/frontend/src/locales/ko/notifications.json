@@ -25,7 +25,8 @@
     "approval_state_changed": "승인 상태 변경",
     "vuln_sla_breach": "조치 기한 초과",
     "malicious_detected": "악성 패키지",
-    "account_security": "계정 보안"
+    "account_security": "계정 보안",
+    "security_check": "보안 검사"
   },
   "message": {
     "scan_scheduled_completed": {
@@ -99,6 +100,22 @@
     "approval_pending": {
       "title": "컴포넌트 승인 대기",
       "body": "컴포넌트 승인 요청이 검토를 기다리고 있습니다."
+    },
+    "security_check_baseline_key_expiring": {
+      "title": "근거 업로드 키 만료 예정: {{project_name}}",
+      "body": "{{check}} 근거 업로드 키 '{{key_name}}'가 {{expires_on}}에 만료됩니다. 새 키를 발급해 지정하십시오."
+    },
+    "security_check_baseline_key_invalid": {
+      "title": "근거 업로드 키가 더 이상 유효하지 않음: {{project_name}}",
+      "body": "{{check}} 근거 업로드 키 '{{key_name}}'를 더 이상 사용할 수 없습니다. 다른 키를 지정하기 전까지 이 키의 업로드는 판정 근거가 되지 않습니다."
+    },
+    "security_check_baseline_account_unowned": {
+      "title": "근거 키 서비스 계정에 관리자가 없음: {{project_name}}",
+      "body": "{{check}} 근거 업로드 키 '{{key_name}}'의 서비스 계정에 관리자가 없어 키를 교체할 수 없습니다. 관리자를 지정하십시오."
+    },
+    "security_check_many_targets": {
+      "title": "검사 대상 확인 필요: {{project_name}}",
+      "body": "{{check}} 활성 검사 대상이 {{active}}개이고, 그중 {{new}}개가 최근 7일 안에 생겼습니다. 실행마다 scan_target이 달라지면 결과를 비교할 수 없습니다."
     }
   },
   "prefs": {

@@ -2575,6 +2575,38 @@ def security_check_rejection_record_rate_limit() -> str:
     return "20/minute"
 
 
+def security_check_run_retention_days() -> int:
+    """``SECURITY_CHECK_RUN_RETENTION_DAYS``: age past which a finished run row
+    is removed (D1-12). 400 days covers a yearly review with some margin. The
+    current baseline run of an active verdict unit is kept whatever its age."""
+    return _int_env("SECURITY_CHECK_RUN_RETENTION_DAYS", 400, minimum=30, maximum=3650)
+
+
+def security_check_result_retention_days() -> int:
+    """``SECURITY_CHECK_RESULT_RETENTION_DAYS``: age past which a run's results
+    and cleaned copy are removed, unless it is among the newest of its kind. It
+    is also how long a finding no baseline run has seen is kept."""
+    return _int_env("SECURITY_CHECK_RESULT_RETENTION_DAYS", 90, minimum=7, maximum=3650)
+
+
+def security_check_result_keep_runs() -> int:
+    """``SECURITY_CHECK_RESULT_KEEP_RUNS``: newest completed runs that keep their
+    results whatever their age, per verdict unit and ref."""
+    return _int_env("SECURITY_CHECK_RESULT_KEEP_RUNS", 5, minimum=1, maximum=1000)
+
+
+def security_check_target_retire_days() -> int:
+    """``SECURITY_CHECK_TARGET_RETIRE_DAYS``: a verdict unit whose current
+    baseline run is older than this is retired and no longer protected."""
+    return _int_env("SECURITY_CHECK_TARGET_RETIRE_DAYS", 90, minimum=7, maximum=3650)
+
+
+def security_check_targets_warn() -> int:
+    """``SECURITY_CHECK_TARGETS_WARN``: active verdict units of one project and
+    check above which the portal warns that ``scan_target`` is unstable."""
+    return _int_env("SECURITY_CHECK_TARGETS_WARN", 20, minimum=1, maximum=100_000)
+
+
 def devsecops_applied_window_days() -> int:
     """``DEVSECOPS_APPLIED_WINDOW_DAYS``: how recent a successful run must be
     for a security check to count as applied (plan, "적용 상태 어휘").
