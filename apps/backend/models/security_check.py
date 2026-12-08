@@ -139,7 +139,7 @@ def _json_array(column: str) -> str:
 
 
 class SecurityCheckRun(Base):
-    """One execution of one gate: a SARIF upload or a TRUSCA scan."""
+    """One execution of one gate: a SARIF upload or a scan of the portal's own."""
 
     __tablename__ = "security_check_runs"
 
@@ -151,7 +151,7 @@ class SecurityCheckRun(Base):
     )
     check_type: Mapped[str] = mapped_column(String(32), nullable=False)
     source: Mapped[str] = mapped_column(String(16), nullable=False)
-    #: The scan behind a ``trusca_scan`` run. Always NULL for uploads.
+    #: The scan behind a ``self_scan`` run. Always NULL for uploads.
     scan_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID_PK, ForeignKey("scans.id", ondelete="SET NULL"), nullable=True
     )
@@ -173,7 +173,7 @@ class SecurityCheckRun(Base):
     run_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
     #: Whose ``run_key`` it is: the API key id, or the user id for a JWT upload.
     #: No foreign key on purpose, so deleting either cannot change it, and the
-    #: database refuses an UPDATE (0096). NULL for ``trusca_scan`` rows.
+    #: database refuses an UPDATE (0096). NULL for ``self_scan`` rows.
     run_key_principal: Mapped[uuid.UUID | None] = mapped_column(UUID_PK, nullable=True)
     reported_outcome: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default=text("'unknown'")
@@ -238,7 +238,7 @@ class SecurityCheckRun(Base):
     truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=FALSE)
 
     #: Of the decompressed bytes (spec 2.3). Required for uploads; a
-    #: ``trusca_scan`` run has no document.
+    #: ``self_scan`` run has no document.
     document_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     document_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     document_path: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -305,8 +305,8 @@ class SecurityCheckRun(Base):
             name="ck_security_check_runs_eligible_decided",
         ),
         CheckConstraint(
-            "scan_id IS NULL OR source = 'trusca_scan'",
-            name="ck_security_check_runs_scan_only_for_trusca_scan",
+            "scan_id IS NULL OR source = 'self_scan'",
+            name="ck_security_check_runs_scan_only_for_self_scan",
         ),
         CheckConstraint(
             "source <> 'sarif_upload' OR "
@@ -404,7 +404,12 @@ class SecurityCheckRun(Base):
             unique=True,
             postgresql_where=text("run_key IS NOT NULL"),
         ),
-        Index("ix_security_check_runs_scan_id", "scan_id"),
+        Index(
+            "uq_security_check_runs_scan_id",
+            "scan_id",
+            unique=True,
+            postgresql_where=text("scan_id IS NOT NULL"),
+        ),
         Index("ix_security_check_runs_baseline_designation_id", "baseline_designation_id"),
         Index("ix_security_check_runs_uploaded_by_user_id", "uploaded_by_user_id"),
         Index("ix_security_check_runs_api_key_id", "api_key_id"),

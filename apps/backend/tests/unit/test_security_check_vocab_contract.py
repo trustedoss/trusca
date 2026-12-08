@@ -72,6 +72,14 @@ def migration() -> ModuleType:
     return _load("security_check_schema_0095", _MIGRATION_PATH)
 
 
+#: CHECKs of 0095 that a later revision replaced.
+_SELF_SCAN_MIGRATION = _MIGRATION_PATH.with_name("0100_security_check_self_scan_source.py")
+
+
+def _later() -> ModuleType:
+    return _load("security_check_self_scan_0100", _SELF_SCAN_MIGRATION)
+
+
 def test_every_vocab_check_is_paired(migration: ModuleType) -> None:
     assert set(migration._VOCAB_CHECKS) == set(EXPECTED)
 
@@ -79,6 +87,8 @@ def test_every_vocab_check_is_paired(migration: ModuleType) -> None:
 @pytest.mark.parametrize("name", sorted(EXPECTED))
 def test_migration_vocab_equals_module_vocab(migration: ModuleType, name: str) -> None:
     frozen = migration._VOCAB_CHECKS[name]
+    if name == "ck_security_check_runs_source":
+        frozen = _later()._RUN_SOURCES
     assert len(frozen) == len(set(frozen)), f"{name} lists a value twice"
     assert set(frozen) == set(EXPECTED[name]), (
         f"{name}: migration 0095 has {sorted(frozen)}, "
@@ -87,8 +97,8 @@ def test_migration_vocab_equals_module_vocab(migration: ModuleType, name: str) -
     )
 
 
-def test_ineligible_reasons_match(migration: ModuleType) -> None:
-    assert set(migration._INELIGIBLE_REASONS) == set(vocab.BASELINE_INELIGIBLE_REASON_VALUES)
+def test_ineligible_reasons_match() -> None:
+    assert set(_later()._INELIGIBLE_REASONS) == set(vocab.BASELINE_INELIGIBLE_REASON_VALUES)
 
 
 def test_ineligible_reasons_split_into_api_and_normalizer_stages() -> None:
