@@ -1526,7 +1526,7 @@ jobs:
           npx playwright install --with-deps chromium
           npm run test:static-demo
 
-      - name: Audit dist — static demo mode only in the static build
+      - name: Audit dist - static demo mode only in the static build
         working-directory: apps/frontend
         run: npm run static-demo:check -- --normal dist --static tests/static-demo/.output/dist
 
