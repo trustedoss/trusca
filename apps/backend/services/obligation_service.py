@@ -322,6 +322,10 @@ async def sync_catalog_obligations(
             )
     if not values:
         return 0
+    # A fixed row order makes concurrent first reads of the same scan take the
+    # unique-index locks in the same order, so they wait on each other instead
+    # of deadlocking. ``DISTINCT`` above gives no ordering guarantee.
+    values.sort(key=lambda row: (str(row["license_id"]), row["kind"]))
 
     # ON CONFLICT DO NOTHING on the existing (license_id, kind) unique index:
     # never clobber an operator-/seed-authored row, only fill gaps. The insert
@@ -342,6 +346,32 @@ async def sync_catalog_obligations(
             licenses=len(lic_rows),
             inserted=inserted,
         )
+    return inserted
+
+
+async def persist_catalog_obligations(
+    session: AsyncSession,
+    *,
+    scan_id: uuid.UUID,
+) -> int:
+    """Run :func:`sync_catalog_obligations` and commit what it inserted.
+
+    The read endpoints that fill the catalog (obligation list, compliance list,
+    NOTICE) run on the request session from ``core.db.get_db``, which closes
+    without committing. Without this commit the inserted rows were rolled back
+    at the end of the request, so the list named obligation ids that did not
+    exist and the drawer for them answered 404.
+
+    The commit is safe on these paths: they write nothing else, and the
+    request session factory uses ``expire_on_commit=False`` so ORM objects
+    loaded before it stay readable. The rows are derived from the bundled
+    catalog and carry no visitor data, so the public read-only demo persists
+    them too; ``ON CONFLICT DO NOTHING`` makes concurrent first reads insert
+    each row once. Nothing is committed when nothing was missing.
+    """
+    inserted = await sync_catalog_obligations(session, scan_id=scan_id)
+    if inserted:
+        await session.commit()
     return inserted
 
 
@@ -431,7 +461,8 @@ async def list_project_obligations(
     # v2.2 c4: ensure the structured obligation catalog is materialised for the
     # licenses this scan observed before we read/aggregate. Idempotent — a no-op
     # once populated, and it never overwrites seed-/operator-authored rows.
-    await sync_catalog_obligations(session, scan_id=scan_id)
+    # Committed, so the ids this list returns resolve in the detail endpoint.
+    await persist_catalog_obligations(session, scan_id=scan_id)
 
     category_filter = _normalize_category_filter(categories)
     if category_filter == []:
@@ -713,8 +744,8 @@ async def get_obligation_detail(
         )
 
     # NOTE (v2.2 c4): the drawer is reached only via the list endpoint, which
-    # has already materialised the catalog obligations (so the row id this
-    # detail call resolves was created there). We deliberately do NOT re-run
+    # has already materialised and committed the catalog obligations (so the
+    # row id this detail call resolves was created there). We deliberately do NOT re-run
     # ``sync_catalog_obligations`` here — the obligation row is fetched above by
     # id, so a sync after the lookup could not surface a not-yet-created row, and
     # keeping detail a pure read avoids an unexpected write on the drawer path.
@@ -1435,7 +1466,7 @@ async def generate_notice(
     # v2.2 c4: materialise the structured obligation catalog for this scan's
     # licenses so the NOTICE renders attribution / source-disclosure / patent
     # guidance instead of "(no obligations recorded)". Idempotent + additive.
-    await sync_catalog_obligations(session, scan_id=scan_id)
+    await persist_catalog_obligations(session, scan_id=scan_id)
 
     licenses_with_components, obligations_by_license, licenses_omitted = (
         await _load_notice_data(session, scan_id=scan_id)
@@ -2158,5 +2189,6 @@ __all__ = [
     "generate_notice",
     "get_obligation_detail",
     "list_project_obligations",
+    "persist_catalog_obligations",
     "sync_catalog_obligations",
 ]

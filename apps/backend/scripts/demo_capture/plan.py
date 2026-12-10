@@ -318,13 +318,8 @@ CAPTURES: tuple[Capture, ...] = (
     ),
     Capture(
         "/v1/projects/{project_id}/obligations/{obligation_id}",
-        {"explore": frozenset({200, 404}), "dev": frozenset({200, 404})},
+        both(),
         source="project_obligation",
-        note=(
-            "The compliance list fills in catalog obligations without committing them, "
-            "so on a fresh database some ids it names do not exist and their drawer "
-            "answers 404 on the live server too. Seeded obligations answer 200."
-        ),
     ),
     Capture("/v1/projects/{project_id}/assignable-members", both(), source="project"),
     Capture(
