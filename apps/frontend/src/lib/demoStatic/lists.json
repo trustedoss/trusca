@@ -1,0 +1,139 @@
+{
+  "full_list_parameter": "static_demo_list",
+  "lists": [
+    {
+      "name": "project-vulnerabilities",
+      "path": "/v1/projects/{project_id}/vulnerabilities",
+      "source": "project",
+      "paging": {
+        "style": "offset",
+        "size": "limit",
+        "offset": "offset",
+        "max": 500
+      },
+      "fixed": "order=desc&sort=priority"
+    },
+    {
+      "name": "project-components",
+      "path": "/v1/projects/{project_id}/components",
+      "source": "project",
+      "paging": {
+        "style": "offset",
+        "size": "limit",
+        "offset": "offset",
+        "max": 500
+      },
+      "fixed": "order=asc&sort=name"
+    },
+    {
+      "name": "project-compliance",
+      "path": "/v1/projects/{project_id}/compliance",
+      "source": "project",
+      "paging": {
+        "style": "offset",
+        "size": "limit",
+        "offset": "offset",
+        "max": 500
+      },
+      "fixed": "order=desc&sort=category"
+    },
+    {
+      "name": "inventory-components",
+      "path": "/v1/inventory/components",
+      "source": null,
+      "paging": {
+        "style": "offset",
+        "size": "limit",
+        "offset": "offset",
+        "max": 200
+      },
+      "fixed": "order=desc&sort=project_count"
+    },
+    {
+      "name": "projects",
+      "path": "/v1/projects",
+      "source": null,
+      "paging": { "style": "page", "page": "page", "size": "size", "max": 100 },
+      "fixed": "include_archived=true"
+    },
+    {
+      "name": "scans",
+      "path": "/v1/scans",
+      "source": null,
+      "paging": { "style": "page", "page": "page", "size": "size", "max": 100 },
+      "fixed": ""
+    },
+    {
+      "name": "approvals",
+      "path": "/v1/approvals",
+      "source": null,
+      "paging": {
+        "style": "page",
+        "page": "page",
+        "size": "page_size",
+        "max": 200
+      },
+      "fixed": ""
+    },
+    {
+      "name": "notifications",
+      "path": "/v1/notifications",
+      "source": null,
+      "paging": {
+        "style": "page",
+        "page": "page",
+        "size": "page_size",
+        "max": 200
+      },
+      "fixed": "unread_only=false"
+    },
+    {
+      "name": "admin-users",
+      "path": "/v1/admin/users",
+      "source": null,
+      "paging": {
+        "style": "page",
+        "page": "page",
+        "size": "page_size",
+        "max": 200
+      },
+      "fixed": ""
+    },
+    {
+      "name": "admin-teams",
+      "path": "/v1/admin/teams",
+      "source": null,
+      "paging": {
+        "style": "page",
+        "page": "page",
+        "size": "page_size",
+        "max": 200
+      },
+      "fixed": ""
+    },
+    {
+      "name": "admin-audit",
+      "path": "/v1/admin/audit",
+      "source": null,
+      "paging": {
+        "style": "page",
+        "page": "page",
+        "size": "page_size",
+        "max": 200
+      },
+      "fixed": ""
+    },
+    {
+      "name": "admin-scans",
+      "path": "/v1/admin/scans",
+      "source": null,
+      "paging": {
+        "style": "page",
+        "page": "page",
+        "size": "page_size",
+        "max": 200
+      },
+      "fixed": ""
+    }
+  ]
+}

@@ -31,7 +31,8 @@
     "test:a11y:update": "A11Y_UPDATE_BASELINE=1 playwright test --config=playwright.a11y.config.ts",
     "test:narrow": "playwright test --config=playwright.responsive.config.ts",
     "test:static-demo": "playwright test --config=playwright.static-demo.config.ts",
-    "static-demo:check": "node scripts/static-demo-build-check.mjs"
+    "static-demo:check": "node scripts/static-demo-build-check.mjs",
+    "static-demo:verify": "vitest run --config vitest.static-demo.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "3.10.0",

@@ -99,6 +99,21 @@ class Capture:
     note: str = ""
 
 
+@dataclass(frozen=True)
+class Sample:
+    """A list query sent to the server to hold the browser's answer against.
+
+    The static app filters, sorts and pages lists itself
+    (``scripts.demo_capture.lists``); the server's answers to these queries
+    are what its answers are compared with. ``min_items`` is the fewest rows
+    the sample must return, summed over the roles and ids it runs for: a
+    filter that matches nothing on both sides proves nothing.
+    """
+
+    query: str
+    min_items: int = 1
+
+
 def both(status: int = 200) -> dict[str, int]:
     return {"explore": status, "dev": status}
 
@@ -535,3 +550,178 @@ def blank_keys(body: object, keys: tuple[str, ...]) -> object:
         for item in body:
             blank_keys(item, keys)
     return body
+
+
+def _sorts(keys: tuple[str, ...], *, extra: str = "", min_items: int = 1) -> tuple[Sample, ...]:
+    """One sample per sort key and direction."""
+    prefix = f"{extra}&" if extra else ""
+    return tuple(
+        Sample(f"{prefix}order={order}&sort={key}", min_items)
+        for key in keys
+        for order in ("asc", "desc")
+    )
+
+
+# Queries sent to the server for each list in lists.json, whose answers the
+# browser's list engine must reproduce (``scripts.demo_capture.lists``). They
+# cover every sort key in both directions, each filter the screens offer,
+# paging past the first row, mixed-case names (the text order) and empty
+# results. ``min_items=0`` marks a sample the demo seed has no rows for; it
+# still checks the envelope and summary fields of an empty answer.
+SAMPLES: Mapping[str, tuple[Sample, ...]] = {
+    "project-vulnerabilities": (
+        *_sorts(
+            (
+                "severity",
+                "cvss",
+                "status",
+                "discovered_at",
+                "epss",
+                "reachable",
+                "component",
+                "priority",
+                "sla_due",
+            ),
+            extra="limit=100&offset=0",
+        ),
+        Sample("limit=3&offset=2&order=asc&sort=component"),
+        Sample("limit=100&offset=0&severity=critical"),
+        Sample("limit=100&offset=0&severity=high&severity=medium"),
+        Sample("limit=100&offset=0&severity=bogus", 0),
+        Sample("limit=100&offset=0&status=new"),
+        Sample("limit=100&offset=0&status=fixed", 0),
+        Sample("limit=100&offset=0&search=LODASH"),
+        Sample("limit=100&offset=0&search=cve-2024-9900"),
+        Sample("limit=100&offset=0&search=%25", 0),
+        Sample("limit=100&offset=0&license_category=unknown"),
+        Sample("limit=100&offset=0&license_category=forbidden&license_category=allowed"),
+        Sample("limit=100&offset=0&min_epss=0.1", 0),
+        Sample("limit=100&offset=0&reachable=unknown"),
+        Sample("limit=100&offset=0&reachable=true", 0),
+        Sample("limit=100&offset=0&sla=ok"),
+        Sample("limit=100&offset=0&sla=overdue", 0),
+        Sample("limit=100&offset=0&assignee=unassigned"),
+        Sample("limit=100&offset=0&assignee=me", 0),
+        Sample("limit=100&offset=0&order=asc&severity=low&sort=component"),
+    ),
+    "project-components": (
+        *_sorts(("name", "severity", "license"), extra="limit=100&offset=0"),
+        Sample("limit=4&offset=3&order=desc&sort=name"),
+        Sample("limit=100&offset=0&search=y"),
+        Sample("limit=100&offset=0&search=PKG%3ANPM"),
+        Sample("limit=100&offset=0&search=1.0.0", 0),
+        Sample("limit=100&offset=0&severity=critical&severity=low"),
+        Sample("limit=100&offset=0&severity=none", 0),
+        Sample("limit=100&offset=0&license_category=allowed"),
+        Sample("limit=100&offset=0&direct=true"),
+        Sample("limit=100&offset=0&direct=false", 0),
+        Sample("limit=100&offset=0&dependency_scope=unspecified"),
+        Sample("limit=100&offset=0&dependency_scope=required", 0),
+        Sample("limit=100&offset=0&eol=true", 0),
+        Sample("limit=100&offset=0&outdated=true", 0),
+        Sample("limit=100&offset=0&malicious=true", 0),
+        Sample("limit=100&malicious=false&offset=0"),
+        Sample("limit=100&offset=0&severity=bogus", 0),
+    ),
+    "project-compliance": (
+        *_sorts(
+            ("category", "license_name", "spdx_id", "affected_count"),
+            extra="limit=100&offset=0",
+        ),
+        Sample("has_obligations=true&limit=100&offset=0&order=desc&sort=category"),
+        Sample("has_obligations=false&limit=100&offset=0&order=desc&sort=category", 0),
+        Sample("category=allowed&limit=100&offset=0"),
+        Sample("category=forbidden&category=conditional&limit=100&offset=0", 0),
+        Sample("category=bogus&limit=100&offset=0", 0),
+        Sample("limit=100&offset=0&search=mit"),
+        Sample("limit=100&offset=0&search=LICENSE"),
+        Sample("limit=1&offset=1&order=asc&sort=license_name"),
+        Sample("conflict=incompatible&limit=100&offset=0", 0),
+    ),
+    "inventory-components": (
+        *_sorts(("name", "project_count", "severity", "license"), extra="limit=50&offset=0"),
+        Sample("limit=3&offset=4&order=asc&sort=name"),
+        Sample("limit=50&offset=0&q=a"),
+        Sample("limit=50&offset=0&q=%20PYYAML%20"),
+        Sample("limit=50&offset=0&q=pkg%3Apypi"),
+        Sample("limit=50&offset=0&package_type=npm"),
+        Sample("limit=50&offset=0&package_type=maven&package_type=golang"),
+        Sample("limit=50&offset=0&package_type=NPM", 0),
+        Sample("limit=50&offset=0&severity=high"),
+        Sample("limit=50&offset=0&license_category=allowed"),
+        Sample("eol=true&limit=50&offset=0", 0),
+        Sample("limit=50&offset=0&outdated=true", 0),
+    ),
+    "projects": (
+        Sample("page=1&size=100"),
+        Sample("page=2&size=2"),
+        Sample("page=1&size=20&q=PORTAL"),
+        Sample("page=1&size=20&q=api"),
+        Sample("page=1&size=20&q=%20", 1),
+        Sample("page=1&size=100&distribution_model=unset", 0),
+        Sample("page=1&size=100&distribution_model=saas", 0),
+        Sample("page=1&size=100&business_unit=nope", 0),
+        Sample("include_archived=true&size=100"),
+        Sample("q=feed&size=10"),
+    ),
+    "scans": (
+        Sample("page=1&size=20"),
+        Sample("page=1&size=10"),
+        Sample("page=2&size=2"),
+        Sample("page=1&size=20&status=succeeded"),
+        Sample("page=1&size=1&status=running", 0),
+        Sample("page=1&size=1&status=queued", 0),
+        Sample("page=1&size=20&status=failed", 0),
+    ),
+    "approvals": (
+        Sample("page=1&page_size=25&status=pending,under_review"),
+        Sample("page=1&page_size=25"),
+        Sample("page=1&page_size=25&status=pending"),
+        Sample("page=1&page_size=25&status=approved", 0),
+        Sample("page=2&page_size=25", 0),
+        Sample("from_dt=2000-01-01&page=1&page_size=25"),
+        Sample("page=1&page_size=25&to_dt=2000-01-01", 0),
+    ),
+    "notifications": (
+        Sample("page=1&page_size=20&unread_only=false"),
+        Sample("page=1&page_size=20&unread_only=true"),
+        Sample("page=2&page_size=1&unread_only=false"),
+        Sample("page=3&page_size=1&unread_only=true", 0),
+    ),
+    "admin-users": (
+        Sample("page=1&page_size=50"),
+        Sample("page=2&page_size=2"),
+        Sample("page=1&page_size=50&role=super_admin"),
+        Sample("active=true&page=1&page_size=50"),
+        Sample("active=false&page=1&page_size=50", 0),
+        Sample("page=1&page_size=50&search=EXPLORE"),
+        Sample("page=1&page_size=20&search=demo"),
+        # Only in a full name, never in an address.
+        Sample("page=1&page_size=50&search=Explorer"),
+        Sample("page=1&page_size=50&search=DEVELOPER"),
+        Sample("page=1&page_size=50&search=%20%20", 1),
+    ),
+    "admin-teams": (
+        Sample("page=1&page_size=50"),
+        Sample("page=1&page_size=200"),
+        Sample("page=2&page_size=1"),
+        Sample("page=1&page_size=50&search=END"),
+        Sample("page=1&page_size=50&search=zz", 0),
+    ),
+    "admin-audit": (
+        # The capture's own sign-ins are the only audit rows.
+        Sample("page=1&page_size=50"),
+        Sample("page=1&page_size=25&target_table=projects", 0),
+        Sample("action=project.create&action_match=exact&page=1&page_size=50", 0),
+        Sample("from=2000-01-01T00:00&page=1&page_size=50&to=2100-01-01T00:00", 0),
+    ),
+    "admin-scans": (
+        Sample("page=1&page_size=50", 1),
+        Sample("page=1&page_size=50&status=running", 0),
+        Sample("page=1&page_size=50&status=succeeded"),
+        Sample("kind=source&page=1&page_size=50"),
+        Sample("kind=sbom&page=1&page_size=50", 0),
+        Sample("page=1&page_size=50&project=PORTAL"),
+        Sample("page=2&page_size=2"),
+    ),
+}

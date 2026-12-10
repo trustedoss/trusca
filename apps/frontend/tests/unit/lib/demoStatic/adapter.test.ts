@@ -352,7 +352,10 @@ describe("static demo adapter", () => {
     it("reads each file once", async () => {
       await client.get("/v1/projects?page=1&size=20");
       await client.get("/v1/projects?size=20&page=1");
-      expect(fetchStub).toHaveBeenCalledTimes(1);
+      const urls = fetchStub.mock.calls.map(([u]) => String(u));
+      // The manifest (for the date shift) is read once as well.
+      expect(urls.filter((u) => !u.endsWith("/manifest.json"))).toHaveLength(1);
+      expect(urls.filter((u) => u.endsWith("/manifest.json"))).toHaveLength(1);
     });
 
     it("fails as a transport error when the bundle cannot be reached, and tries again next time", async () => {

@@ -134,6 +134,10 @@ class FakeServer:
 def server(monkeypatch: pytest.MonkeyPatch) -> FakeServer:
     monkeypatch.setattr(capture, "SOURCES", SOURCES)
     monkeypatch.setattr(cli, "CAPTURES", PLAN)
+    # The list engine's full lists and samples have their own tests
+    # (test_demo_capture_lists.py); this fake server has no list endpoints.
+    monkeypatch.setattr(cli, "LISTS", ())
+    monkeypatch.setattr(cli, "SAMPLES", {})
     monkeypatch.setattr(capture, "SEED_PROJECT_SLUGS", frozenset({"web"}))
     monkeypatch.setattr(capture, "SEED_GROUP_SLUGS", frozenset({"team"}))
     monkeypatch.setenv("FAKE_SECRET", "fake-signing-secret-abcdef")
@@ -172,10 +176,13 @@ def test_a_run_writes_every_planned_answer(server: FakeServer, tmp_path: Path) -
     summary = _run(server, out)
 
     files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.json"))
-    assert len(files) == 14  # seven requests per role
-    assert "14 files" in summary
+    assert len(files) == 15  # seven requests per role and the manifest
+    assert "15 files" in summary
     assert "| explore | 7 | 200: 7 |" in summary
     assert "| dev | 7 | 200: 6, 404: 1 |" in summary
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["format"] == 1
+    assert manifest["captured_at"].endswith("Z")
 
     me = _stored(out, "dev", "/auth/me")
     assert me == {
@@ -387,7 +394,7 @@ def test_a_check_that_read_fewer_files_stops_the_run(
     monkeypatch.setattr(
         leak_check, "check_bundle", lambda root, known: leak_check.Report(files=0, findings=())
     )
-    with pytest.raises(CaptureError, match="read 0 files, 14 were written"):
+    with pytest.raises(CaptureError, match="read 0 files, 15 were written"):
         _run(server, tmp_path / "bundle")
 
 
@@ -527,7 +534,7 @@ def test_main_writes_the_bundle_and_the_summary(
     )
     assert code == 0
     assert "## Static demo bundle" in capsys.readouterr().out
-    assert "14 files" in summary.read_text(encoding="utf-8")
+    assert "15 files" in summary.read_text(encoding="utf-8")
 
 
 def test_main_reports_failure(
