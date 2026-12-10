@@ -23,9 +23,16 @@
  *
  * Every other GET is looked up in the bundle under the role's folder. A stored
  * non-2xx (a developer's 404 on an admin screen, an unsigned scan's 404) is
- * returned as stored. A request with nothing stored is a 404 and a
- * `console.error` carrying the request key, so a page check that counts
- * console errors finds the gap in the capture.
+ * returned as stored. A list request (a path in `lists.json`) with no file of
+ * its own is answered from that list's full capture by the list engine in
+ * `lists/`, which filters, sorts and pages it as the server would. Anything
+ * else with nothing stored, or a list query the engine cannot answer, is a
+ * 404 and a `console.error` carrying the request key, so a page check that
+ * counts console errors finds the gap in the capture.
+ *
+ * JSON answers that are not downloads have their dates of system events
+ * moved forward by the time since the capture (`timeShift.ts`), read from
+ * the bundle's `manifest.json`.
  */
 import axios, {
   AxiosError,
@@ -37,6 +44,13 @@ import axios, {
 
 import { DEMO_READ_ONLY_PROBLEM_TYPE } from "@/lib/demoReadOnly";
 import { canonicalRequestKey, requestKeyHash } from "@/lib/demoStatic/key";
+import {
+  Unsupported,
+  answerList,
+  fullListRequest,
+  listFor,
+} from "@/lib/demoStatic/lists/index";
+import { shiftDates, shiftSince } from "@/lib/demoStatic/timeShift";
 import {
   STATIC_DEMO_ROLE_STORAGE_KEY,
   isStaticDemoRole,
@@ -71,6 +85,13 @@ export interface StaticDemoAdapterOptions {
   storage?: Storage | null;
   /** Reports a request the bundle has no answer for. */
   reportMissing?: (key: string) => void;
+  /** The clock the date shift measures from. Defaults to `Date.now`. */
+  now?: () => number;
+}
+
+/** `manifest.json` at the bundle root, written by the capture. */
+interface BundleManifest {
+  captured_at?: string;
 }
 
 const HEALTH_BODY = {
@@ -266,6 +287,76 @@ export function createStaticDemoAdapter(
       console.error(`[static demo] no stored response for ${key}`);
     });
   const files = new Map<string, Promise<StoredResponse | null>>();
+  const now = options.now ?? (() => Date.now());
+  let manifest: Promise<BundleManifest> | null = null;
+
+  /** The bundle's manifest; an unreadable one means no date shift. */
+  function readManifest(): Promise<BundleManifest> {
+    if (!manifest) {
+      manifest = (async () => {
+        try {
+          const res = await fetchImpl(`${dataBase}/manifest.json`, {
+            headers: { Accept: "application/json" },
+          });
+          if (!res.ok) return {};
+          const parsed: unknown = await res.json();
+          return typeof parsed === "object" && parsed !== null
+            ? (parsed as BundleManifest)
+            : {};
+        } catch {
+          return {};
+        }
+      })();
+    }
+    return manifest;
+  }
+
+  /** `stored` with its dates moved, when it is a JSON answer and not a download. */
+  async function shifted(stored: StoredResponse): Promise<StoredResponse> {
+    if (stored.body === undefined || stored.headers?.["content-disposition"])
+      return stored;
+    const delta = shiftSince((await readManifest()).captured_at, now());
+    return delta === 0
+      ? stored
+      : { ...stored, body: shiftDates(stored.body, delta) };
+  }
+
+  /**
+   * The list engine's answer for `pathAndQuery`, or `null` when the path is
+   * not a list, the full list is missing, or the engine cannot answer the query.
+   */
+  async function fromList(
+    role: StaticDemoRole,
+    pathAndQuery: string,
+  ): Promise<StoredResponse | null> {
+    const q = pathAndQuery.indexOf("?");
+    const path = q === -1 ? pathAndQuery : pathAndQuery.slice(0, q);
+    const entry = listFor(path);
+    if (!entry) return null;
+    const full = await lookup(
+      role,
+      canonicalRequestKey("GET", fullListRequest(path)),
+    );
+    if (!full) return null;
+    // A role refused the whole list (a developer on an admin list) is
+    // refused every query on it the same way.
+    if (full.status !== 200) return full;
+    const id = await userId(role);
+    try {
+      const body = answerList(
+        entry,
+        full.body as Record<string, unknown>,
+        q === -1 ? "" : pathAndQuery.slice(q + 1),
+        {
+          userId: typeof id === "string" ? id : null,
+        },
+      );
+      return { status: 200, headers: full.headers ?? JSON_HEADERS, body };
+    } catch (err) {
+      if (err instanceof Unsupported) return null;
+      throw err;
+    }
+  }
 
   function setRole(role: StaticDemoRole | null): void {
     if (!storage) return;
@@ -378,7 +469,12 @@ export function createStaticDemoAdapter(
     if (!role) {
       return unauthorized(path);
     }
-    return lookupOrMissing(role, canonicalRequestKey(method, pathAndQuery), path);
+    const key = canonicalRequestKey(method, pathAndQuery);
+    const stored =
+      (await lookup(role, key)) ?? (await fromList(role, pathAndQuery));
+    if (stored) return shifted(stored);
+    reportMissing(key);
+    return notStored(path);
   }
 
   return async (config) => {

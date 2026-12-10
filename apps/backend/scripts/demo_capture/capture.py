@@ -332,9 +332,21 @@ def check_seed_identity(results: Mapping[str, RoleCapture]) -> list[str]:
     return problems
 
 
-def write_bundle(out: Path, results: Mapping[str, RoleCapture]) -> int:
-    """Write each role's files under *out*; returns how many were written."""
+def write_bundle(
+    out: Path, results: Mapping[str, RoleCapture], captured_at: str | None = None
+) -> int:
+    """Write each role's files under *out*; returns how many were written.
+
+    With *captured_at* (an ISO UTC time) a ``manifest.json`` records it at the
+    root; the static app moves the dates of system events forward from it.
+    """
     written = 0
+    if captured_at is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "manifest.json").write_text(
+            json.dumps({"format": 1, "captured_at": captured_at}), encoding="utf-8"
+        )
+        written += 1
     for role, result in results.items():
         folder = out / role
         folder.mkdir(parents=True, exist_ok=True)

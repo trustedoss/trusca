@@ -21,8 +21,10 @@ emitted as active links.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -87,9 +89,24 @@ def _base_kwargs(**overrides: Any) -> dict[str, Any]:
 
 def test_html_builder_does_not_import_weasyprint() -> None:
     """The unit lane must run without weasyprint. Building HTML must not pull
-    it in, even transitively."""
-    build_report_html(**_base_kwargs())
-    assert "weasyprint" not in sys.modules
+    it in, even transitively. Checked in a fresh interpreter: other tests in the
+    same process may already have imported it."""
+    code = (
+        "import sys, datetime\n"
+        "from services.report_service import build_report_html\n"
+        "build_report_html(project_name='p', generated_at=datetime.datetime.now(datetime.UTC),"
+        " risk_score=0.0, total_components=0, severity_distribution={},"
+        " license_distribution={}, components=[], vulnerabilities=[])\n"
+        "sys.exit('weasyprint' in sys.modules)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 # ---------------------------------------------------------------------------

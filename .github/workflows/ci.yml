@@ -1619,7 +1619,9 @@ jobs:
   #     this run's secrets (generated here, so a match cannot be a
   #     coincidence), a password hash, a token or a runner path. Then the
   #     static build walks every screen on the bundle and fails on any request
-  #     it has no file for.
+  #     it has no file for. Before that, the list engine that answers filters,
+  #     sorts and pages in the browser is held against the server's answers to
+  #     the plan's sample queries.
   #
   #     No docker-compose: the services and a plain uvicorn are enough, and the
   #     database password carries the run id so it appears nowhere else.
@@ -1635,6 +1637,10 @@ jobs:
           POSTGRES_USER: trustedoss
           POSTGRES_PASSWORD: capture-${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: trustedoss
+          # The browser's list engine sorts text by code point, the `C`
+          # collation. Stated here rather than left to the image's libc,
+          # which on a glibc image sorts `axios` before `Jinja2`.
+          POSTGRES_INITDB_ARGS: --lc-collate=C
         ports:
           - 5432:5432
         options: >-
@@ -1713,6 +1719,7 @@ jobs:
             --secret-env API_KEY_HMAC_SECRET \
             --secret-env DATABASE_URL \
             --mask-tokens \
+            --samples-out "$RUNNER_TEMP/demo-samples" \
             --summary "$RUNNER_TEMP/demo-summary.md"
           cat "$RUNNER_TEMP/demo-summary.md" >> "$GITHUB_STEP_SUMMARY"
 
@@ -1726,6 +1733,15 @@ jobs:
       - name: Install frontend deps
         working-directory: apps/frontend
         run: npm ci --no-audit --no-fund
+
+      # The server's answers to the list samples, against the browser's list
+      # engine on the bundle's full lists. The samples stay out of the bundle.
+      - name: Compare the browser's list answers with the server's
+        working-directory: apps/frontend
+        env:
+          STATIC_DEMO_BUNDLE: ${{ runner.temp }}/demo-data
+          STATIC_DEMO_SAMPLES: ${{ runner.temp }}/demo-samples
+        run: npm run static-demo:verify
 
       - name: Walk the static build on the captured bundle
         working-directory: apps/frontend

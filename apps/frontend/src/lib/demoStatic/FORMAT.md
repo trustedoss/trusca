@@ -9,6 +9,7 @@ bundle (the capture script). Both sides test against `key-vectors.json`.
 
 ```
 <VITE_DEMO_DATA_BASE>/
+  manifest.json           {"format": 1, "captured_at": "<ISO UTC time>"}
   explore/<sha256>.json   responses as the super admin
   dev/<sha256>.json       responses as the developer
 ```
@@ -65,6 +66,27 @@ Each file is one JSON object:
 - The body is in exactly one of `body` (a JSON value, stored parsed),
   `body_text` (text, such as a scan log or CSV) or `body_base64` (binary,
   such as a PDF). Leave all three out for an empty body.
+
+## Full lists
+
+For every list in `lists.json` the bundle also holds the whole list, stored
+under the request key of the list's path with the single query pair
+`static_demo_list=full` (for example `GET /v1/scans?static_demo_list=full`).
+The capture fetches it page by page with the paging rules and fixed query in
+`lists.json` and stores the first page's body with its row list replaced by
+every row. A role that is refused the list (a developer's 404 on an admin
+list) gets that refusal stored instead.
+
+A list request with no file of its own is answered from the full list by
+the handler in `lists/` named in `lists.json`. A query the handler cannot
+answer the server's way is treated as a missing file.
+
+## Dates
+
+`manifest.json` holds the capture time. Dates of system events in JSON
+answers that are not downloads (the keys in `timeShift.ts`) are moved
+forward by the time since then. A bundle without the manifest is served
+unshifted.
 
 ## Answered without the bundle
 
