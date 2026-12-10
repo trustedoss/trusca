@@ -34,6 +34,15 @@ interface ImportMetaEnv {
    * `src/hooks/useDemoMode.ts`.
    */
   readonly VITE_DEMO_READ_ONLY?: string | boolean;
+  /**
+   * Builds the static demo: the URL path of the captured data bundle (for
+   * example `/trusca/demo/data/v0.26.0`). When set, requests are answered
+   * from the bundle instead of a server, routing switches to hash URLs and
+   * the login screen offers demo roles. Leave unset for every real deploy.
+   * Pair it with `VITE_BASE_PATH` (read by `vite.config.ts`, not by the app)
+   * when the build is served under a sub-path. See `src/lib/staticDemo.ts`.
+   */
+  readonly VITE_DEMO_DATA_BASE?: string;
 }
 
 interface ImportMeta {

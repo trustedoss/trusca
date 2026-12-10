@@ -42,7 +42,7 @@ import { useClampPage, usePageParam } from "@/hooks/useUrlState";
 import { createApiKey, narrowApiKey, revokeApiKey } from "@/lib/apiKeysApi";
 import { ServiceAccountsPanel } from "@/features/integrations/ServiceAccountsPanel";
 import { useUIStore } from "@/stores/uiStore";
-import { getApiBase } from "@/lib/apiBase";
+import { displayApiBase } from "@/lib/apiBase";
 import { writeToClipboard } from "@/lib/clipboard";
 import { problemMessage } from "@/lib/problemMessage";
 import RelativeTime from "@/components/RelativeTime";
@@ -281,7 +281,7 @@ export function IntegrationsPage() {
     }
   }
 
-  const apiBase = getApiBase();
+  const apiBase = displayApiBase();
   const githubWebhookUrl = `${apiBase}/v1/webhooks/github`;
   const gitlabWebhookUrl = `${apiBase}/v1/webhooks/gitlab`;
 

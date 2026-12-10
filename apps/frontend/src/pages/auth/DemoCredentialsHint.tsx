@@ -33,6 +33,7 @@
 import { useTranslation } from "react-i18next";
 
 import { Notice } from "@/components/primer/Notice";
+import { isStaticDemo } from "@/lib/staticDemo";
 import { Button } from "@primer/react";
 
 /**
@@ -52,6 +53,10 @@ interface DemoCredentialsHintProps {
 
 export function DemoCredentialsHint({ onFill }: DemoCredentialsHintProps) {
   const { t } = useTranslation("auth");
+
+  // The static demo signs in by role; these credentials belong to the live
+  // demo server and would mean nothing there.
+  if (isStaticDemo()) return null;
 
   return (
     <Notice tone="info" data-testid="login-demo-hint">

@@ -19,3 +19,14 @@ export function docsUrl(): string {
   const trimmed = typeof raw === "string" ? raw.trim() : "";
   return trimmed.length > 0 ? trimmed : PUBLIC_DOCS_URL;
 }
+
+/**
+ * Absolute address of one page of the user guide, `path` relative to the
+ * site root (for example `docs/quickstart`). Absolute because a relative link
+ * would resolve against wherever the app is served, which is not where the
+ * guide lives.
+ */
+export function docsPageUrl(path: string): string {
+  const root = docsUrl().replace(/\/*$/, "/");
+  return `${root}${path.replace(/^\/+/, "")}`;
+}

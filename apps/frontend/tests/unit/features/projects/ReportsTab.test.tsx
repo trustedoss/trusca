@@ -16,7 +16,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useSearchParams } from "react-router-dom";
+import {
+  HashRouter,
+  MemoryRouter,
+  Route,
+  Routes,
+  useSearchParams,
+} from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -175,6 +181,38 @@ describe("ReportsTab", () => {
     expect(screen.getByTestId("reports-card-sbom")).toBeInTheDocument();
     expect(screen.getByTestId("reports-card-vuln-pdf")).toBeInTheDocument();
     expect(screen.getByTestId("reports-card-vex")).toBeInTheDocument();
+  });
+
+  it("builds card addresses inside the route under hash routing", () => {
+    // The static demo routes on the fragment. A card address that set the
+    // fragment directly (`#sbom`) would replace the route; built by the
+    // router, the section anchor rides after the route instead.
+    mockedFetch.mockReturnValue(new Promise(() => {}));
+    window.history.replaceState(null, "", "/trusca/demo/#/projects/proj-1?tab=reports");
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    try {
+      render(
+        <QueryClientProvider client={client}>
+          <HashRouter>
+            <Routes>
+              <Route path="/projects/:id" element={<ReportsTab projectId="proj-1" />} />
+            </Routes>
+          </HashRouter>
+        </QueryClientProvider>,
+      );
+      expect(screen.getByTestId("reports-card-sbom-deeplink")).toHaveAttribute(
+        "href",
+        "#/projects/proj-1?tab=reports&rpt_section=sbom#sbom",
+      );
+      expect(screen.getByTestId("reports-card-vex-deeplink")).toHaveAttribute(
+        "href",
+        "#/projects/proj-1?tab=vulnerabilities",
+      );
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("renders the navigation cards as links that keep the pinned scan", async () => {

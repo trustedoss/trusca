@@ -101,6 +101,20 @@ describe("useScanWebSocket", () => {
     expect(FakeSocket.instances).toHaveLength(0);
   });
 
+  it("does not connect in the static demo, which has no server to stream from", () => {
+    vi.stubEnv("VITE_DEMO_DATA_BASE", "/demo-data");
+    try {
+      const { result } = renderHook(() =>
+        useScanWebSocket("scan-1", { socketFactory: factory }),
+      );
+      expect(FakeSocket.instances).toHaveLength(0);
+      expect(result.current.state).toBe("idle");
+      expect(result.current.gaveUp).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("opens and sends the auth frame with the current access token", async () => {
     const { result } = renderHook(() =>
       useScanWebSocket("scan-1", { socketFactory: factory }),

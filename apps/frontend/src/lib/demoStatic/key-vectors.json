@@ -1,0 +1,129 @@
+{
+  "$comment": [
+    "Shared test vectors for the static demo request key (FORMAT.md).",
+    "The reading side (src/lib/demoStatic/key.ts) and the capture side must both turn",
+    "`method` + `request` into `key`, and `key` into `sha256`. Hashes were computed",
+    "independently of the TypeScript implementation."
+  ],
+  "vectors": [
+    {
+      "note": "No query",
+      "method": "GET",
+      "request": "/v1/projects",
+      "key": "GET /v1/projects",
+      "sha256": "e512dd0faab46cbd50c3bd37d74e8cadde983549d990064c071604f27b63680f"
+    },
+    {
+      "note": "Method upper-cased, pairs sorted by key",
+      "method": "get",
+      "request": "/v1/projects?size=50&page=2",
+      "key": "GET /v1/projects?page=2&size=50",
+      "sha256": "407749a649ddd438929f24776878e846c2425e58b07058934eac6f54098cff65"
+    },
+    {
+      "note": "Repeated key kept, sorted by value",
+      "method": "GET",
+      "request": "/v1/projects/p1/vulnerabilities?severity=high&q=open%20ssl&severity=critical",
+      "key": "GET /v1/projects/p1/vulnerabilities?q=open%20ssl&severity=critical&severity=high",
+      "sha256": "415c2b017b45275a8f8c5f22863a280a7b91222c4ad25ad7ff3ab60f56563c3a"
+    },
+    {
+      "note": "Plus in a query is a space",
+      "method": "GET",
+      "request": "/v1/search?q=open+ssl",
+      "key": "GET /v1/search?q=open%20ssl",
+      "sha256": "81b4b7872ae286dd198b1fb8db9690033e5683fec2be5a70426ca01c3527cb45"
+    },
+    {
+      "note": "Encoded slash stays inside its segment",
+      "method": "GET",
+      "request": "/v1/inventory/vulnerabilities/GHSA%2Fabcd/projects",
+      "key": "GET /v1/inventory/vulnerabilities/GHSA%2Fabcd/projects",
+      "sha256": "119e719dc1c032a2212db4219b6641cb4d85e0f9b0183133ae98f1c2adc45f0e"
+    },
+    {
+      "note": "Colon encoded whether or not the caller encoded it",
+      "method": "GET",
+      "request": "/v1/advisories/CVE-2024-1234:extra",
+      "key": "GET /v1/advisories/CVE-2024-1234%3Aextra",
+      "sha256": "7c0750bb6e3c1abc38ac0ba1ef8e5dc5fc7566c09746ca401790c59134fe575d"
+    },
+    {
+      "note": "Lower-case escape normalised",
+      "method": "GET",
+      "request": "/v1/advisories/CVE-2024-1234%3aextra",
+      "key": "GET /v1/advisories/CVE-2024-1234%3Aextra",
+      "sha256": "7c0750bb6e3c1abc38ac0ba1ef8e5dc5fc7566c09746ca401790c59134fe575d"
+    },
+    {
+      "note": "A key without = gets an empty value",
+      "method": "GET",
+      "request": "/v1/items?flag&empty=",
+      "key": "GET /v1/items?empty=&flag=",
+      "sha256": "55d2fda086c578e16987358563f1fa1104b1374268c5c6a63c7e79594a05db1b"
+    },
+    {
+      "note": "UTF-8 escapes kept upper-case",
+      "method": "GET",
+      "request": "/v1/items?q=%ED%95%9C",
+      "key": "GET /v1/items?q=%ED%95%9C",
+      "sha256": "783c12644ffa6b617454f681fc1fe075bff195a26a47fa0dd84fa4fcb5baffd1"
+    },
+    {
+      "note": "Raw non-ASCII encoded as UTF-8",
+      "method": "GET",
+      "request": "/v1/items?q=한",
+      "key": "GET /v1/items?q=%ED%95%9C",
+      "sha256": "783c12644ffa6b617454f681fc1fe075bff195a26a47fa0dd84fa4fcb5baffd1"
+    },
+    {
+      "note": "Fragment ignored",
+      "method": "GET",
+      "request": "/v1/items?x=1#section",
+      "key": "GET /v1/items?x=1",
+      "sha256": "449c016300a2ae15561cd020bff2cb7089b47fd2ca04ba8bd6413deddb1f3ed7"
+    },
+    {
+      "note": "Empty query dropped",
+      "method": "GET",
+      "request": "/v1/items?",
+      "key": "GET /v1/items",
+      "sha256": "79a8cbca8c21b745b034907bd0d84cad5dc580f9370b446c9f4030d4e4affb03"
+    },
+    {
+      "note": "Sort by key, then value",
+      "method": "GET",
+      "request": "/v1/items?b=2&a=1&a=0",
+      "key": "GET /v1/items?a=0&a=1&b=2",
+      "sha256": "bf5af75a0eba8099b3f8c1086da35210877e66585d81ccbeaf239ac4cea132b3"
+    },
+    {
+      "note": "encodeURIComponent leaves these unescaped",
+      "method": "GET",
+      "request": "/v1/items?q=a!b*c'(d)~e_f.g-h",
+      "key": "GET /v1/items?q=a!b*c'(d)~e_f.g-h",
+      "sha256": "2a859d8d4396dcf7a6d55e5bebc3ffde49e6e71ea227e1b4233c3bc8e228d273"
+    },
+    {
+      "note": "Encoded plus stays a plus; slash in a value encoded",
+      "method": "GET",
+      "request": "/v1/items?q=a%2Bb&r=a/b",
+      "key": "GET /v1/items?q=a%2Bb&r=a%2Fb",
+      "sha256": "116364c170599dc37f9a890a403b7386947213914c825b4d87be95fcba9e2fe0"
+    },
+    {
+      "note": "A malformed escape is kept as written, so its % is encoded",
+      "method": "GET",
+      "request": "/v1/items?q=%E0%A4%A",
+      "key": "GET /v1/items?q=%25E0%25A4%25A",
+      "sha256": "74121ddf40caa3c260be6410020a24c22182fc903ac206b1f5574b47c8d1d185"
+    },
+    {
+      "note": "Writes are keyed the same way",
+      "method": "POST",
+      "request": "/auth/login",
+      "key": "POST /auth/login",
+      "sha256": "48bad10a894cc8658e13d493d1e64dfccb1d87809712cfb6e57748d38876239e"
+    }
+  ]
+}

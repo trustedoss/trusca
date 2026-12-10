@@ -34,6 +34,8 @@ import {
   type ScanLogMessage,
 } from "@/hooks/useScanWebSocket";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { api } from "@/lib/api";
+import { triggerBlobDownload } from "@/lib/download";
 import { problemMessage } from "@/lib/problemMessage";
 import { cn } from "@/lib/utils";
 import { getScan, type ScanStatus } from "@/lib/projectsApi";
@@ -270,26 +272,13 @@ export function ScanDetailPage() {
     if (!scanId) return;
     setDownloading(true);
     try {
-      const res = await fetch(`/api/v1/scans/${scanId}/log`, {
-        credentials: "include",
+      // Through the shared client, so the request carries the bearer token
+      // and goes to the API origin (and, in the static demo, to the captured
+      // bundle). A plain fetch did neither.
+      const res = await api.get<Blob>(`/v1/scans/${scanId}/log`, {
+        responseType: "blob",
       });
-      if (res.status === 404) {
-        notify(t("detail.download_unavailable"), "destructive");
-        return;
-      }
-      if (!res.ok) {
-        notify(t("detail.download_unavailable"), "destructive");
-        return;
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `scan-${scanId}.log`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      triggerBlobDownload(res.data, `scan-${scanId}.log`);
     } catch {
       // Network / CORS / parse — surface the same neutral message; the
       // backend uniformly returns 404 for not-yet-written cases (existence-

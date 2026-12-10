@@ -10,7 +10,7 @@ import { SegmentedControl } from "@/components/primer/SegmentedControl";
 import { Skeleton } from "@/components/primer/Skeleton";
 import { CopyButton } from "@/components/primer/copy-button";
 import { StatusPill } from "@/components/primer/status-pill";
-import { getApiBase } from "@/lib/apiBase";
+import { displayApiBase } from "@/lib/apiBase";
 
 import {
   useRuns,
@@ -53,7 +53,7 @@ export function CiView({
   const { t } = useTranslation("devsecops");
   const keys = useUploadKeys(projectId, canSeeKeys);
   const [system, setSystem] = useState<CiSystem>("github");
-  const apiBase = getApiBase() || window.location.origin;
+  const apiBase = displayApiBase() || window.location.origin;
   const values: [string, string | null][] = [
     ["TRUSTEDOSS_API_URL", apiBase],
     ["TRUSTEDOSS_PROJECT_ID", projectId],

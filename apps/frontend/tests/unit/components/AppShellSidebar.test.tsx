@@ -188,6 +188,23 @@ describe("AppShell - skip link and profile menu (C1)", () => {
     expect(skip).toHaveFocus();
   });
 
+  it("moves focus to <main> without following the fragment", async () => {
+    // Under hash routing (the static demo) `#main-content` is a route, so the
+    // link must not let the browser follow it.
+    const user = userEvent.setup();
+    renderAppAt("/projects");
+    const skip = await screen.findByTestId("skip-to-content");
+    const before = window.location.href;
+
+    await user.tab();
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByTestId("app-main")).toHaveFocus();
+    expect(window.location.href).toBe(before);
+    expect(window.location.hash).toBe("");
+    expect(skip).toHaveAttribute("href", "#main-content");
+  });
+
   it("gathers profile, sign-out, theme and language behind one menu", async () => {
     const user = userEvent.setup();
     renderAppAt("/projects");

@@ -91,7 +91,19 @@
   "demo": {
     "banner_title": "Read-only demo",
     "banner_detail": "This is a live demo. Browse freely — creating, editing, and deleting are disabled.",
-    "write_disabled": "Disabled in the read-only demo"
+    "write_disabled": "Disabled in the read-only demo",
+    "static": {
+      "banner_title": "Static demo",
+      "banner_detail": "Screens captured from a read-only instance. Nothing here reaches a server.",
+      "viewing_as": "Viewing as {{role}}",
+      "switch_to": "View as {{role}}",
+      "switch_failed": "Could not switch roles. Reload the page and try again.",
+      "install_link": "Install TRUSCA",
+      "role": {
+        "explore": "Administrator",
+        "dev": "Developer"
+      }
+    }
   },
   "command_menu": {
     "trigger_button": "Search...",

@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "@/App";
 import { AppProviders } from "@/components/AppProviders";
 import { initTheme } from "@/hooks/useTheme";
+import { api } from "@/lib/api";
 import { installChunkReloadHandler } from "@/lib/chunkReload";
 import "@/lib/i18n";
 import "@/index.css";
@@ -37,10 +38,26 @@ initTheme();
 // so the next lazy route comes from the new build.
 installChunkReloadHandler();
 
-createRoot(container).render(
-  <StrictMode>
-    <AppProviders>
-      <App />
-    </AppProviders>
-  </StrictMode>,
-);
+function render(root: HTMLElement): void {
+  createRoot(root).render(
+    <StrictMode>
+      <AppProviders>
+        <App />
+      </AppProviders>
+    </StrictMode>,
+  );
+}
+
+// The static demo answers requests from a captured data bundle instead of a
+// server. The variable is replaced at build time, so in a normal build this
+// branch and the chunk it imports are not in the output at all. The adapter
+// goes in before the first render: `bootstrap()` asks `/auth/me` straight away.
+const staticDemoData = import.meta.env.VITE_DEMO_DATA_BASE;
+if (staticDemoData) {
+  void import("@/lib/demoStatic/install").then(({ installStaticDemo }) => {
+    installStaticDemo(api, staticDemoData);
+    render(container);
+  });
+} else {
+  render(container);
+}

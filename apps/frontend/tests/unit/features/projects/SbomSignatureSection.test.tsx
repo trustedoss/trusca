@@ -103,6 +103,12 @@ describe("SbomSignatureSection", () => {
     const link = screen.getByTestId("sbom-signature-verify-docs");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    // On the documentation site, not the app's origin, and at the page's
+    // current location.
+    expect(link).toHaveAttribute(
+      "href",
+      "https://trustedoss.github.io/trusca/docs/ci-integration/sbom-signature-verification",
+    );
   });
 
   it("downloads the bundle and hands the blob to the browser", async () => {

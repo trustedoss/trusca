@@ -27,7 +27,9 @@ const TRADEMARK_MESSAGE =
 
 export default tseslint.config(
   {
-    ignores: ["dist", "coverage", "node_modules", "tests/e2e/**"],
+    // `tests/*/.output` holds Playwright scratch output, and for the static
+    // demo check a whole built app.
+    ignores: ["dist", "coverage", "node_modules", "tests/e2e/**", "tests/*/.output/**"],
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

@@ -39,6 +39,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { isStaticDemo } from "@/lib/staticDemo";
 import { buildScanProgressUrl } from "@/lib/wsBase";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -296,7 +297,9 @@ export function useScanWebSocket(
     // P2 #8c — same for the tool-log buffer.
     setLogMessages([]);
 
-    if (!enabled || scanId == null || scanId === "") {
+    // The static demo has no server to stream from; the scan's REST record
+    // is all there is.
+    if (!enabled || isStaticDemo() || scanId == null || scanId === "") {
       // Nothing to do — make sure we report idle and clear any leftover state.
       setState("idle");
       return () => {

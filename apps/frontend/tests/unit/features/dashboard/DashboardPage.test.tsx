@@ -18,7 +18,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
@@ -244,6 +244,27 @@ function renderPage(initialEntries: string[] = ["/"]) {
   );
 }
 
+/** The dashboard plus a stand-in for the project list that shows its query. */
+function renderPageWithProjectsRoute() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  function ProjectsStub() {
+    const location = useLocation();
+    return <div data-testid="projects-stub">{location.search}</div>;
+  }
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/projects" element={<ProjectsStub />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -441,7 +462,7 @@ describe("DashboardPage", () => {
     expect(approvalsLink).toHaveAttribute("href", "/approvals");
   });
 
-  it("chart segment click deep-links into /projects?severity=", async () => {
+  it("chart segment click deep-links into /projects?severity= through the router", async () => {
     serveSummary(
       summaryResponse({
         project_count: 1,
@@ -455,7 +476,8 @@ describe("DashboardPage", () => {
         },
       }),
     );
-    // jsdom's default window.location.assign throws — replace with a spy.
+    // A full page load ignored the router's base and hash routing, so the
+    // static demo (and any sub-path deploy) landed on the wrong address.
     const assignSpy = vi.fn();
     const originalLocation = window.location;
     Object.defineProperty(window, "location", {
@@ -463,20 +485,43 @@ describe("DashboardPage", () => {
       value: { ...originalLocation, assign: assignSpy },
     });
     try {
-      renderPage();
+      renderPageWithProjectsRoute();
       const seg = await screen.findByTestId("severity-bar-critical");
       await act(async () => {
         await userEvent.click(seg);
       });
-      expect(assignSpy).toHaveBeenCalledWith(
-        "/projects?severity=critical",
+      expect(await screen.findByTestId("projects-stub")).toHaveTextContent(
+        "?severity=critical",
       );
+      expect(assignSpy).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(window, "location", {
         configurable: true,
         value: originalLocation,
       });
     }
+  });
+
+  it("license segment click deep-links into /projects?license_category= through the router", async () => {
+    serveSummary(
+      summaryResponse({
+        project_count: 1,
+        project_license_counts: {
+          forbidden: 1,
+          conditional: 0,
+          allowed: 0,
+          unknown: 0,
+        },
+      }),
+    );
+    renderPageWithProjectsRoute();
+    const seg = await screen.findByTestId("license-bar-forbidden");
+    await act(async () => {
+      await userEvent.click(seg);
+    });
+    expect(await screen.findByTestId("projects-stub")).toHaveTextContent(
+      "?license_category=forbidden",
+    );
   });
 
   it("renders the same dashboard skeleton under Korean i18n (key parity)", async () => {

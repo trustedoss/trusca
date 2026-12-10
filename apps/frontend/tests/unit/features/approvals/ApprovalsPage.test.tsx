@@ -13,7 +13,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApprovalsPage } from "@/features/approvals/ApprovalsPage";
@@ -568,5 +568,39 @@ describe("ApprovalsPage (B2)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("approvals-total").textContent).toContain("42");
     });
+  });
+  it("links the project through the router, so a base path or hash routing is kept", async () => {
+    // A raw <a href="/projects/..."> left the app's base: under a sub-path
+    // deploy or the hash-routed static demo it went to the site root.
+    mockedList.mockResolvedValue(
+      page([
+        approval({
+          id: "aaa00001",
+          project_id: "proj-1",
+          project_name: "payments-api",
+        }),
+      ]),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter basename="/trusca/demo" initialEntries={["/trusca/demo/approvals"]}>
+        <QueryClientProvider client={client}>
+          <Routes>
+            <Route path="/approvals" element={<ApprovalsPage />} />
+            <Route path="/projects/:id" element={<div data-testid="project-stub" />} />
+          </Routes>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    const link = await screen.findByTestId("approvals-row-project-link");
+    expect(link).toHaveAttribute("href", "/trusca/demo/projects/proj-1");
+    await user.click(link);
+    expect(await screen.findByTestId("project-stub")).toBeInTheDocument();
+    // The row's own click (open the drawer) did not fire on the way.
+    expect(mockedGet).not.toHaveBeenCalled();
   });
 });
