@@ -1712,6 +1712,7 @@ jobs:
             --secret-env SECRET_KEY \
             --secret-env API_KEY_HMAC_SECRET \
             --secret-env DATABASE_URL \
+            --mask-tokens \
             --summary "$RUNNER_TEMP/demo-summary.md"
           cat "$RUNNER_TEMP/demo-summary.md" >> "$GITHUB_STEP_SUMMARY"
 

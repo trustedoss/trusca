@@ -67,6 +67,11 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="environment variable whose value must not appear in the bundle (repeatable)",
     )
     parser.add_argument("--summary", type=Path, help="also write the Markdown summary here")
+    parser.add_argument(
+        "--mask-tokens",
+        action="store_true",
+        help="print GitHub Actions mask commands for the tokens received (CI only)",
+    )
     return parser.parse_args(argv)
 
 
@@ -99,7 +104,14 @@ def _summary(results: dict[str, RoleCapture], out: Path, files: int) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run(client: Client, out: Path, password: str, secret_env: Sequence[str]) -> str:
+def run(
+    client: Client,
+    out: Path,
+    password: str,
+    secret_env: Sequence[str],
+    *,
+    mask_tokens: bool = False,
+) -> str:
     """Capture, write and check the bundle; returns the summary."""
     health = client.get("/health", headers={})
     flags = json.loads(health.content) if health.status_code == 200 else {}
@@ -116,7 +128,8 @@ def run(client: Client, out: Path, password: str, secret_env: Sequence[str]) -> 
     received: list[tuple[str, str | None]] = []
     for role in ROLES:
         token, cookies = sign_in(client, role, password)
-        _mask_in_ci([token, *cookies])
+        if mask_tokens:
+            _mask([token, *cookies])
         received.append((f"{role} access token", token))
         received += [(f"{role} refresh cookie", c) for c in cookies]
         results[role] = capture_role(RoleSession(client, role, token), CAPTURES, problems)
@@ -139,11 +152,10 @@ def run(client: Client, out: Path, password: str, secret_env: Sequence[str]) -> 
     return _summary(results, out, files)
 
 
-def _mask_in_ci(values: Sequence[str]) -> None:
+def _mask(values: Sequence[str]) -> None:
     """Ask GitHub Actions to hide *values* from every later log line."""
-    if os.getenv("GITHUB_ACTIONS") == "true":
-        for value in values:
-            print(f"::add-mask::{value}", flush=True)
+    for value in values:
+        print(f"::add-mask::{value}", flush=True)
 
 
 def _check_written(
@@ -187,7 +199,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     password = os.getenv("DEMO_SUPER_ADMIN_PASSWORD") or _SEED_DEFAULT_PASSWORD
     try:
         with httpx.Client(base_url=args.base_url, timeout=60.0) as client:
-            summary = run(client, args.out, password, args.secret_env)
+            summary = run(client, args.out, password, args.secret_env, mask_tokens=args.mask_tokens)
     except (CaptureError, ValueError) as exc:
         print("static demo capture failed:", file=sys.stderr)
         for line in getattr(exc, "problems", [str(exc)]):

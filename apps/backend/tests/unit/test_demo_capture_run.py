@@ -145,9 +145,15 @@ def _client(server: FakeServer) -> httpx.Client:
     return httpx.Client(base_url="http://backend", transport=httpx.MockTransport(server))
 
 
-def _run(server: FakeServer, out: Path) -> str:
+def _run(server: FakeServer, out: Path, *, mask_tokens: bool = False) -> str:
     with _client(server) as client:
-        return cli.run(client, out, "fixture-password-1", ["FAKE_SECRET", "FAKE_DB_URL"])
+        return cli.run(
+            client,
+            out,
+            "fixture-password-1",
+            ["FAKE_SECRET", "FAKE_DB_URL"],
+            mask_tokens=mask_tokens,
+        )
 
 
 def _stored(out: Path, role: str, target: str) -> dict[str, Any]:
@@ -249,26 +255,18 @@ def test_a_refused_bundle_is_deleted_and_the_value_not_printed(
     assert "fake-signing-secret-abcdef" not in err
 
 
-def test_tokens_are_masked_in_github_actions(
-    server: FakeServer,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+def test_tokens_are_masked_when_asked(
+    server: FakeServer, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    _run(server, tmp_path / "bundle")
+    _run(server, tmp_path / "bundle", mask_tokens=True)
     lines = capsys.readouterr().out.splitlines()
     for value in ("tok-explore-0123456789", "tok-dev-0123456789", "refresh-dev-0123456789"):
         assert f"::add-mask::{value}" in lines
 
 
-def test_tokens_are_not_printed_outside_github_actions(
-    server: FakeServer,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+def test_tokens_are_not_printed_by_default(
+    server: FakeServer, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     _run(server, tmp_path / "bundle")
     assert "tok-" not in capsys.readouterr().out
 
