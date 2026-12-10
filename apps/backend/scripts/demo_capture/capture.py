@@ -23,15 +23,15 @@ from typing import Any, Protocol
 from scripts.demo_capture.key import canonical_request_key, request_key_hash
 from scripts.demo_capture.plan import (
     ACCOUNTS,
+    CAPTURED_PROJECT_SLUGS,
     ROLES,
     SANDBOX_PROJECT_SLUG,
     SEED_GROUP_SLUGS,
     SEED_ORG_SLUG,
-    SEED_PROJECT_SLUGS,
     SOURCES,
     Capture,
     Source,
-    blank_keys,
+    clean_body,
     is_forbidden,
 )
 
@@ -115,7 +115,7 @@ def stored_response(response: Response, blank: tuple[str, ...] = ()) -> dict[str
     content_type = headers.get("content-type", "")
     if _is_json(content_type):
         body = json.loads(content)
-        stored["body"] = blank_keys(body, blank) if blank else body
+        stored["body"] = clean_body(body, blank)
     elif _is_text(content_type):
         stored["body_text"] = content.decode("utf-8")
     else:
@@ -178,6 +178,8 @@ class RoleSession:
                 problems.append(f"{self.role}: id source {name} has no list at {source.items}")
                 continue
             for item in items:
+                if any(item.get(k) != v for k, v in source.where.items()):
+                    continue
                 if name == "project" and item.get("slug") == SANDBOX_PROJECT_SLUG:
                     continue
                 binding = dict(parent)
@@ -241,7 +243,7 @@ def capture_role(
                     )
                     continue
                 name = request_key_hash(key)
-                result.files[name] = stored_response(response, entry.blank)
+                result.files[name] = stored_response(response, entry.blanked)
                 result.keys[name] = key
     result.statuses = Counter(stored["status"] for stored in result.files.values())
     return result
@@ -307,28 +309,32 @@ def _listed_slugs(result: RoleCapture, path: str) -> set[str] | None:
 
 
 def check_seed_identity(results: Mapping[str, RoleCapture]) -> list[str]:
-    """The bundle shows the demo seed and nothing else.
+    """The bundle shows the demo seed and the capture's own data, nothing else.
 
-    The administrator's project and group lists must be exactly the seeded
-    ones, and no response may name a slug outside them.
+    The administrator's project list must be exactly the seeded projects and
+    the ones ``datasets`` adds, the group list exactly the seeded groups, and
+    no response may name a slug outside them.
     """
     problems: list[str] = []
-    allowed = SEED_PROJECT_SLUGS | SEED_GROUP_SLUGS | {SEED_ORG_SLUG}
+    allowed = CAPTURED_PROJECT_SLUGS | SEED_GROUP_SLUGS | {SEED_ORG_SLUG}
     explore = results["explore"]
     for path, expected in (
-        ("/v1/projects?page=1&size=100", SEED_PROJECT_SLUGS),
+        ("/v1/projects?page=1&size=100", CAPTURED_PROJECT_SLUGS),
         ("/v1/groups?page=1&page_size=50", SEED_GROUP_SLUGS),
     ):
         listed = _listed_slugs(explore, path)
         if listed != set(expected):
             problems.append(
-                f"explore: {path} lists {sorted(listed or [])}, the seed has {sorted(expected)}"
+                f"explore: {path} lists {sorted(listed or [])}, expected {sorted(expected)}"
             )
     for role, result in results.items():
         for name, stored in sorted(result.files.items()):
             extra = _slugs(stored.get("body")) - allowed
             if extra:
-                problems.append(f"{role}: {result.keys[name]} names slugs the seed did not create")
+                problems.append(
+                    f"{role}: {result.keys[name]} names slugs "
+                    "neither the seed nor the data step created"
+                )
     return problems
 
 

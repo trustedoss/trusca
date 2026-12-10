@@ -54,14 +54,23 @@ SHAPES: dict[str, re.Pattern[str]] = {
     "bcrypt hash": re.compile(r"\$2[abxy]\$\d{2}\$"),
     "JWT": re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}"),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    "credentials in a URL": re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s/@:\"'<>]+:[^\s/@\"'<>]+@"),
+    # A scheme is a run of scheme characters with a letter in it. Matched
+    # only from the start of a run and without backtracking into it: tried
+    # at every letter of a long base64 body, the plain form takes minutes.
+    "credentials in a URL": re.compile(
+        r"(?<![A-Za-z0-9+.-])[0-9+.-]*+[A-Za-z][A-Za-z0-9+.-]*+://" r"[^\s/@:\"'<>]+:[^\s/@\"'<>]+@"
+    ),
     "runner home path": re.compile(r"/home/runner\b"),
     "verification fixture marker": re.compile(r"fx-appr"),
     "webhook secret": re.compile(r"whsec_"),
 }
 
 # The last label must be letters: a package URL's `name@1.0.0` is not mail.
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])")
+# The local part is matched from the start of its run only, for the reason
+# given at "credentials in a URL".
+_EMAIL = re.compile(
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]++@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])"
+)
 FOREIGN_EMAIL = "email outside the demo domain"
 
 # Raised by the decoding itself rather than by a match.
@@ -84,13 +93,14 @@ SHAPE_SAMPLES: dict[str, str] = {
 }
 
 
-def _has_foreign_email(text: str) -> bool:
+def has_foreign_email(text: str) -> bool:
+    """True when *text* holds an e-mail address outside the demo domain."""
     return any(m.group(1).lower() != DEMO_EMAIL_DOMAIN for m in _EMAIL.finditer(text))
 
 
 def _rules() -> dict[str, Callable[[str], object]]:
     rules: dict[str, Callable[[str], object]] = {k: p.search for k, p in SHAPES.items()}
-    rules[FOREIGN_EMAIL] = _has_foreign_email
+    rules[FOREIGN_EMAIL] = has_foreign_email
     return rules
 
 

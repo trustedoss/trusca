@@ -26,7 +26,7 @@ from typing import Any
 
 from scripts.demo_capture.capture import Response, RoleSession, fill, stored_response
 from scripts.demo_capture.key import canonical_request_key, request_key_hash
-from scripts.demo_capture.plan import Capture, Sample, blank_keys
+from scripts.demo_capture.plan import Capture, Sample, clean_body
 
 REGISTRY_PATH = Path(__file__).resolve().parents[4] / "apps/frontend/src/lib/demoStatic/lists.json"
 
@@ -184,8 +184,8 @@ def capture_lists(
             elif full is None:
                 continue
             else:
-                stored = stored_response(response, capture.blank)
-                stored["body"] = blank_keys(full, capture.blank) if capture.blank else full
+                stored = stored_response(response, capture.blanked)
+                stored["body"] = clean_body(full, capture.blanked)
             name = request_key_hash(key)
             session.result.files[name] = stored
             session.result.keys[name] = key
@@ -199,9 +199,7 @@ def capture_lists(
                         f"{role}: sample GET {path}?{query} answered {answer.status_code}"
                     )
                     continue
-                body = json.loads(answer.content)
-                if capture.blank:
-                    body = blank_keys(body, capture.blank)
+                body = clean_body(json.loads(answer.content), capture.blanked)
                 record = sample_record(entry, path, query, answer.status_code, body)
                 record["template_query"] = sample.query
                 record["role"] = role

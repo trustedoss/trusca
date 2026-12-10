@@ -223,3 +223,57 @@ def test_self_test_refuses_a_sample_that_is_not_clean() -> None:
     assert self_test(dirty, KNOWN) == [
         "the clean sample already has findings; plant test is meaningless"
     ]
+
+
+# ---------------------------------------------------------------------------
+# The two rules that scan runs of characters stay linear.
+# ---------------------------------------------------------------------------
+
+# The rules' first, plain forms. They match the same text, but try every
+# character of a run as a start: on a captured base64 body (a CycloneDX XML
+# download of 300 KB) the URL rule alone took about a minute.
+PLAIN_CREDENTIALS = r"[A-Za-z][A-Za-z0-9+.-]*://[^\s/@:\"'<>]+:[^\s/@\"'<>]+@"
+PLAIN_EMAIL = r"[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])"
+
+
+def test_the_run_rules_match_what_their_plain_forms_match() -> None:
+    import random
+    import re
+
+    plain_credentials = re.compile(PLAIN_CREDENTIALS)
+    plain_email = re.compile(PLAIN_EMAIL)
+    rng = random.Random(20261211)
+    alphabet = "ab9+.-:/@ xZ._%\"'<>\n1"
+    for _ in range(20000):
+        text = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 30)))
+        assert bool(SHAPES["credentials in a URL"].search(text)) == bool(
+            plain_credentials.search(text)
+        ), text
+        assert [m.group(1) for m in leak_check._EMAIL.finditer(text)] == [
+            m.group(1) for m in plain_email.finditer(text)
+        ], text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "9http://user:pw@host",
+        "x+y.z-1a://u:p@h",
+        "a@b.co and c@d.ef",
+        "...x@example.org",
+    ],
+)
+def test_a_run_that_starts_with_a_non_letter_still_matches(text: str) -> None:
+    assert SHAPES["credentials in a URL"].search(text) or leak_check.has_foreign_email(text)
+
+
+def test_a_long_base64_run_is_checked_quickly() -> None:
+    import time
+
+    # Indented XML encodes to long runs with no `/` or `=` to break them
+    # (`ICAgICAg...`), which is what made the plain forms slow. With them,
+    # this body takes over ten seconds per rule.
+    body = base64.b64encode(b" " * 112_000).decode()
+    started = time.monotonic()
+    assert _rules({"status": 200, "body_text": body}) == set()
+    assert time.monotonic() - started < 2
