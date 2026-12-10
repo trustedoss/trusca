@@ -3,7 +3,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { docsUrl } from "@/lib/docsUrl";
+import { docsPageUrl, docsUrl } from "@/lib/docsUrl";
 
 describe("docsUrl", () => {
   afterEach(() => {
@@ -24,5 +24,24 @@ describe("docsUrl", () => {
     // here, and an empty href would silently reload the current page.
     vi.stubEnv("VITE_DOCS_URL", "   ");
     expect(docsUrl()).toBe("https://trustedoss.github.io/trusca/");
+  });
+});
+
+describe("docsPageUrl", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("resolves a page against the public site", () => {
+    expect(docsPageUrl("docs/quickstart")).toBe(
+      "https://trustedoss.github.io/trusca/docs/quickstart",
+    );
+  });
+
+  it("joins a mirror without a trailing slash and a path with a leading one", () => {
+    vi.stubEnv("VITE_DOCS_URL", "https://docs.internal/trusca");
+    expect(docsPageUrl("/docs/quickstart")).toBe(
+      "https://docs.internal/trusca/docs/quickstart",
+    );
   });
 });

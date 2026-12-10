@@ -91,7 +91,19 @@
   "demo": {
     "banner_title": "읽기 전용 데모",
     "banner_detail": "라이브 데모입니다. 자유롭게 둘러보세요. 생성·수정·삭제는 비활성화되어 있습니다.",
-    "write_disabled": "읽기 전용 데모에서는 사용할 수 없습니다"
+    "write_disabled": "읽기 전용 데모에서는 사용할 수 없습니다",
+    "static": {
+      "banner_title": "정적 데모",
+      "banner_detail": "읽기 전용 인스턴스에서 캡처한 화면입니다. 여기서 하는 조작은 서버에 전달되지 않습니다.",
+      "viewing_as": "{{role}} 화면을 보는 중",
+      "switch_to": "{{role}} 화면 보기",
+      "switch_failed": "역할을 바꾸지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+      "install_link": "TRUSCA 설치 안내",
+      "role": {
+        "explore": "관리자",
+        "dev": "개발자"
+      }
+    }
   },
   "command_menu": {
     "trigger_button": "검색...",

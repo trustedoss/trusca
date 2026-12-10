@@ -2,8 +2,8 @@
  * ScanDetailPage — unit tests.
  *
  * Mounts the page with a stubbed `useScanWebSocket` (so we drive `logMessages`
- * deterministically) and a mocked `getScan` for the header. The `fetch`
- * download is stubbed too — we never touch the network. Object-URL APIs are
+ * deterministically) and a mocked `getScan` for the header. The log
+ * download's `api.get` is stubbed too, so we never touch the network. Object-URL APIs are
  * stubbed because jsdom has neither `URL.createObjectURL` nor an anchor
  * `click()` that does anything useful.
  *
@@ -12,7 +12,8 @@
  *   - Unified log stream renders all stages in order.
  *   - Filter chips: cdxgen / errors / all.
  *   - Empty state shows the i18n key when logMessages is empty.
- *   - Download button: fetch URL + credentials, anchor.download filename.
+ *   - Download button: GET /v1/scans/<id>/log through the shared client as a
+ *     blob (not a bare fetch), anchor.download filename.
  *   - Download 404 surfaces an inline toast.
  *   - Disabled state while queued + no logs; enabled once a line arrives.
  *   - Auto-scroll pin-to-bottom behaviour.
@@ -27,6 +28,7 @@ import type {
   ScanLogMessage,
   ScanWebSocketState,
 } from "@/hooks/useScanWebSocket";
+import { api } from "@/lib/api";
 import type { ScanPublic, ScanStatus } from "@/lib/projectsApi";
 import { ProblemError } from "@/lib/problem";
 
@@ -293,17 +295,17 @@ describe("ScanDetailPage", () => {
 
   // ---- 6 & 7 & 8. Download path ------------------------------------------
 
-  it("download button issues GET /api/v1/scans/<id>/log with credentials and triggers an anchor download", async () => {
+  it("download button fetches /v1/scans/<id>/log through the API client and triggers an anchor download", async () => {
     wsState.logMessages = [
       logFixture("cdxgen", "stdout", "a", "2026-05-28T01:01:00.000Z"),
     ];
-    const fetchSpy = vi.fn().mockResolvedValue(
-      new Response(new Blob(["log body"]), {
-        status: 200,
-        headers: { "content-type": "text/plain" },
-      }),
-    );
+    // A bare fetch carried no bearer token and went to the SPA origin under
+    // `/api`, which nothing routes; the static demo could not answer it either.
+    const fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const getSpy = vi.spyOn(api, "get").mockResolvedValue({
+      data: new Blob(["log body"], { type: "text/plain" }),
+    });
 
     // Capture the anchor that handleDownload synthesises to inspect its
     // `download` attribute.
@@ -325,11 +327,12 @@ describe("ScanDetailPage", () => {
     await userEvent.click(screen.getByTestId("scan-detail-page-download"));
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(getSpy).toHaveBeenCalledTimes(1);
     });
-    const [url, init] = fetchSpy.mock.calls[0];
-    expect(url).toBe(`/api/v1/scans/${SCAN_ID}/log`);
-    expect((init as RequestInit).credentials).toBe("include");
+    expect(getSpy).toHaveBeenCalledWith(`/v1/scans/${SCAN_ID}/log`, {
+      responseType: "blob",
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
 
     // The anchor's `download` attribute is set to `scan-<id>.log`.
     const downloadAnchor = anchors.find((a) => a.download);
@@ -337,15 +340,21 @@ describe("ScanDetailPage", () => {
     expect(downloadAnchor!.download).toBe(`scan-${SCAN_ID}.log`);
 
     createSpy.mockRestore();
+    getSpy.mockRestore();
   });
 
   it("a 404 response surfaces a destructive toast", async () => {
     wsState.logMessages = [
       logFixture("cdxgen", "stdout", "a", "2026-05-28T01:01:00.000Z"),
     ];
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response("not found", { status: 404 }),
-    ) as unknown as typeof fetch;
+    const getSpy = vi.spyOn(api, "get").mockRejectedValue(
+      new ProblemError("not found", {
+        status: 404,
+        title: "Not Found",
+        detail: "not found",
+        problem: null,
+      }),
+    );
 
     renderPage();
     await screen.findByTestId("scan-detail-page-log-body");
@@ -355,6 +364,7 @@ describe("ScanDetailPage", () => {
     const toast = await screen.findByTestId("scan-detail-page-toast");
     expect(toast).toHaveAttribute("data-toast-variant", "destructive");
     expect(toast.textContent ?? "").toMatch(/not available/i);
+    getSpy.mockRestore();
   });
 
   // ---- 9. Disabled state --------------------------------------------------

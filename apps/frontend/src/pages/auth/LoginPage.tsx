@@ -14,6 +14,7 @@ import { z } from "zod";
 
 import { AuthLayout } from "@/pages/auth/AuthLayout";
 import { DemoCredentialsHint } from "@/pages/auth/DemoCredentialsHint";
+import { StaticDemoRolePicker } from "@/pages/auth/StaticDemoRolePicker";
 import { Notice } from "@/components/primer/Notice";
 import { Button, TextInput } from "@primer/react";
 import { ProviderIcon } from "@/components/ProviderIcon";
@@ -37,6 +38,7 @@ import { getApiBase } from "@/lib/apiBase";
 import { ProblemError } from "@/lib/problem";
 import { problemMessage } from "@/lib/problemMessage";
 import { safeReturnPath } from "@/lib/returnPath";
+import { isStaticDemo } from "@/lib/staticDemo";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -103,6 +105,9 @@ export function LoginPage() {
   // visitors can sign in without guessing. Gated on the backend flag so a
   // normal deploy never exposes demo account hints.
   const { demoReadOnly } = useDemoMode();
+  // The static demo signs in by role, with no form, provider or account to
+  // create or recover. Fixed for the build, so it never changes under a hook.
+  const staticDemo = isStaticDemo();
 
   // A5: where the user was when they were sent here, and whether a session
   // expiring is what sent them. `RequireAuth` and `AuthExpiredListener` both
@@ -121,7 +126,9 @@ export function LoginPage() {
   // redirects here with the pending token in the fragment. A fragment rather
   // than a query string because no server needs to read it, and what is never
   // sent cannot appear in a Referer header or an access log.
+  // The static demo's routes live in the fragment, and it has no OAuth.
   useEffect(() => {
+    if (staticDemo) return;
     const hash = window.location?.hash ?? "";
     if (!hash.includes("mfa_token=")) return;
     const token = new URLSearchParams(hash.slice(1)).get("mfa_token");
@@ -130,7 +137,7 @@ export function LoginPage() {
     // Out of the address bar immediately. The history entry keeps it either
     // way, but this stops it travelling into a copied link or a bookmark.
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
-  }, []);
+  }, [staticDemo]);
 
   // Show it once, then take the flag out of the history entry. `expired`
   // survives a reload and comes back with the Back button, so without this
@@ -299,7 +306,7 @@ export function LoginPage() {
       // send visitors somewhere that can only turn them away. /register itself
       // still explains the situation for anyone who arrives by URL.
       footer={
-        demoReadOnly ? undefined : (
+        demoReadOnly || staticDemo ? undefined : (
           <>
             {t("login.no_account")}{" "}
             <Link
@@ -343,7 +350,9 @@ export function LoginPage() {
         />
       ) : null}
 
-      {pendingToken ? (
+      {staticDemo ? (
+        <StaticDemoRolePicker />
+      ) : pendingToken ? (
         /* The second step replaces the first rather than sitting beside it.
            Leaving the password fields visible invites somebody to retype and
            resubmit, which starts a new sign-in and throws away the pending
@@ -448,7 +457,7 @@ export function LoginPage() {
       </Form>
       )}
 
-      {oauthProviders.length > 0 ? (
+      {!staticDemo && oauthProviders.length > 0 ? (
         <>
           <div
             className="relative flex items-center justify-center"

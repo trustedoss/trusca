@@ -36,6 +36,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/components/primer/alert";
 import { Button } from "@/components/primer/Button";
 import { useSbomSignature } from "@/features/projects/api/useSbomSignature";
+import { docsPageUrl } from "@/lib/docsUrl";
 import type { SbomSignatureArtifact } from "@/lib/projectsApi";
 import { ProblemError } from "@/lib/problem";
 import { problemMessage } from "@/lib/problemMessage";
@@ -81,8 +82,12 @@ const SECONDARY_ARTIFACTS: SecondaryArtifactRow[] = [
   },
 ];
 
-/** Live cosign verification guide (v2.3-s3-doc). */
-const VERIFY_DOCS_PATH = "/docs/reference/sbom-signature-verification";
+/**
+ * Live cosign verification guide (v2.3-s3-doc), relative to the docs site.
+ * Resolved against `docsUrl()`: as a root-relative path it pointed at the
+ * app's own origin, where no guide is served, and at a page that had moved.
+ */
+const VERIFY_DOCS_PATH = "docs/ci-integration/sbom-signature-verification";
 
 export function SbomSignatureSection({ projectId }: SbomSignatureSectionProps) {
   const { t } = useTranslation("project_detail");
@@ -213,7 +218,7 @@ export function SbomSignatureSection({ projectId }: SbomSignatureSectionProps) {
       <p className="text-xs text-muted-foreground">
         {t("sbom.signature.verify_hint")}{" "}
         <a
-          href={VERIFY_DOCS_PATH}
+          href={docsPageUrl(VERIFY_DOCS_PATH)}
           target="_blank"
           rel="noopener noreferrer"
           className="font-medium underline underline-offset-2 transition-colors duration-fast ease-out-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

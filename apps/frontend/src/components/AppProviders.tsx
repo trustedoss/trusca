@@ -3,19 +3,21 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { useEffect, useState, type ReactNode } from "react";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, HashRouter } from "react-router-dom";
 
 import PrimerRoot from "@/components/primer/PrimerRoot";
 import { ToastProvider } from "@/components/primer/toast";
 import { bindAuthBroadcast } from "@/lib/authBroadcast";
 import { createQueryClient } from "@/lib/queryClient";
+import { isStaticDemo } from "@/lib/staticDemo";
 import { bindUserScopedState } from "@/lib/userScopedState";
 
 interface AppProvidersProps {
   children: ReactNode;
   /**
    * Override the router for tests. Default uses BrowserRouter so the dev
-   * server and production builds stay path-driven.
+   * server and production builds stay path-driven; the static demo build
+   * uses HashRouter.
    */
   router?: "browser" | "none";
 }
@@ -48,6 +50,9 @@ export function AppProviders({
   );
 
   if (router === "browser") {
+    // The static demo is plain files on a host that cannot answer a deep
+    // path with index.html, so its routes live in the URL fragment.
+    if (isStaticDemo()) return <HashRouter>{tree}</HashRouter>;
     return <BrowserRouter>{tree}</BrowserRouter>;
   }
   return tree;

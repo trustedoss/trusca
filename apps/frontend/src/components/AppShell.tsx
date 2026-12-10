@@ -810,9 +810,18 @@ export function AppShell() {
           Without it a keyboard reader crosses the whole bar and every nav
           item before reaching the page they asked for, on every navigation.
           Visually hidden until focused, which is the only way it can be both
-          out of the way and reachable. */}
+          out of the way and reachable.
+          It moves focus itself rather than following the fragment: under hash
+          routing (the static demo) `#main-content` is a route, and following
+          it would leave the page. */}
       <a
         href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          const main = document.getElementById("main-content");
+          main?.focus();
+          main?.scrollIntoView?.({ block: "start" });
+        }}
         className={cn(
           "sr-only rounded-md bg-background px-4 py-2 text-sm font-medium",
           "focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50",

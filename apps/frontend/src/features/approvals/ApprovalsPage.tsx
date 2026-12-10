@@ -20,7 +20,7 @@ import {
 import { useCallback, useMemo } from "react";
 import { Select } from "@primer/react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
@@ -595,14 +595,14 @@ export function ApprovalsPage() {
                           link doesn't also trip the row's drawer-open handler. */}
                       <td className="min-w-[9rem] px-3">
                         {item.project_name ? (
-                          <a
-                            href={`/projects/${item.project_id}`}
+                          <Link
+                            to={`/projects/${item.project_id}`}
                             onClick={(e) => e.stopPropagation()}
                             className="text-sm font-medium text-foreground hover:underline"
                             data-testid="approvals-row-project-link"
                           >
                             {item.project_name}
-                          </a>
+                          </Link>
                         ) : (
                           <span className="font-mono text-xs">
                             {item.project_id.slice(0, 8)}

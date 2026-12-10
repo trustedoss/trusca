@@ -49,7 +49,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
@@ -324,6 +324,9 @@ export function DashboardPage() {
   const { t, i18n } = useTranslation("dashboard");
   const { demoReadOnly } = useDemoMode();
   const locale = resolveLocale(i18n);
+  // Chart clicks go through the router: a full page load would lose the
+  // query cache and, under a sub-path or hash routing, land on the wrong URL.
+  const navigate = useNavigate();
 
   // Portfolio totals, aggregated server-side over every accessible project.
   // This is the source for both KPI numbers and both distribution charts.
@@ -616,9 +619,7 @@ export function DashboardPage() {
                     distribution={severityByProject}
                     onSegmentClick={(key) => {
                       if (key === "info" || key === "none") return;
-                      window.location.assign(
-                        `/projects?severity=${encodeURIComponent(key)}`,
-                      );
+                      navigate(`/projects?severity=${encodeURIComponent(key)}`);
                     }}
                   />
                 )}
@@ -640,7 +641,7 @@ export function DashboardPage() {
                   <LicenseDistributionChart
                     distribution={licenseByProject}
                     onSegmentClick={(key) => {
-                      window.location.assign(
+                      navigate(
                         `/projects?license_category=${encodeURIComponent(key)}`,
                       );
                     }}

@@ -1517,6 +1517,19 @@ jobs:
         working-directory: apps/frontend
         run: npm run build
 
+      # The static demo adapter fakes sign-in, so it must exist only in a build
+      # that sets VITE_DEMO_DATA_BASE. The smoke run builds that variant and the
+      # check then reads both outputs: marker absent from one, present in the other.
+      - name: Static demo smoke
+        working-directory: apps/frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:static-demo
+
+      - name: Audit dist - static demo mode only in the static build
+        working-directory: apps/frontend
+        run: npm run static-demo:check -- --normal dist --static tests/static-demo/.output/dist
+
       # `grep -r` returns 0 when matches are found, 1 when not. We invert with
       # `!`. Each pattern is a separate step so a CI failure points at the
       # exact leak. We deliberately do NOT grep for `import.meta.env.DEV` —
