@@ -25,6 +25,9 @@ from scripts.demo_capture.plan import (
     ACCOUNTS,
     ROLES,
     SANDBOX_PROJECT_SLUG,
+    SEED_GROUP_SLUGS,
+    SEED_ORG_SLUG,
+    SEED_PROJECT_SLUGS,
     SOURCES,
     Capture,
     Source,
@@ -275,6 +278,57 @@ def check_roles(results: Mapping[str, RoleCapture]) -> list[str]:
             "no admin screen answers 200 for explore and 403/404 for dev; "
             "the two roles were not captured as different users"
         )
+    return problems
+
+
+_SLUG_KEYS = frozenset({"slug", "project_slug", "team_slug", "group_slug"})
+
+
+def _slugs(value: object) -> set[str]:
+    """Every string under a slug key, at any depth."""
+    found: set[str] = set()
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in _SLUG_KEYS and isinstance(item, str):
+                found.add(item)
+            else:
+                found |= _slugs(item)
+    elif isinstance(value, list):
+        for item in value:
+            found |= _slugs(item)
+    return found
+
+
+def _listed_slugs(result: RoleCapture, path: str) -> set[str] | None:
+    stored = result.files.get(request_key_hash(canonical_request_key("GET", path)))
+    if stored is None or stored["status"] != 200:
+        return None
+    return {str(i.get("slug")) for i in stored["body"].get("items", [])}
+
+
+def check_seed_identity(results: Mapping[str, RoleCapture]) -> list[str]:
+    """The bundle shows the demo seed and nothing else.
+
+    The administrator's project and group lists must be exactly the seeded
+    ones, and no response may name a slug outside them.
+    """
+    problems: list[str] = []
+    allowed = SEED_PROJECT_SLUGS | SEED_GROUP_SLUGS | {SEED_ORG_SLUG}
+    explore = results["explore"]
+    for path, expected in (
+        ("/v1/projects?page=1&size=100", SEED_PROJECT_SLUGS),
+        ("/v1/groups?page=1&page_size=50", SEED_GROUP_SLUGS),
+    ):
+        listed = _listed_slugs(explore, path)
+        if listed != set(expected):
+            problems.append(
+                f"explore: {path} lists {sorted(listed or [])}, the seed has {sorted(expected)}"
+            )
+    for role, result in results.items():
+        for name, stored in sorted(result.files.items()):
+            extra = _slugs(stored.get("body")) - allowed
+            if extra:
+                problems.append(f"{role}: {result.keys[name]} names slugs the seed did not create")
     return problems
 
 

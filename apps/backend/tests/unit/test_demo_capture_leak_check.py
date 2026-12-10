@@ -57,9 +57,9 @@ def _b64(data: bytes) -> str:
 
 
 def test_the_samples_cover_every_rule() -> None:
-    assert set(SHAPE_SAMPLES) == set(SHAPES)
+    assert set(SHAPE_SAMPLES) == set(SHAPES) | {leak_check.FOREIGN_EMAIL}
     for rule, sample in SHAPE_SAMPLES.items():
-        assert SHAPES[rule].search(sample), rule
+        assert rule in _rules({"status": 200, "body_text": sample}), rule
 
 
 def test_a_clean_response_has_no_findings() -> None:
@@ -73,7 +73,6 @@ PLACES = {
     "bytes": lambda text: {"status": 200, "body_base64": _b64(f"..{text}..".encode())},
     "zip member": lambda text: {"status": 200, "body_base64": _b64(_zip(text))},
     "gzip": lambda text: {"status": 200, "body_base64": _b64(gzip.compress(text.encode()))},
-    "pdf stream": lambda text: {"status": 200, "body_base64": _b64(_pdf(text))},
 }
 
 
@@ -95,11 +94,74 @@ def test_a_known_value_with_json_escapes_is_caught() -> None:
     assert {f.rule for f in check_text("f", raw, known)} == {"known value DB password"}
 
 
-def test_an_undecodable_base64_body_is_not_silently_clean() -> None:
-    findings = check_text("f", json.dumps({"status": 200, "body_base64": "%%%"}), KNOWN)
-    assert findings == []  # nothing to find, but the decode attempt is visible:
-    texts = dict(leak_check._texts(json.dumps({"status": 200, "body_base64": "%%%"})))
-    assert texts["body_base64"] == "(undecodable)"
+@pytest.mark.parametrize(
+    ("stored", "rule"),
+    [
+        ({"status": 200, "body_base64": "%%%"}, leak_check.UNDECODABLE),
+        (
+            {"status": 200, "body_base64": _b64(b"PK\x03\x04 not a zip")},
+            leak_check.UNREADABLE_ARCHIVE,
+        ),
+        ({"status": 200, "body_base64": _b64(b"\x1f\x8b not gzip")}, leak_check.UNREADABLE_ARCHIVE),
+        ({"status": 200, "body_base64": _b64(_pdf("anything"))}, leak_check.PDF),
+    ],
+)
+def test_content_the_check_cannot_read_is_a_finding(stored: dict[str, object], rule: str) -> None:
+    assert rule in _rules(stored)
+
+
+def test_a_file_that_is_not_json_is_a_finding() -> None:
+    assert [f.rule for f in check_text("f", "{not json", KNOWN)] == [leak_check.UNDECODABLE]
+
+
+def test_a_real_report_pdf_is_refused_even_though_its_text_is_unreadable() -> None:
+    """The report generator writes glyph ids, so the planted value is not in
+    the bytes in any form; the PDF itself has to be the finding."""
+    from services.report_service import render_report_pdf
+
+    pdf = render_report_pdf(f"<html><body><p>owner {SECRET}</p></body></html>")
+    assert pdf.startswith(b"%PDF")
+    assert SECRET.encode() not in pdf  # why a string search cannot be trusted here
+    rules = _rules({"status": 200, "body_base64": _b64(pdf)})
+    assert leak_check.PDF in rules
+    assert "known value SECRET_KEY" not in rules
+
+
+@pytest.mark.parametrize(
+    ("form", "text"),
+    [
+        ("URL-encoded", "a=planted-signing-key-0123456789%21x"),
+        ("upper case", SECRET.upper()),
+        ("base64 offset 0", base64.b64encode(SECRET.encode()).decode()),
+        ("base64 offset 1", base64.b64encode(b"x" + SECRET.encode()).decode()),
+        ("base64 offset 2", base64.b64encode(b"xy" + SECRET.encode()).decode()),
+        ("URL-safe base64", base64.urlsafe_b64encode(b"?>" + SECRET.encode()).decode()),
+    ],
+)
+def test_a_known_value_is_caught_in_another_form(form: str, text: str) -> None:
+    known = [KnownValue("SECRET_KEY", SECRET + "!")] if form == "URL-encoded" else KNOWN
+    found = check_text("f", json.dumps({"status": 200, "body": {"v": text}}), known)
+    assert "known value SECRET_KEY" in {f.rule for f in found}, form
+
+
+@pytest.mark.parametrize(
+    ("text", "caught"),
+    [
+        ("explore@demo.trustedoss.dev", False),
+        ("DEV@Demo.TrustedOSS.dev", False),
+        ("someone@example.org", True),
+        ("pkg:npm/lodash@1.0.0", False),
+        ("pkg:maven/org.springframework/spring-core@5.3.1", False),
+        ("a@demo.trustedoss.dev.evil.io", True),
+        ("git@github.com:org/repo.git", True),
+        ("https://user:pw@host/x", True),
+        ("https://host/x?a=b@c", False),
+    ],
+)
+def test_emails_and_url_credentials(text: str, caught: bool) -> None:
+    rules = _rules({"status": 200, "body_text": text})
+    hit = bool(rules & {leak_check.FOREIGN_EMAIL, "credentials in a URL"})
+    assert hit is caught, (text, rules)
 
 
 @pytest.mark.parametrize("value", [None, "", "short"])
@@ -121,9 +183,11 @@ def test_check_bundle_counts_the_files_it_read(tmp_path: Path) -> None:
     (tmp_path / "dev" / "1.json").write_text(json.dumps(planted), encoding="utf-8")
     report = check_bundle(tmp_path, KNOWN)
     assert [str(f) for f in report.findings] == [
-        "dev/1.json: known value SECRET_KEY (file)",
-        "dev/1.json: known value SECRET_KEY (decoded JSON)",
+        "dev/1.json: known value SECRET_KEY (file, as written)",
+        "dev/1.json: known value SECRET_KEY (decoded JSON, as written)",
     ]
+    # The report names rules and files, never the value it found.
+    assert not any(SECRET in str(f) for f in report.findings)
 
 
 def test_self_test_passes_for_the_real_check() -> None:
@@ -135,7 +199,12 @@ def test_self_test_reports_a_rule_that_stopped_matching(monkeypatch: pytest.Monk
 
     monkeypatch.setitem(SHAPES, "webhook secret", re.compile(r"never-matches-anything"))
     missed = self_test(json.dumps(CLEAN), KNOWN)
-    assert missed == ["webhook secret in JSON", "webhook secret inside a zip"]
+    assert missed == [
+        "webhook secret in JSON",
+        "webhook secret in body_text",
+        "webhook secret inside a zip",
+        "webhook secret inside gzip",
+    ]
 
 
 def test_self_test_reports_a_check_that_stopped_opening_archives(
@@ -144,7 +213,9 @@ def test_self_test_reports_a_check_that_stopped_opening_archives(
     monkeypatch.setattr(leak_check, "_expand", lambda data, depth=0: iter([("bytes", b"")]))
     missed = self_test(json.dumps(CLEAN), KNOWN)
     assert "known value SECRET_KEY inside a zip" in missed
+    assert "known value SECRET_KEY inside gzip" in missed
     assert "known value SECRET_KEY in JSON" not in missed
+    assert "known value SECRET_KEY in body_text" not in missed
 
 
 def test_self_test_refuses_a_sample_that_is_not_clean() -> None:

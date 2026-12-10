@@ -34,7 +34,7 @@ from scripts.demo_capture.capture import (
 from scripts.demo_capture.key import canonical_request_key, request_key_hash
 from scripts.demo_capture.plan import ADMIN, Capture, Source, both, is_forbidden
 
-PDF = b"%PDF-1.7\nfake\n"
+XLSX = b"PK\x05\x06" + b"\0" * 18  # an empty zip, as a spreadsheet download
 TOKENS = {
     "explore@demo.trustedoss.dev": "tok-explore-0123456789",
     "dev@demo.trustedoss.dev": "tok-dev-0123456789",
@@ -58,9 +58,10 @@ PLAN = (
     Capture("/v1/projects", both(), queries=("page=1&size=100",)),
     Capture("/v1/projects/{project_id}", both(), source="project"),
     Capture("/v1/projects/{project_id}/notice", both(), source="project", queries=("format=text",)),
-    Capture("/v1/projects/{project_id}/report.pdf", both(), source="project"),
+    Capture("/v1/projects/{project_id}/report.xlsx", both(), source="project"),
     Capture("/v1/projects/{project_id}/things/{thing_id}", both(), source="optional"),
     Capture("/v1/admin/users", ADMIN, blank=("path",)),
+    Capture("/v1/groups", both(), queries=("page=1&page_size=50",)),
 )
 
 
@@ -97,6 +98,8 @@ class FakeServer:
             return self.extra[target](user)
         if path == "/auth/me":
             return httpx.Response(200, json={"id": user, "email": f"{user}@x"})
+        if target == "/v1/groups?page=1&page_size=50":
+            return httpx.Response(200, json={"items": [{"id": "g1", "slug": "team"}]})
         if target == "/v1/projects?page=1&size=100":
             return httpx.Response(200, json={"items": self.projects, "total": len(self.projects)})
         if path == "/v1/projects/p1":
@@ -112,8 +115,10 @@ class FakeServer:
                     "content-disposition": "attachment; filename=NOTICE.txt",
                 },
             )
-        if path == "/v1/projects/p1/report.pdf":
-            return httpx.Response(200, content=PDF, headers={"content-type": "application/pdf"})
+        if path == "/v1/projects/p1/report.xlsx":
+            return httpx.Response(
+                200, content=XLSX, headers={"content-type": "application/vnd.ms-excel"}
+            )
         if path == "/v1/admin/users":
             if user == "u-explore":
                 return httpx.Response(200, json={"items": [{"path": "/srv/data", "id": "a"}]})
@@ -129,6 +134,8 @@ class FakeServer:
 def server(monkeypatch: pytest.MonkeyPatch) -> FakeServer:
     monkeypatch.setattr(capture, "SOURCES", SOURCES)
     monkeypatch.setattr(cli, "CAPTURES", PLAN)
+    monkeypatch.setattr(capture, "SEED_PROJECT_SLUGS", frozenset({"web"}))
+    monkeypatch.setattr(capture, "SEED_GROUP_SLUGS", frozenset({"team"}))
     monkeypatch.setenv("FAKE_SECRET", "fake-signing-secret-abcdef")
     monkeypatch.setenv("FAKE_DB_URL", "postgresql://u:fake-db-password-xyz@db:5432/x")
     return FakeServer()
@@ -159,10 +166,10 @@ def test_a_run_writes_every_planned_answer(server: FakeServer, tmp_path: Path) -
     summary = _run(server, out)
 
     files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.json"))
-    assert len(files) == 12  # six requests per role
-    assert "12 files" in summary
-    assert "| explore | 6 | 200: 6 |" in summary
-    assert "| dev | 6 | 200: 5, 404: 1 |" in summary
+    assert len(files) == 14  # seven requests per role
+    assert "14 files" in summary
+    assert "| explore | 7 | 200: 7 |" in summary
+    assert "| dev | 7 | 200: 6, 404: 1 |" in summary
 
     me = _stored(out, "dev", "/auth/me")
     assert me == {
@@ -173,8 +180,8 @@ def test_a_run_writes_every_planned_answer(server: FakeServer, tmp_path: Path) -
     notice = _stored(out, "explore", "/v1/projects/p1/notice?format=text")
     assert notice["body_text"] == "NOTICE\nlodash MIT\n"
     assert notice["headers"]["content-disposition"] == "attachment; filename=NOTICE.txt"
-    pdf = _stored(out, "explore", "/v1/projects/p1/report.pdf")
-    assert base64.b64decode(pdf["body_base64"]) == PDF
+    xlsx = _stored(out, "explore", "/v1/projects/p1/report.xlsx")
+    assert base64.b64decode(xlsx["body_base64"]) == XLSX
     # Only the two kept headers survive.
     assert set(_stored(out, "explore", "/v1/projects/p1")["headers"]) == {"content-type"}
     # Blanked key, and the developer's hiding 404 kept as is.
@@ -198,7 +205,72 @@ def test_the_upload_sandbox_is_not_requested(server: FakeServer, tmp_path: Path)
         _run(server, tmp_path / "bundle")
     assert not any("/v1/projects/p2" in r for r in server.requested)
     # The list itself still names it, and that is refused.
-    assert any("mentions the upload sandbox project" in p for p in exc.value.problems)
+    assert any("names slugs the seed did not create" in p for p in exc.value.problems)
+    assert any("/v1/projects?page=1&size=100 lists" in p for p in exc.value.problems)
+
+
+def test_the_sandbox_named_inside_a_text_body_is_refused(
+    server: FakeServer, tmp_path: Path
+) -> None:
+    server.extra["/v1/projects/p1/notice?format=text"] = lambda user: httpx.Response(
+        200, text="see demo-sandbox", headers={"content-type": "text/plain"}
+    )
+    with pytest.raises(CaptureError, match="known value upload sandbox project slug"):
+        _run(server, tmp_path / "bundle")
+
+
+def test_a_slug_outside_the_seed_is_refused(server: FakeServer, tmp_path: Path) -> None:
+    server.extra["/v1/projects/p1"] = lambda user: httpx.Response(
+        200, json={"id": "p1", "team": {"slug": "fx-leftover"}}
+    )
+    with pytest.raises(CaptureError) as exc:
+        _run(server, tmp_path / "bundle")
+    assert "explore: GET /v1/projects/p1 names slugs the seed did not create" in exc.value.problems
+
+
+def test_a_refused_bundle_is_deleted_and_the_value_not_printed(
+    server: FakeServer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server.extra["/v1/projects/p1"] = lambda user: httpx.Response(
+        200, json={"note": "fake-signing-secret-abcdef"}
+    )
+    _patch_client(monkeypatch, server)
+    out = tmp_path / "bundle"
+    code = cli.main(
+        ["--base-url", "http://backend", "--out", str(out), "--secret-env", "FAKE_SECRET"]
+    )
+    assert code == 1
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert "known value FAKE_SECRET" in err
+    assert "fake-signing-secret-abcdef" not in err
+
+
+def test_tokens_are_masked_in_github_actions(
+    server: FakeServer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    _run(server, tmp_path / "bundle")
+    lines = capsys.readouterr().out.splitlines()
+    for value in ("tok-explore-0123456789", "tok-dev-0123456789", "refresh-dev-0123456789"):
+        assert f"::add-mask::{value}" in lines
+
+
+def test_tokens_are_not_printed_outside_github_actions(
+    server: FakeServer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    _run(server, tmp_path / "bundle")
+    assert "tok-" not in capsys.readouterr().out
 
 
 # ---------------------------------------------------------------------------
@@ -301,13 +373,23 @@ def test_a_planted_value_the_check_misses_stops_the_run(
         _run(server, tmp_path / "bundle")
 
 
+def test_a_bundle_with_no_clean_file_stops_the_run(
+    server: FakeServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    findings = [leak_check.Finding("f", "rule", "where")]
+    monkeypatch.setattr(leak_check, "check_text", lambda name, raw, known: findings)
+    with pytest.raises(CaptureError, match="nothing clean to test the check on"):
+        _run(server, tmp_path / "bundle")
+    assert not (tmp_path / "bundle").exists()
+
+
 def test_a_check_that_read_fewer_files_stops_the_run(
     server: FakeServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
         leak_check, "check_bundle", lambda root, known: leak_check.Report(files=0, findings=())
     )
-    with pytest.raises(CaptureError, match="read 0 files, 12 were written"):
+    with pytest.raises(CaptureError, match="read 0 files, 14 were written"):
         _run(server, tmp_path / "bundle")
 
 
@@ -447,7 +529,7 @@ def test_main_writes_the_bundle_and_the_summary(
     )
     assert code == 0
     assert "## Static demo bundle" in capsys.readouterr().out
-    assert "12 files" in summary.read_text(encoding="utf-8")
+    assert "14 files" in summary.read_text(encoding="utf-8")
 
 
 def test_main_reports_failure(

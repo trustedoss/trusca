@@ -517,6 +517,24 @@ def test_every_placeholder_is_bound_by_its_source() -> None:
         assert needed <= bound(source.parent), (name, needed)
 
 
+def _seed_specs(name: str) -> list[tuple[str, ...]]:
+    """The literal tuples assigned to *name* in scripts/seed_demo.py."""
+    import ast
+
+    tree = ast.parse((REPO_ROOT / "apps/backend/scripts/seed_demo.py").read_text("utf-8"))
+    for node in ast.walk(tree):
+        targets = [node.target] if isinstance(node, ast.AnnAssign) else getattr(node, "targets", [])
+        if any(isinstance(t, ast.Name) and t.id == name for t in targets):
+            value = ast.literal_eval(node.value)  # type: ignore[attr-defined]
+            return [tuple(item) for item in value]
+    raise AssertionError(f"{name} not found in seed_demo.py")
+
+
+def test_the_seed_slugs_are_the_seed_scripts() -> None:
+    assert {slug for _, slug in _seed_specs("team_specs")} == plan.SEED_GROUP_SLUGS
+    assert {slug for _, slug, _ in _seed_specs("project_specs")} == plan.SEED_PROJECT_SLUGS
+
+
 def test_the_roles_are_the_static_apps_roles() -> None:
     source = (FRONTEND_SRC / "lib" / "staticDemo.ts").read_text(encoding="utf-8")
     match = re.search(r"STATIC_DEMO_ROLES\s*=\s*\[([^\]]*)\]", source)

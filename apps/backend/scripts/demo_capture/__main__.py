@@ -40,6 +40,7 @@ from scripts.demo_capture.capture import (
     RoleSession,
     capture_role,
     check_roles,
+    check_seed_identity,
     sign_in,
     write_bundle,
 )
@@ -115,17 +116,43 @@ def run(client: Client, out: Path, password: str, secret_env: Sequence[str]) -> 
     received: list[tuple[str, str | None]] = []
     for role in ROLES:
         token, cookies = sign_in(client, role, password)
+        _mask_in_ci([token, *cookies])
         received.append((f"{role} access token", token))
         received += [(f"{role} refresh cookie", c) for c in cookies]
         results[role] = capture_role(RoleSession(client, role, token), CAPTURES, problems)
     problems += check_roles(results)
+    problems += check_seed_identity(results)
     if problems:
         raise CaptureError(problems)
 
     if out.exists():
         shutil.rmtree(out)
     files = write_bundle(out, results)
+    try:
+        _check_written(out, files, password, secret_env, received)
+    except (CaptureError, ValueError):
+        # A refused bundle must not outlive the run: a later step that
+        # uploads or publishes the folder would ship it. The reasons name
+        # rules and files, never the values found.
+        shutil.rmtree(out)
+        raise
+    return _summary(results, out, files)
 
+
+def _mask_in_ci(values: Sequence[str]) -> None:
+    """Ask GitHub Actions to hide *values* from every later log line."""
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        for value in values:
+            print(f"::add-mask::{value}", flush=True)
+
+
+def _check_written(
+    out: Path,
+    files: int,
+    password: str,
+    secret_env: Sequence[str],
+    received: Sequence[tuple[str, str | None]],
+) -> None:
     known = leak_check.known_values(
         [
             *_secret_values(secret_env),
@@ -134,22 +161,25 @@ def run(client: Client, out: Path, password: str, secret_env: Sequence[str]) -> 
             ("host name", socket.gethostname()),
             ("checkout path", str(REPO_ROOT)),
             ("home directory", str(Path.home())),
+            ("upload sandbox project slug", SANDBOX_PROJECT_SLUG),
         ]
     )
-    sample = next(out.rglob("*.json")).read_text(encoding="utf-8")
+    # The plant test needs a clean file to plant into; the findings in the
+    # others are reported by the full check below.
+    texts = (p.read_text(encoding="utf-8") for p in sorted(out.rglob("*.json")))
+    sample = next((t for t in texts if not leak_check.check_text("sample", t, known)), None)
+    if sample is None:
+        raise CaptureError(["every bundle file has findings; nothing clean to test the check on"])
     missed = leak_check.self_test(sample, known)
     if missed:
         raise CaptureError([f"the leak check did not catch a planted {m}" for m in missed])
     report = leak_check.check_bundle(out, known)
+    problems: list[str] = []
     if report.files != files:
         problems.append(f"the leak check read {report.files} files, {files} were written")
     problems += [f"must not be public: {finding}" for finding in report.findings]
-    for path in out.rglob("*.json"):
-        if SANDBOX_PROJECT_SLUG in path.read_text(encoding="utf-8"):
-            problems.append(f"{path.relative_to(out)}: mentions the upload sandbox project")
     if problems:
         raise CaptureError(problems)
-    return _summary(results, out, files)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

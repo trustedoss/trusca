@@ -1734,8 +1734,10 @@ jobs:
           npx playwright install --with-deps chromium
           npm run test:static-demo
 
+      # Only a bundle that passed every check is uploaded. On a refusal the
+      # capture deletes its folder and prints rule and file names only.
       - name: Upload the bundle for inspection
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: static-demo-bundle

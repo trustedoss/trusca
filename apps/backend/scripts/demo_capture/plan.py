@@ -29,6 +29,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from services.demo_scope import DEMO_ORG_SLUG
 from services.scan_service import DEMO_SANDBOX_PROJECT_SLUG
 
 # Folder names in the bundle; apps/frontend/src/lib/staticDemo.ts
@@ -41,6 +42,17 @@ ACCOUNTS: Mapping[str, str] = {
     "explore": "explore@demo.trustedoss.dev",
     "dev": "dev@demo.trustedoss.dev",
 }
+
+# What `seed_demo --demo-only` creates (team_specs and project_specs in
+# scripts/seed_demo.py; tests/unit/test_demo_capture_contract.py compares
+# them). The bundle must show exactly these: a slug outside them is data the
+# demo seed did not put there, such as the full seed's verification fixtures
+# or a leftover from a reused database.
+SEED_ORG_SLUG = DEMO_ORG_SLUG
+SEED_GROUP_SLUGS = frozenset({"frontend", "backend", "security"})
+SEED_PROJECT_SLUGS = frozenset(
+    {"portal-web", "portal-mobile", "portal-api", "scan-pipeline", "vuln-feed"}
+)
 
 # The upload sandbox only makes sense on a live server. Owned by the write
 # guard, which matches the sandbox by this slug.
@@ -372,7 +384,6 @@ CAPTURES: tuple[Capture, ...] = (
         source="project",
         queries=("format=openvex", "format=cyclonedx"),
     ),
-    Capture("/v1/projects/{project_id}/vulnerability-report.pdf", both(), source="project"),
     Capture("/v1/projects/{project_id}/vulnerability-report.xlsx", both(), source="project"),
     # Groups.
     Capture("/v1/groups", both(), queries=("page=1&page_size=50",)),
@@ -468,6 +479,9 @@ EXCLUDED: Mapping[str, str] = {
     "/v1/external-advisories/{advisory_id}": "Advisory lookup by a typed id; asks outside feeds.",
     "/v1/projects/{project_id}/diff": "Compares two chosen scans; each seeded project has one.",
     "/v1/projects/{project_id}/source-file": "The seeded scans kept no source tree to open.",
+    "/v1/projects/{project_id}/vulnerability-report.pdf": (
+        "The PDF draws its text as font glyph ids, so the leak check cannot read it."
+    ),
     "/v1/projects/{project_id}/licenses": "No screen calls listLicenses; compliance replaced it.",
     "/v1/projects/{project_id}/obligations": (
         "No screen calls listObligations; compliance replaced it."

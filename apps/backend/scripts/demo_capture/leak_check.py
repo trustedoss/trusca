@@ -2,23 +2,30 @@
 # Copyright 2026 TRUSCA contributors
 """Refuse a static demo bundle that carries anything that must not be public.
 
-The bundle becomes files anyone can download. Two kinds of check run over
+The bundle becomes files anyone can download. Three kinds of check run over
 every file, before anything is compressed:
 
 - Known values. The capture environment's real secrets (the JWT signing key,
   the API key HMAC secret, the database password, the tokens the capture
   itself received, the host name, the checkout path) are searched for as
-  plain strings. Because the check looks for values it knows, not finding one
-  means it is not there.
+  plain strings, and also URL-encoded, base64-encoded and without regard to
+  case. Because the check looks for values it knows, not finding one means
+  it is not there.
 - Shapes. A ``hashed_password`` key, a bcrypt hash, any JWT, a private key
-  block, the CI runner's home directory and the markers of the verification
-  fixtures the full seed adds (``fx-appr``, ``whsec_``).
+  block, credentials inside a URL, an e-mail address outside the demo
+  domain, the CI runner's home directory and the markers of the
+  verification fixtures the full seed adds (``fx-appr``, ``whsec_``).
+- Content the check cannot read. A body that does not decode, an archive
+  that does not open and any PDF are findings themselves: the report PDFs
+  draw text as font glyph ids, so their words are not in the file in any
+  form a string search can see, and "found nothing" there would mean
+  "looked at nothing".
 
 Each file is read as written and again decoded: JSON string values,
 ``body_text``, and ``body_base64`` bytes, opening zip archives (spreadsheets,
-signature bundles), gzip and the compressed streams inside a PDF.
-``self_test`` plants one of each in a copy of a real file and confirms the
-check reports it, so a check that stopped reading would fail rather than pass.
+signature bundles) and gzip. ``self_test`` plants one of each rule in copies
+of a real file, in JSON, text, a zip and gzip, and confirms the check reports
+it, so a check that stopped reading would fail rather than pass.
 """
 
 from __future__ import annotations
@@ -30,41 +37,87 @@ import io
 import json
 import re
 import zipfile
-import zlib
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 # Shorter values would match by accident and say nothing.
 MIN_KNOWN_VALUE_LENGTH = 6
+
+# The seeded accounts' domain (scripts/seed_demo.py); any other address in
+# the bundle is somebody's real one.
+DEMO_EMAIL_DOMAIN = "demo.trustedoss.dev"
 
 SHAPES: dict[str, re.Pattern[str]] = {
     "hashed_password key": re.compile(r"hashed_password"),
     "bcrypt hash": re.compile(r"\$2[abxy]\$\d{2}\$"),
     "JWT": re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}"),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    "credentials in a URL": re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s/@:\"'<>]+:[^\s/@\"'<>]+@"),
     "runner home path": re.compile(r"/home/runner\b"),
     "verification fixture marker": re.compile(r"fx-appr"),
     "webhook secret": re.compile(r"whsec_"),
 }
 
-# One sample per shape, for self_test. Built from pieces so this file does
-# not itself look like it carries them.
+# The last label must be letters: a package URL's `name@1.0.0` is not mail.
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])")
+FOREIGN_EMAIL = "email outside the demo domain"
+
+# Raised by the decoding itself rather than by a match.
+UNDECODABLE = "undecodable body"
+UNREADABLE_ARCHIVE = "unreadable archive"
+PDF = "PDF (text cannot be checked)"
+
+# One sample per searched rule, for self_test. Built from pieces so this file
+# does not itself look like it carries them.
 SHAPE_SAMPLES: dict[str, str] = {
     "hashed_password key": '{"hashed_' + 'password": "x"}',
     "bcrypt hash": "$2" + "b$12$" + "R9h/cIPz0gi.URNNX3kh2O",
     "JWT": "eyJ" + "hbGciOiJIUzI1NiJ9.eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0.sig",
     "private key": "-----BEGIN " + "RSA PRIVATE KEY-----",
+    "credentials in a URL": "postgresql://" + "app:s3cret" + "@db.internal:5432/x",
     "runner home path": "/home/" + "runner/work/trusca/trusca/apps",
     "verification fixture marker": "fx-" + "appr-pending",
     "webhook secret": "whsec" + "_0123456789abcdef",
+    FOREIGN_EMAIL: "someone" + "@example.org",
 }
+
+
+def _has_foreign_email(text: str) -> bool:
+    return any(m.group(1).lower() != DEMO_EMAIL_DOMAIN for m in _EMAIL.finditer(text))
+
+
+def _rules() -> dict[str, Callable[[str], object]]:
+    rules: dict[str, Callable[[str], object]] = {k: p.search for k, p in SHAPES.items()}
+    rules[FOREIGN_EMAIL] = _has_foreign_email
+    return rules
 
 
 @dataclass(frozen=True)
 class KnownValue:
     label: str
     value: str
+
+    def variants(self) -> list[tuple[str, str, bool]]:
+        """(form, text, case-sensitive) for each way the value may be written."""
+        raw = self.value.encode("utf-8")
+        forms: list[tuple[str, str, bool]] = [("as written", self.value, False)]
+        encoded = quote(self.value, safe="")
+        if encoded != self.value:
+            forms.append(("URL-encoded", encoded, False))
+        # A value inside a longer base64 text is encoded differently for each
+        # of the three byte offsets it can start at; the part that depends
+        # only on the value is searched for each.
+        for offset in range(3):
+            whole = base64.b64encode(b"\0" * offset + raw).decode("ascii")
+            core = whole[4 if offset else 0 : (offset + len(raw)) // 3 * 4]
+            if len(core) >= 8:
+                forms.append((f"base64 at offset {offset}", core, True))
+                url_safe = core.replace("+", "-").replace("/", "_")
+                if url_safe != core:
+                    forms.append((f"URL-safe base64 at offset {offset}", url_safe, True))
+        return forms
 
 
 @dataclass(frozen=True)
@@ -112,65 +165,86 @@ def _strings(value: object) -> Iterator[str]:
             yield from _strings(item)
 
 
-_PDF_STREAM = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.DOTALL)
+@dataclass(frozen=True)
+class _Unreadable:
+    rule: str
 
 
-def _expand(data: bytes, depth: int = 0) -> Iterator[tuple[str, bytes]]:
-    """*data* and whatever it contains, each with a description."""
+def _expand(data: bytes, depth: int = 0) -> Iterator[tuple[str, bytes | _Unreadable]]:
+    """*data* and whatever it contains, each with a description.
+
+    Content that cannot be read comes back as ``_Unreadable`` so the caller
+    reports it instead of passing over it.
+    """
     yield "bytes", data
+    if data.startswith(b"%PDF"):
+        yield "pdf", _Unreadable(PDF)
+        return
     if depth >= 3:
         return
     if data.startswith(b"PK\x03\x04"):
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                for name in archive.namelist():
-                    for where, inner in _expand(archive.read(name), depth + 1):
-                        yield f"zip member {name} {where}", inner
-        except (zipfile.BadZipFile, OSError):
-            pass
+                members = [(name, archive.read(name)) for name in archive.namelist()]
+        except (zipfile.BadZipFile, OSError, RuntimeError, ValueError):
+            yield "zip", _Unreadable(UNREADABLE_ARCHIVE)
+            return
+        for name, member in members:
+            for where, inner in _expand(member, depth + 1):
+                yield f"zip member {name} {where}", inner
     elif data.startswith(b"\x1f\x8b"):
         try:
-            yield from _expand(gzip.decompress(data), depth + 1)
+            inflated = gzip.decompress(data)
         except (OSError, EOFError):
-            pass
-    elif data.startswith(b"%PDF"):
-        for index, match in enumerate(_PDF_STREAM.finditer(data)):
-            try:
-                yield f"pdf stream {index}", zlib.decompress(match.group(1))
-            except zlib.error:
-                continue
+            yield "gzip", _Unreadable(UNREADABLE_ARCHIVE)
+            return
+        for where, inner in _expand(inflated, depth + 1):
+            yield f"gzip {where}", inner
 
 
-def _texts(raw: str) -> Iterator[tuple[str, str]]:
+def _texts(raw: str) -> Iterator[tuple[str, str | _Unreadable]]:
     """The places to search in one bundle file."""
     yield "file", raw
     try:
         stored = json.loads(raw)
     except json.JSONDecodeError:
+        yield "file", _Unreadable(UNDECODABLE)
         return
     yield "decoded JSON", "\n".join(_strings(stored))
-    if isinstance(stored, dict) and isinstance(stored.get("body_base64"), str):
+    if isinstance(stored, dict) and "body_base64" in stored:
         try:
-            data = base64.b64decode(stored["body_base64"], validate=True)
+            data = base64.b64decode(str(stored["body_base64"]), validate=True)
         except (binascii.Error, ValueError):
-            yield "body_base64", "(undecodable)"
+            yield "body_base64", _Unreadable(UNDECODABLE)
             return
         for where, chunk in _expand(data):
-            yield f"body_base64 {where}", chunk.decode("latin-1")
+            text = chunk if isinstance(chunk, _Unreadable) else chunk.decode("latin-1")
+            yield f"body_base64 {where}", text
 
 
 def check_text(name: str, raw: str, known: Sequence[KnownValue]) -> list[Finding]:
     findings: list[Finding] = []
     seen: set[tuple[str, str]] = set()
+
+    def add(rule: str, where: str) -> None:
+        if (rule, where) not in seen:
+            seen.add((rule, where))
+            findings.append(Finding(name, rule, where))
+
+    rules = _rules()
+    forms = [(v.label, form, text, case) for v in known for form, text, case in v.variants()]
     for where, text in _texts(raw):
-        for value in known:
-            if value.value in text and (value.label, where) not in seen:
-                seen.add((value.label, where))
-                findings.append(Finding(name, f"known value {value.label}", where))
-        for rule, pattern in SHAPES.items():
-            if pattern.search(text) and (rule, where) not in seen:
-                seen.add((rule, where))
-                findings.append(Finding(name, rule, where))
+        if isinstance(text, _Unreadable):
+            add(text.rule, where)
+            continue
+        lowered = text.lower()
+        for label, form, value, case_sensitive in forms:
+            hit = value in text if case_sensitive else value.lower() in lowered
+            if hit:
+                add(f"known value {label}", f"{where}, {form}")
+        for rule, test in rules.items():
+            if test(text):
+                add(rule, where)
     return findings
 
 
@@ -184,20 +258,35 @@ def check_bundle(root: Path, known: Sequence[KnownValue]) -> Report:
     return Report(files=len(files), findings=tuple(findings))
 
 
-def _zip_with(text: str) -> str:
+def _zip_with(text: str) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("planted.txt", text)
-    return base64.b64encode(buffer.getvalue()).decode("ascii")
+    return buffer.getvalue()
+
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
+# Where self_test hides each plant: the forms a stored body takes.
+PLANT_PLACES: dict[str, Callable[[dict[str, object], str], dict[str, object]]] = {
+    "in JSON": lambda stored, text: {**stored, "planted": {"note": text}},
+    "in body_text": lambda stored, text: {"status": 200, "body_text": text},
+    "inside a zip": lambda stored, text: {"status": 200, "body_base64": _b64(_zip_with(text))},
+    "inside gzip": lambda stored, text: {
+        "status": 200,
+        "body_base64": _b64(gzip.compress(text.encode("utf-8"))),
+    },
+}
 
 
 def self_test(sample: str, known: Sequence[KnownValue]) -> list[str]:
     """Plant every rule's sample in copies of *sample*; return the ones missed.
 
     *sample* is the text of a real bundle file. Each planted copy must yield a
-    finding for that rule and none of the clean copy's, and a value hidden in a
-    compressed archive must be found too. An empty return means every rule
-    caught its plant.
+    finding for that rule, in each place a body can hold text. An empty
+    return means every rule caught every plant.
     """
     stored = json.loads(sample)
     if check_text("sample", sample, known):
@@ -206,11 +295,8 @@ def self_test(sample: str, known: Sequence[KnownValue]) -> list[str]:
     plants += [(f"known value {v.label}", v.value) for v in known]
     missed: list[str] = []
     for rule, text in plants:
-        planted = dict(stored)
-        planted["planted"] = {"note": f"before {text} after"}
-        if rule not in {f.rule for f in check_text("plant", json.dumps(planted), known)}:
-            missed.append(f"{rule} in JSON")
-        zipped = {"status": 200, "body_base64": _zip_with(f"before {text} after")}
-        if rule not in {f.rule for f in check_text("plant", json.dumps(zipped), known)}:
-            missed.append(f"{rule} inside a zip")
+        for place, build in PLANT_PLACES.items():
+            planted = json.dumps(build(stored, f"before {text} after"))
+            if rule not in {f.rule for f in check_text("plant", planted, known)}:
+                missed.append(f"{rule} {place}")
     return missed
