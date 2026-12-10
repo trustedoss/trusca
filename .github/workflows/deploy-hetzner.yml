@@ -22,9 +22,9 @@ name: Deploy demo (Hetzner)
 #                       connection is trusted (accept-new) and a warning is logged.
 #   DEPLOY_SSH_PORT     (optional) SSH port, default 22
 #   DEPLOY_PATH         (optional) repo path on the server, default /opt/trustedoss/portal
-# Add a required reviewer on the `demo` Environment. release.yml requests a
-# deploy on every published release, so without a reviewer a release reaches the
-# public demo with nobody in the loop.
+# Add a required reviewer on the `demo` Environment. This workflow is dispatched
+# by hand only: releases do not request a deploy, because the demo is moving to a
+# static site and the host stays on its current version until it is retired.
 
 on:
   workflow_dispatch:
@@ -42,7 +42,7 @@ on:
 # NOT `release: types: [published]`. That trigger sat here unfired for every
 # release: the Release is created by release.yml with GITHUB_TOKEN, and events
 # raised by that token deliberately do not start workflows (GitHub's recursion
-# guard). release.yml now calls this workflow by name on its success path.
+# guard).
 
 # Never let two deploys touch the host at once; queue them instead of cancelling
 # (cancelling mid-upgrade could leave the stack half-recreated).
@@ -146,8 +146,7 @@ jobs:
           #
           # RESEED is only ever the literal 1 or 0 — the boolean input is
           # normalised here rather than interpolated, so nothing from the
-          # dispatch payload reaches the remote shell verbatim. A deploy
-          # requested by release.yml passes no reseed and therefore never does.
+          # dispatch payload reaches the remote shell verbatim.
           #
           # The input arrives through the step's `env:` block rather than an
           # expression written inline here. Expression interpolation is textual
