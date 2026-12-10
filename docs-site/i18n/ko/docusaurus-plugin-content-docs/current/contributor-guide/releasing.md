@@ -34,10 +34,8 @@ TRUSCA 릴리스는 `vX.Y.Z` 형식의 git 태그를 push하면 시작됩니다.
    backend와 frontend 포트를 노출해 Traefik/DNS/TLS 없이도 스모크를 돌릴 수
    있게 합니다. 그다음 문서화된 Quickstart first-scan 스모크를 실행합니다.
    헬스 폴링 → `create_super_admin` → 로그인 → projects API 순서입니다. 성공하면
-   `gh release edit <tag> --draft=false --latest`로 Release를 공개하고, 이어서
-   [`deploy-hetzner.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/deploy-hetzner.yml)에
-   그 태그로 공개 데모를 올려 달라고 요청합니다. 이 배포는 `demo` 환경의 승인자를
-   기다리므로, 릴리스가 아무도 모르는 사이에 데모 호스트까지 나가지는 않습니다.
+   `gh release edit <tag> --draft=false --latest`로 Release를 공개합니다. 릴리스는
+   공개 데모를 배포하지 않습니다.
 
 ```
 build ──▶ merge ──▶ release (draft) ──▶ release-gate ──▶ 공개 (draft=false)
@@ -133,11 +131,6 @@ pull해서 실행해봐야만 설치 가능 여부를 증명할 수 있기 때�
    없습니다. [릴리스 태그 서명](#릴리스-태그-서명)을 보세요.
 6. `release-gate` 잡을 지켜봅니다. 초록색이 되면 Release가 자동으로 공개되고
    `latest`로 표시됩니다. 별도 수동 작업은 필요 없습니다.
-7. 데모 배포를 승인합니다. Release가 공개되면 `demo` 환경에 대한
-   `deploy-hetzner.yml` 실행이 하나 걸리고 승인자를 기다립니다. 데모를 이전
-   릴리스에 그대로 두려면 승인하지 않으면 됩니다. 이렇게 걸린 실행은 시드를
-   다시 만들지 않으므로, 릴리스가 `scripts/seed_demo.py`를 바꿨다면 워크플로를
-   직접 `reseed: true`로 실행하십시오.
 
 ## 릴리스 태그 서명
 

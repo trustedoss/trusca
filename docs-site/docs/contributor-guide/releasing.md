@@ -33,11 +33,8 @@ The workflow runs four stages in order, each depending on the previous one:
    overlay that publishes the backend + frontend ports so the smoke can run
    without Traefik/DNS/TLS), and runs the documented Quickstart first-scan smoke:
    health poll → `create_super_admin` → login → projects API. On success it runs
-   `gh release edit <tag> --draft=false --latest` to reveal the Release, then
-   asks [`deploy-hetzner.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/deploy-hetzner.yml)
-   to roll the public demo forward to that tag. That deploy waits on the `demo`
-   Environment's required reviewer, so a release never reaches the demo host
-   unattended.
+   `gh release edit <tag> --draft=false --latest` to reveal the Release. A release
+   does not deploy the public demo.
 
 ```
 build ──▶ merge ──▶ release (draft) ──▶ release-gate ──▶ reveal (draft=false)
@@ -139,11 +136,6 @@ unrelated (e.g. infrastructure) reason, a maintainer can reveal it by hand with
    cannot carry a signature at all. See [Signing release tags](#signing-release-tags).
 6. Watch the `release-gate` job. When it goes green the Release is public and
    marked `latest` automatically — no manual step is needed.
-7. Approve the demo deploy. Revealing the Release queues a `deploy-hetzner.yml`
-   run against the `demo` Environment; it waits for a reviewer. Leave it
-   unapproved if the demo should stay on the previous release. The queued run
-   never reseeds — when the release changes `scripts/seed_demo.py`, dispatch the
-   workflow by hand with `reseed: true` instead.
 
 ## Signing release tags
 
