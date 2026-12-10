@@ -58,6 +58,8 @@ NOT_COVERED_JOBS = {
     "image-scan": "builds and scans the worker image",
     "frontend-bundle-audit": "needs a production bundle built first",
     "docs-build": "builds the Docusaurus site in two languages",
+    "static-demo-capture": "seeds a database, runs the backend and walks the "
+    "static build in a browser",
     "nightly-alert": "has no run steps; it opens an issue on scheduled failures",
 }
 

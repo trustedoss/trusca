@@ -1609,6 +1609,148 @@ jobs:
         run: npm run build
 
   # -------------------------------------------------------------------------
+  # 6b) Static demo capture. The public demo is a build of the web app that
+  #     answers from stored responses, and those files are public. This job
+  #     makes them the way the release will: a fresh database seeded with
+  #     `seed_demo --demo-only`, then the backend restarted in read-only demo
+  #     mode, so the backend's own demo guards decide what an administrator
+  #     can read. `scripts.demo_capture` requests the plan, refuses any status
+  #     the plan does not expect, and refuses the bundle if it holds one of
+  #     this run's secrets (generated here, so a match cannot be a
+  #     coincidence), a password hash, a token or a runner path. Then the
+  #     static build walks every screen on the bundle and fails on any request
+  #     it has no file for.
+  #
+  #     No docker-compose: the services and a plain uvicorn are enough, and the
+  #     database password carries the run id so it appears nowhere else.
+  # -------------------------------------------------------------------------
+  static-demo-capture:
+    name: static-demo-capture
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17.2-alpine
+        env:
+          POSTGRES_USER: trustedoss
+          POSTGRES_PASSWORD: capture-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: trustedoss
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U trustedoss -d trustedoss"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+asyncpg://trustedoss:capture-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/trustedoss
+      REDIS_URL: redis://localhost:6379/0
+      APP_ENV: demo
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/backend/requirements-dev.txt
+
+      - name: Install backend deps
+        working-directory: apps/backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Generate this run's secrets
+        run: |
+          set -euo pipefail
+          for name in SECRET_KEY API_KEY_HMAC_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Migrate and seed the demo dataset
+        working-directory: apps/backend
+        run: |
+          set -euo pipefail
+          alembic upgrade head
+          python scripts/seed_demo.py --demo-only
+
+      - name: Start the backend in read-only demo mode
+        working-directory: apps/backend
+        env:
+          DEMO_READ_ONLY: "true"
+          DEMO_ALLOW_SANDBOX_SCANS: "false"
+        run: |
+          set -euo pipefail
+          nohup uvicorn main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/backend.log"
+          exit 1
+
+      - name: Capture the static demo bundle
+        working-directory: apps/backend
+        run: |
+          set -euo pipefail
+          python -m scripts.demo_capture \
+            --base-url http://127.0.0.1:8000 \
+            --out "$RUNNER_TEMP/demo-data" \
+            --secret-env SECRET_KEY \
+            --secret-env API_KEY_HMAC_SECRET \
+            --secret-env DATABASE_URL \
+            --mask-tokens \
+            --summary "$RUNNER_TEMP/demo-summary.md"
+          cat "$RUNNER_TEMP/demo-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install frontend deps
+        working-directory: apps/frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Walk the static build on the captured bundle
+        working-directory: apps/frontend
+        env:
+          STATIC_DEMO_BUNDLE: ${{ runner.temp }}/demo-data
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:static-demo
+
+      # Only a bundle that passed every check is uploaded. On a refusal the
+      # capture deletes its folder and prints rule and file names only.
+      - name: Upload the bundle for inspection
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-demo-bundle
+          path: ${{ runner.temp }}/demo-data
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Backend log on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/backend.log" || true
+
+  # -------------------------------------------------------------------------
   # 7) E2E — Playwright against a real docker-compose dev stack with the
   #    Celery worker in mock-scan mode. Runs in parallel with the other jobs
   #    so PR latency is gated by the slowest job, not the sum.

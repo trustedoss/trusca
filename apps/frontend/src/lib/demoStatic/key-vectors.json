@@ -124,6 +124,27 @@
       "request": "/auth/login",
       "key": "POST /auth/login",
       "sha256": "48bad10a894cc8658e13d493d1e64dfccb1d87809712cfb6e57748d38876239e"
+    },
+    {
+      "note": "A non-UTF-8 escape is kept as written",
+      "method": "GET",
+      "request": "/v1/items?q=%FF",
+      "key": "GET /v1/items?q=%25FF",
+      "sha256": "f3073b036d743a244ecd117b89a387c28eb0662e122d477bd598e6eda5287317"
+    },
+    {
+      "note": "A lone percent sign is kept as written",
+      "method": "GET",
+      "request": "/v1/items?q=100%",
+      "key": "GET /v1/items?q=100%25",
+      "sha256": "ec3fc694bdc2597c48f6a1d47ef34b66ffe1269f0f25e49fd9cded2901736339"
+    },
+    {
+      "note": "A comma in a value is encoded",
+      "method": "GET",
+      "request": "/v1/approvals?status=pending,under_review",
+      "key": "GET /v1/approvals?status=pending%2Cunder_review",
+      "sha256": "f1c26a8db5c8e261b870afbe16d4db5df3e6aed40a856052866a99c3418c2936"
     }
   ]
 }

@@ -8,11 +8,16 @@
  * one.
  *
  *   npx playwright test --config=playwright.static-demo.config.ts
+ *
+ * With STATIC_DEMO_BUNDLE pointing at a captured bundle (CI's
+ * static-demo-capture job), it serves that instead and runs only
+ * captured.spec.ts, which walks the screens on the captured data.
  */
 import { defineConfig, devices } from "@playwright/test";
 
 import {
   STATIC_DEMO_BASE_PATH,
+  STATIC_DEMO_BUNDLE,
   STATIC_DEMO_DATA_BASE,
   STATIC_DEMO_OUT_DIR,
 } from "./tests/static-demo/paths";
@@ -25,6 +30,7 @@ const env = {
 
 export default defineConfig({
   testDir: "./tests/static-demo",
+  testMatch: STATIC_DEMO_BUNDLE ? "captured.spec.ts" : "explore.spec.ts",
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
