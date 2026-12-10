@@ -80,7 +80,7 @@ from models import License as LicenseModel
 from services.license_conflict import CONFLICT_VERDICT_VALUES, ConflictVerdict
 from services.license_service import judge_scan_licenses
 from services.license_translations import obligation_text_ko
-from services.obligation_service import sync_catalog_obligations
+from services.obligation_service import persist_catalog_obligations
 from services.project_detail_service import _license_rank_case
 from services.project_service import ProjectError, ProjectForbidden, ProjectNotFound
 from services.scan_resolution import resolve_snapshot_scan_id
@@ -305,7 +305,9 @@ async def list_project_compliance(
     # v2.2 c4: materialise structured obligation catalog before the join so
     # licenses observed in this scan carry their concrete obligation rows.
     # Idempotent + additive (never overwrites operator-/seed-authored rows).
-    await sync_catalog_obligations(session, scan_id=scan_id)
+    # Committed, so the obligation ids this list returns resolve in the
+    # obligation detail endpoint.
+    await persist_catalog_obligations(session, scan_id=scan_id)
 
     category_filter = _normalize_category_filter(categories)
     if category_filter == []:
