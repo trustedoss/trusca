@@ -72,7 +72,7 @@ body:
         - Docker Compose (development)
         - Docker Compose (production)
         - Helm chart (Kubernetes)
-        - The public demo (trusca-demo.duckdns.org)
+        - The static demo (trustedoss.github.io/trusca/demo)
         - Other (describe in environment)
     validations:
       required: true

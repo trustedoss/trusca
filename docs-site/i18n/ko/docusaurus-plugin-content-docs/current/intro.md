@@ -22,7 +22,7 @@ TRUSCA가 처음이라면 권장 경로를 따르십시오. 각 단계는 앞 �
 2. **실제 프로젝트 첫 스캔**: [Quickstart 5단계](./quickstart.md#first-real-scan)에서 데모 스택 그대로 프로젝트를 등록하고 자기 코드를 스캔합니다.
 3. **프로덕션으로 이행**: [Docker Compose](./installation/docker-compose.md) 또는 [Helm 차트](./installation/helm.md)를 사용합니다.
 
-설치보다 평가가 먼저라면? 설치 없이 읽기 전용 [라이브 데모](./installation/live-demo.md)를 둘러보십시오.
+설치보다 평가가 먼저라면? 설치나 계정 없이 브라우저에서 읽기 전용 [정적 데모](https://trustedoss.github.io/trusca/demo/)를 둘러보십시오([데모에서 볼 수 있는 것](./installation/live-demo.md#try-the-static-demo)).
 
 ## 제공 기능
 
@@ -45,7 +45,7 @@ TRUSCA가 처음이라면 권장 경로를 따르십시오. 각 단계는 앞 �
 - **취약점 데이터베이스 아님.** Trivy DB를 통해 NVD, OSV, GHSA, EPSS, KEV를
   소비할 뿐, 직접 큐레이션하지 않습니다.
 - **기본 배포는 호스팅 SaaS가 아님.** 자체 인프라에서 `docker-compose` 또는 Helm
-  차트로 운영합니다. 읽기 전용 [라이브 데모](./installation/live-demo.md)도 제공합니다.
+  차트로 운영합니다. 브라우저에서 여는 읽기 전용 [정적 데모](https://trustedoss.github.io/trusca/demo/)도 있습니다.
 
 ## 프로젝트
 

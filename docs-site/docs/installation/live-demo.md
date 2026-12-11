@@ -1,43 +1,62 @@
 ---
 id: live-demo
-title: Live read-only demo
-description: Run TRUSCA as a public, read-only live demo with a nightly dataset reset.
-sidebar_label: Live demo
+title: Read-only demo
+description: Try TRUSCA in the static demo in your browser, or run your own read-only demo instance with a nightly dataset reset.
+sidebar_label: Demo
 sidebar_position: 4
 ---
 
-# Live read-only demo
+# Read-only demo
 
-The portal can run as a **public live demo**: anyone can sign in with the seeded
-demo accounts and browse real projects, scans, vulnerabilities, licenses, SBOMs,
-and reports — but **all writes are disabled**, and the dataset is reset to a
-clean state every night.
+There are two ways to look at TRUSCA without installing it for real use: the
+**static demo** in your browser, and a **read-only instance** you run yourself.
 
-## Try the hosted demo
+## Try the static demo
 
-A hosted instance is live at **[trusca-demo.duckdns.org](https://trusca-demo.duckdns.org)**:
+The static demo is at
+**[trustedoss.github.io/trusca/demo/](https://trustedoss.github.io/trusca/demo/)**.
+It is a build of the web app that answers from API responses captured when a
+release is built, so it runs entirely in your browser and sends nothing to a
+server.
 
-- **Sign in** with a seeded demo account: `explore@demo.trustedoss.dev` to look
-  around, including the administration screens, `dev@demo.trustedoss.dev` to run
-  a live scan, or any of the per-team `*-admin@demo.trustedoss.dev` accounts. The password is
-  `DemoTest2026!` for all of them, and the login page has a one-click **Fill
-  demo credentials** button. There is no self-service sign-up: creating an
-  account is a write, so the demo offers the shared accounts instead.
-- **Browse** real projects, components, CVEs, licenses, SBOMs, and reports.
-  Every create / update / delete returns a friendly `403` — the demo is
-  read-only.
-- **Upload an SBOM** — a CycloneDX file, for example one produced by
-  [BomLens](https://github.com/sktelecom/bomlens) — to the **Demo Sandbox**
-  project and watch TRUSCA match it against licenses and CVEs, no source needed.
-  You can also run a small (≤ 10 MB) live source scan there. The Demo Sandbox is
-  visible when you sign in as `explore@demo.trustedoss.dev` or
-  `dev@demo.trustedoss.dev`.
-- **Housekeeping** — the dataset, including the sandbox, is wiped and reseeded
-  every night, so anything you upload is temporary and visible to other
-  visitors. Do **not** upload proprietary or confidential SBOMs.
+- **Pick a role** on the sign-in screen: **Continue as administrator** sees
+  every project and the administration screens, **Continue as developer** sees
+  the projects of one team. No account or password is needed, and the banner
+  at the top switches between the two.
+- **Browse** projects, components, vulnerabilities, licenses, obligations,
+  SBOMs, scans and approvals. The data is a seeded demo dataset plus the scan
+  results of three open source projects. Filtering, sorting and paging work.
+  SBOM, NOTICE and Excel report downloads and the logs of finished scans are
+  included.
+- **What it cannot do**: anything that changes data. Creating, editing,
+  deleting, approving, starting a scan and uploading an SBOM are disabled or
+  show the read-only demo notice. Text search, the PDF report, CSV exports and
+  live scan progress are not available, and neither are the administration
+  screens that a read-only instance hides (such as backups and the
+  anonymisation queue).
+- **How current it is**: each release publishes its own demo, so the screens
+  are those of the latest release. The times of events inside the system
+  (scans, audit entries, notifications) are moved forward by the time since
+  the capture, so they read as recent. External dates such as CVE publication
+  dates are left as captured.
 
-The rest of this page explains how to stand up **your own** read-only demo with
-the same building blocks.
+To scan your own code, [install TRUSCA](docker-compose.md) or follow the
+[Quickstart](../quickstart.md).
+
+## Run your own read-only demo
+
+The rest of this page explains how to run a read-only instance that others can
+sign in to: anyone can browse real projects, scans, vulnerabilities,
+licenses, SBOMs and reports, but **all writes are disabled**, and the dataset
+is reset to a clean state every night.
+
+An instance seeded with the demo dataset has the seeded demo accounts:
+`explore@demo.trustedoss.dev` (a super admin), `dev@demo.trustedoss.dev` (a
+developer) and the per-team `*-admin@demo.trustedoss.dev` accounts, all with
+the password from `DEMO_SUPER_ADMIN_PASSWORD` (see **Pin a stable demo
+password** below). The login page shows a **Fill demo credentials** button for
+`explore@demo.trustedoss.dev`; it fills the published default password, so
+once you pin your own, give visitors that one instead. There is no self-service sign-up: creating an account is a write.
 
 This is built from two independent pieces:
 
@@ -131,8 +150,8 @@ The middleware is the real boundary; the UI gating only avoids dead-end clicks.
 
 ## 2. Daily reset (systemd timer)
 
-The Hetzner demo host runs the reset on a **systemd timer**. The unit files ship
-in `deploy/hetzner/`:
+On a demo host, run the reset on a **systemd timer**. The unit files ship in
+`deploy/hetzner/`:
 
 - `trustedoss-demo-reset.service` — a `oneshot` unit that runs the reset script
   inside the running backend container:
@@ -173,13 +192,10 @@ sudo systemctl enable --now trustedoss-demo-reset.timer
 :::note Pin a stable demo password
 Set `DEMO_SUPER_ADMIN_PASSWORD` in the host `.env`. Leaving it unset does
 **not** produce a random password: the seed falls back to a fixed value that is
-published in this repository and in the pages that document the public demo, so
-every account on your instance would have a password anyone can look up. Pin
-your own, and treat a demo as reachable by whoever can reach the network it is
+published in this repository and its documentation, so every account on your
+instance would have a password anyone can look up. Pin your own, and treat a demo as reachable by whoever can reach the network it is
 on.
 :::
-
-See [Demo SaaS hosting](./gcp-deploy.md) for where the public demo runs and how it is operated.
 
 :::note Manual reset
 Trigger a reset on demand without waiting for the timer:

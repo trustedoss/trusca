@@ -1,16 +1,26 @@
 ---
 id: gcp-deploy
-title: Demo SaaS hosting
-description: Where the public Demo SaaS runs today (Hetzner Cloud, docker-compose) and why the earlier GCP/Terraform runbook was retired.
-sidebar_label: Demo SaaS hosting
+title: Demo hosting
+description: Where the public demo runs (a static build on GitHub Pages) and why the earlier hosted instance and GCP runbook were retired.
+sidebar_label: Demo hosting
 sidebar_position: 3
 ---
 
-# Demo SaaS hosting
+# Demo hosting
 
-The public Demo SaaS runs on a single **Hetzner Cloud ARM server** (CAX31,
-8 vCPU / 16 GB) using the same `docker-compose.yml` stack as a self-hosted
-production install, fronted by a TLS-terminating reverse proxy on the host.
+The public demo is a static build of the web app, published with this
+documentation site on GitHub Pages at
+[trustedoss.github.io/trusca/demo/](https://trustedoss.github.io/trusca/demo/).
+It has no server: the screens answer from API responses captured when a
+release is built, so there is nothing to operate, back up or reset. How the
+demo is built and published is in
+[Releasing → The static demo](../contributor-guide/releasing.md#the-static-demo),
+and what it shows is in [Read-only demo](live-demo.md#try-the-static-demo).
+
+Before the static demo, the public demo was a hosted instance: one Hetzner
+Cloud server running the same `docker-compose.yml` stack as a self-hosted
+install, with read-only mode and a nightly reset. That instance is being shut
+down, and these docs no longer link to it.
 
 :::info This page replaced the GCP runbook
 An earlier version of this page described a GCP deployment (Cloud Run +
@@ -21,33 +31,11 @@ several times higher. The Terraform module was never shipped: there is no
 `terraform/` directory in this repository.
 :::
 
-## What runs where
+## Running a demo yourself
 
-| Concern | Demo SaaS choice |
-| --- | --- |
-| Compute | One Hetzner CAX31 (ARM64) VPS |
-| Orchestration | `docker-compose.yml` — the same production bundle documented in [Install](docker-compose.md) |
-| TLS / ingress | Reverse proxy on the host (ports 80/443) |
-| Backups | Daily `scripts/backup.sh` via a systemd timer, shipped off-host |
-| Demo data reset | Nightly demo re-seed via a systemd timer |
-
-Because the Demo SaaS is a stock docker-compose install, there is no
-separate cloud-specific runbook to follow: the [installation
-guide](docker-compose.md), [upgrade guide](upgrade.md), and
-[backup/restore guide](../admin-guide/backup-and-restore.md) apply as-is.
-The Hetzner-specific pieces (server provisioning, the reverse proxy, and the
-systemd timers for backup and the nightly reset) are operator plumbing, not a
-product feature, so they live in the deployment's private ops repository
-rather than in these public docs.
-
-## Demo accounts
-
-Seeded demo credentials and the nightly reset behaviour are documented in
-[Live demo](live-demo.md). The demo organization is recreated from scratch
-every night — anything you create there is discarded.
-
-## Production deployments
-
-The Demo SaaS exists to showcase the product. For real data, deploy
-on-premises with [docker-compose](docker-compose.md) or on Kubernetes with
-the [Helm chart](helm.md).
+To run a read-only instance that people can sign in to, use a normal install
+([Docker Compose](docker-compose.md) or the [Helm chart](helm.md)) with the
+read-only mode and nightly reset described in
+[Read-only demo](live-demo.md#run-your-own-read-only-demo). The demo
+organization is recreated from scratch every night, so anything created there
+is discarded. For real data, deploy without the demo mode.

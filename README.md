@@ -15,7 +15,7 @@
 
 **TRUSCA** (short for Trusted SCA) is an Apache-2.0 licensed, self-hosted alternative to commercial Software Composition Analysis (SCA) products. It unifies vulnerability tracking (CVE), license compliance, and Software Bill of Materials (SBOM) management for engineering and legal teams.
 
-> **🔭 Live demo:** **[trusca-demo.duckdns.org](https://trusca-demo.duckdns.org)** — a public, read-only demo seeded with real projects, scans, CVEs, licenses, and SBOMs. Sign in as `dev@demo.trustedoss.dev` / `DemoTest2026!` (the same password works for every seeded account). Writes are disabled and the dataset resets nightly; you can also upload a CycloneDX SBOM to the **Demo Sandbox** project and watch it matched against licenses and CVEs. See [Live demo](https://trustedoss.github.io/trusca/docs/installation/live-demo).
+> **🔭 Demo:** **[trustedoss.github.io/trusca/demo](https://trustedoss.github.io/trusca/demo/)** is a read-only tour of the web app that runs in your browser, with no account or password: continue as an administrator or a developer and browse projects, scans, CVEs, licenses, and SBOMs from a seeded instance and three open source projects. Nothing reaches a server, so creating, editing, and scanning are not available. See [Read-only demo](https://trustedoss.github.io/trusca/docs/installation/live-demo).
 
 ---
 
@@ -95,7 +95,7 @@ After roughly 30 seconds the dev containers (`postgres`, `redis`, `backend`, `ce
 
 - **Production (Docker Compose)** — use the bundled `docker-compose.yml` (Traefik + Let's Encrypt). See the [installation guide](https://trustedoss.github.io/trusca/docs/installation/docker-compose).
 - **Production (Kubernetes / Helm)** — the production-grade chart (`charts/trustedoss`) ships bundled-or-external PostgreSQL & Redis, an Ingress with cert-manager TLS, and a migration Job. See the [Helm / Kubernetes guide](https://trustedoss.github.io/trusca/docs/installation/helm).
-- **Read-only live demo** — try the hosted instance at **[trusca-demo.duckdns.org](https://trusca-demo.duckdns.org)** (`dev@demo.trustedoss.dev` / `DemoTest2026!`), or run your own with `DEMO_READ_ONLY=true`. See [Live demo](https://trustedoss.github.io/trusca/docs/installation/live-demo).
+- **Read-only demo**: browse the [static demo](https://trustedoss.github.io/trusca/demo/) in your browser, or run your own read-only instance with `DEMO_READ_ONLY=true`. See [Read-only demo](https://trustedoss.github.io/trusca/docs/installation/live-demo).
 - **API reference** — the hosted OpenAPI reference is at [`/reference/api`](https://trustedoss.github.io/trusca/reference/api).
 
 ## Repository layout

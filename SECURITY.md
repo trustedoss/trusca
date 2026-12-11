@@ -97,7 +97,7 @@ This policy covers vulnerabilities in:
 - Bundled integrations and Celery tasks (`apps/backend/integrations/`, `apps/backend/tasks/`)
 - Official Docker images, Docker Compose configurations, and Helm chart
 - Official install / upgrade / backup / restore scripts (`scripts/`)
-- The public demo deployment (`trusca-demo.duckdns.org`)
+- The static demo (`https://trustedoss.github.io/trusca/demo/`): data in its published bundle that should not be public, or a way to make it act against a visitor
 - The official GitHub Action / GitLab CI template / Jenkinsfile examples
 
 ### Out of scope
@@ -105,7 +105,8 @@ This policy covers vulnerabilities in:
 - Vulnerabilities in upstream third-party software (cdxgen, Trivy, PostgreSQL, Redis, etc.). Please report those to the respective projects. We will coordinate downstream patches once an upstream advisory is available.
 - Findings from automated scanners that have no demonstrated impact (e.g. "missing X-Frame-Options on a non-rendering API").
 - Social-engineering scenarios that require maintainers to take an unusual action.
-- Denial-of-service via volumetric load against the demo SaaS instance.
+- Access control in the static demo. It has no server and no accounts: the role picker, the hidden administration screens and the disabled write buttons only shape what the screens show, and everything in its bundle is public by design. Reading that data some other way is not a vulnerability.
+- Denial-of-service via volumetric load against GitHub Pages, which hosts the documentation site and the static demo.
 
 ---
 
