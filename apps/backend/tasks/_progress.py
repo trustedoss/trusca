@@ -79,6 +79,7 @@ On-disk log persistence (this PR — scan log download):
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 import uuid
 from collections.abc import Callable
@@ -245,6 +246,49 @@ def close_log_file(scan_id: uuid.UUID | str) -> None:
             scan_id=key,
             error=str(exc),
         )
+
+
+SCAN_LOG_FILENAME = "scan.log"
+
+
+def remove_scan_workspace(scan_id: uuid.UUID | str, workspace: Path) -> None:
+    """Close the scan's log handle and empty its workspace, keeping ``scan.log``.
+
+    Called from the scan tasks' ``finally``. The workspace holds the fetched
+    source and the tool outputs, which are not needed once the scan ends, but
+    ``scan.log`` is what ``GET /v1/scans/{scan_id}/log`` serves after the scan
+    finished. Removing the whole directory here made every finished scan's log
+    download return 404. The directory itself, with only ``scan.log`` left in
+    it, is reclaimed by ``workspace_cleaner`` once the scan is old enough.
+
+    A workspace that ends up empty (the scan never wrote a log line) is
+    removed. Best-effort, never raises, like the ``rmtree(ignore_errors=True)``
+    it replaces.
+    """
+    close_log_file(scan_id)
+    try:
+        entries = list(workspace.iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        try:
+            if entry.is_symlink() or not entry.is_dir():
+                if entry.name == SCAN_LOG_FILENAME and not entry.is_symlink():
+                    continue
+                entry.unlink(missing_ok=True)
+            else:
+                shutil.rmtree(entry, ignore_errors=True)
+        except OSError as exc:
+            log.warning(
+                "scan_workspace_entry_remove_failed",
+                scan_id=str(scan_id),
+                error=str(exc),
+            )
+    try:
+        workspace.rmdir()
+    except OSError:
+        # Not empty: scan.log stays for the download endpoint.
+        pass
 
 
 def _append_log_line_to_disk(

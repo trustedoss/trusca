@@ -403,9 +403,12 @@ def test_scan_source_cdxgen_failure_marks_scan_failed(
     assert "cdxgen" in scan.error_message.lower() or "unexpected" in scan.error_message.lower()
     assert scan.completed_at is not None
 
-    # Workspace must have been cleaned up by the task's `finally`.
+    # The task's `finally` empties the workspace but keeps scan.log, which the
+    # log download endpoint serves; the failure reason is its last line.
     workspace_dir = tmp_path / str(scan_id)
-    assert not workspace_dir.exists(), "workspace must be cleaned up after failure"
+    assert sorted(p.name for p in workspace_dir.iterdir()) == ["scan.log"]
+    log_lines = (workspace_dir / "scan.log").read_text().splitlines()
+    assert log_lines[-1].endswith(f"[cdxgen/stderr] {scan.error_message}")
 
 
 # ---------------------------------------------------------------------------

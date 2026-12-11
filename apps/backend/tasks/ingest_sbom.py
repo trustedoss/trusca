@@ -33,8 +33,9 @@ Idempotency:
 
 Workspace:
     A fresh ``{workspace_root()}/<scan_id>/`` holds the transient Trivy output
-    and is removed in ``finally`` (``shutil.rmtree(ignore_errors=True)`` — the
-    orphan workspace cleaner reclaims anything a SIGKILL leaves behind). The
+    and is emptied in ``finally`` except for ``scan.log`` (the orphan
+    workspace cleaner reclaims the directory later, and anything a SIGKILL
+    leaves behind). The
     uploaded SBOM lives OUTSIDE this per-scan tree (under
     ``{workspace_root()}/sbom-ingest/...``) so the ``finally`` cleanup never
     deletes it — that durable copy backs the ``sbom_cyclonedx`` ScanArtifact
@@ -45,7 +46,6 @@ Workspace:
 from __future__ import annotations
 
 import json
-import shutil
 import uuid
 from pathlib import Path
 from typing import Any
@@ -69,8 +69,8 @@ from services import sbom_conformance, scan_inputs
 from services.sbom_convert import UnsupportedSbomFormat, to_cyclonedx
 from services.vulnerability_matching import persist_trivy_findings
 from tasks._progress import (
-    close_log_file,
     make_line_callback,
+    remove_scan_workspace,
     reset_log_counter,
 )
 from tasks._scan_pipeline import (
@@ -225,14 +225,12 @@ def ingest_sbom_task(self: Any, scan_id: str) -> None:
         log.exception("ingest_sbom_unhandled_error")
         record_terminal_failure(scan_uuid, f"unexpected error: {exc}")
     finally:
-        # Release the per-scan disk-log handle BEFORE rmtree so the FD does not
-        # race with the directory removal. Idempotent: no handle was ever opened
-        # for a scan that emitted no log lines. The rmtree removes ONLY the
-        # transient per-scan workspace — the uploaded SBOM (and its durable
+        # Closes the per-scan log handle, then removes the workspace except
+        # scan.log (served by the log download endpoint). Only the transient
+        # per-scan workspace is touched: the uploaded SBOM (and its durable
         # ScanArtifact path) live under {workspace_root()}/sbom-ingest/... and
         # survive.
-        close_log_file(scan_uuid)
-        shutil.rmtree(workspace, ignore_errors=True)
+        remove_scan_workspace(scan_uuid, workspace)
         structlog.contextvars.unbind_contextvars("scan_id", "task_id", "task_kind")
 
 

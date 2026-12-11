@@ -44,11 +44,11 @@ Idempotency:
     project" — a re-execution cannot collide with a parallel scan.
 
 Workspace:
-    Each task creates ``${WORKSPACE_HOST_PATH}/<scan_id>/`` and removes it in
-    ``finally``. We use ``shutil.rmtree(..., ignore_errors=True)`` because
-    user-policy forbids ``rm`` shell calls and a partial cleanup on shutdown
-    is acceptable — the orphan workspace cleaner (Phase 2.8) reclaims any
-    leftover trees that survive a SIGKILL.
+    Each task creates ``${WORKSPACE_HOST_PATH}/<scan_id>/`` and empties it in
+    ``finally`` (``tasks._progress.remove_scan_workspace``), keeping only
+    ``scan.log`` for the log download endpoint. The orphan workspace cleaner
+    (Phase 2.8) reclaims the directory later, and any leftover trees that
+    survive a SIGKILL.
 """
 
 from __future__ import annotations
@@ -168,11 +168,11 @@ from services.source_preservation_service import (
 )
 from services.vulnerability_matching import persist_trivy_findings
 from tasks._progress import (
-    close_log_file,
-    reset_log_counter,
+    make_line_callback as _make_line_callback,
 )
 from tasks._progress import (
-    make_line_callback as _make_line_callback,
+    remove_scan_workspace,
+    reset_log_counter,
 )
 from tasks._scan_pipeline import (
     mark_failed,
@@ -395,14 +395,9 @@ def _run_source_task(self: Any, scan_id: str, *, engine: str) -> None:
         log.exception("scan_source_unhandled_error")
         _record_terminal_failure(scan_uuid, f"unexpected error: {exc}")
     finally:
-        # Release the per-scan disk-log file handle BEFORE rmtree so the FD
-        # does not race with the directory removal on a kernel that holds the
-        # open fd's inode (worker SIGKILL would leak it; the explicit close
-        # makes the happy / terminal path tidy). Idempotent: a scan that never
-        # emitted a log line never opened a handle, and close_log_file no-ops
-        # for missing keys.
-        close_log_file(scan_uuid)
-        shutil.rmtree(workspace, ignore_errors=True)
+        # Closes the per-scan log handle, then removes the workspace except
+        # scan.log, which the log download endpoint serves after the scan.
+        remove_scan_workspace(scan_uuid, workspace)
         structlog.contextvars.unbind_contextvars("scan_id", "task_id", "task_kind")
 
 
