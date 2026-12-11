@@ -110,7 +110,7 @@ check("scope: ungated extensions are out of scope", () => {
 
 check("scope: paths outside the scan roots are out of scope", () => {
   assert.equal(isTargeted("tools/ko-style/lint.mjs", excluded), false);
-  assert.equal(isTargeted("deploy/hetzner/remote-deploy.sh", excluded), false);
+  assert.equal(isTargeted("deploy/systemd/trustedoss-demo-reset.service", excluded), false);
   assert.equal(isTargeted("docs-site/docusaurus.config.ts", excluded), false);
   assert.equal(isTargeted(".github/workflows/ci.yml", excluded), false);
 });
@@ -142,10 +142,6 @@ check("scope: the chart's own license copies are not stamped", () => {
   ]) {
     assert.equal(isTargeted(rel, excluded), false, rel);
   }
-});
-
-check("scope: cloud-init is excluded (first line is load-bearing)", () => {
-  assert.equal(isTargeted("scripts/hetzner-cloud-init.yaml", excluded), false);
 });
 
 // --- Helm comment form -------------------------------------------------------

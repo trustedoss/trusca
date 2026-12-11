@@ -151,7 +151,7 @@ The middleware is the real boundary; the UI gating only avoids dead-end clicks.
 ## 2. Daily reset (systemd timer)
 
 On a demo host, run the reset on a **systemd timer**. The unit files ship in
-`deploy/hetzner/`:
+`deploy/systemd/`:
 
 - `trustedoss-demo-reset.service` — a `oneshot` unit that runs the reset script
   inside the running backend container:
@@ -183,8 +183,8 @@ The reset (`apps/backend/scripts/reset_demo.py`):
 Install and enable the timer on the host:
 
 ```bash
-sudo cp deploy/hetzner/trustedoss-demo-reset.service /etc/systemd/system/
-sudo cp deploy/hetzner/trustedoss-demo-reset.timer   /etc/systemd/system/
+sudo cp deploy/systemd/trustedoss-demo-reset.service /etc/systemd/system/
+sudo cp deploy/systemd/trustedoss-demo-reset.timer   /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now trustedoss-demo-reset.timer
 ```

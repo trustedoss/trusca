@@ -5,10 +5,10 @@ scripts/lib/compose_args.sh's compose_args_from_env() (#441).
 
 Neither this helper nor the inline logic it replaced in scripts/upgrade.sh
 had ever been executed by anything CI runs - both were exercised only by an
-operator actually deploying. deploy/hetzner/remote-deploy.sh's own
-crash-recovery restart hard-coded `-f docker-compose.yml` with no COMPOSE_FILE
-handling at all before this change (#441), which this repo's shellcheck gate
-cannot catch (it checks syntax, not which env var wins). This drives the real
+operator actually deploying. The hosted demo's deploy script (since removed)
+hard-coded `-f docker-compose.yml` in its crash-recovery restart with no
+COMPOSE_FILE handling at all before this change (#441), which this repo's
+shellcheck gate cannot catch (it checks syntax, not which env var wins). This drives the real
 function through subprocess with a real temp directory and .env file rather
 than re-describing the bash in Python, which would test the description
 instead of the shell.
@@ -25,7 +25,7 @@ COMPOSE_ARGS_SH = REPO_ROOT / "scripts" / "lib" / "compose_args.sh"
 
 def _compose_args(tmp_path: Path, *, env: dict[str, str] | None = None) -> list[str]:
     """Source the helper and call compose_args_from_env() in tmp_path, cwd'd
-    there the way every real caller (upgrade.sh, remote-deploy.sh) already
+    there the way the real caller (upgrade.sh) already
     does, and return the resulting COMPOSE_ARGS elements."""
     script = (
         f'cd "{tmp_path}" && source "{COMPOSE_ARGS_SH}" && compose_args_from_env '

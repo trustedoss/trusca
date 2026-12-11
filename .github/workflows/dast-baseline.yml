@@ -7,19 +7,18 @@ name: DAST Baseline
 # once it is running: missing security headers, cookie flags, exposed debug
 # surface, information leaks in responses.
 #
-# BASELINE, NOT FULL. ZAP baseline spiders the target and reports what the
-# passive rules observe in the traffic. It does not send attack payloads. That
-# distinction is the whole reason this can point at a shared demo host at all.
-# A full active scan sends real payloads to every parameter it discovers, which
-# on a live host risks resource exhaustion, account lockout from repeated auth
-# attempts, and writes through any ingest path that happens to be open. Full
-# belongs on a scan-only instance, not here.
+# EPHEMERAL TARGET. The job stands up the production docker-compose.yml with
+# the published images of the latest release (the same boot the release gate
+# in release.yml uses, through docker-compose.smoke.yml) and scans it on
+# localhost inside this runner. It used to scan a hosted demo named by a repo
+# variable; that host was shut down on 2026-12-11, and a stack that exists only
+# for this run is the safer target anyway. Traefik is not started (no DNS or
+# certificate on a runner), so the edge's own headers are out of scope: what
+# is scanned is the SPA as nginx serves it (:8080) and the API as uvicorn
+# serves it (:8000).
 #
-# INERT BY DEFAULT, the same way demo-health-canary.yml is. With the
-# DAST_TARGET_URL repo variable unset the job logs a notice and succeeds, so
-# merging this workflow scans nothing until someone points it at a host
-# (repo -> Settings -> Variables -> Actions -> DAST_TARGET_URL). Point it at
-# the demo host, never at anything holding real customer data.
+# BASELINE, NOT FULL. ZAP baseline spiders the target and reports what the
+# passive rules observe in the traffic. It does not send attack payloads.
 #
 # SOFT FAIL. Findings are reported as artifacts and in the job summary; they do
 # not fail the run. This is the observe half of the observe-then-block
@@ -31,48 +30,136 @@ name: DAST Baseline
 
 on:
   schedule:
-    # Weekly. The canary probes /health every 30 min for liveness; this is a
-    # different question asked far less often, and a spider run is heavier.
     - cron: "17 4 * * 1" # Mondays 04:17 UTC
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Published IMAGE_TAG to scan (e.g. 0.26.0). Defaults to the latest release."
+        required: false
+        default: ""
+        type: string
+  # Only when this workflow or the overlay it boots changes, so a change to
+  # the scan itself is proven on its own pull request.
+  pull_request:
+    paths:
+      - .github/workflows/dast-baseline.yml
+      - docker-compose.smoke.yml
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: dast-baseline-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   baseline:
     name: ZAP baseline (passive)
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      # Same stack settings as release.yml's release-gate job; see the comments
+      # there for why each one is needed to boot the production file without
+      # install.sh (APP_ENV=dev for http CORS and the single DB role, the CPU
+      # clamp for a 2-vCPU runner, no Trivy DB download).
+      IMAGE_REGISTRY: ghcr.io/trustedoss
+      WORKER_CPU_LIMIT: "2.0"
+      SCAN_ENGINE: inprocess
+      SCAN_CONTAINER_ENGINE: inprocess
+      APP_ENV: dev
+      DOMAIN: localhost
+      TLS_EMAIL: dast-baseline@example.invalid
+      TRAEFIK_LOG_LEVEL: INFO
+      # Throwaway; the stack only lives on this runner.
+      SECRET_KEY: dast-baseline-secret-key-32-characters-minimum
+      CORS_ALLOWED_ORIGINS: http://localhost:8080
+      POSTGRES_USER: trustedoss
+      POSTGRES_PASSWORD: trustedoss
+      POSTGRES_DB: trustedoss
+      DATABASE_URL: postgresql+asyncpg://trustedoss:trustedoss@postgres:5432/trustedoss
+      TRIVY_DB_BOOTSTRAP_ON_START: "false"
+      COMPOSE: docker-compose -f docker-compose.yml -f docker-compose.smoke.yml
+      SERVICES: postgres redis backend worker-scan worker-default worker-security-check beat frontend
     steps:
-      - name: Resolve target
-        id: target
+      - uses: actions/checkout@v4
+
+      - name: Resolve image tag
         env:
-          DAST_TARGET_URL: ${{ vars.DAST_TARGET_URL }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REQUESTED: ${{ github.event.inputs.image_tag }}
         run: |
           set -euo pipefail
-          if [ -z "${DAST_TARGET_URL:-}" ]; then
-            echo "::notice::DAST_TARGET_URL repo variable is unset - baseline scan disabled (no-op). Nothing was scanned."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ -n "${REQUESTED:-}" ]; then
+            tag="${REQUESTED#v}"
+          else
+            tag=$(gh release view --json tagName --jq '.tagName')
+            tag="${tag#v}"
           fi
-          # Refuse anything that is not http(s), so a typo cannot turn into a
-          # file:// or ftp:// read on the runner.
-          case "${DAST_TARGET_URL}" in
-            http://*|https://*) ;;
-            *) echo "::error::DAST_TARGET_URL must be an http(s) URL, got: ${DAST_TARGET_URL}"; exit 1 ;;
-          esac
-          echo "url=${DAST_TARGET_URL%/}" >> "$GITHUB_OUTPUT"
-          echo "skip=false" >> "$GITHUB_OUTPUT"
+          if [ -z "${tag}" ]; then
+            echo "::error::could not resolve a published IMAGE_TAG"
+            exit 1
+          fi
+          echo "Scanning ${IMAGE_REGISTRY}/trusca-*:${tag}"
+          echo "IMAGE_TAG=${tag}" >> "$GITHUB_ENV"
+
+      # Project standard (CLAUDE.md rule #10): docker-compose V1. Ubuntu 22.04
+      # runners ship V2 only, so install the pinned V1 release, as
+      # install-uat.yml and release.yml do.
+      - name: Install docker-compose V1
+        run: |
+          sudo curl -L "https://github.com/docker/compose/releases/download/1.29.2/docker-compose-$(uname -s)-$(uname -m)" \
+            -o /usr/local/bin/docker-compose
+          sudo chmod +x /usr/local/bin/docker-compose
+          docker-compose --version
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Boot order and the `|| true` follow release-gate: on a cold postgres
+      # volume the backend's first start can exit during initdb and heal
+      # through `restart: unless-stopped`, so the health wait below is the
+      # gate, not this command's exit code.
+      - name: Boot the published stack (no Traefik)
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086
+          $COMPOSE pull backend worker-scan worker-default worker-security-check frontend
+          # shellcheck disable=SC2086
+          $COMPOSE up -d $SERVICES || true
+
+      - name: Wait for backend and frontend
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health >/dev/null 2>&1; then
+              # Second `up` starts whatever the cold-boot `up` left uncreated.
+              # shellcheck disable=SC2086
+              $COMPOSE up -d $SERVICES
+              break
+            fi
+            echo "waiting for backend ($i/30)"
+            sleep 6
+          done
+          curl -fsS http://localhost:8000/health || { echo "::error::backend never came up"; exit 1; }
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8080/healthz >/dev/null 2>&1; then
+              echo "frontend up"
+              exit 0
+            fi
+            echo "waiting for frontend ($i/20)"
+            sleep 3
+          done
+          echo "::error::frontend never came up"
+          exit 1
 
       - name: Run ZAP baseline
-        if: steps.target.outputs.skip == 'false'
         env:
-          TARGET: ${{ steps.target.outputs.url }}
           # CLAUDE.md #9 - pinned, never :latest. `stable` moves like latest
           # does, so the version tag is what goes here.
           ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.16.1
@@ -80,77 +167,84 @@ jobs:
           set -euo pipefail
           mkdir -p out
           chmod 777 out   # the zap user in the image writes here
-          # -m 2   spider for at most 2 minutes
-          # -T 6   give up entirely after 6 minutes
+          # -m 3   spider for at most 3 minutes
+          # -T 8   give up entirely after 8 minutes
           # -I     do not return failure on warnings (soft fail)
-          #
-          # The time caps are not about CI duration. The demo runs with
-          # DEMO_READ_ONLY on, which rejects anything but GET/HEAD/OPTIONS, and
-          # demo_allow_sandbox_scans() defaults to false, so the scan-ingest
-          # path is closed unless someone opens it. What is left is plain load,
-          # and that is the binding constraint here: docker-compose.demo.yml
-          # calls this a low-cost public demo and puts mem_limit on backend and
-          # worker to keep it that way. Two minutes of spidering is sized for
-          # that host, not for how long CI can afford to wait. Raise it after
-          # watching a run, not before.
-          #
-          # Related, for whoever turns the canary on: demo-health-canary.yml
-          # probes /health every 30 minutes and opens an issue on sustained
-          # failure. If a spider slows the demo enough, that canary will read
-          # it as an outage. The two workflows watch the same host and should
-          # be looked at together.
-          docker run --rm \
-            -v "${PWD}/out:/zap/wrk:rw" \
-            "${ZAP_IMAGE}" \
-            zap-baseline.py \
-              -t "${TARGET}" \
-              -m 2 -T 6 -I \
-              -r baseline-report.html \
-              -J baseline-report.json \
-            || echo "::notice::zap-baseline exited non-zero; soft fail, see the artifact."
+          # --network host so the container reaches the stack on localhost.
+          for target in spa:http://localhost:8080 api:http://localhost:8000/docs; do
+            name="${target%%:*}"
+            url="${target#*:}"
+            docker run --rm --network host \
+              -v "${PWD}/out:/zap/wrk:rw" \
+              "${ZAP_IMAGE}" \
+              zap-baseline.py \
+                -t "${url}" \
+                -m 3 -T 8 -I \
+                -r "baseline-${name}.html" \
+                -J "baseline-${name}.json" \
+              || echo "::notice::zap-baseline exited non-zero for ${name}; soft fail, see the artifact."
+          done
 
       - name: Summarise findings
-        if: steps.target.outputs.skip == 'false'
+        if: always()
         run: |
           set -euo pipefail
-          report=out/baseline-report.json
-          if [ ! -f "$report" ]; then
-            echo "::warning::No JSON report was produced. The scan did not complete."
-            {
-              echo "### DAST baseline"
-              echo ""
-              echo "No report produced - the scan did not complete. Check the job log."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          # Count alerts by risk so the summary says what was actually seen
-          # rather than only that the job finished.
           {
             echo "### DAST baseline (passive)"
             echo ""
-            echo "Target: \`${{ steps.target.outputs.url }}\`"
+            echo "Images: \`${IMAGE_REGISTRY}/trusca-*:${IMAGE_TAG:-unresolved}\`, production compose without Traefik."
             echo ""
-            echo "| Risk | Alerts |"
-            echo "| --- | --- |"
-            for risk in High Medium Low Informational; do
-              n=$(jq --arg r "$risk" \
-                '[.site[]?.alerts[]? | select(.riskdesc | startswith($r))] | length' "$report")
-              echo "| ${risk} | ${n} |"
-            done
-            echo ""
-            urls=$(jq '[.site[]?.alerts[]?.instances[]?.uri] | unique | length' "$report")
-            echo "Distinct URLs reported on: ${urls}. A count of 0 here means the"
-            echo "spider reached nothing, which is a failed scan and not a clean one."
-            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          for name in spa api; do
+            report="out/baseline-${name}.json"
+            if [ ! -f "$report" ]; then
+              echo "::warning::No JSON report for ${name}. The scan did not complete."
+              printf '#### %s\n\nNo report produced - the scan did not complete. Check the job log.\n\n' "$name" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            # Count alerts by risk so the summary says what was actually seen
+            # rather than only that the job finished.
+            {
+              echo "#### ${name}"
+              echo ""
+              echo "| Risk | Alerts |"
+              echo "| --- | --- |"
+              for risk in High Medium Low Informational; do
+                n=$(jq --arg r "$risk" \
+                  '[.site[]?.alerts[]? | select(.riskdesc | startswith($r))] | length' "$report")
+                echo "| ${risk} | ${n} |"
+              done
+              echo ""
+              urls=$(jq '[.site[]?.alerts[]?.instances[]?.uri] | unique | length' "$report")
+              echo "Distinct URLs reported on: ${urls}. A count of 0 here means the"
+              echo "spider reached nothing, which is a failed scan and not a clean one."
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          {
             echo "Passive scan only - no attack payloads were sent. Findings are"
             echo "advisory and do not fail this run."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload report
-        if: always() && steps.target.outputs.skip == 'false'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: zap-baseline-report
           path: out/
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: |
+          # shellcheck disable=SC2086
+          $COMPOSE ps || true
+          # shellcheck disable=SC2086
+          $COMPOSE logs --tail=200 || true
+
+      - name: Tear down
+        if: always()
+        run: |
+          # shellcheck disable=SC2086
+          $COMPOSE down -v || true

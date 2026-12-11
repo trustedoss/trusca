@@ -13,6 +13,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   demo at <https://trustedoss.github.io/trusca/demo/> instead of the hosted live
   demo, and no longer list its sign-in accounts. The read-only demo guide now
   covers both the static demo and running a read-only instance yourself.
+- The hosted demo was shut down. Its deploy, host maintenance and health canary
+  workflows, the cloud-init file and the deploy scripts are removed; the demo
+  reset systemd units moved to `deploy/systemd/`. The weekly DAST baseline now
+  scans a production compose stack it starts on the runner from the latest
+  release images instead of a hosted target.
 
 ### Fixed
 
