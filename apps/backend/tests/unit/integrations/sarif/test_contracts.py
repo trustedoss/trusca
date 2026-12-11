@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Hardening rule 2: every vocabulary and length held twice is compared."""
 
 from __future__ import annotations

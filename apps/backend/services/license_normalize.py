@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 License-name normalization — Phase E (P2-7 catalog expansion).
 

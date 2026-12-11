@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # TRUSCA — interactive install wizard.
 #
 # Targets a fresh host (Linux) with docker-compose V1 (hyphen). Generates

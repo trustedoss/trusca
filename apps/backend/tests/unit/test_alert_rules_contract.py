@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The example alert rules only name series the metrics endpoint publishes.
 
 ``docs-site/static/prometheus/bomlens-portal-alerts.rules.yml`` is copied by

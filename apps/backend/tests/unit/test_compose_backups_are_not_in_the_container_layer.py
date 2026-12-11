@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Backups outlive the container that wrote them.
 
 ``services.backup_service.backups_root`` resolves the relative default

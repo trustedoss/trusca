@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """What an SBOM says about itself, on the route that actually ships it.
 
 The export route got these statements first. The scan route is the one whose

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Integration tests for ``scripts/seed_load_test.py`` against a real Postgres
 (concurrency-scaling plan, unit 13 / M3).

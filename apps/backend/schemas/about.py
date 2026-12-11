@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Pydantic schemas for the About surface — ``GET /v1/about``.
 
@@ -76,7 +76,7 @@ class AboutResponse(BaseModel):
                 "license_spdx_id": "Apache-2.0",
                 "license_name": "Apache License, Version 2.0",
                 "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
-                "copyright": "Copyright 2026 TRUSCA contributors",
+                "copyright": "Copyright 2026 BomLens Portal contributors",
                 "source_url": "https://github.com/trustedoss/trusca",
                 "documents": [],
             }

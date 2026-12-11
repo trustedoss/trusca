@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Write a ``task_runs`` row for each background task execution.
 
 Called from the Celery signal handlers in ``tasks.log_context``. Kept out of

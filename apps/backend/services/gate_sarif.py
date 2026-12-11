@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Render a scan's open vulnerability findings as SARIF 2.1.0 (ER29).
 
 Why this exists

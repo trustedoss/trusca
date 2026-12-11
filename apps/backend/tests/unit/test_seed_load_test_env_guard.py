@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 APP_ENV guard + argparse + catalog-builder smoke tests for
 ``scripts/seed_load_test.py`` (concurrency-scaling plan, unit 13 / M3).

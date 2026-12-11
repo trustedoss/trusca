@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """SARIF mapping (ER29).
 
 The document is consumed by GitHub code scanning, which rejects a malformed

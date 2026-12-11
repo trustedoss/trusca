@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``/v1/dashboard/action-queue`` — what needs a person, right now.
 
 Why this is not a list of gate verdicts

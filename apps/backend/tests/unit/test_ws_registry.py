@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Unit tests for `core.ws_registry` (W4): the Redis-backed WebSocket
 connection registry that replaced the per-process in-memory dict in

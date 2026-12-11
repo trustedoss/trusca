@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Design System Preview — W11-A, expanded into a living reference in W12-E.
  *

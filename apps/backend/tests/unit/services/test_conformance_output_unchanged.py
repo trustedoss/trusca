@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Byte-level baseline for the conformance verdict, across every fixture.
 
 This exists for refactors that must not change what a user sees. The registry

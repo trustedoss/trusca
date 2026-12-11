@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Accept a parsed SARIF upload: rate limit, run row, document on disk.
 
 Order inside :func:`accept_upload` (upload contract 3.2 and 3.3):

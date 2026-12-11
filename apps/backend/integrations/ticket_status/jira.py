@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Jira Cloud ticket-status adapter (#385).
 
 Reads one issue's status via the Jira Cloud REST API v3

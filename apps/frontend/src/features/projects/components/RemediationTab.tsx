@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * RemediationTab — v2.2 Track B (b3 frontend): UI for the npm remediation
  * dry-run (b2) + opt-in automated PR (b3).

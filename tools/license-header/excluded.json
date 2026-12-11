@@ -3,7 +3,7 @@
     "Files the license-header gate must NOT touch. Every entry needs a reason.",
     "",
     "The load-bearing category is `vendored`: those files are copyright someone",
-    "else (see THIRD_PARTY_NOTICES.md). Stamping `Copyright TRUSCA contributors`",
+    "else (see THIRD_PARTY_NOTICES.md). Stamping `Copyright BomLens Portal contributors`",
     "on them would assert ownership we do not have — the compliance failure this",
     "whole effort exists to fix, pointed the other way. If you add a vendored",
     "file, add it here in the same change."
@@ -17,7 +17,7 @@
     ]
   },
   "vendored_specs": {
-    "$reason": "Copyright assigned to TRUSCA, but held byte-faithful to the verification team's snapshot by agreement (tests/verify-specs/PROVENANCE.md). No edits of any kind, headers included.",
+    "$reason": "Copyright assigned to BomLens Portal (formerly TRUSCA), but held byte-faithful to the verification team's snapshot by agreement (tests/verify-specs/PROVENANCE.md). No edits of any kind, headers included.",
     "globs": [
       "tests/verify-specs/**"
     ]
@@ -35,7 +35,7 @@
     ]
   },
   "derived_dual_copyright": {
-    "$reason": "Adapted from BomLens within the SAME language, so upstream EXPRESSION survives, not just the idea. These carry a dual copyright header (SK Telecom AND TRUSCA) written by hand; the auto-inserter must not overwrite that with our name alone. Contrast the jq-to-Python ports (g7_conformance.py, license_flags.py, ...): a change of language means the expression is ours, and THIRD_PARTY_NOTICES.md §1 carries the upstream credit.",
+    "$reason": "Adapted from BomLens within the SAME language, so upstream EXPRESSION survives, not just the idea. These carry a dual copyright header (SK Telecom AND BomLens Portal) written by hand; the auto-inserter must not overwrite that with our name alone. Contrast the jq-to-Python ports (g7_conformance.py, license_flags.py, ...): a change of language means the expression is ours, and THIRD_PARTY_NOTICES.md §1 carries the upstream credit.",
     "paths": [
       "apps/frontend/src/features/scan/lib/g7Conformance.ts",
       "apps/frontend/src/features/scan/lib/g7Guidance.ts",

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The two sweeps write what they report writing.
 
 Both tasks take an optional caller-owned session, and every test they had used

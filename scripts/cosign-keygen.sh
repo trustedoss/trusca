@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # TrustedOSS Portal — cosign SBOM-signing key bootstrap (v2.3-s1).
 #
 # Generates a cosign key pair for KEY-BASED SBOM signing (the D2 default for

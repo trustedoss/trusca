@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``scan_target`` refuses credentials and drops URL query values."""
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 core.login_throttle.spend_once - the real call site for its OWN
 `redis_degradation.record()` event (#419/#420).

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A token that proves one factor must not open anything.
 
 This is the assertion the whole second-factor design rests on. If the thing

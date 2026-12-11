@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Spec 6: what keeps a fingerprint and what changes it, on real output pairs.
 
 Each "stays the same" assertion has an opposite "stays apart" one. Without the

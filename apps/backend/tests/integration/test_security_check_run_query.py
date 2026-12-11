@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``GET /v1/security-check-runs/{run_id}`` (upload contract 1 and 3.1).
 
 Who may read a run, crossed with the state the run and its project are in: a

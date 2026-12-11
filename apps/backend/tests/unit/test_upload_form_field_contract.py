@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The field names the web app uploads match the ones the API reads.
 
 A multipart field name is a vocabulary kept in two places. The restore upload

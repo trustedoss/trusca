@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Translate a `ProblemError` from the admin API surface into a user-facing
  * i18n key. The backend surfaces domain invariants via snake_case extension

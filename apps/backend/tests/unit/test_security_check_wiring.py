@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """How the security check upload is connected in a deployment.
 
 The administrator guide promises that backups keep the cleaned copies and never

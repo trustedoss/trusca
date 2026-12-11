@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Per-axis, non-saturating project risk scoring (Wave 1 #34).
 
 Single source of truth for the project risk score, replacing the legacy

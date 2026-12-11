@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Admin organization HTTP routes, self-resource-validation-plan-2026-08-30.md §6-5.
 

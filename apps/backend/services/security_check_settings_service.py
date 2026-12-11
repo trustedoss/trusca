@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Declaring a security check not applicable to a project, and withdrawing it.
 
 Callers authorize the project first (group admin). The row is kept when a

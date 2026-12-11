@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``trustedoss.security_check_retention`` against real Postgres and files.
 
 The task is executed and every assertion reads committed rows through a session

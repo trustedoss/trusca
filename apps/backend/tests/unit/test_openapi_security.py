@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """core.openapi.describe_security (C7).
 
 Every auth dependency in this codebase reads the Authorization header

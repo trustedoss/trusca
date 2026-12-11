@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Posting the SCA report to a GitLab merge request (ER47).
 
 The GitHub client next door is covered by ``test_sca_comment.py``. These cover

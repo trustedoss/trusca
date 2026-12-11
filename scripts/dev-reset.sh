@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # TrustedOSS Portal — dev-stack reset.
 #
 # Tears the dev compose project down (including named volumes) and brings

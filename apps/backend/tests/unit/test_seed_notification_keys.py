@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Seeded notifications carry a message key the SPA catalog knows.
 
 A seeded row without ``message_key`` renders its English text in the Korean

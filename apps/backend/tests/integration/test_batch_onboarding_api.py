@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``POST /v1/projects:batch`` and ``POST /v1/scans:batch``.
 
 Against a real database, because the two properties worth testing are both

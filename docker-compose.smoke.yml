@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # TRUSCA — release-gate smoke overlay.
 #
 # Layered ONLY over the production docker-compose.yml by the `release-gate` job

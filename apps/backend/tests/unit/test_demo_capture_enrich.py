@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The demo data step, run against a fake API.
 
 The real run is the CI capture job: a seeded database, a writable backend and

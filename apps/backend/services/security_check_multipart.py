@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Streaming parser for the SARIF upload body (upload contract 2.1 to 2.4).
 
 The route declares no ``Form`` or ``File`` parameter. FastAPI reads and spools

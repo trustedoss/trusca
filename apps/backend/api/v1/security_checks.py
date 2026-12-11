@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """SARIF upload for the security checks (upload contract version 1).
 
 ``POST /v1/projects/{project_id}/security-checks/sarif``

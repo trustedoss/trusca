@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Move stored ciphertext onto the newest encryption key.
 
 Rotating ``GITHUB_APP_ENCRYPTION_KEY`` is three steps and only the middle one

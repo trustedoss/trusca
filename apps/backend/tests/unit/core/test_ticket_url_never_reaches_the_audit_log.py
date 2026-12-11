@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A credential pasted into ``ticket_url`` must not land in ``audit_logs``.
 
 `vulnerability_findings` is audited by default (`core.audit` denies by table,

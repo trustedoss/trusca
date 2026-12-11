@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """What the task-run series say, and what they must not say.
 
 The aggregates are computed in the database (``percentile_cont``, a grouped

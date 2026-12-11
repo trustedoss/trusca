@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The static demo's workflows: one definition of the build, writes only where
 a release is published, and a documentation deploy that cannot lose the demo
 quietly.

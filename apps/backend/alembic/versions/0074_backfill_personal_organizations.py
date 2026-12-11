@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """organizations: backfill is_personal on pre-existing signup-created rows
 
 Revision ID: 0074

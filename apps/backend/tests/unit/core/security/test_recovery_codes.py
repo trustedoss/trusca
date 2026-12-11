@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Recovery codes: what they look like, and that typing them back works.
 
 The failure this guards against is quiet. A code is stored as a bcrypt hash,

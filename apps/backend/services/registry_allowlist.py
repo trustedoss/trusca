@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Which registries a container scan may pull from (ER3).
 
 A container scan hands an image reference to the worker, which pulls it. The

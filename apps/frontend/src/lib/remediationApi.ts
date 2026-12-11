@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Remediation REST surface — v2.2 Track B (b3 frontend, UI for the b2 dry-run +
  * b3 auto-PR API).

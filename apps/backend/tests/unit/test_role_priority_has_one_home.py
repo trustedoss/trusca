@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Privilege order is written down once.
 
 There is already a contract test tying ``core.security._ROLE_PRIORITY`` to the

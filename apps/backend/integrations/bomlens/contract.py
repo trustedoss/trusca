@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Read a BomLens run's result manifest (``bomlens-result.json``, contract 1.x).
 
 BomLens writes the manifest to its output folder on every run, also when the

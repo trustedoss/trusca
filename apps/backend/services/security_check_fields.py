@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Validation and normalization of the upload's form fields.
 
 Pure functions over the upload contract (version 1, sections 2.1 and 2.2).

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """#398, batch catalog upsert inside ``persist_sbom_components``.
 
 Before this fix, ``_get_or_create_component`` / ``_get_or_create_component_

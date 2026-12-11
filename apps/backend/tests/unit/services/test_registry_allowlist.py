@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Registry allow-list (ER3).
 
 An allow-list that can be walked around is worse than none, because it is

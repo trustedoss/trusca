@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """What an exported SBOM may say about its own completeness (U3-C).
 
 CycloneDX ``compositions`` lets a document state, per set of components or

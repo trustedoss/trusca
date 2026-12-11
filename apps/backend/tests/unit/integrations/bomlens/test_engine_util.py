@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The engine adapter's pure helpers (``integrations/bomlens/engine_util.py``).
 
 The image reference the engine scans, the cleaned last lines of a container's

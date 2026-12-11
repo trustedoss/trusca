@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Who may use the project-side security check API, judged per project.
 
 The route dependency (``require_role``) only sets a floor on the highest role a

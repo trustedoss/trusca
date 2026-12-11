@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """cohort registry, tracks bulk team/project registration for S3.
 
 self-resource-validation-plan-2026-08-30.md §6-2: there was no way to

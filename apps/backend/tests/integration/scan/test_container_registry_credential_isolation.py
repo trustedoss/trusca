@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """One organization's registry login must never reach another's scan (ER3).
 
 `credentials_for_image` is the whole of that boundary. It narrows a lookup to

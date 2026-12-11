@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Nested components — the walk itself, and the two stages that read it.
 
 The defect this closes was silent by construction: Trivy reads the uploaded

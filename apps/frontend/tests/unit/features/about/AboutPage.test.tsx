@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * AboutPage — unit tests for the in-product license-notice surface.
  *
@@ -36,7 +36,7 @@ const mockedGetNotice = vi.mocked(getNotice);
 const APACHE_TEXT = `                                 Apache License
                            Version 2.0, January 2004
 
-   Copyright 2026 TRUSCA contributors
+   Copyright 2026 BomLens Portal contributors
 `;
 
 function doc(overrides: Partial<NoticeDocument> = {}): NoticeDocument {
@@ -58,7 +58,7 @@ function about(overrides: Partial<About> = {}): About {
     license_spdx_id: "Apache-2.0",
     license_name: "Apache License, Version 2.0",
     license_url: "https://www.apache.org/licenses/LICENSE-2.0",
-    copyright: "Copyright 2026 TRUSCA contributors",
+    copyright: "Copyright 2026 BomLens Portal contributors",
     source_url: "https://github.com/trustedoss/trusca",
     documents: overrides.documents ?? [
       doc(),
@@ -108,7 +108,7 @@ describe("AboutPage", () => {
     );
     expect(screen.getByTestId("about-license")).toHaveTextContent("Apache-2.0");
     expect(screen.getByTestId("about-copyright")).toHaveTextContent(
-      "Copyright 2026 TRUSCA contributors",
+      "Copyright 2026 BomLens Portal contributors",
     );
     expect(screen.getByTestId("about-source-link")).toHaveAttribute(
       "href",

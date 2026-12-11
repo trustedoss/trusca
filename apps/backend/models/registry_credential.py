@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Per-organization login for a private container registry (ER3).
 
 Scoped to the organization rather than the team or the project: a private

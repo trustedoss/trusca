@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Run the BomLens engine through the Kubernetes backend, inside the engine worker pod.
 
 Not a unit test: ``engine-kind.yml`` copies this into the worker-engine pod of a

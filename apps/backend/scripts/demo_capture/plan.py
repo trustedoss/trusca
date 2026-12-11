@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The capture plan: what the static demo bundle holds, and what it must not.
 
 This module is the single list of requests the capture makes. Each entry

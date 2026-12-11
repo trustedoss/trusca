@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The BomLens engine worker in the Helm chart (worker.engine).
 
 Renders ``charts/trustedoss`` with ``helm template`` (skipped, not failed, when

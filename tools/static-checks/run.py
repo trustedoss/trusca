@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Run CI's STATIC checks: the lint, typecheck and shellcheck jobs (ER62).
 
 Why this exists

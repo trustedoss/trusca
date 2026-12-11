@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The shipped placeholder secrets must not be usable outside dev.
 
 `.env.example` carried `change-this-to-a-random-secret-key-min-32-chars` as

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """users: record when the password last changed, so old tokens can be refused.
 
 Changing a password did not end the sessions that were already open. Access

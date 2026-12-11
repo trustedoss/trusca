@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Full lists and list samples for the static demo's browser list engine.
 
 The static app filters, sorts and pages lists itself from one stored full

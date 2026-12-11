@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Source-environment detection + cdxgen image selection.
 
 A faithful Python port of BomLens' ``docker/lib/source-detect.sh`` (SK Telecom,

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # A kind cluster with no CNI of its own: engine-kind.yml installs Calico, so
 # the NetworkPolicies the chart renders are enforced.
 kind: Cluster

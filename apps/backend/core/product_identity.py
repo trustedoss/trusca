@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """How the product names itself in what it produces.
 
 SBOM and VEX documents, SARIF, outbound User-Agent headers, webhook payloads,

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """POST /vulnerability_findings/{id}/ticket-status/refresh: route wiring (#385).
 
 The orchestration logic itself is covered end-to-end against a real

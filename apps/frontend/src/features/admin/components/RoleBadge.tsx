@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * RoleBadge — neutral-palette badge that pairs the role label with an icon
  * so color is never the sole signal (CLAUDE.md "디자인 시스템" §accessibility).

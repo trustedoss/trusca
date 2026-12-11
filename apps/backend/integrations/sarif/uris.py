@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``location_uri`` normalization (spec 6.1 and 6.6)."""
 
 from __future__ import annotations

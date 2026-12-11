@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A second factor that both ways in actually stop for.
 
 Two paths open a session: the password form and the OAuth callback. A factor

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Unit tests for ``services.scan_service._estimate_scan_queue_wait_seconds`` -
 S7 (concurrency-scaling-plan-2026-08-22.md §1.1/§3.2/§4).

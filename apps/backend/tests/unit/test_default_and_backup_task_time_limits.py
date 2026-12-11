@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 core.config's #436 accessors: the fallback default-queue time limit pair,
 and the backup/restore task pair derived from BACKUP_SUBPROCESS_TIMEOUT.

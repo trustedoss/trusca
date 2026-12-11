@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Creating many projects, and starting many scans, in one request.
 
 The contract is in ``schemas.batch``. This module is the part that has to be

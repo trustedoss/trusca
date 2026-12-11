@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A Redis outage must not turn every rate-limited endpoint into a 500 (#399).
 
 Before `FailOpenRedisStorage`, slowapi's default construction re-raised

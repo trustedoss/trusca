@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """2026 SBOM minimum elements — port contracts and per-element behaviour.
 
 The contracts mirror the G7 ones (CLAUDE.md hardening rule 2): the same

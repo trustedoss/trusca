@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Which deadline governs, and when the author is told it is not theirs (ER28a).
 
 The rule lives in one module, but it is evaluated by three things: the list's

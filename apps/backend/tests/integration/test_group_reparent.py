@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 ``services.group_service.reparent`` / ``create_subgroup``, group-hierarchy
 Phase 5 PR 5-A.

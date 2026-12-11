@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Spec 6.3, 6.4, 6.6 and 6.7 tables, plus ``location_uri``."""
 
 from __future__ import annotations

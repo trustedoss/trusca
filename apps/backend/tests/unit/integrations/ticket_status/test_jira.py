@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Jira ticket-status adapter (#385).
 
 Driven with ``httpx.MockTransport``, the same technique

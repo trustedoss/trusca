@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Which deadline governs a finding: the policy's or the person's (ER28a).
 
 A finding can carry two deadlines. ``vuln_sla_days`` derives one from the

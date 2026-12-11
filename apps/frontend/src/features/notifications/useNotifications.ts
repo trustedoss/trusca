@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * useNotifications — TanStack Query surface for the in-app notification
  * center (Phase 6 chore A2).

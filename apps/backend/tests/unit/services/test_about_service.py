@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Unit tests for the About surface's notice-file reads.
 
 The interesting failures here are not "does it read a file" but:
@@ -201,7 +201,7 @@ def test_license_text_is_apache_2() -> None:
 
     assert "Apache License" in text
     assert "Version 2.0, January 2004" in text
-    assert "Copyright 2026 TRUSCA contributors" in text
+    assert "Copyright 2026 BomLens Portal contributors" in text
 
 
 def test_third_party_notices_credit_the_upstream_holder() -> None:

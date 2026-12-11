@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Column layout of the Vulnerabilities findings table: which columns a fresh
  * user sees, how wide each one is declared, and the track width that follows.

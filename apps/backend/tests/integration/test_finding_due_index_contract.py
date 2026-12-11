@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The due index's closed-status list is a copy, so it is compared (ER28a).
 
 ``services.policy_gate._CLOSED_FINDING_STATUSES`` is the vocabulary for "this

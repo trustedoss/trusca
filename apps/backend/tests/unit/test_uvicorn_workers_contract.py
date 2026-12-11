@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 W1 (concurrency-scaling-plan-2026-08-22.md §4, W1 row): vocabulary
 consistency for the default uvicorn worker count.

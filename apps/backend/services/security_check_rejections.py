@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Hourly counters of refused uploads (upload contract 3.4, decision D1-13).
 
 A refused upload leaves no run row, and "no run" later reads as "the pipeline

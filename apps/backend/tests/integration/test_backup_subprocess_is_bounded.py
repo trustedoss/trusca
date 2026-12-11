@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The backup subprocess cannot outlast its timeout or block on a full pipe.
 
 ``BACKUP_SUBPROCESS_TIMEOUT`` is documented and settable, and the code reads it

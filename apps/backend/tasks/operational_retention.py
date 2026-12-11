@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Operational-history retention sweeper, a Celery Beat task that runs daily.
 W9 (concurrency-scaling-plan-2026-08-22.md §3.5, §4).

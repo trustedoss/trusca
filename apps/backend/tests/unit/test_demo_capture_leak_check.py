@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The static demo bundle's leak check catches what it is meant to catch.
 
 Each rule is planted into an otherwise clean stored response, in every form

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The operator command actually runs, and actually finishes (ER32).
 
 CLAUDE.md hardening rule 6 exists because two backfill tasks reported work

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 import type { Query, Row } from "@/lib/demoStatic/lists/core";
 
 /** What a list answer may depend on besides the query. */

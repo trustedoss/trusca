@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Entry point of the static demo chunk. `main.tsx` imports this dynamically,
  * only in a build made with `VITE_DEMO_DATA_BASE`, and calls it before the

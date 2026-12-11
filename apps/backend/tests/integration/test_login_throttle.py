@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Guessing at one account gets slower; nobody gets shut out of their own.
 
 A counter attached to an address is the standard answer to credential

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The execution plans the published BomLens image writes, read by the runner package.
 
 The package checks every plan before it starts a container (``bomlens_runner.plan``).

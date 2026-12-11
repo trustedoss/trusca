@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Reachability scan Celery task — Go govulncheck call-graph enrichment (v2.3 r1).
 
 This task is a **best-effort enrichment** layered on top of a completed source

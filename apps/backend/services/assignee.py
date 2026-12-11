@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Who may be named as the owner of a piece of work (ER28a).
 
 Obligations have had this rule since they gained an assignee; findings need

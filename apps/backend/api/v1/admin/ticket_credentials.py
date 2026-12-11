@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Admin routes for ticket-tracker logins (#385).
 
 Endpoints under ``/v1/admin/organizations/{organization_id}/ticket-credentials``:

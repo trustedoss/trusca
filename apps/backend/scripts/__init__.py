@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Backend operational scripts.
 
 Marks ``scripts/`` as a regular Python package so test code can use the

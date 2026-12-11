@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Guidance join for the 2026 minimum elements — contracts and join behaviour."""
 
 from __future__ import annotations

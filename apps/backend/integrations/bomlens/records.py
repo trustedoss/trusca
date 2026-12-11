@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """What a BomLens run says about its result, in the records TRUSCA already keeps.
 
 The in-process pipeline writes three records that say how complete a scan's

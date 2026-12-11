@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 ``trustedoss.send_notification`` retried and redelivered against the real
 Postgres and Redis: one inbox row per event, and ledger keys that expire.

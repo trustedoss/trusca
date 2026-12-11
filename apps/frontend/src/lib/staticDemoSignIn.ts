@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Static demo sign-in, shared by the login screen's role buttons and the
  * banner's role switch. See `lib/staticDemo.ts`.

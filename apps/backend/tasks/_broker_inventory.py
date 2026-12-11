@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Which task ids the broker still knows about (ER11).
 
 The stale-scan reaper needs to tell a scan that is legitimately waiting from

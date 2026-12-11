@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Keep a scanned project's code and the Docker API on different workers.
 
 The in-process pipeline runs code from the scanned repository: build

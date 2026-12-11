@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # TRUSCA - offline install bundle builder (#400).
 #
 # Run on a CONNECTED host (build server, developer laptop, a bastion with

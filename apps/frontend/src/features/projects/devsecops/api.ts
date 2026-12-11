@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * The project-side security check API (apps/backend/api/v1/security_check_projects.py)
  * and its query hooks. Every key starts with `["security-checks", projectId]`,

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Seeded notifications keep a fixed order in the inbox.
 
 The e2e seed inserts its notifications in one transaction, so they all got the

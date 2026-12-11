@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """search foundations — pg_trgm + GIN trigram indexes (S1-1)
 
 Revision ID: 0043

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The assignable-members payload must not carry an email address (ER65/ER28b).
 
 The picker names colleagues; it has no use for addresses, and a screen that

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Trim generated SBOMs and SARIF documents down to what the demo data needs.
 
     cd apps/backend

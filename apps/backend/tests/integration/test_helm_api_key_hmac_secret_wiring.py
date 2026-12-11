@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Guard: ``API_KEY_HMAC_SECRET`` (A5, ``core.config.api_key_hmac_secret``) is
 actually wired into the four Helm workloads that run backend code, and the

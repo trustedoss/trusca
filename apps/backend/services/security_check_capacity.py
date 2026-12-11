@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """What one caller, and all callers together, can make an upload hold.
 
 The caller decides how long a body takes and how many it sends at once, and

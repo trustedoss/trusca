@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The worker's own registry check, driven through the real task (ER3).
 
 This exists because a unit test that asserts the helpers are importable does

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Executor abstraction for the SBOM-generation stage (build-prep + cdxgen).
 
 The source-scan pipeline (`tasks/scan_source.py`) historically ran build-prep

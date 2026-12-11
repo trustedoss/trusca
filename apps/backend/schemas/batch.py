@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Batch request and result shapes: register many projects, trigger many scans.
 
 Onboarding an organization means creating a project per repository. Doing that

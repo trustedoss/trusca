@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Product-identity and license-notice reads for ``GET /v1/about``.
 
@@ -51,7 +51,7 @@ PRODUCT_NAME = "TRUSCA"
 LICENSE_SPDX_ID = "Apache-2.0"
 LICENSE_NAME = "Apache License, Version 2.0"
 LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0"
-COPYRIGHT = "Copyright 2026 TRUSCA contributors"
+COPYRIGHT = "Copyright 2026 BomLens Portal contributors"
 SOURCE_URL = "https://github.com/trustedoss/trusca"
 
 # A notice file is text a human reads. 1 MiB is far above the largest of ours

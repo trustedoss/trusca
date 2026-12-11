@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Shared pagination: the bounds every endpoint uses, and the shape new ones take.
 
 ``page`` had a lower bound (``ge=1``) on every listing endpoint and no upper

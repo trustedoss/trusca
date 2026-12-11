@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Which queues each worker kind subscribes to, agreed across all three sides.
 
 Hardening rule 2: the same vocabulary lives in three places, so an equality

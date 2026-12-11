@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The drawer guide describes the fields the detail response actually has.
 
 Hardening rule 4: the guide is an oracle. It said the Affected section shows

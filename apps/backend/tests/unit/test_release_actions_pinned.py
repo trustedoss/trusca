@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Release-path workflows must pin their actions to commit SHAs (ER18).
 
 A `uses: some/action@v4` reference follows a tag the action's owner can move

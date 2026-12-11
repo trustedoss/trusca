@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Bootstrap-from-empty-database sequence (testing-hardening-plan-2026-08.md
 §1 유형 A / §2 A1).

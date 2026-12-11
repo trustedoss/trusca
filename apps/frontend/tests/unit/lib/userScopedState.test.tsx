@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * The query cache and the acting team belong to the signed-in user. Every
  * way that user can leave (sign-out, forced sign-out after a failed refresh,

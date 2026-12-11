@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Every column holding ciphertext, and the key that opens it.
 
 One list, because two lists disagree. Rotation reads it to know what to

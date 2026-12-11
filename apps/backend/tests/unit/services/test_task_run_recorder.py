@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """What a task-run row records, and what it must never cost.
 
 Two properties matter more than the rest. Recording must never fail the task

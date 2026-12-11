@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Remediation HTTP surface — v2.2 2.2-b2 (dry-run) + 2.2-b3 (opt-in auto-PR).
 

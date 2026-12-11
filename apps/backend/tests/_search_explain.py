@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Shared ``EXPLAIN`` capture helpers for the M3 search query-plan regression
 tests (concurrency-scaling plan, unit 13).

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``_record_component_outcome``: what a scan writes about finding nothing.
 
 The pipeline reads cdxgen's exit code and nothing else, so a tree it cannot

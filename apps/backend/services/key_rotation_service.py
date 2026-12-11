@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Moving stored ciphertext onto the newest encryption key.
 
 The dangerous half of a rotation is not the re-encryption, it is knowing when

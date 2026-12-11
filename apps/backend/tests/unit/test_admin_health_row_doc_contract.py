@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Doc oracle for the admin health table (testing-standards hardening rule 4).
 
 Two rows of the component table in the admin guide described something the

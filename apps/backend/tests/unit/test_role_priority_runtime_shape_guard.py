@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Privilege order is written down once, no matter how the copy is built.
 
 ``test_role_priority_has_one_home.py`` already guards ``_ROLE_PRIORITY``

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Whether each security check runs for a project, and the maturity that follows.
 
 One module, so the project summary and the later company-wide dashboard read

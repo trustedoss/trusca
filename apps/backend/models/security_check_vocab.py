@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Closed vocabularies for the ``security_check_*`` tables.
 
 One module so the normalizer (P1-2), the upload parser (P1-3a) and the

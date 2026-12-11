@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Run the capture plan against a live read-only demo stack.
 
 For each role: sign in with the seeded account, resolve the id sources,

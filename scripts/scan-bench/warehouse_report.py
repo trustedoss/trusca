@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Read the scan-bench warehouse: run history and run-over-run diffs.
 
     python3 warehouse_report.py history --suite fixtures

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # Image registry move for upgrade.sh: ghcr.io/trustedoss -> ghcr.io/bomlens.
 #
 # The repository moved to bomlens/bomlens-portal, and releases after the move

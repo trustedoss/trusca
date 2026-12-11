@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * GET /v1/projects/{project_id}/components, after
  * `list_components_for_project` in apps/backend/services/project_detail_service.py,

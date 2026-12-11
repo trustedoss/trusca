@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """2026 SBOM minimum elements — advisory checks for every CycloneDX document.
 
 The 2026 Minimum Elements for a Software Bill of Materials (v2.1, 2026-07-29),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Text input on Primer's TextInput, keeping the shadcn-era call shape
  * (`<Input {...register("name")} aria-invalid=... />`) so forms move over

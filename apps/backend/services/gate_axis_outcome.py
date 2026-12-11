@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Whether a data-driven gate axis actually judged anything (ER43, ER29).
 
 An axis that decides from per-finding data can return a count of 0 for two

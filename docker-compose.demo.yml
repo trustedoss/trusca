@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # TRUSCA - low-cost read-only demo overlay (sized for a 2 vCPU / 4 GB box).
 #
 # Layered ON TOP of the production docker-compose.yml (never used alone):

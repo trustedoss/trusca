@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /** Multi-line input on Primer's Textarea; same call shape as the old one. */
 import { Textarea as PrimerTextarea } from "@primer/react";
 import { forwardRef, type ComponentPropsWithoutRef } from "react";

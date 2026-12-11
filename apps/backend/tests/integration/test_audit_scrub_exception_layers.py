@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The ER32 hole in the audit trigger stays the size it was cut (0080).
 
 ``audit_logs`` is append-only, and anonymising a user has to reach inside it

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 How the private-CA and proxy variables reach compose containers (#571), and
 why the compose files never read them from compose's own environment.

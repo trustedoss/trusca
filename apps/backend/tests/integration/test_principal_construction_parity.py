@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Group-hierarchy PR 2-B: the three principal-construction paths agree.
 
 PR 2-A's cascade functions (``services/group_service.py``) take a "direct

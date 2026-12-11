@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """What the guides promise about SCAN_BOMLENS_STAGE1_IMAGE_PREFIX.
 
 The offline-install guide tells an operator how to list the cdxgen images a

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Whether a scan that succeeded actually found anything.
 
 A scan whose SBOM came back with zero components exits 0 and is recorded as

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Locale-aware elapsed-time labels. Uses Intl unit formatting (narrow), so
  * English stays "5s" / "1m 30s" and Korean reads "5초" / "1분 30초".
