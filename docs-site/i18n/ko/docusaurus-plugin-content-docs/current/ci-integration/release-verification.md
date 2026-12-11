@@ -62,6 +62,12 @@ gh attestation verify "oci://${IMAGE}@${DIGEST}" \
 
 v0.26.0까지의 릴리스는 저장소 이름이 `trustedoss/trusca`일 때 만들어졌고, provenance에도 그 이름이 들어 있습니다. 저장소가 `bomlens/bomlens-portal`로 옮겨진 뒤에는 `--repo trustedoss/trusca`로 그 attestation을 찾을 수 없고, 새 이름은 서명된 내용과 맞지 않습니다. 이 릴리스의 이미지는 조직 이름으로 검증하거나, 레지스트리에 이미지와 함께 저장된 attestation으로 검증합니다.
 
+이 릴리스는 옛 이미지 경로로 게시됐으므로 먼저 `IMAGE`를 그 경로로 지정합니다(아래는 backend 이미지 예시).
+
+```bash
+IMAGE=ghcr.io/trustedoss/trusca-backend
+```
+
 ```bash
 gh attestation verify "oci://${IMAGE}@${DIGEST}" \
   --owner trustedoss \

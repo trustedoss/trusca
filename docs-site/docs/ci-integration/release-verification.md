@@ -62,6 +62,12 @@ gh attestation verify "oci://${IMAGE}@${DIGEST}" \
 
 Releases up to and including v0.26.0 were built while the repository was `trustedoss/trusca`, and their provenance names that repository. Since the move to `bomlens/bomlens-portal`, `--repo trustedoss/trusca` no longer finds those attestations, and the new name does not match what was signed. Verify an image from those releases by its organization, or by the attestation stored next to the image in the registry:
 
+Those releases were published under the old image path, so set `IMAGE` to it first (here the backend image):
+
+```bash
+IMAGE=ghcr.io/trustedoss/trusca-backend
+```
+
 ```bash
 gh attestation verify "oci://${IMAGE}@${DIGEST}" \
   --owner trustedoss \
