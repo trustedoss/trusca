@@ -1,7 +1,7 @@
 ---
 id: postgres-tuning
 title: Postgres 크기 산정과 커넥션 튜닝
-description: 백엔드, 워커, beat 프로세스 전체에 걸쳐 Postgres max_connections를 TRUSCA 자체의 풀 설정과 함께, 부팅 시 검증하는 것과 같은 공식으로 산정합니다.
+description: 백엔드, 워커, beat 프로세스 전체에 걸쳐 Postgres max_connections를 BomLens Portal 자체의 풀 설정과 함께, 부팅 시 검증하는 것과 같은 공식으로 산정합니다.
 sidebar_label: Postgres 크기 산정과 튜닝
 sidebar_position: 8.6
 ---
@@ -12,7 +12,7 @@ sidebar_position: 8.6
 프로덕션 배포용 Postgres 크기를 산정하거나, 기존 배포에서 커넥션 고갈 문제를 진단하는 `super_admin` 운영자. `.env` / Helm 값과 Postgres 운영에 대한 기본 지식이 있어야 합니다.
 :::
 
-TRUSCA는 Postgres에 대해 커넥션 풀 하나만 쓰지 않습니다. 프로세스마다 하나씩, 여러 개를 돌리며, 각각은 자기만의 `pool_size` + `max_overflow`를 가진 별도의 SQLAlchemy 엔진입니다. Postgres를 제대로 산정한다는 것은 이걸 전부 더하는 것이지, 어느 하나만 따로 튜닝하는 것이 아닙니다. 이 페이지는 그 계산법과, TRUSCA 쪽 튜닝이 끝나고 여러분의 Postgres 인스턴스 자체의 튜닝이 시작되는 지점을 다룹니다.
+BomLens Portal은 Postgres에 대해 커넥션 풀 하나만 쓰지 않습니다. 프로세스마다 하나씩, 여러 개를 돌리며, 각각은 자기만의 `pool_size` + `max_overflow`를 가진 별도의 SQLAlchemy 엔진입니다. Postgres를 제대로 산정한다는 것은 이걸 전부 더하는 것이지, 어느 하나만 따로 튜닝하는 것이 아닙니다. 이 페이지는 그 계산법과, BomLens Portal 쪽 튜닝이 끝나고 여러분의 Postgres 인스턴스 자체의 튜닝이 시작되는 지점을 다룹니다.
 
 ## 어떤 프로세스가 풀을 갖는가
 
@@ -90,7 +90,7 @@ total   = 8 + 6 + 2 + 5 = 21   (max_connections=100 안에 여유 있게 들어�
 
 각 풀 설정은 독립적으로 상한이 걸려 있어(풀 크기 200, overflow 200) 값 하나를 잘못 입력했다고 `max_connections`가 통째로 고갈되지는 않습니다. 이 상한을 넘겨 값을 올리면 그대로 적용되는 대신 WARNING으로 로깅되고 상한으로 눌립니다.
 
-## TRUSCA가 튜닝하는 것과 여러분 몫으로 남기는 것
+## BomLens Portal이 튜닝하는 것과 여러분 몫으로 남기는 것
 
 프로덕션 `docker-compose.yml`도 Helm 차트의 번들 Postgres도 `shared_buffers` / `work_mem` / `effective_cache_size` 튜닝을 적용하지 않습니다. 둘 다 컨테이너 리소스 제한(`docker-compose.yml`: CPU 2개 / 메모리 2 GB, 차트의 `postgres.resources`: CPU 250m~2개 / 메모리 256Mi~2Gi)으로만 크기가 정해진 Postgres 업스트림 기본값 그대로 돌아갑니다. 이 저장소에서 튜닝된 `command:`가 있는 곳은 **데모 오버레이**(`docker-compose.demo.yml`) 하나뿐입니다. 4 GB짜리 평가용 박스에 맞춰 `shared_buffers=256MB`, `effective_cache_size=768MB`, `max_connections=60`을 설정합니다. 이 값들은 그 오버레이 자체의 리소스 제한에 맞춘 것이지 일반적인 권장값이 아니며, RAM이 다른 프로덕션 인스턴스에 그대로 옮기라고 있는 값이 아닙니다.
 
@@ -98,7 +98,7 @@ Postgres 자체의 메모리 파라미터를 여러분의 인스턴스에 맞게
 
 ### 관리형 / 외부 Postgres
 
-Helm 차트의 번들 Postgres는 복제 없는 단일 Pod입니다. 평가용으로는 적합하지만 프로덕션 고가용성 용도는 아닙니다(`postgres.bundled: true`, [Kubernetes에 Helm으로 설치](../installation/helm.md#self-hosted-ha) 참고). 프로덕션에서는 같은 가이드가 관리형 인스턴스(Cloud SQL, RDS) 또는 클러스터 내 전용 오퍼레이터(CloudNativePG, Zalando 오퍼레이터)를 대상으로 한 `postgres.bundled: false`를 권장합니다. 이 구성에서는 메모리 튜닝, 스토리지 IOPS, 복제, 장애 조치가 이 차트가 아니라 관리형 서비스나 오퍼레이터의 몫입니다. 어느 쪽이든 TRUSCA 몫으로 남는 것은 위의 커넥션 예산 계산입니다. 계산한 `total` 값을 여러분의 DBA(또는 관리형 인스턴스 콘솔)에 전달하고 그 값 이상, 향후 레플리카 증가분까지 감안한 여유를 두고 `max_connections`를 요청하십시오.
+Helm 차트의 번들 Postgres는 복제 없는 단일 Pod입니다. 평가용으로는 적합하지만 프로덕션 고가용성 용도는 아닙니다(`postgres.bundled: true`, [Kubernetes에 Helm으로 설치](../installation/helm.md#self-hosted-ha) 참고). 프로덕션에서는 같은 가이드가 관리형 인스턴스(Cloud SQL, RDS) 또는 클러스터 내 전용 오퍼레이터(CloudNativePG, Zalando 오퍼레이터)를 대상으로 한 `postgres.bundled: false`를 권장합니다. 이 구성에서는 메모리 튜닝, 스토리지 IOPS, 복제, 장애 조치가 이 차트가 아니라 관리형 서비스나 오퍼레이터의 몫입니다. 어느 쪽이든 BomLens Portal 몫으로 남는 것은 위의 커넥션 예산 계산입니다. 계산한 `total` 값을 여러분의 DBA(또는 관리형 인스턴스 콘솔)에 전달하고 그 값 이상, 향후 레플리카 증가분까지 감안한 여유를 두고 `max_connections`를 요청하십시오.
 
 ## 정상 동작 확인
 

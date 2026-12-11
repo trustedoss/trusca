@@ -1,14 +1,14 @@
 ---
 id: github-actions
 title: GitHub Actions
-description: Wire TRUSCA into a GitHub Actions workflow with the in-repo composite action at actions/scan — trigger, poll, gate, comment.
+description: "Wire BomLens Portal into a GitHub Actions workflow with the in-repo composite action at actions/scan: trigger, poll, gate, comment."
 sidebar_label: GitHub Actions
 sidebar_position: 1
 ---
 
 # GitHub Actions
 
-The TRUSCA composite action triggers a TRUSCA scan, waits for it to finish, evaluates the build gate, and (on pull requests) posts the SCA report back to the PR. It exits non-zero when the gate fails so the PR check turns red and your branch-protection rule blocks the merge.
+The BomLens Portal composite action triggers a BomLens Portal scan, waits for it to finish, evaluates the build gate, and (on pull requests) posts the SCA report back to the PR. It exits non-zero when the gate fails so the PR check turns red and your branch-protection rule blocks the merge.
 
 :::note Audience
 Engineers maintaining a GitHub repository that uses GitHub Actions. You need an API key for the portal — see [API keys](../admin-guide/api-keys.md).
@@ -24,7 +24,7 @@ Three things must exist before the workflow below can run:
 
 - **A portal the runner can reach.** GitHub-hosted runners cannot reach
   `http://localhost:5173` — the [Quickstart](../quickstart.md) demo stack on
-  your laptop is not enough. You need a TRUSCA deployment with a
+  your laptop is not enough. You need a BomLens Portal deployment with a
   network-reachable URL (see
   [Install with Docker Compose](../installation/docker-compose.md)); that URL
   becomes `api-url`. Self-hosted runners inside the same network can of course
@@ -39,7 +39,7 @@ Three things must exist before the workflow below can run:
 <!-- docs-uat: id=gha-quickstart-workflow kind=manual tier=manual -->
 ```yaml
 # .github/workflows/sca.yml
-name: TRUSCA SCA
+name: BomLens Portal SCA
 on:
   pull_request:
   push:
@@ -52,7 +52,7 @@ jobs:
       contents: read          # the action needs nothing beyond checkout
     steps:
       - uses: actions/checkout@v4
-      - name: TRUSCA SCA scan
+      - name: BomLens Portal SCA scan
         uses: bomlens/bomlens-portal/actions/scan@v0.26.0
         with:
           api-url: https://trustedoss.example.com
@@ -130,12 +130,12 @@ Drop `.github/workflows/sca.yml` (above) into the repo. On the next PR, the SCA 
 | `kev-outcome` | What the KEV axis was able to judge. `not_configured`: off by choice. `evaluated`: every open finding has been through a catalog sync. `partial`: some findings were discovered since the last sync, so their flag is a default rather than an answer. `no_data`: the catalog has never synced here, so the axis judged nothing. |
 | `eol-gate-count` | Components on the evaluated scan whose release line is past end of life. `0` when the end-of-life axis is off (the default). |
 | `eol-outcome` | What the end-of-life axis was able to judge, with the same four values. `partial` is the ordinary state: the lifecycle catalog covers a curated set of runtimes and frameworks, so most application dependencies have no entry. |
-| `component-outcome` | What the scan's SBOM ended up containing. `components_found` is the ordinary case. `empty_no_manifests` and `empty_with_manifests` both mean the scan produced no components, so a passing gate reflects the absence of anything to judge rather than a clean result: the first is expected for a build system TRUSCA does not read, the second points at a scan failure. Empty on a portal too old to report it. |
+| `component-outcome` | What the scan's SBOM ended up containing. `components_found` is the ordinary case. `empty_no_manifests` and `empty_with_manifests` both mean the scan produced no components, so a passing gate reflects the absence of anything to judge rather than a clean result: the first is expected for a build system BomLens Portal does not read, the second points at a scan failure. Empty on a portal too old to report it. |
 
 Use them in subsequent steps:
 
 ```yaml
-- name: TRUSCA SCA scan
+- name: BomLens Portal SCA scan
   id: sca
   uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
@@ -286,7 +286,7 @@ steps:
       api-url: https://trustedoss.example.com
       api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
       project-id: 8f1c...
-      sarif-file: trusca.sarif
+      sarif-file: bomlens-portal.sarif
 
   - uses: github/codeql-action/upload-sarif@v3
     # `always()` matters: on a failing gate the action exits non-zero, and

@@ -9,7 +9,7 @@ sidebar_position: 7
 # Authentication & profile
 
 <!-- docs-uat: id=auth-login kind=ui harness=login(dev@demo.trustedoss.dev,DemoTest2026!) tier=nightly -->
-TRUSCA supports two interactive sign-in methods — **email + password** and **OAuth** (GitHub or Google) — plus a self-service password-recovery flow. This page walks through each path and covers identity management on the `/profile` page.
+BomLens Portal supports two interactive sign-in methods, **email + password** and **OAuth** (GitHub or Google), plus a self-service password-recovery flow. This page walks through each path and covers identity management on the `/profile` page.
 
 :::note Audience
 Any signed-in user. No special role required to manage your own identities. The OAuth buttons appear only when the operator has configured the relevant `*_CLIENT_ID` / `*_CLIENT_SECRET` environment variables.
@@ -47,7 +47,7 @@ An address is refused after several wrong passwords, and the count is not only y
 1. From `/login`, click **Forgot password?** to open `/forgot-password`.
 2. Enter the email associated with your account.
 3. Submit. The portal always returns a 204 No Content response — even if no account exists for that email — so an attacker cannot enumerate users.
-4. Check your inbox. If an account exists, a message with the subject **"Reset your TRUSCA password"** arrives within ~30 seconds.
+4. Check your inbox. If an account exists, a message with the subject **"BomLens Portal - Reset your password"** arrives within ~30 seconds.
 
 The reset link is **valid for 24 hours and can be used once**. After expiry or first use, the token is revoked.
 
@@ -208,13 +208,13 @@ carry the notice files verbatim:
 
 | Tab | File | What it covers |
 |---|---|---|
-| License | `LICENSE` | The license TRUSCA itself is distributed under (Apache-2.0). |
-| Notice | `NOTICE` | TRUSCA's own copyright notice, required by Apache-2.0 section 4(d). |
+| License | `LICENSE` | The license BomLens Portal itself is distributed under (Apache-2.0). |
+| Notice | `NOTICE` | BomLens Portal's own copyright notice, required by Apache-2.0 section 4(d). |
 | Third-party notices | `THIRD_PARTY_NOTICES.md` | Attribution for third-party material vendored into the source tree, and for the tools bundled in the container images. |
 
 The same three files ship at `/licenses/` inside every container image and inside
 the Helm chart, so an operator with shell access can read them without the UI.
-They are in the product as well because TRUSCA is self-hosted and supports
+They are in the product as well because BomLens Portal is self-hosted and supports
 air-gapped installs, where following a link to GitHub is not an option.
 
 If a tab reports the file as missing from the installation, the image was built
@@ -225,4 +225,4 @@ without it — check the release artifacts rather than the portal.
 - [Notifications](./notifications.md) — how the portal reaches you about events on your projects.
 - [Integrations](./integrations.md) — API keys for non-interactive clients.
 - [Users & teams](../admin-guide/users-and-teams.md) — admin view of the same identities.
-- [Components & licenses](./components-and-licenses.md) — the licenses of the code you scan, as opposed to TRUSCA's own.
+- [Components & licenses](./components-and-licenses.md): the licenses of the code you scan, as opposed to BomLens Portal's own.

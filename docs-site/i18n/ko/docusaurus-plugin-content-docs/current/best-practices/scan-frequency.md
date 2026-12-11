@@ -1,7 +1,7 @@
 ---
 id: scan-frequency
 title: 스캔 주기
-description: TRUSCA 프로젝트를 얼마나 자주 스캔할지 결정합니다 — 소스 변경 시 CI로 스캔하고, CVE 최신성은 Trivy DB 재매칭 beat에 맡깁니다.
+description: BomLens Portal 프로젝트를 얼마나 자주 스캔할지 결정합니다 — 소스 변경 시 CI로 스캔하고, CVE 최신성은 Trivy DB 재매칭 beat에 맡깁니다.
 sidebar_label: 스캔 주기
 sidebar_position: 1
 ---
@@ -25,7 +25,7 @@ sidebar_position: 1
 
 SBOM(소프트웨어 자재 명세)은 스캔이 만들어 내는 컴포넌트의 기계 판독 가능한 목록입니다. CVE(공통 취약점·노출 식별자)는 알려진 취약점의 공식 ID입니다.
 
-"새 CVE를 잡으려고" 매일 밤 재스캔을 거는 것이 흔한 실수입니다. 그럴 필요가 없습니다. TRUSCA는 갱신된 데이터베이스에 대해 기존 SBOM을 beat로 이미 재매칭합니다. CVE 최신성을 좇아 스캔을 걸면 큐 슬롯과 디스크만 소모합니다.
+"새 CVE를 잡으려고" 매일 밤 재스캔을 거는 것이 흔한 실수입니다. 그럴 필요가 없습니다. BomLens Portal은 갱신된 데이터베이스에 대해 기존 SBOM을 beat로 이미 재매칭합니다. CVE 최신성을 좇아 스캔을 걸면 큐 슬롯과 디스크만 소모합니다.
 
 ## 소스 변경 시 스캔 {#on-source-change}
 

@@ -8,10 +8,10 @@ sidebar_position: 6
 
 # SBOM 적합성 기준선
 
-업로드한 SBOM(Software Bill of Materials)이 AI 시스템을 기술하는 문서, 즉 CycloneDX `machine-learning-model` 컴포넌트가 하나 이상 있는 문서라면 TRUSCA는 [적합성 결과](./scans.md#적합성conformance-결과)에 **G7 AI SBOM 최소요소(Minimum Elements)** 체크리스트를 추가합니다. 7개 클러스터, 51개 요소를 각각 존재·부재·사람 검토 필요로 보고합니다. 이 체크리스트는 전부 권고(advisory)이며 전체 pass / warn / fail 판정을 바꾸지 않습니다.
+업로드한 SBOM(Software Bill of Materials)이 AI 시스템을 기술하는 문서, 즉 CycloneDX `machine-learning-model` 컴포넌트가 하나 이상 있는 문서라면 BomLens Portal은 [적합성 결과](./scans.md#적합성conformance-결과)에 **G7 AI SBOM 최소요소(Minimum Elements)** 체크리스트를 추가합니다. 7개 클러스터, 51개 요소를 각각 존재·부재·사람 검토 필요로 보고합니다. 이 체크리스트는 전부 권고(advisory)이며 전체 pass / warn / fail 판정을 바꾸지 않습니다.
 
 :::note 대상 독자
-AI SBOM(ML-BOM)을 받거나 만들면서 그 완전성을 판단해야 하는 엔지니어와 컴플라이언스 담당자. TRUSCA 프로젝트에 [SBOM을 업로드](../ci-integration/sbom-upload.md)하는 방법을 이미 안다고 가정합니다.
+AI SBOM(ML-BOM)을 받거나 만들면서 그 완전성을 판단해야 하는 엔지니어와 컴플라이언스 담당자. BomLens Portal 프로젝트에 [SBOM을 업로드](../ci-integration/sbom-upload.md)하는 방법을 이미 안다고 가정합니다.
 :::
 
 ## G7 최소요소 소개
@@ -24,7 +24,7 @@ AI SBOM(ML-BOM)을 받거나 만들면서 그 완전성을 판단해야 하는 �
 
 업로드한 문서를 채점하는 기준선은 이제 둘이며, 적용 대상이 다릅니다.
 
-「2026 Minimum Elements for a Software Bill of Materials (SBOM)」(v2.1, 2026년 7월 29일 발행. CISA·NSA·FBI가 독일 BSI, 일본 METI, 한국 KISA를 포함한 15개 국제 파트너와 공동 작성)은 [2021년 NTIA 최소 요소를 대체합니다](https://www.cisa.gov/resources-tools/resources/2026-minimum-elements-software-bill-materials-sbom). 특정 부류가 아니라 모든 소프트웨어에 적용되므로, TRUSCA는 AI 여부와 무관하게 **모든 CycloneDX 문서**에 이 기준을 적용합니다. 데이터 필드 17종과 실무 6종, 세 묶음으로 나뉜 검사 23종입니다.
+「2026 Minimum Elements for a Software Bill of Materials (SBOM)」(v2.1, 2026년 7월 29일 발행. CISA·NSA·FBI가 독일 BSI, 일본 METI, 한국 KISA를 포함한 15개 국제 파트너와 공동 작성)은 [2021년 NTIA 최소 요소를 대체합니다](https://www.cisa.gov/resources-tools/resources/2026-minimum-elements-software-bill-materials-sbom). 특정 부류가 아니라 모든 소프트웨어에 적용되므로, BomLens Portal은 AI 여부와 무관하게 **모든 CycloneDX 문서**에 이 기준을 적용합니다. 데이터 필드 17종과 실무 6종, 세 묶음으로 나뉜 검사 23종입니다.
 
 이 중 열 가지는 2021년에 없던 항목입니다. SBOM 작성자 서명, 데이터 형식 이름과 버전, 생성 시점, 생성 도구 이름과 버전, SBOM 문서 버전, 컴포넌트 해시 값과 해시 알고리즘, 컴포넌트 라이선스입니다. 2021년 항목 하나(접근 통제)는 삭제되어 배포와 전달 항목으로 흡수됐습니다.
 
@@ -36,13 +36,13 @@ AI SBOM(ML-BOM)을 받거나 만들면서 그 완전성을 판단해야 하는 �
 
 셋째, 이 기준선의 식별 인정 범위가 제출 기준보다 넓습니다. PURL, CPE, SWHID, 또는 해시 같은 내재적 식별자 가운데 하나만 있어도 식별된 것으로 봅니다. 반면 [PURL 커버리지 검사](../ci-integration/sbom-upload.md#적합성conformance-결과-읽기)는 여전히 PURL을 요구합니다. 해시만 있는 파일 항목은 한쪽에서는 식별된 것이고 다른 쪽에서는 부족한 것이며, 리포트는 더 엄격한 쪽만 말하지 않고 둘 다 보여 줍니다.
 
-TRUSCA가 생성한 문서에서 통과하지 못하는 행이 하나 있습니다. SBOM 작성자 서명 항목은 문서 안에 담긴 서명을 찾는데, TRUSCA는 SBOM 옆에 서명 파일을 두는 분리 서명 방식을 씁니다([검증 방법](../ci-integration/sbom-signature-verification.md)). 이 행에는 그 사실을 알리는 검토 안내가 붙습니다. 분리 서명으로 보낸 공급자를 서명하지 않은 것으로 읽으면 안 되기 때문입니다.
+BomLens Portal이 생성한 문서에서 통과하지 못하는 행이 하나 있습니다. SBOM 작성자 서명 항목은 문서 안에 담긴 서명을 찾는데, BomLens Portal은 SBOM 옆에 서명 파일을 두는 분리 서명 방식을 씁니다([검증 방법](../ci-integration/sbom-signature-verification.md)). 이 행에는 그 사실을 알리는 검토 안내가 붙습니다. 분리 서명으로 보낸 공급자를 서명하지 않은 것으로 읽으면 안 되기 때문입니다.
 
 API에서는 같은 `checks[]` 배열에 `cisa-`로 시작하는 항목으로 돌아옵니다. 통과가 아닌 행에는 읽는 시점에 조인된 `guidance`(그 항목을 충족시킬 CycloneDX 조각)나 `review`(사람이 대신 확인할 사항)가 함께 실릴 수 있습니다.
 
 ## ML-BOM 업로드
 
-별도의 업로드 경로나 설정은 없습니다. 기존 받은-SBOM 인제스트로 문서를 보내면([SBOM 업로드](../ci-integration/sbom-upload.md) 참고) TRUSCA가 AI 내용을 자동 감지합니다.
+별도의 업로드 경로나 설정은 없습니다. 기존 받은-SBOM 인제스트로 문서를 보내면([SBOM 업로드](../ci-integration/sbom-upload.md) 참고) BomLens Portal이 AI 내용을 자동 감지합니다.
 
 - **CycloneDX `specVersion` 1.7을 받습니다.** 1.7이 ML-BOM 필드(`modelCard`, 모델 파라미터, 데이터셋 거버넌스)를 담는 버전입니다. 이전 버전(`1.2`~`1.6`)도 종전대로 받습니다.
 - **감지는 자동입니다.** 문서에 `machine-learning-model` 타입 컴포넌트가 하나라도 있으면 스캔의 적합성 결과에 G7 검사 51개가 추가됩니다. 문서 자신이 기술하는 대상도 셉니다. 모델을 공개하며 만든 BOM은 모델을 컴포넌트 목록이 아니라 `metadata.component`에 두는데, 이쪽도 똑같이 읽습니다. 없으면 핵심 검사와 [규제 필드 검사](../ci-integration/sbom-upload.md#규제-필드-검사권고)만 수행합니다.
@@ -100,7 +100,7 @@ G7 요소는 규제 기술 문서가 근거로 삼는 목록 정보를 항목으
 응답의 `regulatory_crosswalk.frameworks[]` 블록은 대응된 요소를 프레임워크별로 충족·결측·사람 검토 필요로 집계하고, 스캔 상세 페이지의 적합성 패널에도 같은 롤업이 표시됩니다. AI와 무관한 일반 검사도 같은 방식으로 BSI TR-03183-2와 NTIA 최소 요소에 대응됩니다. 필드 형태와 롤업 집계 방식은 [SBOM 업로드 → 규제 대응표](../ci-integration/sbom-upload.md#규제-대응표crosswalk)에 정리돼 있습니다.
 
 :::note 컴플라이언스 판정이 아닙니다
-대응표는 문서화 준비를 돕는 자료입니다. TRUSCA는 EU 인공지능법, AI 기본법을 비롯한 어떤 규제의 준수 여부도 인증하거나 판정하지 않으며, SBOM이 담을 수 있는 항목만 다룹니다. 인공지능법의 공정성·차별 금지 의무(편향 검토, 기본권 영향평가)는 SBOM으로 표현할 수 없어 대응표가 다루지 않고, AI 기본법 제32조 링크는 그 의무의 대상 항목을 가리킬 뿐 의무가 해당 시스템에 적용된다는 판정이 아닙니다. 위 문장은 요약이며, 응답에는 대응표 자체의 면책 문구가 전문으로 실립니다. 전문은 [SBOM 업로드](../ci-integration/sbom-upload.md)에 인용해 두었습니다.
+대응표는 문서화 준비를 돕는 자료입니다. BomLens Portal은 EU 인공지능법, AI 기본법을 비롯한 어떤 규제의 준수 여부도 인증하거나 판정하지 않으며, SBOM이 담을 수 있는 항목만 다룹니다. 인공지능법의 공정성·차별 금지 의무(편향 검토, 기본권 영향평가)는 SBOM으로 표현할 수 없어 대응표가 다루지 않고, AI 기본법 제32조 링크는 그 의무의 대상 항목을 가리킬 뿐 의무가 해당 시스템에 적용된다는 판정이 아닙니다. 위 문장은 요약이며, 응답에는 대응표 자체의 면책 문구가 전문으로 실립니다. 전문은 [SBOM 업로드](../ci-integration/sbom-upload.md)에 인용해 두었습니다.
 :::
 
 ## 사용 시나리오별 라이선스 판정 {#ai-usage-verdicts}
@@ -133,7 +133,7 @@ G7 요소는 규제 기술 문서가 근거로 삼는 목록 정보를 항목으
 
 ## 도구가 검사하지 않는 것
 
-OpenChain AI SBOM 가이드와 같은 원칙, 즉 **생성은 도구로, 해석은 사람으로**를 따릅니다. TRUSCA는 필드가 존재하는지 확인하고 값을 추출할 뿐, 값의 의미까지 보증하지 않습니다.
+OpenChain AI SBOM 가이드와 같은 원칙, 즉 **생성은 도구로, 해석은 사람으로**를 따릅니다. BomLens Portal은 필드가 존재하는지 확인하고 값을 추출할 뿐, 값의 의미까지 보증하지 않습니다.
 
 - **비표준 라이선스 해석.** 많은 모델 라이선스(OpenRAIL 계열, 연구용 맞춤 라이선스)는 SPDX 식별자가 없고 조항 해석이 필요합니다. *모델 라이선스* 검사는 라이선스 항목의 존재만 확인합니다. 그 조항이 실제 사용 방식을 허용하는지는 정책과 법무의 판단입니다.
 - **데이터셋 출처의 진위.** *데이터셋 출처* 검사는 출처·거버넌스 필드가 채워져 있는지만 확인합니다. 기재된 출처가 사실인지, 데이터가 적법하게 수집됐는지는 SBOM만으로 기계가 검증할 수 없습니다.
@@ -158,7 +158,7 @@ OpenChain AI SBOM 가이드와 같은 원칙, 즉 **생성은 도구로, 해석�
 
 ### 업로드가 `422`로 거부됨
 
-이 기능 이전의 TRUSCA 릴리스는 인제스트에서 `specVersion: 1.7`을 거부합니다. 포털을 업그레이드한 뒤 다시 업로드하세요. 오류의 `detail` 필드가 구체적 사유를 알려 줍니다 — [SBOM 업로드 → 문제 해결](../ci-integration/sbom-upload.md#문제-해결) 참고.
+이 기능 이전의 BomLens Portal 릴리스는 인제스트에서 `specVersion: 1.7`을 거부합니다. 포털을 업그레이드한 뒤 다시 업로드하세요. 오류의 `detail` 필드가 구체적 사유를 알려 줍니다 — [SBOM 업로드 → 문제 해결](../ci-integration/sbom-upload.md#문제-해결) 참고.
 
 ### "사람 검토 필요" 행이 많음
 
@@ -173,4 +173,4 @@ OpenChain AI SBOM 가이드와 같은 원칙, 즉 **생성은 도구로, 해석�
 - [SBOM 업로드](../ci-integration/sbom-upload.md) — 인제스트 엔드포인트·필드·오류
 - [스캔 → SBOM 업로드](./scans.md#받은-sbom-업로드) — `sbom` 종류 스캔의 동작
 - [스캔 → 적합성 결과](./scans.md#적합성conformance-결과) — G7 행이 확장하는 핵심 검사 9개
-- [SBOM](./sbom.md) — TRUSCA가 생성한 SBOM 내보내기
+- [SBOM](./sbom.md) — BomLens Portal이 생성한 SBOM 내보내기

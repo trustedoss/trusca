@@ -115,7 +115,7 @@ printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
 In **GitHub Actions**, store the key in the repository or organisation secrets, then expose it as an env var:
 
 ```yaml
-- name: Trigger TRUSCA scan
+- name: Trigger BomLens Portal scan
   env:
     TRUSTEDOSS_API_KEY: ${{ secrets.TRUSTEDOSS_API_KEY }}
   run: |

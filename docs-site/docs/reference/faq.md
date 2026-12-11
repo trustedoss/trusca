@@ -1,7 +1,7 @@
 ---
 id: faq
 title: FAQ
-description: Frequently asked questions about TRUSCA — setup, scanning, air-gapped operation, the Trivy database, licenses and policy, the build gate, and CI integration, each pointing to the page with the full answer.
+description: "Frequently asked questions about BomLens Portal: setup, scanning, air-gapped operation, the Trivy database, licenses and policy, the build gate, and CI integration, each pointing to the page with the full answer."
 sidebar_label: FAQ
 sidebar_position: 12
 ---
@@ -12,7 +12,7 @@ This page answers the questions new adopters ask most often, and points to the p
 
 ## Getting started {#getting-started}
 
-### What does TRUSCA actually do? {#what-is-trusca}
+### What does BomLens Portal actually do? {#what-is-trusca}
 
 It scans your projects for open-source components, classifies their licenses, matches known vulnerabilities (CVEs) against them, and can fail a CI build on a forbidden license or a Critical vulnerability. It is a self-hosted software composition analysis (SCA) portal. See the [Introduction](../intro.md).
 
@@ -52,7 +52,7 @@ Scan on source change (every PR/push via CI); let the re-match beat handle new C
 
 ## Air-gapped and offline {#air-gapped}
 
-### Can TRUSCA run fully offline / air-gapped? {#offline}
+### Can BomLens Portal run fully offline / air-gapped? {#offline}
 
 Yes. Vulnerability matching uses Trivy's bundled database, which you can mirror internally (`TRIVY_DB_REPOSITORY`). Features that would reach the network — fingerprint-based snippet matching, license enrichment fetches — are gated and can be turned off. See [Admin → Vulnerability data](../admin-guide/vulnerability-data.md) and [Environment variables](./env-variables.md).
 
@@ -124,7 +124,7 @@ Yes — VEX can be exported and re-imported. See [VEX documents](../user-guide/v
 
 CycloneDX (JSON/XML) and SPDX (JSON/Tag-Value), with optional policy-annotated and policy-filtered export profiles. See [SBOM](../user-guide/sbom.md).
 
-### Can I verify an SBOM was signed by TRUSCA? {#sbom-verify}
+### Can I verify an SBOM was signed by BomLens Portal? {#sbom-verify}
 
 Yes — default SBOM exports are signed with cosign and can be verified offline. Note that export profiles are unsigned. See [SBOM signature verification](../ci-integration/sbom-signature-verification.md).
 
@@ -138,7 +138,7 @@ Super Admin (whole deployment), Team Admin (a team's settings and members), and 
 
 Automatic daily backups run by default; manual backup/restore is available from the admin UI. Always back up before an upgrade — migrations are forward-only. See [Admin → Backup and restore](../admin-guide/backup-and-restore.md) and [Best practices → Upgrade cadence](../best-practices/upgrade-cadence.md).
 
-### How do I upgrade TRUSCA? {#upgrade}
+### How do I upgrade BomLens Portal? {#upgrade}
 
 Read the release notes, back up, then run the upgrade — migrations apply forward-only. See [Installation → Upgrade](../installation/upgrade.md) and [Best practices → Upgrade cadence](../best-practices/upgrade-cadence.md).
 

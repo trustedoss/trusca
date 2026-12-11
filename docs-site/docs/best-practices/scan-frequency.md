@@ -1,7 +1,7 @@
 ---
 id: scan-frequency
 title: Scan frequency
-description: Decide how often to scan TRUSCA projects — scan on source change via CI, and let the Trivy DB re-match beat handle CVE freshness on existing SBOMs.
+description: Decide how often to scan BomLens Portal projects. Scan on source change via CI, and let the Trivy DB re-match beat handle CVE freshness on existing SBOMs.
 sidebar_label: Scan frequency
 sidebar_position: 1
 ---
@@ -25,7 +25,7 @@ A finding surfaces from the combination of two independent inputs. Separating th
 
 Software Bill of Materials (SBOM) is the machine-readable inventory of components a scan produces. CVE is Common Vulnerabilities and Exposures, the public identifier for a known vulnerability.
 
-The mistake is scheduling nightly re-scans "so we catch new CVEs". You do not need to — TRUSCA already re-matches existing SBOMs against the refreshed database on a beat. Scheduling scans to chase CVE freshness only burns queue slots and disk.
+The mistake is scheduling nightly re-scans "so we catch new CVEs". You do not need to: BomLens Portal already re-matches existing SBOMs against the refreshed database on a beat. Scheduling scans to chase CVE freshness only burns queue slots and disk.
 
 ## Scan on source change {#on-source-change}
 

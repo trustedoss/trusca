@@ -1,7 +1,7 @@
 ---
 id: hardening
 title: Hardening a production deployment
-description: A checklist for locking down TRUSCA before production traffic - TLS, authentication, secrets, rate limits, data protection, and supply chain.
+description: A checklist for locking down BomLens Portal before production traffic - TLS, authentication, secrets, rate limits, data protection, and supply chain.
 sidebar_label: Hardening
 sidebar_position: 1.5
 ---
@@ -12,7 +12,7 @@ sidebar_position: 1.5
 `super_admin` operators preparing a deployment for production traffic, or auditing an existing one. Assumes familiarity with `.env` / Helm values and the [environment variable reference](../reference/env-variables.md), which this page does not repeat.
 :::
 
-Most of what a hardened TRUSCA deployment needs is already the default: password policy, refresh-token rotation, CORS validation, and rate limits are all on before you touch a config file. This page is a guided pass through the settings that are genuinely operator-owned, grouped by area, with a link out to the doc that covers each one in depth. Treat it as the order to work through when standing up a fresh deployment or auditing an existing one, not as a replacement for the reference page.
+Most of what a hardened BomLens Portal deployment needs is already the default: password policy, refresh-token rotation, CORS validation, and rate limits are all on before you touch a config file. This page is a guided pass through the settings that are genuinely operator-owned, grouped by area, with a link out to the doc that covers each one in depth. Treat it as the order to work through when standing up a fresh deployment or auditing an existing one, not as a replacement for the reference page.
 
 ## Network and TLS
 

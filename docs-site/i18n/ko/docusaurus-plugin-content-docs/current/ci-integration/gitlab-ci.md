@@ -1,7 +1,7 @@
 ---
 id: gitlab-ci
 title: GitLab CI
-description: include 가능한 templates/gitlab-ci.yml로 TRUSCA를 GitLab CI에 연결합니다 — 트리거·폴링·게이트·코멘트.
+description: include 가능한 templates/gitlab-ci.yml로 BomLens Portal을 GitLab CI에 연결합니다 — 트리거·폴링·게이트·코멘트.
 sidebar_label: GitLab CI
 sidebar_position: 2
 ---
@@ -189,7 +189,7 @@ trustedoss:scan-container:
 게이트 결과에는 `component_outcome`이 들어 있고, 템플릿은 판정 줄에 이 값을 `components=<값>`으로 출력합니다. 다음 두 값은 스캔 결과에 컴포넌트가 하나도 없다는 뜻입니다. 이때는 모든 수치가 그 때문에 0이고, `pass`는 판단할 대상이 없었다는 뜻일 뿐입니다.
 
 - `empty_with_manifests`: 소스가 의존성을 선언했는데(의존성 매니페스트가 있는데) 스캔 결과에 컴포넌트가 없습니다. 의존성 해석 같은 스캔 단계에서 문제가 생긴 것입니다. 스캔 로그를 확인하세요.
-- `empty_no_manifests`: 소스에 TRUSCA가 읽는 의존성 매니페스트가 없습니다. TRUSCA가 그 빌드 시스템을 지원하는지 확인하세요.
+- `empty_no_manifests`: 소스에 BomLens Portal이 읽는 의존성 매니페스트가 없습니다. BomLens Portal이 그 빌드 시스템을 지원하는지 확인하세요.
 
 두 값 모두 템플릿은 판정 다음 줄에 `WARNING:` 줄을 출력하고 종료 코드는 그대로 두므로 작업은 통과합니다. 이 값은 뒤따르는 작업이 쓸 수 있도록 `trustedoss.env`에 `TRUSTEDOSS_COMPONENT_OUTCOME`으로도 기록됩니다.
 

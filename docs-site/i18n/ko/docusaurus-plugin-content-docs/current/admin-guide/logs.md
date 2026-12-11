@@ -1,7 +1,7 @@
 ---
 id: logs
 title: 로그
-description: TRUSCA가 로그에 무엇을 남기는지, 한 사건을 컨테이너 여러 개에 걸쳐 어떻게 읽는지, 중앙으로 어떻게 보내는지.
+description: BomLens Portal이 로그에 무엇을 남기는지, 한 사건을 컨테이너 여러 개에 걸쳐 어떻게 읽는지, 중앙으로 어떻게 보내는지.
 sidebar_label: 로그
 sidebar_position: 3.5
 ---

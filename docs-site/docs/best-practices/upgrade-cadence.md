@@ -1,14 +1,14 @@
 ---
 id: upgrade-cadence
 title: Upgrade cadence
-description: Keep TRUSCA and its Trivy DB current — reading release notes, forward-only migrations, and the backup-before-upgrade ordering that makes rollback possible.
+description: "Keep BomLens Portal and its Trivy DB current: reading release notes, forward-only migrations, and the backup-before-upgrade ordering that makes rollback possible."
 sidebar_label: Upgrade cadence
 sidebar_position: 4
 ---
 
 # Upgrade cadence
 
-Two things go stale on different clocks: **TRUSCA itself** (features, fixes, migrations) and the **Trivy vulnerability database** it scans against. They are upgraded by different mechanisms and want different cadences. This page helps you decide how often to move each, and how to sequence an upgrade so a bad release is always recoverable.
+Two things go stale on different clocks: **BomLens Portal itself** (features, fixes, migrations) and the **Trivy vulnerability database** it scans against. They are upgraded by different mechanisms and want different cadences. This page helps you decide how often to move each, and how to sequence an upgrade so a bad release is always recoverable.
 
 :::note Audience
 `super_admin` operating a deployment. Familiarity with `docker-compose`, the [upgrade wrapper](../installation/upgrade.md), and [backup & restore](../admin-guide/backup-and-restore.md). This is a decision guide — for step-by-step upgrade commands, follow the [upgrade page](../installation/upgrade.md); for recovering a failed upgrade, its [rollback section](../installation/upgrade.md#rollback).
@@ -19,7 +19,7 @@ Two things go stale on different clocks: **TRUSCA itself** (features, fixes, mig
 | What | Moves how | Cadence to aim for | Operator action |
 |---|---|---|---|
 | **Trivy DB** (which CVEs are known) | Automatic weekly refresh + re-match beat | Keep current continuously | None — just watch it stays fresh |
-| **TRUSCA release** (the product) | `scripts/upgrade.sh` | Patch: promptly · Minor: monthly-ish · Major: planned | Read notes, back up, run the wrapper |
+| **BomLens Portal release** (the product) | `scripts/upgrade.sh` | Patch: promptly · Minor: monthly-ish · Major: planned | Read notes, back up, run the wrapper |
 
 The database is the one you do **not** schedule by hand — it refreshes and re-matches existing SBOMs on its own. Your job there is to notice when the refresh stops working, not to trigger it. The product release is the one that needs a human cadence.
 
@@ -28,7 +28,7 @@ The database is the one you do **not** schedule by hand — it refreshes and re-
 The Trivy DB (a bundle of NVD, OSV, GHSA, EPSS, and KEV) downloads on first boot and refreshes weekly; the re-match beat then re-evaluates existing scans against it. All of that is covered operationally in [Vulnerability data](../admin-guide/vulnerability-data.md). For upgrade purposes, two habits matter:
 
 - **Watch the freshness.** The `/admin/health` **Vulnerability data** card shows the last refresh and a `fresh` / `stale` / `very_stale` state. A stale DB means new CVEs stop landing — recover it via [on-call runbook Scenario 1](../admin-guide/oncall-runbook.md#scenario-1--trivy-db-stale-or-missing). This is independent of product upgrades.
-- **Mind tag drift across a product upgrade.** The DB is an OCI artefact pinned to a schema tag. If a TRUSCA upgrade bumps the expected tag, an air-gapped mirror must be refreshed to match or scans return empty results — coordinate the mirror update with the upgrade. See [air-gapped operation](../admin-guide/vulnerability-data.md#air-gapped).
+- **Mind tag drift across a product upgrade.** The DB is an OCI artefact pinned to a schema tag. If a BomLens Portal upgrade bumps the expected tag, an air-gapped mirror must be refreshed to match or scans return empty results. Coordinate the mirror update with the upgrade. See [air-gapped operation](../admin-guide/vulnerability-data.md#air-gapped).
 
 ## Read the release notes first {#release-notes}
 
@@ -38,7 +38,7 @@ Read, in order: the headline (does it change results or just fix bugs?), the upg
 
 ## Forward-only migrations — why ordering matters {#forward-only}
 
-TRUSCA's Alembic migrations are **forward-only**: there is no `alembic downgrade`. The only way back from a bad migration is to **restore the pre-upgrade backup**. That single fact drives the whole upgrade sequence:
+BomLens Portal's Alembic migrations are **forward-only**: there is no `alembic downgrade`. The only way back from a bad migration is to **restore the pre-upgrade backup**. That single fact drives the whole upgrade sequence:
 
 1. **Back up first — always.** `scripts/upgrade.sh` takes a mandatory pre-upgrade backup before it touches anything; there is no flag to skip it. If you run steps by hand, take the backup yourself first. See [forward-only migrations and restore](../admin-guide/backup-and-restore.md#forward-only-migrations-and-restore).
 2. **Pull and recreate** only the services whose image hash changed.

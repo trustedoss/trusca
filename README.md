@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs-site/static/img/logo.png" width="72" height="72" alt="TRUSCA" />
+  <img src="docs-site/static/img/logo.png" width="72" height="72" alt="BomLens Portal" />
 </p>
 
-<h1 align="center">TRUSCA</h1>
+<h1 align="center">BomLens Portal</h1>
 
-<p align="center"><em>Trusted SCA — open-source software composition analysis</em></p>
+<p align="center"><em>Open-source software composition analysis</em></p>
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v0.26.0-0f766e.svg)](CHANGELOG.md)
@@ -13,13 +13,15 @@
 
 > Open-source enterprise SCA portal — manage CVEs, license compliance, and SBOMs in one self-hosted UI.
 
-**TRUSCA** (short for Trusted SCA) is an Apache-2.0 licensed, self-hosted alternative to commercial Software Composition Analysis (SCA) products. It unifies vulnerability tracking (CVE), license compliance, and Software Bill of Materials (SBOM) management for engineering and legal teams.
+**BomLens Portal** is an Apache-2.0 licensed, self-hosted alternative to commercial Software Composition Analysis (SCA) products. It unifies vulnerability tracking (CVE), license compliance, and Software Bill of Materials (SBOM) management for engineering and legal teams.
+
+BomLens Portal was formerly named TRUSCA.
 
 > **🔭 Demo:** **[bomlens.github.io/bomlens-portal/demo](https://bomlens.github.io/bomlens-portal/demo/)** is a read-only tour of the web app that runs in your browser, with no account or password: continue as an administrator or a developer and browse projects, scans, CVEs, licenses, and SBOMs from a seeded instance and three open source projects. Nothing reaches a server, so creating, editing, and scanning are not available. See [Read-only demo](https://bomlens.github.io/bomlens-portal/docs/installation/live-demo).
 
 ---
 
-## Why TRUSCA
+## Why BomLens Portal
 
 - **Self-hosted, no vendor lock-in.** Apache-2.0, deployable via `docker-compose` or Helm. No per-seat licensing.
 - **Unified risk view.** CVEs, licenses, and SBOM in one project page — no context switching.
@@ -29,7 +31,7 @@
 
 ## Scan engine
 
-TRUSCA has its own scan pipeline (build-prep, cdxgen, scancode, Trivy). Under Docker Compose it runs [BomLens](https://github.com/sktelecom/bomlens) as the scan engine by default (`SCAN_ENGINE` for source scans and `SCAN_CONTAINER_ENGINE` for container scans; set both to `inprocess` for the in-process pipeline), and so does the Helm chart. BomLens is an open source SBOM generator and open-source risk assessor from SK Telecom's open source program office. It runs on a single machine and produces CycloneDX SBOMs, notices and security reports; TRUSCA adds what a whole organization needs on top of them: a project inventory, vulnerability triage, and license policy gates. See the administrator guide, "Dynamic scan executor", for how to turn it on.
+BomLens Portal has its own scan pipeline (build-prep, cdxgen, scancode, Trivy). Under Docker Compose it runs [BomLens](https://github.com/sktelecom/bomlens) as the scan engine by default (`SCAN_ENGINE` for source scans and `SCAN_CONTAINER_ENGINE` for container scans; set both to `inprocess` for the in-process pipeline), and so does the Helm chart. BomLens is an open source SBOM generator and open-source risk assessor from SK Telecom's open source program office. It runs on a single machine and produces CycloneDX SBOMs, notices and security reports; BomLens Portal adds what a whole organization needs on top of them: a project inventory, vulnerability triage, and license policy gates. See the administrator guide, "Dynamic scan executor", for how to turn it on.
 
 ![Project list](docs-site/static/img/screenshots/user-projects-list.png)
 *Project list — risk roll-up across every scanned project.*
@@ -51,7 +53,7 @@ TRUSCA has its own scan pipeline (build-prep, cdxgen, scancode, Trivy). Under Do
 - Vulnerability detection via Trivy's unified DB (NVD + OSV + GitHub Advisory + EPSS + KEV) with weekly DB refresh, automatic re-detection of new CVEs, 7-state VEX triage, EPSS prioritization (column / sort / filter / policy-gate threshold), and per-finding `fixed_version`
 - Container image scanning for OS-package CVEs (Trivy)
 - SBOM export — CycloneDX (JSON/XML) + SPDX (JSON/Tag-Value), byte-stable; VEX export **and** VEX consumption (import OpenVEX / CycloneDX VEX to auto-suppress findings)
-- SBOM ingest — upload a CycloneDX or SPDX SBOM your own tooling produced (`POST /v1/projects/{id}/sbom-ingest`); TRUSCA scores its conformance (pass/warn/fail, advisory) and matches CVEs without cloning or building your source
+- SBOM ingest: upload a CycloneDX or SPDX SBOM your own tooling produced (`POST /v1/projects/{id}/sbom-ingest`); BomLens Portal scores its conformance (pass/warn/fail, advisory) and matches CVEs without cloning or building your source
 - Vulnerability report as PDF (`GET /v1/projects/{id}/vulnerability-report.pdf`); Excel and compliance-PDF reports are on the [roadmap](ROADMAP.md)
 - Obligations tracking + auto-generated `NOTICE` files (text / markdown / HTML)
 - Component approval workflow (Pending → Under Review → Approved / Rejected)
@@ -101,7 +103,7 @@ After roughly 30 seconds the dev containers (`postgres`, `redis`, `backend`, `ce
 ## Repository layout
 
 ```
-trusca/
+bomlens-portal/
 ├── apps/
 │   ├── backend/         FastAPI app (api, core, models, services, tasks, integrations)
 │   └── frontend/        React + Vite + shadcn/ui app

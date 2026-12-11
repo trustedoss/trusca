@@ -1,6 +1,6 @@
-# TrustedOSS Portal Helm chart
+# BomLens Portal Helm chart
 
-Production-complete Kubernetes deployment of [TrustedOSS Portal](https://github.com/bomlens/bomlens-portal)
+Production-complete Kubernetes deployment of [BomLens Portal](https://github.com/bomlens/bomlens-portal)
 — enterprise open-source risk management (SCA: CVE, license compliance, SBOM).
 
 - **Chart version:** see `Chart.yaml` `version`

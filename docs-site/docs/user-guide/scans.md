@@ -1,7 +1,7 @@
 ---
 id: scans
 title: Scans
-description: Trigger source and container scans, watch progress in real time, and read terminal status — the full scan lifecycle in TRUSCA.
+description: "Trigger source and container scans, watch progress in real time, and read terminal status: the full scan lifecycle in BomLens Portal."
 sidebar_label: Scans
 sidebar_position: 2
 ---
@@ -20,7 +20,7 @@ Engineers with `developer` or higher on the project's team. Triggering scans aga
 |---|---|---|
 | **`source`** | `cdxgen` (CycloneDX generator) → scancode (first-party license detection) → Trivy (`trivy sbom`) | Components and their **declared** licenses (from dependency metadata) plus **detected** licenses (scancode reading your own first-party source), and CVEs (Common Vulnerabilities and Exposures) matched by the local Trivy DB against NVD + OSV + GHSA + EPSS + KEV. |
 | **`container`** | Trivy (Aqua Security container scanner) | The full package inventory of a container image with declared licenses, plus OS-package vulnerabilities and (limited) language-package CVEs. |
-| **`sbom`** | conformance scoring → component persistence → Trivy (`trivy sbom`) | An SBOM your own tooling already produced (CycloneDX-JSON or SPDX). TRUSCA does not clone or build your source — it scores the SBOM's quality, persists its components, and matches CVEs. See [SBOM upload](#received-sboms-uploaded) below. |
+| **`sbom`** | conformance scoring → component persistence → Trivy (`trivy sbom`) | An SBOM your own tooling already produced (CycloneDX-JSON or SPDX). BomLens Portal does not clone or build your source; it scores the SBOM's quality, persists its components, and matches CVEs. See [SBOM upload](#received-sboms-uploaded) below. |
 
 **Source** and **Container** are selectable from the UI scan dialog — pick one when you trigger a scan (see [Trigger a scan → From the UI](#from-the-ui)). An **`sbom`** scan is created differently: you upload an existing SBOM to the ingest endpoint rather than picking it in the dialog (see [SBOM upload](#received-sboms-uploaded)). The API accepts all three kinds.
 
@@ -212,14 +212,14 @@ The recommended path is the [GitHub Action](../ci-integration/github-actions.md)
 
 ## SBOM upload (received SBOMs) {#received-sboms-uploaded}
 
-If your own build or CI already produces an SBOM, you can upload it instead of having TRUSCA clone and scan your source. This creates an **`sbom`** scan: TRUSCA persists the SBOM's components, matches CVEs with Trivy, and classifies declared licenses — the same component / vulnerability / license views you get from a source scan, and the build gate runs on it too.
+If your own build or CI already produces an SBOM, you can upload it instead of having BomLens Portal clone and scan your source. This creates an **`sbom`** scan: BomLens Portal persists the SBOM's components, matches CVEs with Trivy, and classifies declared licenses. The component / vulnerability / license views are the same as for a source scan, and the build gate runs on it too.
 
 - **Formats**: CycloneDX-JSON, or SPDX (JSON or Tag-Value). Trivy auto-detects the format for matching; SPDX is mapped to CycloneDX internally for the component graph.
 - **How to upload**: `POST /v1/projects/{project_id}/sbom-ingest` with an API key. The full how-to (fields, size limits, errors) is in [Upload an SBOM](../ci-integration/sbom-upload.md).
 
 ### Conformance verdict
 
-Because a supplier-provided SBOM can be a "shell" with missing versions, PURLs, or no dependency graph, TRUSCA scores its **quality** on ingest and shows a **pass / warn / fail** badge plus a per-requirement table on the scan detail page. The verdict is **advisory** — a `fail` does not block ingest (CVE matching still runs); it tells you whether to accept the SBOM or send it back to the supplier. Mandatory checks include a timestamp, tool info, a top-level component, 100% component name+version, PURL coverage ≥ 90%, no `pkg:generic` placeholders, and a transitive dependency graph. The component-level ones are measured over package components only — file and dataset entries cannot carry a package version or a PURL, so they are not counted against those fields, and a document made up entirely of such entries is warned rather than passed; license and hash coverage are recommended (warn-only). Read it via the UI panel or `GET /v1/projects/{project_id}/scans/{scan_id}/conformance` — see [Upload an SBOM → Read the conformance verdict](../ci-integration/sbom-upload.md#read-the-conformance-verdict).
+Because a supplier-provided SBOM can be a "shell" with missing versions, PURLs, or no dependency graph, BomLens Portal scores its **quality** on ingest and shows a **pass / warn / fail** badge plus a per-requirement table on the scan detail page. The verdict is **advisory**: a `fail` does not block ingest (CVE matching still runs); it tells you whether to accept the SBOM or send it back to the supplier. Mandatory checks include a timestamp, tool info, a top-level component, 100% component name+version, PURL coverage ≥ 90%, no `pkg:generic` placeholders, and a transitive dependency graph. The component-level ones are measured over package components only. File and dataset entries cannot carry a package version or a PURL, so they are not counted against those fields, and a document made up entirely of such entries is warned rather than passed; license and hash coverage are recommended (warn-only). Read it via the UI panel or `GET /v1/projects/{project_id}/scans/{scan_id}/conformance`; see [Upload an SBOM → Read the conformance verdict](../ci-integration/sbom-upload.md#read-the-conformance-verdict).
 
 On CycloneDX documents the verdict also carries five **regulatory field checks** — SHA-512 checksum, component creator, component filename, source / distribution URI, and delivered-file properties coverage (threshold `SBOM_CONFORMANCE_FIELD_MIN_PCT`, default `80`). They are advisory and verdict-neutral: they never move the pass / warn / fail badge. Instead they feed a **regulatory crosswalk** that cross-references each check to the documentation requirements of four frameworks — BSI TR-03183-2 (EU Cyber Resilience Act), the US minimum elements, EU AI Act Annex IV, and Korea's AI Framework Act — and rolls them up per framework as present / gap / needs human review / failed. The crosswalk is a documentation-preparation aid, not a compliance determination, and the response carries that disclaimer verbatim. See [Upload an SBOM → Regulatory field checks](../ci-integration/sbom-upload.md#regulatory-field-checks-advisory).
 
@@ -440,7 +440,7 @@ Every finished scan records what it had in front of it, and the scan detail page
 
 **Source scans** list the dependency manifests and lockfiles the fetched tree carried — `package.json`, `go.mod`, `pom.xml`, their lockfiles, and the equivalents for the other ecosystems — with each file's size. A component that no manifest declares is a component the scan had no way to find, and that is usually the whole answer.
 
-The list is what the repository carried, not what the scan produced from it. TRUSCA generates a lockfile for ecosystems that cannot resolve transitive dependencies without one, and that generated file is deliberately absent here: the useful fact is that your repository did not have it.
+The list is what the repository carried, not what the scan produced from it. BomLens Portal generates a lockfile for ecosystems that cannot resolve transitive dependencies without one, and that generated file is deliberately absent here: the useful fact is that your repository did not have it.
 
 Installed dependencies are not listed. `node_modules`, `vendor`, `Pods` and their equivalents hold a manifest per installed package, which states what a dependency declares about itself rather than what your project declares.
 

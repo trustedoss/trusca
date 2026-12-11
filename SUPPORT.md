@@ -1,6 +1,6 @@
 # Getting Support
 
-Thanks for using TRUSCA. This page points you to the right place for
+Thanks for using BomLens Portal. This page points you to the right place for
 each kind of request so you get an answer quickly.
 
 ## Documentation first
@@ -55,7 +55,7 @@ process.
 
 ## Commercial inquiries
 
-TRUSCA is a community-driven, Apache-2.0 project. There is no paid support
+BomLens Portal is a community-driven, Apache-2.0 project. There is no paid support
 tier, no managed hosting, and no commercial entity behind it. The community
 channels above are the only supported path. For a partnership proposal, open
 an issue.

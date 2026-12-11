@@ -1,7 +1,7 @@
 ---
 id: env-variables
 title: Environment variables
-description: Complete reference for the .env keys TRUSCA reads — defaults, validation, and runtime semantics.
+description: "Complete reference for the .env keys BomLens Portal reads: defaults, validation, and runtime semantics."
 sidebar_label: Environment variables
 sidebar_position: 2
 ---
@@ -190,7 +190,7 @@ See [Nested groups](../admin-guide/users-and-teams.md) for the cascade's user-fa
 | `SCANOSS_API_URL` | `https://api.osskb.org` | `config.py` | SCANOSS knowledge-base endpoint the fingerprints are matched against (used only when `SCANOSS_ENABLED=true`). Point this at a self-hosted SCANOSS instance to keep fingerprints inside your network. |
 | `SCANOSS_API_KEY` | *(empty)* | `config.py` | Optional API key for `SCANOSS_API_URL` (a paid / self-hosted endpoint). Empty uses the free `api.osskb.org` tier. |
 | `SCANOSS_TIMEOUT_SECONDS` | `300` | `config.py` | Hard wall-clock limit for the SCANOSS stage. On timeout the scan continues without vendored-OSS results (best-effort). |
-| `TRUSTEDOSS_VERSION` | `unknown` | `config.py` | The version this deployment states as its own: in SLSA provenance, on the About screen, and as the SBOM tool version in every document TRUSCA produces. Release images inject the tag at build time (`ARG TRUSTEDOSS_VERSION`), and `docker-compose.yml` does not pass the key, so a value in `.env` has no effect. The default is deliberately not a plausible version number: a placeholder would make all three assert a release that does not exist, and `unknown` is what the 2026 SBOM minimum elements ask for when no identifier is available. |
+| `TRUSTEDOSS_VERSION` | `unknown` | `config.py` | The version this deployment states as its own: in SLSA provenance, on the About screen, and as the SBOM tool version in every document BomLens Portal produces. Release images inject the tag at build time (`ARG TRUSTEDOSS_VERSION`), and `docker-compose.yml` does not pass the key, so a value in `.env` has no effect. The default is deliberately not a plausible version number: a placeholder would make all three assert a release that does not exist, and `unknown` is what the 2026 SBOM minimum elements ask for when no identifier is available. |
 | `TRUSTEDOSS_COMMIT` | `unknown` | `config.py` | The commit this image was built from, injected at build time the same way as `TRUSTEDOSS_VERSION`. Surfaced on the About screen and the `bomlens_portal_build_info` metric so an operator can tell which build is actually running. |
 | `TRUSTEDOSS_BUILT_AT` | `unknown` | `config.py` | UTC build timestamp (ISO 8601), same injection mechanism as `TRUSTEDOSS_COMMIT`. Also published as `bomlens_portal_build_time_seconds` so a collector can compute image age without parsing a metric label. |
 | `SBOM_AUTHOR` | *(unset)* | `config.py` | The entity that creates the SBOM data, recorded as the SBOM author on every export. The 2026 SBOM minimum elements ask an SBOM to name it, and nothing in a scan can discover it — it is the organisation operating the portal. Left unset the field is omitted rather than filled with a placeholder, which would satisfy the element while telling a recipient nothing. |

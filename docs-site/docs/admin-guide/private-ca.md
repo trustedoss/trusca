@@ -110,7 +110,7 @@ only the proxy variables, `GOPROXY`, `GOSUMDB` and the BomLens build settings,
 and mounts only the scan workspace and the Trivy database into it. The
 certificate file and the variables above are therefore not handed to the Jobs.
 A registry or package source behind a private authority needs the authority
-in the engine image's own trust store, which TRUSCA does not change.
+in the engine image's own trust store, which BomLens Portal does not change.
 
 The same bundle rule applies: your authority and the public roots in one file,
 for the reason in the next section.

@@ -8,7 +8,7 @@ sidebar_position: 4
 
 # Writing docs
 
-TRUSCA documents ship with the code that they describe — a user-facing feature
+BomLens Portal documents ship with the code that they describe: a user-facing feature
 is not done until its guide page is (see [Releasing](./releasing.md)). This
 page is the house style for those pages: what kind of page you are writing,
 how to title it, and when a screenshot or a version note belongs.

@@ -1,14 +1,14 @@
 ---
 id: oncall-runbook
 title: 온콜 런북
-description: TRUSCA 운영을 겨냥한 PagerDuty / 프로덕션 알림에 대한 1차 대응 플레이북.
+description: BomLens Portal 운영을 겨냥한 PagerDuty / 프로덕션 알림에 대한 1차 대응 플레이북.
 sidebar_label: 온콜 런북
 sidebar_position: 99
 ---
 
 # 온콜 런북
 
-프로덕션 TRUSCA 스택에서 가장 자주 나오는 PagerDuty·알림에 대한 빠른 참조 플레이북입니다. 각 시나리오는 다음을 나열합니다:
+프로덕션 BomLens Portal 스택에서 가장 자주 나오는 PagerDuty·알림에 대한 빠른 참조 플레이북입니다. 각 시나리오는 다음을 나열합니다:
 
 - **증상** — 페이지를 트리거한 것
 - **고객 영향** — 사용자가 지금 할 수 있는 / 할 수 없는 것
@@ -35,7 +35,7 @@ ACCESS_TOKEN=$(curl -fsS -X POST "https://<your-host>/api/auth/login" \
 ## 시나리오 1 — Trivy DB stale 또는 누락 {#scenario-1--trivy-db-stale-or-missing}
 
 ### 증상
-PagerDuty: `TrustedOSSVulnDbStale`(예시 규칙, [알림](./alerting.md) 참고) 또는 `TRUSCA Trivy DB missing on worker`. `/admin/health → Vulnerability data`의 Trivy DB 패널이 같은 신선도 판정을 보여줍니다.
+PagerDuty: `TrustedOSSVulnDbStale`(예시 규칙, [알림](./alerting.md) 참고) 또는 `BomLens Portal Trivy DB missing on worker`. `/admin/health → Vulnerability data`의 Trivy DB 패널이 같은 신선도 판정을 보여줍니다.
 
 ### 고객 영향
 - 신규 스캔 큐잉은 여전히 가능합니다 — `cdxgen` + scancode가 SBOM과 라이선스 finding을 계속 생성합니다.
@@ -144,7 +144,7 @@ docker-compose -f docker-compose.yml exec backend df -h /opt/trustedoss/backups
 ## 시나리오 3 — 스캔이 `running`에서 4시간 이상 멈춤 {#scenario-3--scan-stuck-in-running-for--4-hours}
 
 ### 증상
-PagerDuty: `TRUSCA scan running > 4h for project X`. [알림](./alerting.md#what-is-not-covered-here-and-why)에는 아직 이걸 만들어 내는 규칙이 없습니다. `/metrics`는 상태별 스캔 개수만 발행하고 개별 스캔이 얼마나 오래 실행 중인지는 발행하지 않아서, 이 페이지는 지금은 `/metrics`가 아니라 API나 DB에 직접 질의해서 확인해야 합니다.
+PagerDuty: `BomLens Portal scan running > 4h for project X`. [알림](./alerting.md#what-is-not-covered-here-and-why)에는 아직 이걸 만들어 내는 규칙이 없습니다. `/metrics`는 상태별 스캔 개수만 발행하고 개별 스캔이 얼마나 오래 실행 중인지는 발행하지 않아서, 이 페이지는 지금은 `/metrics`가 아니라 API나 DB에 직접 질의해서 확인해야 합니다.
 
 ### 고객 영향
 - 해당 프로젝트: 신규 스캔이 차단됩니다(한 번에 1건 실행 정책).

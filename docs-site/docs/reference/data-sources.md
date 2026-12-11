@@ -8,7 +8,7 @@ sidebar_position: 5
 
 # Vulnerability data sources
 
-TRUSCA correlates SBOMs against CVEs using the **Trivy DB**, a compiled bundle of five public vulnerability feeds. This page is the reference for **what** each source contributes, **when** it refreshes, and **which ecosystems** it covers.
+BomLens Portal correlates SBOMs against CVEs using the **Trivy DB**, a compiled bundle of five public vulnerability feeds. This page is the reference for **what** each source contributes, **when** it refreshes, and **which ecosystems** it covers.
 
 :::note Audience
 Security leads, auditors, and operators answering "where does this CVE come from?" or "why is this ecosystem missing?". For the operator-facing lifecycle (download, refresh, air-gapped mirror) see [Vulnerability data (Trivy DB)](../admin-guide/vulnerability-data.md).
@@ -120,7 +120,7 @@ The portal **does not** consume:
 
 - Curated vulnerability research from the proprietary feeds that commercial SCA tools bundle — by design, we ship the open feeds only.
 - Vendor-specific advisory feeds (Oracle CPU, Microsoft MSRC) beyond what flows into NVD. These can be added as additional Trivy data sources in a future release.
-- Reachability as a **Trivy-DB signal** — the Trivy DB does not carry reachability. TRUSCA does run reachability, but as a separate `govulncheck` analyser for **Go**, not from Trivy DB data (see [Analysis types → Reachability](./analysis-types.md#reachability-detail)). It marks Go findings reachable / not-reachable / not-analysed; findings in other ecosystems are not analysed and are shown as "potentially affected".
+- Reachability as a **Trivy-DB signal**: the Trivy DB does not carry reachability. BomLens Portal does run reachability, but as a separate `govulncheck` analyser for **Go**, not from Trivy DB data (see [Analysis types → Reachability](./analysis-types.md#reachability-detail)). It marks Go findings reachable / not-reachable / not-analysed; findings in other ecosystems are not analysed and are shown as "potentially affected".
 
 ## What this means for triage
 

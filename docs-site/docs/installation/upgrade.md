@@ -1,7 +1,7 @@
 ---
 id: upgrade
 title: Upgrade
-description: Upgrade an existing TRUSCA install with the bundled wrapper script — backup, image pull, alembic upgrade, health probe.
+description: "Upgrade an existing BomLens Portal install with the bundled wrapper script: backup, image pull, alembic upgrade, health probe."
 sidebar_label: Upgrade
 sidebar_position: 2
 ---
@@ -16,7 +16,7 @@ Operators with `sudo` on the host that runs the portal. Familiarity with `docker
 
 ## Compatibility & policy
 
-- **Forward-only Alembic migrations.** TRUSCA does not support `alembic downgrade`. To revert, restore the pre-upgrade backup (see [Rollback](#rollback)).
+- **Forward-only Alembic migrations.** BomLens Portal does not support `alembic downgrade`. To revert, restore the pre-upgrade backup (see [Rollback](#rollback)).
 - **Minor / patch upgrades** within the same major version are always supported in place. **Major upgrades** (e.g., 2.x → 3.x) are documented in dedicated release notes; do not run `scripts/upgrade.sh` blindly across major versions.
 - **Upgrade workers with or before the API.** A newer API or beat can queue tasks with arguments an older worker does not accept, and those tasks are dropped. `scripts/upgrade.sh` moves every service together. On Kubernetes, roll the worker deployments first or in the same release.
 - **Downtime expectation:** the portal is unavailable while the containers are removed and created again, including PostgreSQL and Redis. Expect about a minute, plus the time new migrations take.

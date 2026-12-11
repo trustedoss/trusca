@@ -1,7 +1,7 @@
 ---
 id: policy-design
 title: Policy design
-description: Design a license and vulnerability gate policy in TRUSCA — license tiers, the approval workflow for conditional licenses, gate thresholds, and start-permissive-then-tighten.
+description: "Design a license and vulnerability gate policy in BomLens Portal: license tiers, the approval workflow for conditional licenses, gate thresholds, and start-permissive-then-tighten."
 sidebar_label: Policy design
 sidebar_position: 2
 ---

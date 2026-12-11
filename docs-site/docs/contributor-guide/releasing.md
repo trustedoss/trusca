@@ -1,14 +1,14 @@
 ---
 id: releasing
 title: Releasing
-description: How a TRUSCA release is cut — images publish first, the GitHub Release stays a draft until a smoke test proves the published images boot, then it is revealed.
+description: "How a BomLens Portal release is cut: images publish first, the GitHub Release stays a draft until a smoke test proves the published images boot, then it is revealed."
 sidebar_label: Releasing
 sidebar_position: 5
 ---
 
 # Releasing
 
-A TRUSCA release is driven entirely by pushing a `vX.Y.Z` git tag. The
+A BomLens Portal release is driven entirely by pushing a `vX.Y.Z` git tag. The
 [`.github/workflows/release.yml`](https://github.com/bomlens/bomlens-portal/blob/main/.github/workflows/release.yml)
 workflow does the rest. The design goal is that **no release is ever announced
 before it has been proven installable from the exact images users will pull.**
@@ -91,7 +91,7 @@ unrelated (e.g. infrastructure) reason, a maintainer can reveal it by hand with
 
 The public demo is a build of the web app that answers from captured API
 responses instead of a server, published under the documentation site at
-`/trusca/demo/`. It is built for a release, not from `main`, so it never shows
+`/bomlens-portal/demo/`. It is built for a release, not from `main`, so it never shows
 screens that have not been released.
 
 1. After the reveal, the `static-demo` job calls
@@ -211,14 +211,14 @@ only remaining step.
 1. Create a signing key, separate from any key used for server access:
 
    ```bash
-   ssh-keygen -t ed25519 -C "release@trusca" -f ~/.ssh/trusca_release
+   ssh-keygen -t ed25519 -C "release@bomlens-portal" -f ~/.ssh/bomlens_portal_release
    ```
 
 2. Tell git to sign tags with it:
 
    ```bash
    git config --global gpg.format ssh
-   git config --global user.signingkey ~/.ssh/trusca_release.pub
+   git config --global user.signingkey ~/.ssh/bomlens_portal_release.pub
    ```
 
 3. Add the **public** key to GitHub twice, under Settings → SSH and GPG keys.
@@ -230,7 +230,7 @@ only remaining step.
    key counts, and open a PR for that file:
 
    ```
-   release@trusca ssh-ed25519 AAAA... release@trusca
+   release@bomlens-portal ssh-ed25519 AAAA... release@bomlens-portal
    ```
 
 5. Flip `REQUIRE_SIGNED_TAGS` to `"true"` in `release.yml`.

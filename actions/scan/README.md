@@ -1,6 +1,6 @@
-# TRUSCA Scan — GitHub Action
+# BomLens Portal Scan: GitHub Action
 
-Composite GitHub Action that triggers a TRUSCA scan, waits for it to
+Composite GitHub Action that triggers a BomLens Portal scan, waits for it to
 finish, evaluates the build gate, and (on pull requests) posts the SCA report
 back to the PR.
 
@@ -13,7 +13,7 @@ SCA tool ships, on Apache-2.0 self-hosted infra.
 ## Quick start
 
 ```yaml
-name: TRUSCA SCA
+name: BomLens Portal SCA
 on:
   pull_request:
   push:
@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: TRUSCA SCA scan
+      - name: BomLens Portal SCA scan
         uses: bomlens/bomlens-portal/actions/scan@v0.26.0
         with:
           api-url: https://trustedoss.example.com
@@ -50,11 +50,11 @@ That's it. The action:
 
 | Name | Required | Default | Description |
 |---|---|---|---|
-| `api-url` | yes | — | TrustedOSS Portal base URL, e.g. `https://trustedoss.example.com`. Trailing slash OK. |
-| `api-key` | yes | — | API key with the `tos_<prefix>_<secret>` shape. **Always** supply via `${{ secrets.* }}`. |
-| `project-id` | yes | — | TrustedOSS project UUID. Get it from the project's Settings tab → CI/CD. |
+| `api-url` | yes | none | BomLens Portal base URL, e.g. `https://trustedoss.example.com`. Trailing slash OK. |
+| `api-key` | yes | none | API key with the `tos_<prefix>_<secret>` shape. **Always** supply via `${{ secrets.* }}`. |
+| `project-id` | yes | none | BomLens Portal project UUID. Get it from the project's Settings tab → CI/CD. |
 | `scan-kind` | no | `source` | `source` runs cdxgen + Trivy. `container` runs Trivy on the image named by `image-ref`. |
-| `image-ref` | when `scan-kind: container` | — | Image the portal pulls, e.g. `ghcr.io/acme/api:1.4.0`. Push it before this step runs — a tag that exists only on the runner is not reachable. |
+| `image-ref` | when `scan-kind: container` | none | Image the portal pulls, e.g. `ghcr.io/acme/api:1.4.0`. Push it before this step runs; a tag that exists only on the runner is not reachable. |
 | `fail-on-gate` | no | `true` | If `true`, the job exits 1 when the gate verdict is `fail`. Set to `false` for advisory-only mode. |
 | `post-pr-comment` | no | `true` | If `true` (and the workflow was triggered by `pull_request`), posts the SCA report as a PR comment. |
 | `poll-timeout-seconds` | no | `1800` | Max seconds to wait for the scan to reach a terminal state. Real source scans typically finish in 1–10 min (cdxgen + Trivy). |

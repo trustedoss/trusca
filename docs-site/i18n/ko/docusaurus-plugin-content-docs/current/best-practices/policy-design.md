@@ -1,7 +1,7 @@
 ---
 id: policy-design
 title: 정책 설계
-description: TRUSCA에서 라이선스·취약점 게이트 정책을 설계합니다 — 라이선스 티어, 조건부 라이선스 승인 워크플로우, 게이트 임계값, 그리고 처음엔 느슨하게 뒤에 조입니다.
+description: BomLens Portal에서 라이선스·취약점 게이트 정책을 설계합니다 — 라이선스 티어, 조건부 라이선스 승인 워크플로우, 게이트 임계값, 그리고 처음엔 느슨하게 뒤에 조입니다.
 sidebar_label: 정책 설계
 sidebar_position: 2
 ---

@@ -1,7 +1,7 @@
 ---
 id: glossary
 title: 용어집
-description: TRUSCA 도메인 용어 — SCA, SBOM, VEX, 라이선스 단계, RBAC 역할, CycloneDX / SPDX 매핑.
+description: BomLens Portal 도메인 용어 — SCA, SBOM, VEX, 라이선스 단계, RBAC 역할, CycloneDX / SPDX 매핑.
 sidebar_label: 용어집
 sidebar_position: 4
 ---
@@ -21,18 +21,18 @@ sidebar_position: 4
 
 - **SCA — Software Composition Analysis.** 소프트웨어 프로젝트에서
   제3자(오픈소스) 컴포넌트를 탐지하고, 라이선스를 분류하며, 알려진
-  취약점을 식별하는 분야. TRUSCA는 SCA 도구입니다.
+  취약점을 식별하는 분야. BomLens Portal은 SCA 도구입니다.
 - **SBOM — Software Bill of Materials.** 소프트웨어에 포함된 모든
-  컴포넌트(버전·라이선스·공급자 포함)의 기계 가독 명세. TRUSCA는
+  컴포넌트(버전·라이선스·공급자 포함)의 기계 가독 명세. BomLens Portal은
   CycloneDX(JSON·XML)와 SPDX(JSON·Tag-Value) 형식으로
   SBOM을 내보냅니다.
   [CISA SBOM 자료](https://www.cisa.gov/sbom) 참고.
-- **CycloneDX.** OWASP가 관리하는 SBOM 명세. TRUSCA는 1.6
+- **CycloneDX.** OWASP가 관리하는 SBOM 명세. BomLens Portal은 1.6
   버전(JSON·XML)을 사용합니다.
   [cyclonedx.org/specification](https://cyclonedx.org/specification/)
   참고.
 - **SPDX — Software Package Data Exchange.** Linux Foundation이
-  관리하는 SBOM 명세. TRUSCA는 2.3 버전(JSON·Tag-Value)을
+  관리하는 SBOM 명세. BomLens Portal은 2.3 버전(JSON·Tag-Value)을
   사용합니다. [spdx.dev](https://spdx.dev/) 참고.
 
 ## 취약점
@@ -51,7 +51,7 @@ sidebar_position: 4
   않습니다.
 - **EPSS — Exploit Prediction Scoring System.** CVE가 향후 30일 내
   **실제 악용**될 0–1 확률. EPSS는 CVSS를 보완합니다 — CVSS는
-  심각도, EPSS는 가능성. TRUSCA는 score를 백분율로, percentile을
+  심각도, EPSS는 가능성. BomLens Portal은 score를 백분율로, percentile을
   "상위 N%"로 표시하며 `GATE_EPSS_THRESHOLD`로 빌드 게이트를 구동할 수
   있습니다. EPSS는 Trivy DB에서 옵니다 — Trivy가 채점하지 않는 CVE에는
   없습니다. [first.org/epss](https://www.first.org/epss/)와
@@ -64,7 +64,7 @@ sidebar_position: 4
   피드. CVE ID는 종종 GHSA를 통해 발급됩니다.
 - **VEX — Vulnerability Exploitability eXchange.** 알려진 취약점이
   특정 제품에 실제로 영향을 미치는지 단언하는 문서 형식. CycloneDX의
-  `analysis.state`와 SPDX VEX 두 가지가 주된 인코딩입니다. TRUSCA는
+  `analysis.state`와 SPDX VEX 두 가지가 주된 인코딩입니다. BomLens Portal은
   CycloneDX 7-state 모델을 구현합니다 — `new`, `analyzing`,
   `exploitable`, `not_affected`, `false_positive`, `suppressed`,
   `fixed`. [CycloneDX VEX](https://cyclonedx.org/capabilities/vex/)
@@ -94,7 +94,7 @@ sidebar_position: 4
 - **scancode — scancode-toolkit.** 프로젝트의 **first-party** 소스
   파일을 직접 읽어 *detected* SPDX 라이선스를 발신하는 라이선스
   스캐너로, 각 항목에 라이선스가 발견된 파일의 `source_path`를
-  태깅합니다. TRUSCA는 소스 스캔의 두 번째 단계로 scancode를
+  태깅합니다. BomLens Portal은 소스 스캔의 두 번째 단계로 scancode를
   실행합니다(v0.10.0에서 OSS Review Toolkit, ORT를 대체). 서드파티
   의존성 소스는 스캔하지 않으며 — 그 라이선스는 *declared*(cdxgen
   에서)로 유지됩니다.
@@ -104,20 +104,20 @@ sidebar_position: 4
   CycloneDX SBOM을 생성하는 컴포넌트 탐지기. scancode 이전 첫 번째
   스캔 단계로 실행됩니다.
 - **Trivy.** Aqua Security가 만든 컨테이너 및 OS 패키지 취약점
-  스캐너. TRUSCA는 컨테이너 스캔 파이프라인에 Trivy를 사용합니다
+  스캐너. BomLens Portal은 컨테이너 스캔 파이프라인에 Trivy를 사용합니다
   (cdxgen + scancode 소스 스캔 경로와는 분리).
 - **Trivy DB.** Aqua Security가 `ghcr.io/aquasecurity/trivy-db`에
-  게시하는 NVD + OSV + GHSA + EPSS + KEV 통합 번들. TRUSCA는 워커
+  게시하는 NVD + OSV + GHSA + EPSS + KEV 통합 번들. BomLens Portal은 워커
   부팅 시 1회 다운로드하고 주간 갱신합니다(`TRIVY_DB_REPOSITORY`,
   `TRIVY_DB_REFRESH_HOURS`). [취약점 데이터 (Trivy DB)](../admin-guide/vulnerability-data.md)와
   [데이터 출처](./data-sources.md) 참고.
 - **DT — Dependency-Track.** Apache-2.0 취약점 인텔리전스 플랫폼.
-  TRUSCA는 v0.10.0 이전까지 DT를 취약점 엔진으로 사용했고 v0.10.0에서
+  BomLens Portal은 v0.10.0 이전까지 DT를 취약점 엔진으로 사용했고 v0.10.0에서
   Trivy로 교체했습니다.
   [취약점 데이터 (Trivy DB)](../admin-guide/vulnerability-data.md)를 참고하세요.
   본 용어집에 여전히 남아 있는 이유는 레거시 audit log 행이 DT를
   참조하기 때문입니다.
-- **cosign.** Sigstore의 서명 CLI. TRUSCA는 모든 소스 스캔의
+- **cosign.** Sigstore의 서명 CLI. BomLens Portal은 모든 소스 스캔의
   CycloneDX SBOM을 cosign(`cosign sign-blob`)으로 서명하여 소비자가
   `cosign verify-blob`으로 검증할 수 있게 합니다. 자체 호스팅에서는
   key-based 서명이 기본값이고 keyless(OIDC)는 옵트인입니다.
@@ -129,7 +129,7 @@ sidebar_position: 4
   `COSIGN_KEYLESS=true`일 때만 사용됩니다.
   [sigstore.dev](https://www.sigstore.dev/) 참고.
 - **Attestation / provenance (in-toto, SLSA).** 산출물이 *어떻게*
-  생성되었는지에 대한 서명된 명세. TRUSCA는 SBOM 서명과 함께
+  생성되었는지에 대한 서명된 명세. BomLens Portal은 SBOM 서명과 함께
   [SLSA](https://slsa.dev/) provenance(빌더 신원 + 빌드 컨텍스트)를 담은
   [in-toto](https://in-toto.io/) Statement를 생성합니다.
   [SBOM 서명 검증](../ci-integration/sbom-signature-verification.md#provenance-attestation-확인) 참고.
@@ -208,7 +208,7 @@ v0.10.0 에는 액션 단위 허용 목록이 없습니다 — 올바른 scope�
 
 - **회로 차단기(circuit breaker).** 실패를 격리하는 패턴입니다. 호출이
   연속으로 실패하면 실패할 때마다 기다리지 않고 해당 의존 대상 호출을
-  멈춥니다. TRUSCA는 라이선스 보강에 이 패턴을 적용합니다. 레지스트리
+  멈춥니다. BomLens Portal은 라이선스 보강에 이 패턴을 적용합니다. 레지스트리
   조회가 `LICENSE_FETCH_CONSECUTIVE_FAILURE_LIMIT`회 연속으로 응답을 받지
   못하면 스캔은 남은 조회를 건너뛰고 그 사실을 `breaker_open`으로
   기록합니다. 취약점 경로에는 차단기가 없습니다. Trivy DB가 워커 안에

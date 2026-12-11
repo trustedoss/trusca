@@ -1,22 +1,22 @@
 ---
 id: release-verification
 title: Verify a release image
-description: Prove that a published TRUSCA container image was built by this repository, and read the SLSA provenance and SBOM that ship inside it.
+description: Prove that a published BomLens Portal container image was built by this repository, and read the SLSA provenance and SBOM that ship inside it.
 sidebar_label: Verify a release image
 sidebar_position: 11
 ---
 
 # Verify a release image
 
-Every TRUSCA release publishes three multi-architecture images to GitHub Container Registry. Each one carries two things a consumer can check without trusting the registry listing:
+Every BomLens Portal release publishes three multi-architecture images to GitHub Container Registry. Each one carries two things a consumer can check without trusting the registry listing:
 
 - **SLSA provenance and an SBOM**, attached to the image itself as attestation manifests. They record how the image was built and what went into it, per architecture.
 - **A signed GitHub build provenance attestation**, which binds the image digest to the repository, workflow, and commit that produced it. It is signed under GitHub's OIDC identity through [Sigstore](https://www.sigstore.dev/), so a third party can check it without any key from us.
 
-This page is for anyone who self-hosts TRUSCA and wants to prove that what they pulled is what we published.
+This page is for anyone who self-hosts BomLens Portal and wants to prove that what they pulled is what we published.
 
 :::note Scope
-This covers **container images**. The SBOM that TRUSCA generates for *your* projects is a different artifact with its own signature; see [Verify SBOM signatures](./sbom-signature-verification.md). For the git tag a release was cut from, see [Verify the release tag](#verify-the-release-tag).
+This covers **container images**. The SBOM that BomLens Portal generates for *your* projects is a different artifact with its own signature; see [Verify SBOM signatures](./sbom-signature-verification.md). For the git tag a release was cut from, see [Verify the release tag](#verify-the-release-tag).
 :::
 
 ## Prerequisites
@@ -164,7 +164,7 @@ A good result names the signer. What you are looking for is a principal, not
 just a good signature:
 
 ```
-Good "git" signature for release@trusca with ED25519 key SHA256:...
+Good "git" signature for release@bomlens-portal with ED25519 key SHA256:...
 ```
 
 If you see `Good "git" signature` **without** a signer, followed by

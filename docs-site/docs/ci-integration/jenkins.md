@@ -1,7 +1,7 @@
 ---
 id: jenkins
 title: Jenkins
-description: Wire TRUSCA into a Jenkins declarative pipeline using the bundled Jenkinsfile snippet.
+description: Wire BomLens Portal into a Jenkins declarative pipeline using the bundled Jenkinsfile snippet.
 sidebar_label: Jenkins
 sidebar_position: 3
 ---
@@ -28,7 +28,7 @@ pipeline {
   }
 
   stages {
-    stage('TRUSCA SCA') {
+    stage('BomLens Portal SCA') {
       steps {
         withCredentials([string(credentialsId: 'trustedoss-api-key',
                                 variable: 'TRUSTEDOSS_API_KEY')]) {
@@ -173,7 +173,7 @@ Replace the final `test "${GATE}" = "pass"` line with:
 
 <!-- docs-uat: id=jenkins-warn-gate-snippet kind=shell ctx=host tier=manual waiver=jenkins-pipeline-snippet-not-standalone -->
 ```bash
-echo "::warning::TRUSCA gate=${GATE}"
+echo "::warning::BomLens Portal gate=${GATE}"
 ```
 
 The build stays green; the gate verdict is recorded in the console log only.
@@ -208,7 +208,7 @@ archiveArtifacts artifacts: 'sbom-*.cdx.json', fingerprint: true
 The gate result carries `component_outcome`, and the `Evaluate gate` stage prints it on the verdict line as `components=<value>` and keeps it in `env.TRUSTEDOSS_COMPONENT_OUTCOME`. Two values mean the scan produced no components, so every count is 0 for that reason and a `pass` means nothing was judged:
 
 - `empty_with_manifests`: the source declares dependencies (dependency manifests are present), but the scan produced no components. Something failed during the scan, for example dependency resolution. Check the scan log.
-- `empty_no_manifests`: the source has no dependency manifest TRUSCA reads. Check that TRUSCA supports the build system.
+- `empty_no_manifests`: the source has no dependency manifest BomLens Portal reads. Check that BomLens Portal supports the build system.
 
 For either value the stage prints a `WARNING:` line and leaves the build result alone, so the build still passes. To fail the build on `empty_with_manifests` instead, an administrator sets `GATE_INCOMPLETE_SCAN_ENABLED=true` on the portal (see [the optional gate axes](./github-actions.md#gate-axes)). The gate then returns `fail` with `incomplete_scan_basis` set to `empty_with_manifests`, and `Apply gate verdict` fails the build as it does for any failed gate. See [When a scan finds nothing](../user-guide/scans.md#empty-scan) for what each case means.
 
@@ -220,7 +220,7 @@ Native Jenkins does not enforce check status on a Git host's PR / MR — that is
 - **GitLab MRs** with Jenkins: install the GitLab plugin to publish the build status. Branch-protect on GitLab by requiring the pipeline to pass.
 - **Bitbucket / Gitea**: install the equivalent status-publisher plugin.
 
-The TRUSCA gate does not change the wiring — it only changes the build's exit status.
+The BomLens Portal gate does not change the wiring; it only changes the build's exit status.
 
 ## Idempotency
 

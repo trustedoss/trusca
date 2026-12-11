@@ -1,14 +1,14 @@
 ---
 id: github-actions
 title: GitHub Actions
-description: 모노레포의 actions/scan 컴포지트 액션으로 TRUSCA를 GitHub Actions 워크플로에 연결합니다 — 트리거·폴링·게이트·코멘트.
+description: 모노레포의 actions/scan 컴포지트 액션으로 BomLens Portal을 GitHub Actions 워크플로에 연결합니다 — 트리거·폴링·게이트·코멘트.
 sidebar_label: GitHub Actions
 sidebar_position: 1
 ---
 
 # GitHub Actions
 
-TRUSCA 컴포지트 액션은 TRUSCA 스캔을 트리거하고 종료를 기다린 다음 빌드 게이트를 평가하고 (pull request에서는) SCA 보고서를 PR로 다시 게시합니다. 게이트가 실패하면 non-zero로 종료해 PR 체크가 빨갛게 변하고 브랜치 보호 룰이 머지를 차단합니다.
+BomLens Portal 컴포지트 액션은 BomLens Portal 스캔을 트리거하고 종료를 기다린 다음 빌드 게이트를 평가하고 (pull request에서는) SCA 보고서를 PR로 다시 게시합니다. 게이트가 실패하면 non-zero로 종료해 PR 체크가 빨갛게 변하고 브랜치 보호 룰이 머지를 차단합니다.
 
 :::note 대상 독자
 GitHub Actions를 사용하는 GitHub 저장소를 운영하는 엔지니어. 포털용 API Key가 필요합니다 — [API keys](../admin-guide/api-keys.md) 참고.
@@ -25,7 +25,7 @@ GitHub Actions를 사용하는 GitHub 저장소를 운영하는 엔지니어. �
 - **러너가 접근할 수 있는 포털.** GitHub 호스트 러너는
   `http://localhost:5173`에 접근할 수 없습니다 —
   [Quickstart](../quickstart.md)의 노트북 데모 스택으로는 부족합니다.
-  네트워크로 접근 가능한 URL을 가진 TRUSCA 배포가 필요하고
+  네트워크로 접근 가능한 URL을 가진 BomLens Portal 배포가 필요하고
   ([Docker Compose 설치](../installation/docker-compose.md) 참고), 그 URL이
   `api-url`이 됩니다. 같은 네트워크 안의 셀프 호스트 러너라면 내부 URL도
   됩니다.
@@ -39,7 +39,7 @@ GitHub Actions를 사용하는 GitHub 저장소를 운영하는 엔지니어. �
 <!-- docs-uat: id=gha-quickstart-workflow kind=manual tier=manual -->
 ```yaml
 # .github/workflows/sca.yml
-name: TRUSCA SCA
+name: BomLens Portal SCA
 on:
   pull_request:
   push:
@@ -52,7 +52,7 @@ jobs:
       contents: read          # action이 체크아웃 외에 필요로 하는 권한은 없습니다
     steps:
       - uses: actions/checkout@v4
-      - name: TRUSCA SCA scan
+      - name: BomLens Portal SCA scan
         uses: bomlens/bomlens-portal/actions/scan@v0.26.0
         with:
           api-url: https://trustedoss.example.com
@@ -130,12 +130,12 @@ jobs:
 | `kev-outcome` | KEV 축이 무엇을 판단할 수 있었는지입니다. `not_configured`는 꺼 둔 상태, `evaluated`는 모든 미해결 결과가 목록 동기화를 거친 상태, `partial`은 마지막 동기화 이후에 발견된 결과가 있어 그 플래그가 답이 아니라 기본값인 상태, `no_data`는 이 배포에서 목록이 한 번도 동기화되지 않아 축이 아무것도 판단하지 못한 상태입니다. |
 | `eol-gate-count` | 평가한 스캔에서 지원 종료된 릴리스 라인을 쓰는 컴포넌트 수입니다. 지원 종료 축이 꺼져 있으면(기본) `0`입니다. |
 | `eol-outcome` | 지원 종료 축이 무엇을 판단할 수 있었는지이며 값 네 개는 같습니다. 여기서는 `partial`이 통상적인 상태입니다. 수명 카탈로그가 런타임과 프레임워크를 추린 목록이라 대부분의 애플리케이션 의존성에는 항목이 없습니다. |
-| `component-outcome` | 스캔의 SBOM에 무엇이 담겼는지입니다. `components_found`가 통상적인 경우입니다. `empty_no_manifests`와 `empty_with_manifests`는 둘 다 컴포넌트가 하나도 나오지 않았다는 뜻이라, 게이트 통과는 깨끗하다는 판정이 아니라 판단할 대상이 없었다는 뜻입니다. 앞은 TRUSCA가 읽지 못하는 빌드 시스템에서 정상적으로 나오는 값이고, 뒤는 스캔이 실패했다는 신호입니다. 이 값을 보고하지 못하는 구버전 포털에서는 비어 있습니다. |
+| `component-outcome` | 스캔의 SBOM에 무엇이 담겼는지입니다. `components_found`가 통상적인 경우입니다. `empty_no_manifests`와 `empty_with_manifests`는 둘 다 컴포넌트가 하나도 나오지 않았다는 뜻이라, 게이트 통과는 깨끗하다는 판정이 아니라 판단할 대상이 없었다는 뜻입니다. 앞은 BomLens Portal이 읽지 못하는 빌드 시스템에서 정상적으로 나오는 값이고, 뒤는 스캔이 실패했다는 신호입니다. 이 값을 보고하지 못하는 구버전 포털에서는 비어 있습니다. |
 
 후속 스텝에서 사용:
 
 ```yaml
-- name: TRUSCA SCA scan
+- name: BomLens Portal SCA scan
   id: sca
   uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
@@ -284,7 +284,7 @@ steps:
       api-url: https://trustedoss.example.com
       api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
       project-id: 8f1c...
-      sarif-file: trusca.sarif
+      sarif-file: bomlens-portal.sarif
 
   - uses: github/codeql-action/upload-sarif@v3
     # `always()`가 중요합니다. 게이트가 실패하면 액션이 0이 아닌 값으로 끝나므로,

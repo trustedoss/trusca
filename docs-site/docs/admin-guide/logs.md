@@ -1,7 +1,7 @@
 ---
 id: logs
 title: Logs
-description: What TRUSCA writes to its logs, how to read one incident across containers, and how to ship them somewhere central.
+description: What BomLens Portal writes to its logs, how to read one incident across containers, and how to ship them somewhere central.
 sidebar_label: Logs
 sidebar_position: 3.5
 ---

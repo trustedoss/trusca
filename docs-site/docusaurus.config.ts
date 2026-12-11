@@ -1,4 +1,4 @@
-// TRUSCA — Docusaurus configuration.
+// BomLens Portal: Docusaurus configuration.
 //
 // Two locales (en, ko) ship together at GA per CLAUDE.md. The site is built
 // on every push to `main` by .github/workflows/docs.yml and deployed to

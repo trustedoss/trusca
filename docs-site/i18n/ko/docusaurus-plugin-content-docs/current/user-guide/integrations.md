@@ -115,7 +115,7 @@ printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
 **GitHub Actions**에서는 Key를 저장소 또는 조직 시크릿에 보관하고 환경 변수로 노출합니다.
 
 ```yaml
-- name: Trigger TRUSCA scan
+- name: Trigger BomLens Portal scan
   env:
     TRUSTEDOSS_API_KEY: ${{ secrets.TRUSTEDOSS_API_KEY }}
   run: |

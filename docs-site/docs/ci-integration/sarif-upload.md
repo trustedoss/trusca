@@ -7,12 +7,12 @@ sidebar_label: Upload SARIF results
 
 # Upload security check results (SARIF)
 
-TRUSCA records the results of six security checks on a project's
+BomLens Portal records the results of six security checks on a project's
 [DevSecOps tab](../user-guide/devsecops.md). Your scanners run in your CI, and
-an upload step sends their SARIF 2.1.0 output to TRUSCA. This page sets up that
+an upload step sends their SARIF 2.1.0 output to BomLens Portal. This page sets up that
 step with the templates for GitHub Actions, GitLab CI and Jenkins.
 
-The upload API and these templates require TRUSCA 0.25.0 or later.
+The upload API and these templates require BomLens Portal 0.25.0 or later.
 
 ## What your scanners write {#result-files}
 
@@ -34,7 +34,7 @@ whether the job passed. One file holds the output of one tool.
 
 | Name | Value |
 |---|---|
-| `TRUSTEDOSS_API_URL` | Base URL of your TRUSCA server |
+| `TRUSTEDOSS_API_URL` | Base URL of your BomLens Portal server |
 | `TRUSTEDOSS_PROJECT_ID` | Project UUID, shown in the CI integration view of the DevSecOps tab |
 | `TRUSTEDOSS_API_KEY` | A read-write [API key](../admin-guide/api-keys.md), used by pull request and merge request jobs |
 | `TRUSTEDOSS_BASELINE_API_KEY` | The key whose uploads count as evidence. Keep it where pull request and merge request jobs cannot read it |
@@ -185,7 +185,7 @@ pass its SARIF file on as an artifact, and upload from a second job. In GitLab,
 a job has no key only when the key variables have an
 [environment scope](#gitlab-ci) and the job does not declare that environment.
 In Jenkins,
-also run pull request builds on agents that other builds do not use. TRUSCA
+also run pull request builds on agents that other builds do not use. BomLens Portal
 cannot tell who sent an upload beyond the key that came with it: what protects
 the evidence is your CI system's control over which jobs can read the baseline
 secret.

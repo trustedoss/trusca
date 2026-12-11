@@ -347,7 +347,7 @@ historical scan.
 
 ## AI license review flags {#ai-license-review-flags}
 
-Some licenses restrict *how* you may use a component in ways the four-tier legal classification above does not capture — and that standard open-source compliance tooling often misses. TRUSCA surfaces two such restriction classes as an amber **Review needed** flag, shown next to the license tier badge and filterable on the Compliance tab.
+Some licenses restrict *how* you may use a component in ways the four-tier legal classification above does not capture, and that standard open-source compliance tooling often misses. BomLens Portal surfaces two such restriction classes as an amber **Review needed** flag, shown next to the license tier badge and filterable on the Compliance tab.
 
 The flag is deliberately narrow. It marks only AI-relevant restrictions the tier model (`permissive` / `conditional` / `forbidden` / `unknown`) does not already express. Ordinary open-source licenses — MIT, Apache-2.0, the BSD family, GPL / LGPL — never carry it.
 
@@ -357,7 +357,7 @@ The flag is deliberately narrow. It marks only AI-relevant restrictions the tier
 | `non_commercial` | **Non-commercial only** | The license permits research or personal use but forbids commercial use. | CC-BY-NC (Creative Commons Attribution-NonCommercial) and its ShareAlike / NoDerivatives variants; other non-commercial source-available terms. |
 
 :::note The flag reports existence, not applicability
-A **Review needed** flag tells you a restriction of that class exists in the license — not that your particular use violates it. Whether a behavioral-use clause or a non-commercial clause actually applies to how your project uses the component is a legal and business judgment a person makes, not the scanner. TRUSCA follows the principle behind the BomLens `license-flags.jq` rules and the OpenChain AI SBOM guidance: the tool flags the *class* of restriction; a human decides whether it applies.
+A **Review needed** flag tells you a restriction of that class exists in the license, not that your particular use violates it. Whether a behavioral-use clause or a non-commercial clause actually applies to how your project uses the component is a legal and business judgment a person makes, not the scanner. BomLens Portal follows the principle behind the BomLens `license-flags.jq` rules and the OpenChain AI SBOM guidance: the tool flags the *class* of restriction; a human decides whether it applies.
 :::
 
 Behavioral-use and non-commercial restrictions travel with AI models and datasets far more than with conventional code, and they sit outside the redistribution-centric logic of the SPDX legal tiers — so a permissive-looking tier alone can hide them. The flag makes the restriction visible without adjudicating it.
@@ -452,19 +452,19 @@ scancode is **best-effort**. Detected licenses can be absent — which is normal
 
 Some projects — C / C++ and embedded trees especially — carry open source **copied straight into the source tree** with no package manifest (a `liblzma`, `openssl`, or `zlib` folder committed under `src/`). `cdxgen` sees only unnamed `pkg:generic` files there and the real OSS goes unrecorded. **SCANOSS** closes that gap: it fingerprints the source files and matches them against a knowledge base of known OSS releases, so a copied file is recorded as a proper component (name + version + purl) with its detected license.
 
-TRUSCA treats only **full-file matches** as components — a snippet match (a few lines copied from elsewhere) is noisy and is skipped, so the components that feed the build gate and NOTICE stay clean. Matched components appear on the Components tab tagged as coming from SCANOSS, and their licenses are **Detected** findings, exactly like scancode's.
+BomLens Portal treats only **full-file matches** as components. A snippet match (a few lines copied from elsewhere) is noisy and is skipped, so the components that feed the build gate and NOTICE stay clean. Matched components appear on the Components tab tagged as coming from SCANOSS, and their licenses are **Detected** findings, exactly like scancode's.
 
 ### How many files backed a match {#vendored-match-coverage}
 
 All the files that matched one component are collapsed into a single entry, and the entry records how many there were in `raw_data.matched_files`. The number is the strength of the claim: a dozen files agreeing on `openssl` is a vendored copy of OpenSSL, while one file agreeing on it may be a widely-copied helper that several projects carry.
 
-A single-file match is still reported. Single-file libraries — `stb_image.h`, `linenoise.c`, and the rest of the header-only family — are among the most commonly vendored code there is, and dropping matches below a file-count threshold removes them along with the noise. An inventory that omits a component looks exactly like a tree that does not contain one, so TRUSCA reports the count and leaves the judgement to you.
+A single-file match is still reported. Single-file libraries (`stb_image.h`, `linenoise.c`, and the rest of the header-only family) are among the most commonly vendored code there is, and dropping matches below a file-count threshold removes them along with the noise. An inventory that omits a component looks exactly like a tree that does not contain one, so BomLens Portal reports the count and leaves the judgement to you.
 
 When the matching files disagree about the version — which happens, since a library's files are not all touched in every release — the entry carries the version most of them claimed, and `raw_data.version_candidates` lists the alternatives. Previously each version became its own entry, so one vendored library was inventoried as several.
 
 ### When the package manager already found the library {#vendored-declared-merge}
 
-A library can be reported twice: the package manager lists it by its registry name, and the fingerprint match names it by its source repository. When both describe the same library, TRUSCA keeps one row, the package manager's, and records the fingerprint match on it as `raw_data.fingerprint_match` (the identity the match reported, its version, how many files backed it, and the licenses it saw). Nothing is discarded, and the extra evidence sits on the row where you can read it.
+A library can be reported twice: the package manager lists it by its registry name, and the fingerprint match names it by its source repository. When both describe the same library, BomLens Portal keeps one row, the package manager's, and records the fingerprint match on it as `raw_data.fingerprint_match` (the identity the match reported, its version, how many files backed it, and the licenses it saw). Nothing is discarded, and the extra evidence sits on the row where you can read it.
 
 Two things have to hold for the rows to be merged. The fingerprint service lists several identities for one library (its repository, distribution packages, the Go module), and one of them must be the identity the package manager recorded. The versions must also agree; a leading `v` is ignored. A shared name alone never merges rows, and neither does the same identity at a different version, because that means the tree holds a second copy of the library, which is worth seeing as a second entry.
 

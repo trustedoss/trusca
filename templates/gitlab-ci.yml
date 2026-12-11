@@ -1,6 +1,6 @@
-# TRUSCA — GitLab CI template
+# BomLens Portal: GitLab CI template
 # =============================================================================
-# Triggers a TRUSCA scan, polls until it finishes, evaluates the build
+# Triggers a BomLens Portal scan, polls until it finishes, evaluates the build
 # gate, posts the SCA report to the MR (when running on a merge_request_event
 # pipeline), and exits non-zero on gate failure so the pipeline turns red.
 #
@@ -441,7 +441,7 @@
 # request pipelines, so it must not be a Protected variable if those run on
 # unprotected branches.
 # TRUSTEDOSS_BASELINE_API_KEY (environment scope `trusca-baseline`) must be
-# Protected and Masked, with the default branch protected. In TRUSCA, on the
+# Protected and Masked, with the default branch protected. In BomLens Portal, on the
 # project's DevSecOps tab, designate it as the baseline key for each check. A
 # service account key is recommended.
 # If you use the baseline job without a baseline key, it uploads with
@@ -480,7 +480,7 @@
       TRUSTEDOSS_CI_RUN_URL="${CI_JOB_URL:-}"
       TRUSTEDOSS_EXECUTED_AT="${CI_PIPELINE_CREATED_AT:-}"
       # >>> trusca-sarif-upload
-      # Uploads each $TRUSTEDOSS_SARIF_DIR/<check_type>.sarif to TRUSCA. The GitHub
+      # Uploads each $TRUSTEDOSS_SARIF_DIR/<check_type>.sarif to BomLens Portal. The GitHub
       # Actions, GitLab CI and Jenkins templates carry a copy of this block, so change
       # them together. It never fails the job, and the API key reaches curl on stdin,
       # not on its command line.
