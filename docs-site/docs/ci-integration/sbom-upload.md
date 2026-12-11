@@ -186,7 +186,7 @@ The join happens at read time against a vendored catalogue, so verdicts stored b
 :::note Not a compliance determination
 The crosswalk is a **documentation-preparation aid**. As shipped, the conformance payload carries this disclaimer verbatim:
 
-BomLens Portal does not certify or determine compliance with the EU AI Act, the Korean AI Framework Act, the EU Cyber Resilience Act, or any other regulation. This crosswalk covers only the documentation elements an SBOM can carry; obligations that an SBOM cannot express (bias and fairness assessment, risk management, human oversight) are out of its scope and must be met through separate documents. It makes documentation gaps visible so a person can prepare; interpreting it against a specific product's legal obligations is a person's job.
+TRUSCA does not certify or determine compliance with the EU AI Act, the Korean AI Framework Act, the EU Cyber Resilience Act, or any other regulation. This crosswalk covers only the documentation elements an SBOM can carry; obligations that an SBOM cannot express — bias and fairness assessment, risk management, human oversight — are out of its scope and must be met through separate documents. It makes documentation gaps visible so a person can prepare; interpreting it against a specific product's legal obligations is a person's job.
 :::
 
 ## Verify it worked
