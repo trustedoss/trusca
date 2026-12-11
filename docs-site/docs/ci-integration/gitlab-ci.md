@@ -35,7 +35,7 @@ Engineers maintaining a GitLab project that uses GitLab CI / CD. You need an API
 ```yaml
 # .gitlab-ci.yml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.25.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0/templates/gitlab-ci.yml'
 
 variables:
   TRUSTEDOSS_API_URL: 'https://trustedoss.example.com'
@@ -64,7 +64,7 @@ In your GitLab project: **Settings → CI/CD → Variables → Add variable**.
 - Value: the full key (`tos_<prefix>_<secret>`)
 - Type: `Variable`
 - Flags: **Masked** (yes), **Protected** (only if every pipeline that uses the key runs on a protected ref; merge request pipelines usually do not)
-- Environment scope: `trusca-upload`, only if your template is from a release newer than 0.25.0. With 0.25.0 or earlier (including the `v0.25.0` include on this page), keep `*`, or the job receives no key
+- Environment scope: `trusca-upload`, only if your template is from 0.26.0 or later, as the `v0.26.0` include on this page is. With 0.25.0 or earlier, keep `*`, or the job receives no key
 
 The masked flag prevents the key from appearing verbatim in job logs.
 
@@ -100,7 +100,7 @@ The gate result's `gate` is `pass` or `fail`. Any other value stops the job with
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.25.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0/templates/gitlab-ci.yml'
 
 variables:
   TRUSTEDOSS_API_URL: 'https://trustedoss.example.com'
@@ -116,7 +116,7 @@ Override the rules of the included job:
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.25.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0/templates/gitlab-ci.yml'
 
 .trustedoss-sca:
   rules:
@@ -128,7 +128,7 @@ include:
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.25.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0/templates/gitlab-ci.yml'
 
 trustedoss:scan-container:
   extends: .trustedoss-sca
@@ -138,7 +138,7 @@ trustedoss:scan-container:
 
 ### Pin to a tag
 
-Pin the `include` URL to a release tag (`v0.25.0`) instead of `main` for reproducible pipelines.
+Pin the `include` URL to a release tag (`v0.26.0`) instead of `main` for reproducible pipelines.
 
 ## Anatomy of the template (advanced)
 
