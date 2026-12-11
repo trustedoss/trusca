@@ -23,11 +23,11 @@ The production stack runs eight container services:
 | `traefik` | `traefik:v3.2.1` | Edge proxy. TLS termination via Let's Encrypt HTTP-01. HTTP→HTTPS redirect. |
 | `postgres` | `postgres:17.2-alpine` | Primary store. All persistent state. |
 | `redis` | `redis:7.4-alpine` | Celery broker + result backend. WebSocket pub/sub. |
-| `backend` | `trustedoss/trusca-backend:<tag>` | FastAPI + uvicorn (4 workers). Reachable via Traefik on `/api`, `/health`. |
-| `worker-scan` | `trustedoss/trusca-backend-worker:<tag>` | Celery worker for scans (`trustedoss.scan`, and `trustedoss.default` as well) with `cdxgen`, scancode, Trivy, JRE bundled (JRE is for `cdxgen`'s Maven / Gradle SBOM enumeration). Reads the local **Trivy DB** at `/var/lib/trivy`. |
-| `worker-default` | `trustedoss/trusca-backend-worker:<tag>` | Celery worker for every other background task (`trustedoss.default`): notifications, backups, retention, catalog and Trivy DB refreshes. Shares the Trivy DB volume with `worker-scan`. |
-| `beat` | `trustedoss/trusca-backend-worker:<tag>` | Celery Beat scheduler. Trivy DB refresh (weekly), vulnerability re-match (after each refresh), backup (daily). |
-| `frontend` | `trustedoss/trusca-frontend:<tag>` | nginx serving the Vite build. Reachable via Traefik on `/`. |
+| `backend` | `bomlens/bomlens-portal-backend:<tag>` | FastAPI + uvicorn (4 workers). Reachable via Traefik on `/api`, `/health`. |
+| `worker-scan` | `bomlens/bomlens-portal-backend-worker:<tag>` | Celery worker for scans (`trustedoss.scan`, and `trustedoss.default` as well) with `cdxgen`, scancode, Trivy, JRE bundled (JRE is for `cdxgen`'s Maven / Gradle SBOM enumeration). Reads the local **Trivy DB** at `/var/lib/trivy`. |
+| `worker-default` | `bomlens/bomlens-portal-backend-worker:<tag>` | Celery worker for every other background task (`trustedoss.default`): notifications, backups, retention, catalog and Trivy DB refreshes. Shares the Trivy DB volume with `worker-scan`. |
+| `beat` | `bomlens/bomlens-portal-backend-worker:<tag>` | Celery Beat scheduler. Trivy DB refresh (weekly), vulnerability re-match (after each refresh), backup (daily). |
+| `frontend` | `bomlens/bomlens-portal-frontend:<tag>` | nginx serving the Vite build. Reachable via Traefik on `/`. |
 
 Image tags are pinned (`CLAUDE.md` rule #9 — never `:latest`).
 

@@ -333,7 +333,7 @@ def fetch_epss_scores(
     client = http or httpx.Client(
         timeout=epss_refresh_timeout_seconds(),
         follow_redirects=True,
-        headers={"User-Agent": "TRUSCA/epss-sync (+https://github.com/trustedoss/trusca)"},
+        headers={"User-Agent": "TRUSCA/epss-sync (+https://github.com/bomlens/bomlens-portal)"},
     )
     started = time.monotonic()
     try:

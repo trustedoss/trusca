@@ -8,7 +8,7 @@ sidebar_position: 5
 
 # Python SDK
 
-Every [release](https://github.com/trustedoss/trusca/releases) ships a Python client generated from that exact version's [OpenAPI spec](./api-overview.md), attached as a wheel and an sdist. There is no PyPI package yet (roadmap); download the wheel matching your deployment's version from its release page.
+Every [release](https://github.com/bomlens/bomlens-portal/releases) ships a Python client generated from that exact version's [OpenAPI spec](./api-overview.md), attached as a wheel and an sdist. There is no PyPI package yet (roadmap); download the wheel matching your deployment's version from its release page.
 
 :::note Audience
 Python engineers scripting against the API (CI glue, internal dashboards, bulk operations) who would rather call typed methods than build `requests` calls by hand.
@@ -16,7 +16,7 @@ Python engineers scripting against the API (CI glue, internal dashboards, bulk o
 
 ## Why it isn't in the `trusca` repository
 
-[OpenAPI Generator](https://openapi-generator.tech/) produces roughly 900 files for this API's surface (one module per model, one per tag). Committing that would turn every API-shape change into a multi-thousand-line diff on top of the repository-size cost, for content nobody hand-edits. Instead the SDK is generated fresh at release-tag time and attached to the Release, the same way the release's [CycloneDX SBOM](https://github.com/trustedoss/trusca/releases) is: `tools/python-sdk/generate.sh`, run by `.github/workflows/release.yml` right after the OpenAPI spec is itself regenerated for that tag.
+[OpenAPI Generator](https://openapi-generator.tech/) produces roughly 900 files for this API's surface (one module per model, one per tag). Committing that would turn every API-shape change into a multi-thousand-line diff on top of the repository-size cost, for content nobody hand-edits. Instead the SDK is generated fresh at release-tag time and attached to the Release, the same way the release's [CycloneDX SBOM](https://github.com/bomlens/bomlens-portal/releases) is: `tools/python-sdk/generate.sh`, run by `.github/workflows/release.yml` right after the OpenAPI spec is itself regenerated for that tag.
 
 ## Install
 

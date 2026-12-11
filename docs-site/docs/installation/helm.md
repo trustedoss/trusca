@@ -30,7 +30,7 @@ The chart's `appVersion` now tracks the portal release, so a default install
 gets the current images without overriding `image.tag`. Publishing to the
 registry needs a `chart-vX.Y.Z` tag and a one-time package-visibility change,
 which is the remaining half of
-[issue #81](https://github.com/trustedoss/trusca/issues/81).
+[issue #81](https://github.com/bomlens/bomlens-portal/issues/81).
 :::
 
 :::info Vulnerability matching ships in-chart
@@ -154,7 +154,7 @@ networkPolicy:
 
 <!-- docs-uat: id=helm-install-bundled kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
-git clone https://github.com/trustedoss/trusca.git && cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git && cd bomlens-portal
 helm install trustedoss ./charts/trustedoss \
   --namespace trustedoss --create-namespace \
   -f ../values.engine.yaml \
@@ -400,7 +400,7 @@ answer rather than a guess:
   second Redis instance changes, since the broker's job IS Redis (or another
   broker entirely, which this chart does not support).
 - The WebSocket connection registry (`core/ws_registry.py`) also **fails
-  open** ([issue #458](https://github.com/trustedoss/trusca/issues/458)): a
+  open** ([issue #458](https://github.com/bomlens/bomlens-portal/issues/458)): a
   new connection is admitted rather than refused, so live scan-progress
   streaming keeps working through the outage the same as everything else
   reading Redis here. The trade-off is narrower than the other two: the
@@ -461,7 +461,7 @@ with no consumer.
 
 ## Key values
 
-The full table lives in the [chart README](https://github.com/trustedoss/trusca/blob/main/charts/trustedoss/README.md).
+The full table lives in the [chart README](https://github.com/bomlens/bomlens-portal/blob/main/charts/trustedoss/README.md).
 The values you most often set:
 
 | Key | Default | Purpose |
@@ -556,7 +556,7 @@ image:
 ```
 
 Read a published image's digest with
-`crane digest ghcr.io/trustedoss/trusca-backend:0.23.1` (or
+`crane digest ghcr.io/bomlens/bomlens-portal-backend:0.23.1` (or
 `docker buildx imagetools inspect`). A value that is not `sha256:` followed by
 64 lowercase hex characters fails the render.
 
@@ -807,7 +807,7 @@ closes.
   ```
 
 If you hit a chart bug, open an issue using the
-[bug report template](https://github.com/trustedoss/trusca/issues/new/choose).
+[bug report template](https://github.com/bomlens/bomlens-portal/issues/new/choose).
 
 ## See also
 

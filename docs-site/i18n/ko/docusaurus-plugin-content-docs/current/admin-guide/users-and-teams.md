@@ -184,7 +184,7 @@ v0.10.0에서 포털은 초대 이메일을 보내지 않습니다. 흐름은 �
 1. 인증된 읽기의 p95가 목표를 넘습니다.
 2. 연결 풀을 이미 이 배포 규모에 맞게 조정했습니다(`DB_POOL_SIZE`,
    `DB_MAX_OVERFLOW`). 계산식은
-   [`.env.example`](https://github.com/trustedoss/trusca/blob/main/.env.example)의
+   [`.env.example`](https://github.com/bomlens/bomlens-portal/blob/main/.env.example)의
    안내를 봅니다.
 3. 조직이 위에서 말한 권한 회수 지연 상한을 규정으로 수용했습니다. 우연히
    그렇게 된 것이 아니라야 합니다.
@@ -382,7 +382,7 @@ UI에서 *마지막* 관리자를 재활성화하면 부트스트랩 역설이 �
 
 ### 권한 상속
 
-그룹의 내용을 자신의 직접 멤버십 목록 밖에서도 볼 수 있는지는 `GROUP_CASCADE_ENABLED` 설정이 결정하며, 기본값은 켜짐입니다. 설정 자체와 끄는 방법은 [`.env.example`](https://github.com/trustedoss/trusca/blob/main/.env.example)에 있습니다. 켜면 실무에서 바뀌는 점은 다음과 같습니다.
+그룹의 내용을 자신의 직접 멤버십 목록 밖에서도 볼 수 있는지는 `GROUP_CASCADE_ENABLED` 설정이 결정하며, 기본값은 켜짐입니다. 설정 자체와 끄는 방법은 [`.env.example`](https://github.com/bomlens/bomlens-portal/blob/main/.env.example)에 있습니다. 켜면 실무에서 바뀌는 점은 다음과 같습니다.
 
 <!-- docs-uat: id=groups-cascade-nearest-wins kind=manual tier=manual -->
 - **가장 가까운 멤버십이 우선합니다.** 어떤 그룹에서 사용자의 유효 역할은 그 그룹에서 루트 쪽으로 올라가며 만나는 가장 가까운 직접 멤버십의 역할입니다. 두 단계 위에서 `team_admin`을 겸하는 `developer`도 자신에게 더 가까운 그룹에서는 여전히 `developer`입니다. 자식 그룹의 강등은 항상 부모의 승격을 덮어쓰고, 그 반대는 성립하지 않습니다.

@@ -107,7 +107,7 @@ describe("SbomSignatureSection", () => {
     // current location.
     expect(link).toHaveAttribute(
       "href",
-      "https://trustedoss.github.io/trusca/docs/ci-integration/sbom-signature-verification",
+      "https://bomlens.github.io/bomlens-portal/docs/ci-integration/sbom-signature-verification",
     );
   });
 

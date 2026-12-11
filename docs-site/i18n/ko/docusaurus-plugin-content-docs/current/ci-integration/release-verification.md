@@ -30,7 +30,7 @@ TRUSCA는 릴리스마다 멀티아키텍처 이미지 세 개를 GitHub Contain
 태그는 다른 이미지를 가리키도록 바뀔 수 있지만 다이제스트는 그렇지 않습니다. 태그를 한 번 풀어 다이제스트를 얻고, 그 뒤로는 다이제스트만 씁니다.
 
 ```bash
-IMAGE=ghcr.io/trustedoss/trusca-backend
+IMAGE=ghcr.io/bomlens/bomlens-portal-backend
 VERSION=0.26.0   # 검증하려는 릴리스
 
 DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" \
@@ -45,7 +45,7 @@ echo "${IMAGE}@${DIGEST}"
 `gh attestation verify`는 그 다이제스트에 붙은 서명된 provenance를 받아 와, 기대하는 저장소에서 나온 것인지 검사합니다.
 
 ```bash
-gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo trustedoss/trusca
+gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo bomlens/bomlens-portal
 ```
 
 성공하면 검증된 predicate와 이미지를 만든 워크플로를 출력합니다. 그 저장소의 릴리스 워크플로가 만든 다이제스트가 아니면 명령이 0이 아닌 값으로 끝납니다.
@@ -54,13 +54,19 @@ gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo trustedoss/trusca
 
 ```bash
 gh attestation verify "oci://${IMAGE}@${DIGEST}" \
-  --repo trustedoss/trusca \
-  --signer-workflow trustedoss/trusca/.github/workflows/release.yml
+  --repo bomlens/bomlens-portal \
+  --signer-workflow bomlens/bomlens-portal/.github/workflows/release.yml
 ```
 
 ### 저장소 이전 전에 만든 릴리스 {#releases-before-the-move}
 
 v0.26.0까지의 릴리스는 저장소 이름이 `trustedoss/trusca`일 때 만들어졌고, provenance에도 그 이름이 들어 있습니다. 저장소가 `bomlens/bomlens-portal`로 옮겨진 뒤에는 `--repo trustedoss/trusca`로 그 attestation을 찾을 수 없고, 새 이름은 서명된 내용과 맞지 않습니다. 이 릴리스의 이미지는 조직 이름으로 검증하거나, 레지스트리에 이미지와 함께 저장된 attestation으로 검증합니다.
+
+이 릴리스는 옛 이미지 경로로 게시됐으므로 먼저 `IMAGE`를 그 경로로 지정합니다(아래는 backend 이미지 예시).
+
+```bash
+IMAGE=ghcr.io/trustedoss/trusca-backend
+```
 
 ```bash
 gh attestation verify "oci://${IMAGE}@${DIGEST}" \
@@ -111,7 +117,7 @@ docker buildx imagetools inspect "${IMAGE}@${DIGEST}" --format '{{ json .Provena
 릴리스가 attestation을 이미지와 함께 레지스트리에도 올리기 때문에, 이미지 referrer까지 복제한 내부 미러라면 그것을 직접 쓸 수 있습니다.
 
 ```bash
-gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo trustedoss/trusca --bundle-from-oci
+gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo bomlens/bomlens-portal --bundle-from-oci
 ```
 
 Sigstore에도 닿을 수 없다면, 연결된 장비에서 신뢰 자료를 내보내 파일 두 개를 함께 옮깁니다.
@@ -119,13 +125,13 @@ Sigstore에도 닿을 수 없다면, 연결된 장비에서 신뢰 자료를 내
 ```bash
 # 연결된 장비에서
 gh attestation trusted-root > trusted_root.jsonl
-gh attestation download "oci://${IMAGE}@${DIGEST}" --repo trustedoss/trusca
+gh attestation download "oci://${IMAGE}@${DIGEST}" --repo bomlens/bomlens-portal
 
 # 폐쇄망 호스트에서, 옮겨 온 파일로
 gh attestation verify "oci://${IMAGE}@${DIGEST}" \
   --bundle sha256:<digest>.jsonl \
   --custom-trusted-root trusted_root.jsonl \
-  --repo trustedoss/trusca
+  --repo bomlens/bomlens-portal
 ```
 
 가장 간단한 방법은 여전히 연결된 장비에서 검증하고 그 **다이제스트**를 내부로 옮기는 것입니다. 다이제스트는 보증을 그대로 지니고 다닙니다.
@@ -146,8 +152,8 @@ gh attestation verify "oci://${IMAGE}@${DIGEST}" \
 allowed-signers 파일이 필요하므로, tarball이 아니라 저장소를 클론해서 확인합니다.
 
 ```bash
-git clone https://github.com/trustedoss/trusca.git
-cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git
+cd bomlens-portal
 git config gpg.ssh.allowedSignersFile .github/allowed_signers
 git verify-tag v0.26.0
 ```

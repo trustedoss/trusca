@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: TRUSCA SCA scan
-        uses: trustedoss/trusca/actions/scan@v0.26.0
+        uses: bomlens/bomlens-portal/actions/scan@v0.26.0
         with:
           api-url: https://trustedoss.example.com
           api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -79,7 +79,7 @@ That's it. The action:
 Useful while you're seeding policies and don't want to block PRs yet.
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@v0.26.0
+- uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -90,7 +90,7 @@ Useful while you're seeding policies and don't want to block PRs yet.
 ### Container scan instead of source scan
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@v0.26.0
+- uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -102,7 +102,7 @@ Useful while you're seeding policies and don't want to block PRs yet.
 
 ```yaml
 - id: sca
-  uses: trustedoss/trusca/actions/scan@v0.26.0
+  uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -146,7 +146,7 @@ The examples above name a release tag. A tag can be moved or deleted, so pin
 the commit itself for maximum reproducibility:
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@c7ccfb027e70237443699119e489837d4d265366
+- uses: bomlens/bomlens-portal/actions/scan@c7ccfb027e70237443699119e489837d4d265366
 ```
 
 ---

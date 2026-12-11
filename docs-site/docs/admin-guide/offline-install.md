@@ -34,8 +34,8 @@ endpoint, nothing.
 | `charts/trustedoss/` | copied | Yes |
 | `docker-compose.yml`, `docker-compose.dev.yml`, `.env.example` | copied | Yes |
 
-The six images are traefik, postgres, redis, `trusca-backend`,
-`trusca-backend-worker`, and `trusca-frontend`. The originating issue for
+The six images are traefik, postgres, redis, `bomlens-portal-backend`,
+`bomlens-portal-backend-worker`, and `bomlens-portal-frontend`. The originating issue for
 this feature described "four images"; measured against `docker-compose.yml`
 rather than assumed, the compose stack actually pulls six distinct image
 references (the backend-worker image is reused by three services -
@@ -59,7 +59,7 @@ they fall back to `docker-compose.yml`'s own defaults. Override either
 explicitly:
 
 ```bash
-bash scripts/bundle-offline.sh --tag 0.26.0 --registry ghcr.io/trustedoss
+bash scripts/bundle-offline.sh --tag 0.26.0 --registry ghcr.io/bomlens
 ```
 
 Pick a different output path with `-o`/`--output`:

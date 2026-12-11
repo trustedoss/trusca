@@ -13,7 +13,8 @@ name: Upgrade UAT (previous release to HEAD)
 # its own API, then upgrades the backend to the current tree and reads the same
 # rows back.
 #
-#   1. boot the previous release from ghcr, pinned to an explicit version
+#   1. boot the previous release from ghcr, pinned to an explicit version, with
+#      that release's own compose files (its image names and registry default)
 #   2. seed through the API: admin, team, project, a scan run to completion
 #   3. record the alembic revision that release left in the database
 #   4. build the backend from this checkout and start it on the SAME volume
@@ -22,6 +23,12 @@ name: Upgrade UAT (previous release to HEAD)
 #   7. run scripts/upgrade.sh and check what it provides for the BomLens engine:
 #      the volume names in .env, the egress network, and a running worker-engine
 #      and docker-socket-proxy (scripts/ci/assert-engine-upgrade.sh)
+#
+# IMAGE_REGISTRY is never set in the environment of an upgrade.sh run. The
+# operator's .env carries it, as install.sh wrote it from the previous
+# release's .env.example, so upgrade.sh's registry step reads the real value:
+# the first run meets the pre-move default ghcr.io/trustedoss and must rewrite
+# it; the second meets an operator's mirror and must keep it.
 #
 # Scope: the backend owns the schema, so steps 4 to 6 upgrade the backend alone.
 # The previous release's workers and frontend are stopped there rather than run
@@ -125,7 +132,12 @@ jobs:
       # pipeline with the mock backend, so it keeps that engine.
       SCAN_ENGINE: inprocess
       SCAN_CONTAINER_ENGINE: inprocess
-      IMAGE_REGISTRY: ghcr.io/trustedoss
+      # Where this checkout's images are tagged. Not IMAGE_REGISTRY: each
+      # compose file applies its own default, so the previous release resolves
+      # its own image names, and upgrade.sh reads the operator's .env.
+      NEW_REGISTRY: ghcr.io/bomlens
+      # The operator's mirror for the second upgrade.sh run, on this runner.
+      MIRROR_REGISTRY: localhost:5000/mirror
       # The tag the freshly built backend is published under locally. Never
       # `latest` (CLAUDE.md core rule #9), and distinct from any real release
       # so it cannot be confused with a published image.
@@ -169,18 +181,36 @@ jobs:
       # ---------------------------------------------------------------------
       # Phase 1 - the previous release, populated
       # ---------------------------------------------------------------------
+      # The previous release runs from its own compose files. This tree's
+      # docker-compose.yml names images the previous release was never
+      # published under (the move to ghcr.io/bomlens/bomlens-portal-*), and an
+      # operator upgrading is running the old files anyway. They sit next to
+      # this tree's files so the compose project name, and with it every
+      # volume, is the same for both.
+      - name: Fetch the previous release's compose files and .env.example
+        env:
+          PREVIOUS_TAG: ${{ needs.resolve-from-tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "refs/tags/v${PREVIOUS_TAG}:refs/tags/v${PREVIOUS_TAG}"
+          git show "v${PREVIOUS_TAG}:docker-compose.yml" > docker-compose.previous.yml
+          git show "v${PREVIOUS_TAG}:docker-compose.smoke.yml" > docker-compose.smoke.previous.yml
+          git show "v${PREVIOUS_TAG}:.env.example" > "${RUNNER_TEMP}/previous.env.example"
+          grep -E 'image: .*(backend|frontend)' docker-compose.previous.yml | sort -u
+
       - name: Boot the previous release
         env:
           IMAGE_TAG: ${{ needs.resolve-from-tag.outputs.tag }}
         run: |
           set -euo pipefail
-          echo "booting ${IMAGE_REGISTRY}/trusca-*:${IMAGE_TAG}"
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml \
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml config \
+            | grep -E 'image: .*(backend|frontend)' | sort -u
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml \
             pull backend worker-scan worker-default frontend
           # Cold initdb can outlast the backend's fixed DB wait, and production
           # heals that with `restart: unless-stopped`. Gate on health below
           # rather than on this exit code (same reasoning as the release gate).
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml up -d \
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml up -d \
             postgres redis backend worker-scan worker-default beat frontend || true
 
       - name: Wait for the previous release to be healthy
@@ -191,17 +221,17 @@ jobs:
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:8000/health >/dev/null 2>&1; then
               echo "previous release is up"
-              docker-compose -f docker-compose.yml -f docker-compose.smoke.yml up -d \
+              docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml up -d \
                 postgres redis backend worker-scan worker-default beat frontend
-              docker-compose -f docker-compose.yml -f docker-compose.smoke.yml ps
+              docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml ps
               exit 0
             fi
             echo "waiting for backend ($i/30)"
             sleep 6
           done
           echo "::error::the previous release never came up"
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml ps
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml logs --tail=200
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml ps
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml logs --tail=200
           exit 1
 
       - name: Bootstrap the admin on the previous release
@@ -209,7 +239,7 @@ jobs:
           IMAGE_TAG: ${{ needs.resolve-from-tag.outputs.tag }}
         run: |
           set -euo pipefail
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml exec -T \
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml exec -T \
             -e ADMIN_EMAIL="${ADMIN_EMAIL}" \
             -e ADMIN_PASSWORD="${ADMIN_PASSWORD}" \
             backend python -m scripts.create_super_admin
@@ -223,7 +253,7 @@ jobs:
           IMAGE_TAG: ${{ needs.resolve-from-tag.outputs.tag }}
         run: |
           set -euo pipefail
-          rev="$(docker-compose -f docker-compose.yml -f docker-compose.smoke.yml exec -T postgres \
+          rev="$(docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml exec -T postgres \
             psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -tAc 'select version_num from alembic_version')"
           rev="$(printf '%s' "$rev" | tr -d '[:space:]')"
           if [ -z "$rev" ]; then
@@ -246,9 +276,9 @@ jobs:
           docker build \
             --file apps/backend/Dockerfile.prod \
             --build-arg TRUSTEDOSS_VERSION=0.0.0-upgrade-uat \
-            --tag "${IMAGE_REGISTRY}/trusca-backend:${UPGRADE_IMAGE_TAG}" \
+            --tag "${NEW_REGISTRY}/bomlens-portal-backend:${UPGRADE_IMAGE_TAG}" \
             apps/backend
-          docker image inspect "${IMAGE_REGISTRY}/trusca-backend:${UPGRADE_IMAGE_TAG}" \
+          docker image inspect "${NEW_REGISTRY}/bomlens-portal-backend:${UPGRADE_IMAGE_TAG}" \
             --format 'built {{.RepoTags}}'
 
       # The workers and frontend belong to the previous release and are not
@@ -260,13 +290,13 @@ jobs:
           IMAGE_TAG: ${{ needs.resolve-from-tag.outputs.tag }}
         run: |
           set -euo pipefail
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml \
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml \
             stop backend worker-scan worker-default beat frontend
           # Remove the backend container specifically so the next `up` creates
           # it fresh from the new image instead of recreating in place, which
           # docker-compose 1.29.x does badly (KeyError: 'ContainerConfig').
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml rm -f backend
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml ps
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml rm -f backend
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml ps
 
       - name: Start the new backend on the populated database
         env:
@@ -275,7 +305,11 @@ jobs:
           set -euo pipefail
           # AUTO_MIGRATE defaults true, so the container runs
           # `alembic upgrade head` on start. That is the path an operator takes.
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml up -d \
+          # --no-recreate: postgres and redis were created from the previous
+          # release's files, and docker-compose 1.29.x cannot recreate a
+          # container here (KeyError: 'ContainerConfig'). Only the backend,
+          # removed above, is created.
+          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml up -d --no-recreate \
             postgres redis backend
           for i in $(seq 1 40); do
             if curl -fsS http://localhost:8000/health/ready >/dev/null 2>&1; then
@@ -325,15 +359,20 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           docker build \
             --file apps/backend/Dockerfile.worker \
-            --tag "${IMAGE_REGISTRY}/trusca-backend-worker:${UPGRADE_IMAGE_TAG}" \
+            --tag "${NEW_REGISTRY}/bomlens-portal-backend-worker:${UPGRADE_IMAGE_TAG}" \
             apps/backend
           docker run -d --name local-registry -p 127.0.0.1:5000:5000 registry:2.8.3
-          docker tag "${IMAGE_REGISTRY}/trusca-frontend:${PREVIOUS_TAG}" \
-            "${IMAGE_REGISTRY}/trusca-frontend:${UPGRADE_IMAGE_TAG}"
-          for name in trusca-backend trusca-backend-worker trusca-frontend; do
-            docker tag "${IMAGE_REGISTRY}/${name}:${UPGRADE_IMAGE_TAG}" \
-              "localhost:5000/trustedoss/${name}:${UPGRADE_IMAGE_TAG}"
-            docker push --quiet "localhost:5000/trustedoss/${name}:${UPGRADE_IMAGE_TAG}"
+          # The frontend stays the previous release's, under whatever name that
+          # release published it, so take it from the container that ran it.
+          previous_frontend="$(docker inspect -f '{{.Config.Image}}' \
+            "$(docker ps -aq --filter label=com.docker.compose.service=frontend | head -1)")"
+          echo "previous frontend image: ${previous_frontend}"
+          docker tag "${previous_frontend}" \
+            "${NEW_REGISTRY}/bomlens-portal-frontend:${UPGRADE_IMAGE_TAG}"
+          for name in bomlens-portal-backend bomlens-portal-backend-worker bomlens-portal-frontend; do
+            docker tag "${NEW_REGISTRY}/${name}:${UPGRADE_IMAGE_TAG}" \
+              "${MIRROR_REGISTRY}/${name}:${UPGRADE_IMAGE_TAG}"
+            docker push --quiet "${MIRROR_REGISTRY}/${name}:${UPGRADE_IMAGE_TAG}"
           done
           df -h /
 
@@ -344,7 +383,7 @@ jobs:
           set -euo pipefail
           # The previous release's workers and frontend run again, so upgrade.sh
           # meets a whole running stack.
-          docker-compose -f docker-compose.yml -f docker-compose.smoke.yml \
+          docker-compose -f docker-compose.previous.yml -f docker-compose.smoke.previous.yml \
             start worker-scan worker-default beat frontend
           for service in postgres redis backend worker-scan worker-default beat frontend; do
             if [ -z "$(docker ps -q --filter "label=com.docker.compose.service=${service}")" ]; then
@@ -357,11 +396,20 @@ jobs:
           # has it. upgrade.sh appends the rest from .env.example.
           printf 'APP_ENV=%s\nSECRET_KEY=%s\nDATABASE_URL=%s\n' \
             "$APP_ENV" "$SECRET_KEY" "$DATABASE_URL" > .env
+          # IMAGE_REGISTRY as the previous release's install.sh wrote it: that
+          # script copies .env.example to .env, so the line is the example's.
+          grep -E '^IMAGE_REGISTRY=' "${RUNNER_TEMP}/previous.env.example" | tail -1 >> .env
+          grep -E '^IMAGE_REGISTRY=' .env || { echo "::error::the previous .env.example sets no IMAGE_REGISTRY"; exit 1; }
           scripts/ci/assert-engine-upgrade.sh before
 
-      - name: Run scripts/upgrade.sh
+      # The first run meets the .env above. When it holds the pre-move default,
+      # upgrade.sh must rewrite it to ghcr.io/bomlens and then ask that
+      # registry for the new names. This checkout's images are not published
+      # there, so the pull fails with manifest unknown; the image names
+      # docker-compose resolves from the rewritten .env are checked next. The stack
+      # must still be running, since upgrade.sh stops nothing before the pull.
+      - name: Run scripts/upgrade.sh against the registry in .env
         env:
-          IMAGE_REGISTRY: localhost:5000/trustedoss
           IMAGE_TAG: ${{ env.UPGRADE_IMAGE_TAG }}
           COMPOSE_FILE: docker-compose.yml
           # Empty, so the compose file's own default applies, as it does for an
@@ -369,7 +417,74 @@ jobs:
           # for the mock scan of the previous release.
           SCAN_ENGINE: ""
           SCAN_CONTAINER_ENGINE: ""
-        run: bash scripts/upgrade.sh
+        run: |
+          set -euo pipefail
+          before="$(grep -E '^IMAGE_REGISTRY=' .env | tail -1 | cut -d= -f2-)"
+          echo "IMAGE_REGISTRY in .env before upgrade.sh: ${before}"
+          if [ "$before" != "ghcr.io/trustedoss" ]; then
+            # A previous release made after the move: nothing to migrate, and
+            # its images exist, so upgrade.sh would pull and recreate here. The
+            # mirror run below covers that release line.
+            echo "no pre-move default to migrate; skipping this run"
+            exit 0
+          fi
+          set +e
+          bash scripts/upgrade.sh > "${RUNNER_TEMP}/upgrade-1.log" 2>&1
+          code=$?
+          set -e
+          cat "${RUNNER_TEMP}/upgrade-1.log"
+          if [ "$code" -eq 0 ]; then
+            echo "::error::upgrade.sh succeeded although ${NEW_REGISTRY} has no ${UPGRADE_IMAGE_TAG} images; the pull did not go where .env points"
+            exit 1
+          fi
+          grep -F "rewrote IMAGE_REGISTRY=ghcr.io/trustedoss to IMAGE_REGISTRY=ghcr.io/bomlens" "${RUNNER_TEMP}/upgrade-1.log" \
+            || { echo "::error::upgrade.sh did not report rewriting the pre-move default"; exit 1; }
+          after="$(grep -E '^IMAGE_REGISTRY=' .env | tail -1 | cut -d= -f2-)"
+          if [ "$after" != "ghcr.io/bomlens" ]; then
+            echo "::error::IMAGE_REGISTRY in .env is ${after} after upgrade.sh, not ghcr.io/bomlens"
+            exit 1
+          fi
+          # docker-compose 1.29 reports a missing image as a bare
+          # "manifest unknown", without the image name, so check the reason
+          # here and the names compose resolves from the rewritten .env below.
+          grep -Fq "manifest unknown" "${RUNNER_TEMP}/upgrade-1.log" \
+            || { echo "::error::the pull did not fail with manifest unknown; it failed somewhere else"; exit 1; }
+          resolved="$(docker-compose -f docker-compose.yml config | grep -E '^[[:space:]]+image:' | sort -u)"
+          echo "${resolved}"
+          for name in bomlens-portal-backend bomlens-portal-backend-worker bomlens-portal-frontend; do
+            grep -Fq "image: ${NEW_REGISTRY}/${name}:${UPGRADE_IMAGE_TAG}" <<<"${resolved}" \
+              || { echo "::error::compose does not resolve ${NEW_REGISTRY}/${name}:${UPGRADE_IMAGE_TAG} from the rewritten .env"; exit 1; }
+          done
+          if grep -Fq "images pulled" "${RUNNER_TEMP}/upgrade-1.log"; then
+            echo "::error::upgrade.sh got past the pull; it failed for another reason"
+            exit 1
+          fi
+          for service in postgres redis backend worker-scan worker-default beat frontend; do
+            if [ -z "$(docker ps -q --filter "label=com.docker.compose.service=${service}")" ]; then
+              echo "::error::${service} stopped although upgrade.sh failed before touching containers"
+              exit 1
+            fi
+          done
+
+      # The operator mirrors the new images and points .env at the mirror.
+      # upgrade.sh must keep that value, find the new names there, and upgrade.
+      - name: Run scripts/upgrade.sh against a mirror set in .env
+        env:
+          IMAGE_TAG: ${{ env.UPGRADE_IMAGE_TAG }}
+          COMPOSE_FILE: docker-compose.yml
+          SCAN_ENGINE: ""
+          SCAN_CONTAINER_ENGINE: ""
+        run: |
+          set -euo pipefail
+          sed -i "s|^IMAGE_REGISTRY=.*|IMAGE_REGISTRY=${MIRROR_REGISTRY}|" .env
+          bash scripts/upgrade.sh 2>&1 | tee "${RUNNER_TEMP}/upgrade-2.log"
+          grep -F "IMAGE_REGISTRY=${MIRROR_REGISTRY} is not a default, so it is kept" "${RUNNER_TEMP}/upgrade-2.log"
+          grep -F "all three images found in ${MIRROR_REGISTRY}" "${RUNNER_TEMP}/upgrade-2.log"
+          kept="$(grep -E '^IMAGE_REGISTRY=' .env | tail -1 | cut -d= -f2-)"
+          if [ "$kept" != "${MIRROR_REGISTRY}" ]; then
+            echo "::error::upgrade.sh changed the operator's IMAGE_REGISTRY to ${kept}"
+            exit 1
+          fi
 
       - name: Assert upgrade.sh provided the BomLens engine
         run: |
@@ -401,7 +516,7 @@ jobs:
       # The security check volume did not exist before this upgrade.
       - name: Upload, process and back up a security check
         env:
-          IMAGE_REGISTRY: localhost:5000/trustedoss
+          IMAGE_REGISTRY: ${{ env.MIRROR_REGISTRY }}
           IMAGE_TAG: ${{ env.UPGRADE_IMAGE_TAG }}
           COMPOSE_FILE: docker-compose.yml
           SCAN_ENGINE: ""

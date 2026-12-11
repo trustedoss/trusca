@@ -44,7 +44,7 @@ These four must be present and non-empty. The wizard sets them.
 | `LOG_MAX_SIZE` | `20m` | `docker-compose.yml` | Size at which a container's log file rotates. |
 | `LOG_MAX_FILE` | `5` | `docker-compose.yml` | Rotated files kept per container. With the default size, 100 MB per service. |
 | `DEMO_READ_ONLY` | `false` | `config.py` | When truthy (`1`/`true`/`yes`/`on`), the backend runs as a **read-only demo**: every non-auth mutation (POST/PUT/PATCH/DELETE) is rejected with an RFC 7807 `403`. Surfaces on `GET /health` so the SPA shows a banner. See [Read-only demo](../installation/live-demo.md#run-your-own-read-only-demo). |
-| `IMAGE_TAG` | `0.11.0` | `docker-compose.yml` | Pinned tag for `ghcr.io/trustedoss/trusca-backend`, `…/trusca-backend-worker`, `…/trusca-frontend`. |
+| `IMAGE_TAG` | `0.11.0` | `docker-compose.yml` | Pinned tag for `ghcr.io/bomlens/bomlens-portal-backend`, `…/bomlens-portal-backend-worker`, `…/bomlens-portal-frontend`. |
 | `UVICORN_WORKERS` | `4` | `Dockerfile.prod` (uvicorn CLI), `config.py` | Uvicorn worker process count for the backend container. Raising it uses more CPU cores per container instead of running more containers; multiply it into the connection-budget formula below before raising it. |
 
 ## Database
@@ -428,7 +428,7 @@ The startup log emits a single `backend_starting` event with the `app_env` field
 
 ## See also
 
-- [`/.env.example`](https://github.com/trustedoss/trusca/blob/main/.env.example) — canonical reference, always up to date.
+- [`/.env.example`](https://github.com/bomlens/bomlens-portal/blob/main/.env.example): canonical reference, always up to date.
 - [Architecture](./architecture.md)
 - [Install with Docker Compose](../installation/docker-compose.md)
 - [Hardening](../admin-guide/hardening.md) - a curated, task-oriented tour of the security-relevant keys above.

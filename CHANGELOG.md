@@ -10,7 +10,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 ### Changed
 
 - The README, the documentation site and the bug report form link to the static
-  demo at <https://trustedoss.github.io/trusca/demo/> instead of the hosted live
+  demo at <https://bomlens.github.io/bomlens-portal/demo/> instead of the hosted live
   demo, and no longer list its sign-in accounts. The read-only demo guide now
   covers both the static demo and running a read-only instance yourself.
 - The hosted demo was shut down. Its deploy, host maintenance and health canary

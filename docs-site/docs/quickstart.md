@@ -27,8 +27,8 @@ Clone the repository and create your env file:
 
 <!-- docs-uat: id=qs-bootstrap kind=shell ctx=host tier=gate waiver=ci-uses-checkout-tree -->
 ```bash
-git clone https://github.com/trustedoss/trusca.git
-cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git
+cd bomlens-portal
 cp .env.example .env
 ```
 

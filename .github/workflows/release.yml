@@ -9,9 +9,9 @@ name: Release (publish container images)
 # that gap by publishing three multi-arch images to GitHub Container Registry
 # on every `vX.Y.Z` tag:
 #
-#   ghcr.io/trustedoss/trusca-backend         ← apps/backend/Dockerfile.prod
-#   ghcr.io/trustedoss/trusca-backend-worker  ← apps/backend/Dockerfile.worker
-#   ghcr.io/trustedoss/trusca-frontend        ← apps/frontend/Dockerfile.prod
+#   ghcr.io/bomlens/bomlens-portal-backend         ← apps/backend/Dockerfile.prod
+#   ghcr.io/bomlens/bomlens-portal-backend-worker  ← apps/backend/Dockerfile.worker
+#   ghcr.io/bomlens/bomlens-portal-frontend        ← apps/frontend/Dockerfile.prod
 #
 # Image names carry the trusca- prefix from v0.11.0 onwards (TRUSCA rebrand
 # W4). Releases <= 0.10.0 stay under the pre-rename names backend /
@@ -73,7 +73,7 @@ permissions:
   packages: write
 
 env:
-  REGISTRY_NAMESPACE: ghcr.io/trustedoss
+  REGISTRY_NAMESPACE: ghcr.io/bomlens
   # Floor, not a pin. Attestation-carrying indexes are only preserved through
   # `imagetools create` by buildx new enough to copy every child manifest, and
   # v0.33.0 is the oldest version we have actually verified that on (ER18).
@@ -178,15 +178,15 @@ jobs:
       matrix:
         # 3 images × 2 platforms = 6 native build jobs.
         image:
-          - image: trusca-backend
+          - image: bomlens-portal-backend
             dockerfile: apps/backend/Dockerfile.prod
             context: apps/backend
             description: TRUSCA backend (FastAPI API).
-          - image: trusca-backend-worker
+          - image: bomlens-portal-backend-worker
             dockerfile: apps/backend/Dockerfile.worker
             context: apps/backend
             description: TRUSCA Celery worker (cdxgen / scancode / Trivy / JRE).
-          - image: trusca-frontend
+          - image: bomlens-portal-frontend
             dockerfile: apps/frontend/Dockerfile.prod
             context: apps/frontend
             description: TRUSCA frontend (React SPA on nginx).
@@ -243,7 +243,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=${{ matrix.image.image }}
             org.opencontainers.image.description=${{ matrix.image.description }}
-            org.opencontainers.image.source=https://github.com/trustedoss/trusca
+            org.opencontainers.image.source=https://github.com/bomlens/bomlens-portal
             org.opencontainers.image.licenses=Apache-2.0
 
       # Rotated weekly for the reason spelled out in ci.yml's image-scan job: a
@@ -321,7 +321,7 @@ jobs:
           # other (linux/amd64 has a slash → use the slash-free `arch`). NOTE: a
           # fully-cached leg still pushes its manifest by digest — the earlier
           # "manifest not found" failures were a digest-artifact name collision
-          # (`trusca-backend` is a prefix of `trusca-backend-worker`), fixed in the
+          # (`bomlens-portal-backend` is a prefix of `bomlens-portal-backend-worker`), fixed in the
           # merge job's suffix-anchored download pattern, NOT a cache no-op.
           cache-from: type=gha,scope=release-${{ matrix.image.image }}-${{ matrix.platform.arch }}-${{ steps.cache-scope.outputs.week }}
           cache-to: type=gha,scope=release-${{ matrix.image.image }}-${{ matrix.platform.arch }}-${{ steps.cache-scope.outputs.week }},mode=max
@@ -337,7 +337,7 @@ jobs:
         with:
           # Image name LAST so the merge job's suffix-anchored download pattern
           # (`digest-*-<image>`) cannot prefix-match a longer image name — e.g.
-          # `trusca-backend` must NOT also pull in `trusca-backend-worker`.
+          # `bomlens-portal-backend` must NOT also pull in `bomlens-portal-backend-worker`.
           name: digest-${{ matrix.platform.arch }}-${{ matrix.image.image }}
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
@@ -360,11 +360,11 @@ jobs:
       fail-fast: false
       matrix:
         image:
-          - image: trusca-backend
+          - image: bomlens-portal-backend
             description: TRUSCA backend (FastAPI API).
-          - image: trusca-backend-worker
+          - image: bomlens-portal-backend-worker
             description: TRUSCA Celery worker (cdxgen / scancode / Trivy / JRE).
-          - image: trusca-frontend
+          - image: bomlens-portal-frontend
             description: TRUSCA frontend (React SPA on nginx).
     steps:
       # This job did not check out the repo before ER18 (it only pushed a
@@ -376,9 +376,9 @@ jobs:
       - name: Download digests
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
-          # Suffix-anchored on the image name so `trusca-backend` matches only
-          # digest-amd64-trusca-backend / digest-arm64-trusca-backend — NOT
-          # digest-*-trusca-backend-worker. Both arch artifacts land in one dir.
+          # Suffix-anchored on the image name so `bomlens-portal-backend` matches only
+          # digest-amd64-bomlens-portal-backend / digest-arm64-bomlens-portal-backend, NOT
+          # digest-*-bomlens-portal-backend-worker. Both arch artifacts land in one dir.
           pattern: digest-*-${{ matrix.image.image }}
           merge-multiple: true
           path: ${{ runner.temp }}/digests
@@ -415,7 +415,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=${{ matrix.image.image }}
             org.opencontainers.image.description=${{ matrix.image.description }}
-            org.opencontainers.image.source=https://github.com/trustedoss/trusca
+            org.opencontainers.image.source=https://github.com/bomlens/bomlens-portal
             org.opencontainers.image.licenses=Apache-2.0
 
       - name: Create multi-arch manifest list & push
@@ -493,8 +493,8 @@ jobs:
       fail-fast: false
       matrix:
         image:
-          - image: trusca-backend
-          - image: trusca-frontend
+          - image: bomlens-portal-backend
+          - image: bomlens-portal-frontend
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -721,7 +721,7 @@ jobs:
   # + frontend ports so the install-uat smoke steps work without Traefik / DNS /
   # TLS. The NEW work over install-uat's published-image-pull job is injecting
   # the release version as ${IMAGE_TAG} (job env below) so the compose file
-  # resolves ghcr.io/trustedoss/trusca-*:X.Y.Z — the exact tags merge just
+  # resolves ghcr.io/bomlens/bomlens-portal-*:X.Y.Z, the exact tags merge just
   # pushed — rather than a hard-coded known-good tag.
   # ===========================================================================
   release-gate:
@@ -742,7 +742,7 @@ jobs:
       TAG: ${{ needs.release.outputs.tag }}
       # ${IMAGE_TAG} is the bare X.Y.Z the merge job tagged the images with.
       IMAGE_TAG: ${{ needs.release.outputs.version }}
-      IMAGE_REGISTRY: ghcr.io/trustedoss
+      IMAGE_REGISTRY: ghcr.io/bomlens
       # Compose refuses a cpus limit above the host's online CPU count, and the
       # worker's default is 4.0 against a 2-vCPU runner: "range of CPUs is from
       # 0.01 to 2.00". install.sh clamps this to the host count, but this gate
@@ -824,7 +824,7 @@ jobs:
       - name: Pull & boot the published stack (no Traefik)
         run: |
           set -euo pipefail
-          echo "release-gate: booting ${IMAGE_REGISTRY}/trusca-*:${IMAGE_TAG}"
+          echo "release-gate: booting ${IMAGE_REGISTRY}/bomlens-portal-*:${IMAGE_TAG}"
           docker-compose -f docker-compose.yml -f docker-compose.smoke.yml pull backend worker-scan worker-default worker-security-check frontend
 
           # Cold-boot tolerance — mirror how production actually recovers, don't
@@ -927,7 +927,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          echo "first-scan smoke passed against ${IMAGE_REGISTRY}/trusca-*:${IMAGE_TAG} — publishing $TAG"
+          echo "first-scan smoke passed against ${IMAGE_REGISTRY}/bomlens-portal-*:${IMAGE_TAG}; publishing $TAG"
           gh release edit "$TAG" --draft=false --latest
 
       - name: Dump compose logs on failure

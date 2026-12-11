@@ -57,7 +57,7 @@ SARIF_SCHEMA: Final = (
 SARIF_VERSION: Final = "2.1.0"
 
 TOOL_NAME: Final = "TRUSCA"
-TOOL_INFORMATION_URI: Final = "https://github.com/trustedoss/trusca"
+TOOL_INFORMATION_URI: Final = "https://github.com/bomlens/bomlens-portal"
 
 #: SARIF defines exactly these result levels. "critical" is not one of them.
 _LEVEL_ERROR: Final = "error"

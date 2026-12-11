@@ -4,6 +4,8 @@
 # TrustedOSS Portal — upgrade the running stack to a newer image set.
 #
 # Flow:
+#   0.7 Image registry: rewrite the pre-move default ghcr.io/trustedoss to
+#      ghcr.io/bomlens; check that a custom registry has the new image names.
 #   1. Take a pre-upgrade backup (always — safety net).
 #   1.5 .env append-only sync (no destructive edits to operator values).
 #   2. (v2.3 → v2.4 ONLY) DT migration prelude — drain Celery queue, stop the
@@ -134,6 +136,43 @@ else
     note "already at ${target_version} - continuing (image digests may still differ)."
   fi
   ok "version check passed"
+fi
+
+# ---------------------------------------------------------------------------
+# 0.7 Image registry - move the old default to the new one
+# ---------------------------------------------------------------------------
+# The project moved from ghcr.io/trustedoss to ghcr.io/bomlens, and the images
+# were renamed to bomlens-portal-*. An install made before the move has the
+# old default written into .env, which the append-only sync in 1.5 would never
+# change. The old default is rewritten here. Any other value is the
+# operator's (a private mirror, an offline bundle's registry) and stays, but
+# the new image names must exist there, so that is checked before the backup
+# and the pull rather than discovered halfway through.
+title "Image registry"
+# shellcheck source=scripts/lib/image_registry.sh
+source "$ROOT_DIR/scripts/lib/image_registry.sh"
+image_registry_migrate .env
+effective_registry="$(image_registry_effective .env)"
+if [ -n "${IMAGE_REGISTRY:-}" ]; then
+  note "IMAGE_REGISTRY=${IMAGE_REGISTRY} is set in the environment and takes precedence over .env."
+fi
+if [ "$effective_registry" = "$IMAGE_REGISTRY_NEW_DEFAULT" ]; then
+  ok "images come from ${effective_registry}"
+elif [ "${UPGRADE_SKIP_REGISTRY_CHECK:-false}" = "true" ]; then
+  warn "UPGRADE_SKIP_REGISTRY_CHECK=true - not checking ${effective_registry} for the new image names."
+else
+  check_tag="$target_version"
+  if [ -z "$check_tag" ]; then
+    # The compose file's own default tag. The single quotes are deliberate:
+    # the pattern matches the literal ${IMAGE_TAG:-X} text.
+    # shellcheck disable=SC2016
+    check_tag="$(sed -n 's/.*bomlens-portal-backend:\${IMAGE_TAG:-\([^}]*\)}.*/\1/p' docker-compose.yml | head -n 1)"
+  fi
+  [ -n "$check_tag" ] || fail "could not work out which IMAGE_TAG to check in ${effective_registry}."
+  if ! image_registry_check "$effective_registry" "$check_tag"; then
+    fail "the new image names are not in ${effective_registry}. No backup was taken and nothing was pulled. Set UPGRADE_SKIP_REGISTRY_CHECK=true only if the pull can reach images this host cannot inspect."
+  fi
+  ok "all three images found in ${effective_registry}"
 fi
 
 # ---------------------------------------------------------------------------

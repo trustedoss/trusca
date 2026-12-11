@@ -9,7 +9,7 @@ sidebar_position: 5
 # Releasing
 
 A TRUSCA release is driven entirely by pushing a `vX.Y.Z` git tag. The
-[`.github/workflows/release.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/release.yml)
+[`.github/workflows/release.yml`](https://github.com/bomlens/bomlens-portal/blob/main/.github/workflows/release.yml)
 workflow does the rest. The design goal is that **no release is ever announced
 before it has been proven installable from the exact images users will pull.**
 
@@ -17,8 +17,8 @@ before it has been proven installable from the exact images users will pull.**
 
 The workflow runs four stages in order, each depending on the previous one:
 
-1. **`build`** — builds each image (`trusca-backend`, `trusca-backend-worker`,
-   `trusca-frontend`) on native amd64 + arm64 runners and pushes them to GitHub
+1. **`build`**: builds each image (`bomlens-portal-backend`, `bomlens-portal-backend-worker`,
+   `bomlens-portal-frontend`) on native amd64 + arm64 runners and pushes them to GitHub
    Container Registry **by digest**.
 2. **`merge`** — assembles a multi-arch manifest list per image and applies the
    version tags (`X.Y.Z` immutable, `X.Y` movable — never `:latest`).
@@ -29,7 +29,7 @@ The workflow runs four stages in order, each depending on the previous one:
    (`trusca-X.Y.Z.cdx.json`) — an SCA product ships its own SBOM.
 4. **`release-gate`** — pulls the freshly published `X.Y.Z` images, boots the
    **production** `docker-compose.yml` (with the small
-   [`docker-compose.smoke.yml`](https://github.com/trustedoss/trusca/blob/main/docker-compose.smoke.yml)
+   [`docker-compose.smoke.yml`](https://github.com/bomlens/bomlens-portal/blob/main/docker-compose.smoke.yml)
    overlay that publishes the backend + frontend ports so the smoke can run
    without Traefik/DNS/TLS), and runs the documented Quickstart first-scan smoke:
    health poll → `create_super_admin` → login → projects API. On success it runs
@@ -94,7 +94,7 @@ responses instead of a server, published under the documentation site at
 screens that have not been released.
 
 1. After the reveal, the `static-demo` job calls
-   [`demo-bundle.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/demo-bundle.yml).
+   [`demo-bundle.yml`](https://github.com/bomlens/bomlens-portal/blob/main/.github/workflows/demo-bundle.yml).
    It seeds a fresh database, adds the real scan data, captures the responses
    in read-only demo mode, compares the browser's list handling with the
    server's, builds the app and walks every route and project tab as both

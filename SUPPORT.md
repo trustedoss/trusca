@@ -7,7 +7,7 @@ each kind of request so you get an answer quickly.
 
 Most "how do I…" answers are in the documentation site:
 
-→ **https://trustedoss.github.io/trusca/**
+→ **https://bomlens.github.io/bomlens-portal/**
 
 It covers installation, running scans, reading results, admin operations, and CI
 integration, in English and Korean. Start there before opening an issue.
@@ -17,7 +17,7 @@ integration, in English and Korean. Start there before opening an issue.
 For usage questions, ideas, and "is this the right approach", open a **GitHub
 Issue**:
 
-→ **https://github.com/trustedoss/trusca/issues/new**
+→ **https://github.com/bomlens/bomlens-portal/issues/new**
 
 You do not need to be sure it is a bug. Open a blank issue, say what you were
 trying to do and what happened, and we will sort out which it is. Issues are
@@ -28,7 +28,7 @@ the only public channel we run today.
 If you have found a reproducible bug or want to request a feature, open a
 **GitHub Issue** using the issue templates:
 
-→ **https://github.com/trustedoss/trusca/issues**
+→ **https://github.com/bomlens/bomlens-portal/issues**
 
 A good report includes your version (release tag or Git SHA), deployment mode
 (Docker Compose / Helm), steps to reproduce, what you expected, and what
@@ -39,7 +39,7 @@ happened. Logs and screenshots help.
 **Do not** report security issues in public Issues or Discussions. Follow the
 private disclosure process in [`SECURITY.md`](SECURITY.md):
 
-→ [Report a vulnerability privately](https://github.com/trustedoss/trusca/security/advisories/new)
+→ [Report a vulnerability privately](https://github.com/bomlens/bomlens-portal/security/advisories/new)
 
 ## Roadmap and project direction
 

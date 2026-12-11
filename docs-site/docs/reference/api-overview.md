@@ -150,14 +150,14 @@ this section exists to make visible rather than to excuse.
 
 New endpoints use one shared schema, so the count above stops growing. The
 existing twenty-nine are left alone deliberately. TRUSCA is pre-1.0 and
-[`SECURITY.md`](https://github.com/trustedoss/trusca/blob/main/SECURITY.md)
+[`SECURITY.md`](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md)
 says a minor release may change the HTTP API; converging them is a breaking
 change that belongs at 1.0.0, where callers expect one, rather than spread
 across minors as a series of smaller surprises. Adding a compatibility layer
 that accepts both spellings was considered and rejected: it would promise more
 stability than the project currently offers, and leave two code paths to keep
 correct in the meantime. The convergence is tracked on the
-[roadmap](https://github.com/trustedoss/trusca/blob/main/ROADMAP.md).
+[roadmap](https://github.com/bomlens/bomlens-portal/blob/main/ROADMAP.md).
 
 ## Batch endpoints
 

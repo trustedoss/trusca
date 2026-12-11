@@ -9,7 +9,7 @@ sidebar_position: 3
 # 데모 호스팅
 
 공개 데모는 웹 앱의 정적 빌드이며, 이 문서 사이트와 함께 GitHub Pages의
-[trustedoss.github.io/trusca/demo/](https://trustedoss.github.io/trusca/demo/)에
+[bomlens.github.io/bomlens-portal/demo/](https://bomlens.github.io/bomlens-portal/demo/)에
 게시됩니다. 서버가 없습니다. 화면은 릴리스를 만들 때 캡처한 API 응답으로 동작하므로
 운영하거나 백업하거나 초기화할 것이 없습니다. 데모를 만들고 게시하는 과정은
 [릴리스 → 정적 데모](../contributor-guide/releasing.md#the-static-demo)에, 데모에서 볼 수

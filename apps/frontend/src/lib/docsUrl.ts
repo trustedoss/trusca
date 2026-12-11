@@ -12,7 +12,7 @@
  * inside the function rather than at module scope, per CLAUDE.md rule #11.
  */
 
-const PUBLIC_DOCS_URL = "https://trustedoss.github.io/trusca/";
+const PUBLIC_DOCS_URL = "https://bomlens.github.io/bomlens-portal/";
 
 export function docsUrl(): string {
   const raw = import.meta.env.VITE_DOCS_URL as string | undefined;

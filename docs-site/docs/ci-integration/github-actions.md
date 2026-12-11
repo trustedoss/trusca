@@ -15,7 +15,7 @@ Engineers maintaining a GitHub repository that uses GitHub Actions. You need an 
 :::
 
 :::note Action source
-Use the in-repo composite action at `actions/scan/action.yml` directly via `uses: trustedoss/trusca/actions/scan@v0.26.0` (referenced from this monorepo). A standalone Marketplace publication is on the roadmap.
+Use the in-repo composite action at `actions/scan/action.yml` directly via `uses: bomlens/bomlens-portal/actions/scan@v0.26.0` (referenced from this monorepo). A standalone Marketplace publication is on the roadmap.
 :::
 
 ## Before you begin
@@ -53,7 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: TRUSCA SCA scan
-        uses: trustedoss/trusca/actions/scan@v0.26.0
+        uses: bomlens/bomlens-portal/actions/scan@v0.26.0
         with:
           api-url: https://trustedoss.example.com
           api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -137,7 +137,7 @@ Use them in subsequent steps:
 ```yaml
 - name: TRUSCA SCA scan
   id: sca
-  uses: trustedoss/trusca/actions/scan@v0.26.0
+  uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -158,7 +158,7 @@ Use them in subsequent steps:
 Useful while you are seeding policies and don't want to block PRs yet:
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@v0.26.0
+- uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -171,7 +171,7 @@ The PR comment still posts; the check stays green.
 ### Container scan
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@v0.26.0
+- uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -190,7 +190,7 @@ Run two steps with different `id`s:
 
 ```yaml
 - name: SCA — source
-  uses: trustedoss/trusca/actions/scan@v0.26.0
+  uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -198,7 +198,7 @@ Run two steps with different `id`s:
     scan-kind: source
 
 - name: SCA — container
-  uses: trustedoss/trusca/actions/scan@v0.26.0
+  uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -216,7 +216,7 @@ Both steps scan the same portal project, and the portal allows one active scan p
 Apply the gate only on `main`, advisory on PRs:
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@v0.26.0
+- uses: bomlens/bomlens-portal/actions/scan@v0.26.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -364,7 +364,7 @@ A release tag names one commit today, but a tag can be moved or deleted.
 Pin to the commit itself for reproducibility:
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@c7ccfb027e70237443699119e489837d4d265366  # v0.26.0
+- uses: bomlens/bomlens-portal/actions/scan@c7ccfb027e70237443699119e489837d4d265366  # v0.26.0
 ```
 
 ## What the ref does {#how-the-ref-becomes-a-retention-key}

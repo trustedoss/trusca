@@ -28,7 +28,7 @@ before it:
    or the [Helm chart](./installation/helm.md).
 
 Evaluating rather than installing? Click through the read-only
-[static demo](https://trustedoss.github.io/trusca/demo/) in your browser, with no install or account
+[static demo](https://bomlens.github.io/bomlens-portal/demo/) in your browser, with no install or account
 ([what it covers](./installation/live-demo.md#try-the-static-demo)).
 
 ## What it does
@@ -52,13 +52,13 @@ Evaluating rather than installing? Click through the read-only
 - **Not a vulnerability database.** It consumes feeds (NVD, OSV, GHSA, EPSS,
   KEV) via Trivy but does not curate them.
 - **Not a hosted service by default.** Ships as `docker-compose` or a Helm
-  chart you run yourself. A read-only [static demo](https://trustedoss.github.io/trusca/demo/) runs in
+  chart you run yourself. A read-only [static demo](https://bomlens.github.io/bomlens-portal/demo/) runs in
   your browser.
 
 ## Project
 
 - **License** — Apache-2.0.
-- **Source** — [github.com/trustedoss/trusca](https://github.com/trustedoss/trusca).
-- **Roadmap** — [`ROADMAP.md`](https://github.com/trustedoss/trusca/blob/main/ROADMAP.md).
-- **Security disclosures** — [`SECURITY.md`](https://github.com/trustedoss/trusca/blob/main/SECURITY.md).
+- **Source**: [github.com/bomlens/bomlens-portal](https://github.com/bomlens/bomlens-portal).
+- **Roadmap**: [`ROADMAP.md`](https://github.com/bomlens/bomlens-portal/blob/main/ROADMAP.md).
+- **Security disclosures**: [`SECURITY.md`](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md).
 - **Architecture and decisions** — [Architecture reference](./reference/architecture.md).

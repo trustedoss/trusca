@@ -94,7 +94,7 @@ describe("DemoBanner in the static demo", () => {
     const install = screen.getByTestId("static-demo-install-link");
     expect(install).toHaveAttribute(
       "href",
-      "https://trustedoss.github.io/trusca/docs/installation/docker-compose",
+      "https://bomlens.github.io/bomlens-portal/docs/installation/docker-compose",
     );
     expect(install).toHaveAttribute("target", "_blank");
   });

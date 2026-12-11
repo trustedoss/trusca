@@ -11,7 +11,7 @@ describe("docsUrl", () => {
   });
 
   it("falls back to the public documentation site", () => {
-    expect(docsUrl()).toBe("https://trustedoss.github.io/trusca/");
+    expect(docsUrl()).toBe("https://bomlens.github.io/bomlens-portal/");
   });
 
   it("honours a self-hosted mirror", () => {
@@ -23,7 +23,7 @@ describe("docsUrl", () => {
     // An empty value in an .env file is how an operator most often ends up
     // here, and an empty href would silently reload the current page.
     vi.stubEnv("VITE_DOCS_URL", "   ");
-    expect(docsUrl()).toBe("https://trustedoss.github.io/trusca/");
+    expect(docsUrl()).toBe("https://bomlens.github.io/bomlens-portal/");
   });
 });
 
@@ -34,7 +34,7 @@ describe("docsPageUrl", () => {
 
   it("resolves a page against the public site", () => {
     expect(docsPageUrl("docs/quickstart")).toBe(
-      "https://trustedoss.github.io/trusca/docs/quickstart",
+      "https://bomlens.github.io/bomlens-portal/docs/quickstart",
     );
   });
 

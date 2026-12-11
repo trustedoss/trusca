@@ -48,7 +48,7 @@ the project's team.
 
 ## GitHub Actions {#github-actions}
 
-1. Copy [`templates/github-actions-sarif.yml.example`](https://github.com/trustedoss/trusca/blob/main/templates/github-actions-sarif.yml.example)
+1. Copy [`templates/github-actions-sarif.yml.example`](https://github.com/bomlens/bomlens-portal/blob/main/templates/github-actions-sarif.yml.example)
    to `.github/workflows/trusca-sarif.yml`.
 2. Add the repository variables `TRUSTEDOSS_API_URL` and `TRUSTEDOSS_PROJECT_ID`.
 3. Create the environment `trusca-upload` with the secret `TRUSTEDOSS_API_KEY`.
@@ -67,7 +67,7 @@ in a repository secret without accepting that other workflows can read it.
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/<release-tag>/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/<release-tag>/templates/gitlab-ci.yml'
 
 sast:
   script:
@@ -125,7 +125,7 @@ Variables left at the default scope (`*`) keep working and reach every job.
 
 ## Jenkins {#jenkins}
 
-Use [`templates/Jenkinsfile.example`](https://github.com/trustedoss/trusca/blob/main/templates/Jenkinsfile.example)
+Use [`templates/Jenkinsfile.example`](https://github.com/bomlens/bomlens-portal/blob/main/templates/Jenkinsfile.example)
 in a multibranch pipeline, with the credentials it lists. Add your scanner
 stages after `Preflight`, which empties `trustedoss-sarif/`. The upload runs
 after the build, also when it failed.

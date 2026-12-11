@@ -48,7 +48,7 @@ GitLab CI, Jenkins 템플릿으로 그 단계를 설정하는 방법을 설명�
 
 ## GitHub Actions {#github-actions}
 
-1. [`templates/github-actions-sarif.yml.example`](https://github.com/trustedoss/trusca/blob/main/templates/github-actions-sarif.yml.example)을
+1. [`templates/github-actions-sarif.yml.example`](https://github.com/bomlens/bomlens-portal/blob/main/templates/github-actions-sarif.yml.example)을
    `.github/workflows/trusca-sarif.yml`로 복사합니다.
 2. 저장소 변수 `TRUSTEDOSS_API_URL`과 `TRUSTEDOSS_PROJECT_ID`를 추가합니다.
 3. `trusca-upload` 환경을 만들고 비밀 `TRUSTEDOSS_API_KEY`를 넣습니다.
@@ -66,7 +66,7 @@ GitLab CI, Jenkins 템플릿으로 그 단계를 설정하는 방법을 설명�
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/<release-tag>/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/<release-tag>/templates/gitlab-ci.yml'
 
 sast:
   script:
@@ -121,7 +121,7 @@ scope)는 0.26.0 이상의 템플릿에만 적용합니다. 0.25.0 이하에서�
 
 ## Jenkins {#jenkins}
 
-[`templates/Jenkinsfile.example`](https://github.com/trustedoss/trusca/blob/main/templates/Jenkinsfile.example)을
+[`templates/Jenkinsfile.example`](https://github.com/bomlens/bomlens-portal/blob/main/templates/Jenkinsfile.example)을
 멀티브랜치 파이프라인에서 사용하고, 파일에 적힌 자격 증명을 등록합니다. 스캐너
 단계는 `Preflight` 뒤에 추가합니다. `Preflight`가 `trustedoss-sarif/`를 비웁니다.
 업로드는 빌드가 실패해도 빌드 끝에 실행됩니다.

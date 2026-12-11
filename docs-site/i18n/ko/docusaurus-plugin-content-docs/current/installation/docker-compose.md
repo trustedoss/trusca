@@ -92,13 +92,13 @@ HTTP-only / `localhost` 설치(개발, 망분리 UAT)에는 위 셋이 모두 �
 
 ## 빠른 설치 (클론 없이)
 
-스택을 바로 띄우기만 하면 되고 보조 스크립트가 필요 없다면, 레포를 클론하지 않고 게시된 이미지로 곧장 설치할 수 있습니다. 파일 하나로 끝나는 설치 경험입니다. 프로덕션 이미지는 GitHub Container Registry(`ghcr.io/trustedoss/trusca-backend`, `…/trusca-backend-worker`, `…/trusca-frontend`)에 게시되며 익명 pull이 가능합니다.
+스택을 바로 띄우기만 하면 되고 보조 스크립트가 필요 없다면, 레포를 클론하지 않고 게시된 이미지로 곧장 설치할 수 있습니다. 파일 하나로 끝나는 설치 경험입니다. 프로덕션 이미지는 GitHub Container Registry(`ghcr.io/bomlens/bomlens-portal-backend`, `…/bomlens-portal-backend-worker`, `…/bomlens-portal-frontend`)에 게시되며 익명 pull이 가능합니다.
 
 compose 스택에 필요한 세 파일(compose 파일, env 템플릿, 1회용 Postgres 역할 초기화 스크립트)을 받고 `.env`를 편집한 뒤 기동합니다:
 
 ```bash
 mkdir -p trustedoss && cd trustedoss
-BASE=https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0
+BASE=https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0
 
 # 1. 자기완결적 프로덕션 compose 파일(`build:` 섹션 없음 — ghcr.io에서 이미지 pull)
 #    과 env 템플릿.
@@ -181,8 +181,8 @@ backend healthcheck는 넉넉한 `start_period`(60s)를 사용합니다. 큰 DB�
 ## 1단계 — 레포 클론
 
 ```bash
-git clone https://github.com/trustedoss/trusca.git
-cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git
+cd bomlens-portal
 ```
 
 포크를 운영한다면 포크 레포를 클론하세요. 재현 가능한 설치를 위해 릴리스 태그로 체크아웃합니다.
@@ -425,7 +425,7 @@ sudo rm -rf /opt/trustedoss/workspace
 
 ## 메인테이너 안내 — 이미지 게시 (조직 1회 설정)
 
-포털 이미지는 [`release.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/release.yml) 워크플로우가 GitHub Container Registry에 게시하며, `vX.Y.Z` git 태그 push(또는 **Run workflow**에 태그 입력)로 트리거됩니다. 이 워크플로우가 push하려면 조직이 GitHub Actions의 패키지 쓰기를 허용해야 합니다: Org → Settings → Actions → Workflow permissions → *Read and write permissions* (또는 패키지의 *Manage Actions access*에서 해당 레포에 *Write* 부여). 워크플로우는 내장 `GITHUB_TOKEN`을 사용하며 별도 PAT는 필요 없습니다.
+포털 이미지는 [`release.yml`](https://github.com/bomlens/bomlens-portal/blob/main/.github/workflows/release.yml) 워크플로우가 GitHub Container Registry에 게시하며, `vX.Y.Z` git 태그 push(또는 **Run workflow**에 태그 입력)로 트리거됩니다. 이 워크플로우가 push하려면 조직이 GitHub Actions의 패키지 쓰기를 허용해야 합니다: Org → Settings → Actions → Workflow permissions → *Read and write permissions* (또는 패키지의 *Manage Actions access*에서 해당 레포에 *Write* 부여). 워크플로우는 내장 `GITHUB_TOKEN`을 사용하며 별도 PAT는 필요 없습니다.
 
 첫 push 이후 각 패키지 가시성을 **Public**(ghcr 패키지 → Package settings → Change visibility → Public)으로 바꾸면 운영자가 익명으로 `docker pull` 할 수 있고, 클론 없는 빠른 설치가 이에 의존합니다. 릴리스마다 불변 `X.Y.Z` 태그와 이동 가능한 `X.Y` 태그를 게시하며 `latest` 태그는 만들지 않습니다(CLAUDE.md 규칙 #9).
 

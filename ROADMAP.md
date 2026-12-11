@@ -50,7 +50,7 @@ minors because a single breaking release is easier to absorb than a series of
 smaller surprises, and because [`SECURITY.md`](SECURITY.md) says a pre-1.0
 minor may change the HTTP API, which is a warning rather than an invitation.
 
-- ☐ **One pagination shape across the API.** Three are in use today: `limit` / `offset` on 8 endpoints, `page` / `page_size` on 15, and `page` / `size` on 6, with page-size defaults and maxima varying inside each group. A client library needs a branch per shape. New endpoints already use one shared schema, so the count stops growing; converging the existing 29 is the breaking half. See [pagination](https://trustedoss.github.io/trusca/docs/reference/api-overview#pagination).
+- ☐ **One pagination shape across the API.** Three are in use today: `limit` / `offset` on 8 endpoints, `page` / `page_size` on 15, and `page` / `size` on 6, with page-size defaults and maxima varying inside each group. A client library needs a branch per shape. New endpoints already use one shared schema, so the count stops growing; converging the existing 29 is the breaking half. See [pagination](https://bomlens.github.io/bomlens-portal/docs/reference/api-overview#pagination).
 
 ## Threat Detection & Deeper Prioritization
 
@@ -74,4 +74,4 @@ Native Jenkins plugin, per-project / per-scan exclude paths (ignore generated / 
 
 ---
 
-Roadmap items are proposals, not commitments, and dates are deliberately omitted. Feedback and contributions are welcome: open an [issue](https://github.com/trustedoss/trusca/issues) referencing the relevant section.
+Roadmap items are proposals, not commitments, and dates are deliberately omitted. Feedback and contributions are welcome: open an [issue](https://github.com/bomlens/bomlens-portal/issues) referencing the relevant section.

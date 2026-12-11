@@ -14,7 +14,7 @@ There are two ways to look at TRUSCA without installing it for real use: the
 ## Try the static demo
 
 The static demo is at
-**[trustedoss.github.io/trusca/demo/](https://trustedoss.github.io/trusca/demo/)**.
+**[bomlens.github.io/bomlens-portal/demo/](https://bomlens.github.io/bomlens-portal/demo/)**.
 It is a build of the web app that answers from API responses captured when a
 release is built, so it runs entirely in your browser and sends nothing to a
 server.

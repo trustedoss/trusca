@@ -260,7 +260,7 @@ nothing else: TRUSCA remains Apache-2.0.
 
 ## 2. Tools bundled in the TRUSCA worker image
 
-The Celery worker image (`ghcr.io/trustedoss/trusca-backend-worker`) ships the SCA
+The Celery worker image (`ghcr.io/bomlens/bomlens-portal-backend-worker`) ships the SCA
 toolchain. These are **separate programs**, invoked at arm's length as separate
 processes, and each remains under its own license. TRUSCA does not link against
 them.
@@ -379,11 +379,11 @@ source: https://sources.debian.org and https://gitlab.alpinelinux.org/alpine/apo
 
 ## 3. Tools bundled in other TRUSCA images
 
-**Backend API image** (`ghcr.io/trustedoss/trusca-backend`): Python 3.12
+**Backend API image** (`ghcr.io/bomlens/bomlens-portal-backend`): Python 3.12
 (PSF-2.0) on Debian bookworm-slim, plus `tini` (MIT), `curl` (curl), and the
 Python dependencies pinned in `apps/backend/requirements.txt`.
 
-**Frontend image** (`ghcr.io/trustedoss/trusca-frontend`): nginx 1.27.3
+**Frontend image** (`ghcr.io/bomlens/bomlens-portal-frontend`): nginx 1.27.3
 (BSD-2-Clause) on Alpine Linux, serving a static bundle built from the npm
 dependencies pinned in `apps/frontend/package-lock.json`.
 

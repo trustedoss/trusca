@@ -73,7 +73,7 @@ DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024
 
 USER_AGENT = (
     "TrustedOSS-Portal/0.1 "
-    "(+https://github.com/trustedoss/trusca; license-fetcher)"
+    "(+https://github.com/bomlens/bomlens-portal; license-fetcher)"
 )
 
 

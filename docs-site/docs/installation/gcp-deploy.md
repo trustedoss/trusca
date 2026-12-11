@@ -10,7 +10,7 @@ sidebar_position: 3
 
 The public demo is a static build of the web app, published with this
 documentation site on GitHub Pages at
-[trustedoss.github.io/trusca/demo/](https://trustedoss.github.io/trusca/demo/).
+[bomlens.github.io/bomlens-portal/demo/](https://bomlens.github.io/bomlens-portal/demo/).
 It has no server: the screens answer from API responses captured when a
 release is built, so there is nothing to operate, back up or reset. How the
 demo is built and published is in

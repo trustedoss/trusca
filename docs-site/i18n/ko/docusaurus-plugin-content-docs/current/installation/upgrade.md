@@ -175,4 +175,4 @@ docker login <your-registry>
 
 - [백업·복원](../admin-guide/backup-and-restore.md)
 - [시스템 health 대시보드](../admin-guide/disk-and-health.md)
-- [릴리스 노트](https://github.com/trustedoss/trusca/releases)
+- [릴리스 노트](https://github.com/bomlens/bomlens-portal/releases)

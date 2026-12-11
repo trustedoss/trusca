@@ -9,8 +9,8 @@ body:
         Thanks for taking the time to file a bug report.
 
         Before submitting, please:
-        - Search [existing issues](https://github.com/trustedoss/trusca/issues?q=is%3Aissue) to avoid duplicates.
-        - **Do not file security vulnerabilities here.** See [SECURITY.md](https://github.com/trustedoss/trusca/blob/main/SECURITY.md) for the responsible disclosure process.
+        - Search [existing issues](https://github.com/bomlens/bomlens-portal/issues?q=is%3Aissue) to avoid duplicates.
+        - **Do not file security vulnerabilities here.** See [SECURITY.md](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md) for the responsible disclosure process.
 
   - type: textarea
     id: summary
@@ -72,7 +72,7 @@ body:
         - Docker Compose (development)
         - Docker Compose (production)
         - Helm chart (Kubernetes)
-        - The static demo (trustedoss.github.io/trusca/demo)
+        - The static demo (bomlens.github.io/bomlens-portal/demo)
         - Other (describe in environment)
     validations:
       required: true

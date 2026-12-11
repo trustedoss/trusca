@@ -62,7 +62,7 @@ CRA를 준수하게 되는 것은 아니며, 이 문서는 법률 자문이 아�
   것과 24시간 안에 ENISA·CSIRT에 통지하는 것은 별개다. 그 절차는 조직의 몫이다.
 - 보안 권고문을 게시하지 않으며, 조율된 취약점 공개(CVD) 절차를 대신 운영하지
   않는다. TRUSCA 자체의 공개 채널은
-  [`SECURITY.md`](https://github.com/trustedoss/trusca/blob/main/SECURITY.md)에
+  [`SECURITY.md`](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md)에
   있으나, 제품에는 제품 고유의 채널이 필요하다.
 - 업데이트를 배포하지 않는다. 보안 패치를 사용자에게 안전하고 신속하며 무상으로
   전달하는 일은 제품의 책임이다.

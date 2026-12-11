@@ -65,7 +65,7 @@ CPU를 쓰거나 세션을 여는 공개 엔드포인트에는 처음부터 `slo
 
 - CI 빌드 게이트는 Critical CVE와 금지된 라이선스가 있으면 무조건 빌드를 막고, 기본값에서는 알려진 악성 패키지가 있어도 막습니다(`GATE_MALICIOUS_ENABLED=true`) - 악성 패키지에는 올라갈 정직한 버전이 없으므로, 다른 `GATE_*` 항목을 느슨하게 조정하더라도 이 항목만은 켜진 채로 둡니다. 선택적인 EPSS 임계값(`GATE_EPSS_THRESHOLD`)을 더하면 악용 가능성을 네 번째 기준으로 추가할 수 있습니다. [빌드 게이트 참조](../reference/glossary.md)를 참고하십시오.
 - About 화면(그리고 켜져 있다면 `/metrics`)은 실행 중인 이미지의 버전, 커밋, 빌드 시각을 보여 줍니다. 호스트가 실제로 릴리스된 패치를 받았는지, 아니면 예전에 캐시된 이미지를 그대로 쓰고 있는지 확인하는 가장 빠른 방법입니다.
-- 컨테이너 이미지는 아직 cosign으로 서명되지 않고, 릴리스 태그도 아직 GPG로 서명되지 않습니다. 이 기능이 나오기 전까지는 커밋 SHA와 릴리스 워크플로가 출력하는 이미지 다이제스트로 릴리스를 검증하십시오. 전체 공개 정책과 현재 검증 방법은 [`SECURITY.md`](https://github.com/trustedoss/trusca/blob/main/SECURITY.md)를, 패치 릴리스를 얼마나 자주 적용할지는 [업그레이드 주기](../best-practices/upgrade-cadence.md)를 참고하십시오.
+- 컨테이너 이미지는 아직 cosign으로 서명되지 않고, 릴리스 태그도 아직 GPG로 서명되지 않습니다. 이 기능이 나오기 전까지는 커밋 SHA와 릴리스 워크플로가 출력하는 이미지 다이제스트로 릴리스를 검증하십시오. 전체 공개 정책과 현재 검증 방법은 [`SECURITY.md`](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md)를, 패치 릴리스를 얼마나 자주 적용할지는 [업그레이드 주기](../best-practices/upgrade-cadence.md)를 참고하십시오.
 
 ## 정상 동작 확인
 

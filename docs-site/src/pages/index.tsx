@@ -49,7 +49,7 @@ function HomepageHero(): ReactNode {
           </Link>
           <Link
             className="button button--outline button--secondary button--lg"
-            href="https://github.com/trustedoss/trusca"
+            href="https://github.com/bomlens/bomlens-portal"
           >
             <Translate id="homepage.hero.cta.github">GitHub</Translate>
           </Link>
@@ -60,8 +60,8 @@ function HomepageHero(): ReactNode {
         })}>
           <code>
             <span className={styles.heroCommandPrompt}>$</span>{" "}
-            git clone https://github.com/trustedoss/trusca.git &amp;&amp;{" "}
-            cd trusca &amp;&amp;{" "}
+            git clone https://github.com/bomlens/bomlens-portal.git &amp;&amp;{" "}
+            cd bomlens-portal &amp;&amp;{" "}
             docker-compose -f docker-compose.dev.yml up -d
           </code>
         </div>
