@@ -12,7 +12,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AdminHealthPage } from "@/features/admin/health/AdminHealthPage";
 
@@ -42,6 +42,16 @@ vi.mock("@/features/admin/health/api/adminTrivyHealthApi", async () => {
   };
 });
 
+vi.mock("@/features/admin/health/api/adminAnonymisationApi", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/features/admin/health/api/adminAnonymisationApi")>();
+  return {
+    ...actual,
+    getAwaitingExecution: vi.fn().mockResolvedValue({ items: [], count: 0 }),
+  };
+});
+
+import { getAwaitingExecution } from "@/features/admin/health/api/adminAnonymisationApi";
 import {
   getAdminHealth,
   type HealthComponent,
@@ -250,6 +260,40 @@ describe("AdminHealthPage", () => {
           "3 workers are draining",
         );
       });
+    });
+  });
+
+  describe("anonymisation queue", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("asks for the queue on an installation", async () => {
+      vi.mocked(getAwaitingExecution).mockClear();
+      mockedGet.mockResolvedValue(fixture([component("postgres")]));
+      renderPage();
+
+      const panel = await screen.findByTestId("anonymisation-backlog-panel");
+      await waitFor(() => expect(panel).toHaveAttribute("data-status", "clear"));
+      expect(getAwaitingExecution).toHaveBeenCalled();
+    });
+
+    // The capture never stores the queue, so asking for it in the static
+    // demo could only end in the panel's error state.
+    it("explains the absence in the static demo without asking", async () => {
+      vi.stubEnv("VITE_DEMO_DATA_BASE", "/demo-data");
+      vi.mocked(getAwaitingExecution).mockClear();
+      mockedGet.mockResolvedValue(fixture([component("postgres")]));
+      renderPage();
+
+      const panel = await screen.findByTestId("anonymisation-backlog-panel");
+      expect(panel).toHaveAttribute("data-status", "static-demo");
+      expect(panel).toHaveTextContent("The static demo leaves this queue out.");
+      // Settled: the page's own query has answered and drawn its card.
+      await waitFor(() => {
+        expect(screen.getAllByTestId("admin-health-card")).toHaveLength(1);
+      });
+      expect(getAwaitingExecution).not.toHaveBeenCalled();
     });
   });
 });

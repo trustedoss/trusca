@@ -123,6 +123,18 @@ describe("AdminScansPage", () => {
     });
   });
 
+  // axe aria-required-children: a tab list holds tabs and nothing else, so
+  // the filters beside the tabs sit outside it.
+  it("keeps the filters out of the tab list", async () => {
+    mockedList.mockResolvedValue(pageResponse([scanFixture()]));
+    renderPage();
+    const tablist = await screen.findByRole("tablist");
+    const children = [...tablist.children];
+    expect(children.length).toBeGreaterThan(1);
+    expect(children.every((child) => child.getAttribute("role") === "tab")).toBe(true);
+    expect(tablist.contains(screen.getByTestId("admin-scans-kind"))).toBe(false);
+  });
+
   it("renders the empty state when no rows match", async () => {
     mockedList.mockResolvedValue(pageResponse([]));
     renderPage();

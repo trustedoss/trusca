@@ -33,8 +33,9 @@ The workflow runs four stages in order, each depending on the previous one:
    overlay that publishes the backend + frontend ports so the smoke can run
    without Traefik/DNS/TLS), and runs the documented Quickstart first-scan smoke:
    health poll → `create_super_admin` → login → projects API. On success it runs
-   `gh release edit <tag> --draft=false --latest` to reveal the Release. A release
-   does not deploy the public demo.
+   `gh release edit <tag> --draft=false --latest` to reveal the Release. After
+   the reveal, the `static-demo` job builds the public demo for the tag (see
+   [The static demo](#the-static-demo)).
 
 ```
 build ──▶ merge ──▶ release (draft) ──▶ release-gate ──▶ reveal (draft=false)
@@ -84,6 +85,50 @@ If you have independently verified a release whose gate is failing for an
 unrelated (e.g. infrastructure) reason, a maintainer can reveal it by hand with
 `gh release edit vX.Y.Z --draft=false --latest`. Prefer fixing the gate.
 :::
+
+## The static demo
+
+The public demo is a build of the web app that answers from captured API
+responses instead of a server, published under the documentation site at
+`/trusca/demo/`. It is built for a release, not from `main`, so it never shows
+screens that have not been released.
+
+1. After the reveal, the `static-demo` job calls
+   [`demo-bundle.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/demo-bundle.yml).
+   It seeds a fresh database, adds the real scan data, captures the responses
+   in read-only demo mode, compares the browser's list handling with the
+   server's, builds the app and walks every route and project tab as both
+   demo roles. Any console error, error boundary or accessibility violation
+   fails the walk. This is the same workflow every pull request runs as
+   `static-demo-capture`, so a green pull request has already passed it.
+2. The walked build is attached to the release as
+   `trusca-static-demo-X.Y.Z.tar.gz` with a `.sha256` beside it. Only a
+   `vX.Y.Z` tag whose release is published gets an attachment; any other ref
+   keeps the bundle as a workflow artifact.
+3. The job then starts `docs.yml`, which unpacks the newest published release
+   that has a bundle into the site. The data sits under
+   `demo/data/X.Y.Z/`, so a page cached from the previous release never reads
+   the new release's data.
+
+The demo cannot hold a release back: by the time it runs, the release is
+public. If the job fails, the release run shows it red and the site keeps the
+previous release's demo, because `docs.yml` falls back to the newest release
+that has a bundle. Fix the cause and build it again for the same tag:
+
+```bash
+gh workflow run demo-bundle.yml -f ref=vX.Y.Z
+```
+
+Every documentation deploy writes to its job summary which release's demo it
+included. A deploy that included an older release's demo, or none at all,
+also leaves a warning annotation.
+
+To roll the demo back, set the repository variable `DEMO_BUNDLE_TAG` to an
+earlier release tag and re-run `docs.yml`; set it to `none` to publish the site
+without the demo. Clear the variable to return to the newest release. A
+`DEMO_BUNDLE_TAG` that names a release without a bundle fails the deploy
+rather than quietly serving a different one, and the site in place stays as
+it was.
 
 ## Cutting a release
 

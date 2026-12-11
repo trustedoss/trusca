@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 TRUSCA contributors
+name: Static demo bundle
+
+# Builds the static demo for a ref and, when the ref is a published release,
+# attaches it to that release and asks docs.yml to redeploy the site with it.
+#
+# release.yml calls this after the release is revealed, so a failure here
+# never holds a release back; the release run just shows this job red. Re-run
+# it by hand for the same tag:
+#
+#   gh workflow run demo-bundle.yml -f ref=vX.Y.Z
+#
+# Any other ref (a branch, a commit, a draft release's tag) builds the bundle
+# as a workflow artifact for inspection only, with data under demo/data/preview/.
+# Which refs may be attached is decided by scripts/ci/static_demo_site.py
+# (`target`): a vX.Y.Z tag that exists and whose release is published.
+#
+# docs.yml is started with `gh workflow run`. A push or a release event made
+# with this run's GITHUB_TOKEN would start nothing, but workflow_dispatch is
+# the exception GitHub makes for that token, so the dispatch needs only
+# `actions: write` on the job that sends it.
+#
+# Actions are pinned to commit SHAs because this publishes a release asset
+# (test_release_actions_pinned.py).
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Release tag (vX.Y.Z) or other ref to build."
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Release tag (vX.Y.Z) to rebuild and attach, or another ref to build for inspection."
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  target:
+    name: target
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      attach: ${{ steps.target.outputs.attach }}
+      data_tag: ${{ steps.target.outputs.data_tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          sparse-checkout: scripts/ci
+
+      - name: Decide whether this ref gets the bundle attached
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+          REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/ci/static_demo_site.py target --ref "$REF" --repo "$REPOSITORY"
+
+  build:
+    name: build
+    needs: target
+    permissions:
+      contents: read
+    uses: ./.github/workflows/static-demo-build.yml
+    with:
+      ref: ${{ inputs.ref }}
+      data_tag: ${{ needs.target.outputs.data_tag }}
+
+  attach:
+    name: attach to the release
+    needs: [target, build]
+    # Only a published release's tag; `target` says why when it is not.
+    if: needs.target.outputs.attach == 'true' && startsWith(needs.target.outputs.data_tag, 'v')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    # Two runs for one tag (a re-run while the release's own run is still
+    # going) attach one after the other rather than at once.
+    concurrency:
+      group: static-demo-attach-${{ needs.target.outputs.data_tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Download the built bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: static-demo-site
+          path: ${{ runner.temp }}/static-demo-site
+
+      - name: Attach the bundle to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.target.outputs.data_tag }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/static-demo-site"
+          name="trusca-static-demo-${TAG}.tar.gz"
+          sha256sum -c "$name.sha256"
+          gh release upload "$TAG" "$name" "$name.sha256" --clobber -R "$REPOSITORY"
+          echo "- Attached \`$name\` to \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Redeploy the documentation site with it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          gh workflow run docs.yml --ref "${DEFAULT_BRANCH:-main}" -R "$REPOSITORY"
+          echo "- Asked docs.yml to redeploy from \`${DEFAULT_BRANCH:-main}\`" >> "$GITHUB_STEP_SUMMARY"

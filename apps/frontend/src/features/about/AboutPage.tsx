@@ -72,8 +72,12 @@ function NoticeBody({ documentId }: { documentId: string }) {
 
   return (
     // `overflow-x-auto` on the wrapper, not the page: the Apache-2.0 text has
-    // long lines and the page body must never scroll sideways.
-    <div className="max-h-[32rem] overflow-auto rounded-md border bg-muted/30 p-4">
+    // long lines and the page body must never scroll sideways. Focusable so a
+    // keyboard can scroll it (axe scrollable-region-focusable).
+    <div
+      className="max-h-[32rem] overflow-auto rounded-md border bg-muted/30 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      tabIndex={0}
+    >
       <pre
         className="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-foreground"
         data-testid="about-notice-body"

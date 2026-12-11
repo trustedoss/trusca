@@ -90,6 +90,9 @@ function parsePage(raw: string | null): number {
   return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
 }
 
+/** The result list the kind tabs control. */
+const SEARCH_RESULTS_ID = "search-results";
+
 export function SearchPage() {
   const { t } = useTranslation("search");
   const [searchParams, setSearchParams] = useSearchParams();
@@ -242,6 +245,11 @@ export function SearchPage() {
               <TabsTrigger
                 key={value}
                 value={value}
+                // The tabs switch the one result list below rather than
+                // panels of their own, so they point at it; Radix's default
+                // names a panel that is never rendered (axe
+                // aria-valid-attr-value).
+                aria-controls={SEARCH_RESULTS_ID}
                 data-testid={`search-tab-${value}`}
               >
                 {t(`tab.${value}`)}
@@ -295,7 +303,7 @@ export function SearchPage() {
         </span>
       </div>
 
-      <main className="flex flex-1 flex-col">
+      <main id={SEARCH_RESULTS_ID} className="flex flex-1 flex-col">
         {results.isError ? (
           <div className="px-6 py-6">
             <Alert variant="destructive" data-testid="search-error">

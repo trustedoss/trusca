@@ -34,8 +34,9 @@ TRUSCA 릴리스는 `vX.Y.Z` 형식의 git 태그를 push하면 시작됩니다.
    backend와 frontend 포트를 노출해 Traefik/DNS/TLS 없이도 스모크를 돌릴 수
    있게 합니다. 그다음 문서화된 Quickstart first-scan 스모크를 실행합니다.
    헬스 폴링 → `create_super_admin` → 로그인 → projects API 순서입니다. 성공하면
-   `gh release edit <tag> --draft=false --latest`로 Release를 공개합니다. 릴리스는
-   공개 데모를 배포하지 않습니다.
+   `gh release edit <tag> --draft=false --latest`로 Release를 공개합니다. 공개한
+   뒤에는 `static-demo` 잡이 이 태그로 공개 데모를 만듭니다([정적
+   데모](#the-static-demo) 참고).
 
 ```
 build ──▶ merge ──▶ release (draft) ──▶ release-gate ──▶ 공개 (draft=false)
@@ -83,6 +84,45 @@ pull해서 실행해봐야만 설치 가능 여부를 증명할 수 있기 때�
 검증했다면, 메인테이너가 `gh release edit vX.Y.Z --draft=false --latest`로 직접
 공개할 수 있습니다. 되도록 게이트를 고치는 편이 낫습니다.
 :::
+
+## 정적 데모 {#the-static-demo}
+
+공개 데모는 서버 대신 캡처해 둔 API 응답으로 동작하는 웹 앱 빌드이고, 문서
+사이트의 `/trusca/demo/` 아래에 게시됩니다. `main`이 아니라 릴리스마다 만들므로
+아직 릴리스하지 않은 화면은 데모에 나오지 않습니다.
+
+1. 릴리스를 공개한 뒤 `static-demo` 잡이
+   [`demo-bundle.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/demo-bundle.yml)을
+   호출합니다. 새 데이터베이스에 시드와 실제 스캔 데이터를 넣고, 읽기 전용 데모
+   모드에서 응답을 캡처하고, 브라우저의 목록 처리를 서버 응답과 대조한 뒤, 앱을
+   빌드해 모든 경로와 프로젝트 탭을 두 데모 역할로 돌아봅니다. 콘솔 오류, 오류
+   경계 화면, 접근성 위반이 하나라도 나오면 실패합니다. 모든 pull request가
+   `static-demo-capture`로 돌리는 것과 같은 워크플로이므로, 통과한 pull
+   request는 이 점검을 이미 거친 상태입니다.
+2. 점검을 통과한 빌드를 `trusca-static-demo-X.Y.Z.tar.gz`와 `.sha256` 파일로
+   릴리스에 첨부합니다. 공개된 릴리스의 `vX.Y.Z` 태그일 때만 첨부하고, 다른
+   ref는 워크플로 산출물로만 남깁니다.
+3. 이어서 `docs.yml`을 실행합니다. `docs.yml`은 묶음이 있는 가장 최근 공개
+   릴리스를 골라 사이트에 풉니다. 데이터는 `demo/data/X.Y.Z/` 아래에 있으므로,
+   이전 릴리스에서 캐시된 페이지가 새 릴리스의 데이터를 읽는 일은 없습니다.
+
+데모 단계는 릴리스 공개를 막지 않습니다. 데모를 만들 때는 이미 릴리스가 공개된
+뒤입니다. 잡이 실패하면 릴리스 실행 기록에 실패로 표시되고, 사이트에는 이전
+릴리스의 데모가 남습니다. `docs.yml`이 묶음이 있는 가장 최근 릴리스를 쓰기
+때문입니다. 원인을 고친 뒤 같은 태그로 다시 만듭니다.
+
+```bash
+gh workflow run demo-bundle.yml -f ref=vX.Y.Z
+```
+
+문서 배포는 어느 릴리스의 데모를 넣었는지 매번 작업 요약에 적습니다. 최신
+릴리스보다 오래된 데모를 넣었거나 데모 없이 배포했으면 경고 주석도 남깁니다.
+
+데모를 되돌리려면 저장소 변수 `DEMO_BUNDLE_TAG`에 이전 릴리스 태그를 넣고
+`docs.yml`을 다시 실행합니다. `none`을 넣으면 데모 없이 사이트만 게시합니다.
+변수를 지우면 다시 가장 최근 릴리스를 씁니다. `DEMO_BUNDLE_TAG`에 묶음이 없는
+릴리스를 적으면 다른 묶음으로 대신하지 않고 배포가 실패하며, 지금 게시된
+사이트는 그대로 남습니다.
 
 ## 릴리스 절차
 

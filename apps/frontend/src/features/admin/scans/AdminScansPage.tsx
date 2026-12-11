@@ -177,22 +177,25 @@ export function AdminScansPage() {
       <div
         className="flex flex-wrap items-center gap-2 border-b bg-card px-6 py-2"
         data-testid="admin-scans-tabs"
-        role="tablist"
       >
-        {TABS.map((value) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={tab === value ? "default" : "outline"}
-            onClick={() => setTab(value)}
-            role="tab"
-            aria-selected={tab === value}
-            data-testid={`admin-scans-tab-${value}`}
-            data-active={tab === value}
-          >
-            {t(`admin.scans.tabs.${value}`)}
-          </Button>
-        ))}
+        {/* The tab list holds the tabs only; the filters beside them are not
+            tabs (axe aria-required-children). */}
+        <div className="flex flex-wrap items-center gap-2" role="tablist">
+          {TABS.map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={tab === value ? "default" : "outline"}
+              onClick={() => setTab(value)}
+              role="tab"
+              aria-selected={tab === value}
+              data-testid={`admin-scans-tab-${value}`}
+              data-active={tab === value}
+            >
+              {t(`admin.scans.tabs.${value}`)}
+            </Button>
+          ))}
+        </div>
         <Select block
           aria-label={t("admin.scans.filter.kind_label")}
           data-testid="admin-scans-kind"

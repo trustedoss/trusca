@@ -940,3 +940,23 @@ jobs:
         if: always()
         run: |
           docker-compose -f docker-compose.yml -f docker-compose.smoke.yml down -v || true
+
+  # ===========================================================================
+  # Static demo. After the reveal, never before: the demo is built from the
+  # released tag, attached to the published release, and docs.yml is asked to
+  # redeploy the site with it (demo-bundle.yml). Its failure cannot hold the
+  # release back, because the release is already public by then; this job
+  # turns red and the documentation site keeps the previous release's demo
+  # until `gh workflow run demo-bundle.yml -f ref=<tag>` succeeds.
+  # ===========================================================================
+  static-demo:
+    name: static demo bundle
+    needs: [release, release-gate]
+    # contents:write attaches the asset; actions:write dispatches docs.yml.
+    # demo-bundle.yml grants them to its attach job only.
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/demo-bundle.yml
+    with:
+      ref: ${{ needs.release.outputs.tag }}

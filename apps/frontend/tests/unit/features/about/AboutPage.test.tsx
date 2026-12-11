@@ -126,6 +126,13 @@ describe("AboutPage", () => {
     expect(mockedGetNotice).toHaveBeenCalledWith("license");
   });
 
+  // axe scrollable-region-focusable: a keyboard has to reach the scroller.
+  it("lets a keyboard focus the scrolling notice", async () => {
+    renderPage();
+    const body = await screen.findByTestId("about-notice-body");
+    expect(body.parentElement).toHaveAttribute("tabindex", "0");
+  });
+
   it("fetches only the selected document, not all three", async () => {
     renderPage();
     await screen.findByTestId("about-notice-body");

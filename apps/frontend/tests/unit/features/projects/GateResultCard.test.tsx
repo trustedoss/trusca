@@ -7,7 +7,7 @@
  * gate is configured, and the "no scan yet" neutral state.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GateResultResponse } from "@/features/projects/api/projectDetailApi";
@@ -425,6 +425,37 @@ describe("GateResultCard", () => {
     expect(note.textContent).toContain("components or dependencies may be missing");
     // The failure reason names it too, rather than the generic fallback.
     expect(screen.getByTestId("gate-reason")).toHaveAttribute("data-reason-clauses", "1");
+  });
+
+  // axe `definition-list`: a note inside the metrics list is a term and its
+  // description, like the counts beside it, not a bare block.
+  it("keeps every note in the metrics list a term and a description", async () => {
+    mockedGet.mockResolvedValueOnce(
+      gate({
+        epss_threshold: 0.5,
+        epss_outcome: "no_data",
+        kev_gate_enabled: true,
+        kev_outcome: "partial",
+        incomplete_scan_gate_enabled: true,
+        incomplete_scan_outcome: "incomplete",
+      }),
+    );
+    renderCard();
+    const note = await screen.findByTestId("gate-incomplete-scan");
+    const list = note.closest("dl");
+    expect(list).not.toBeNull();
+    const notes = ["gate-epss-no-data", "gate-kev-partial", "gate-incomplete-scan"];
+    for (const testid of notes) {
+      const item = screen.getByTestId(testid);
+      expect(item.parentElement).toBe(list);
+      expect([...item.children].map((child) => child.tagName)).toEqual(["DT", "DD"]);
+    }
+    expect(within(note).getByText("Scan completeness").tagName).toBe("DT");
+    for (const child of list!.children) {
+      expect(child.tagName, child.outerHTML).toBe("DIV");
+      expect(child.querySelector(":scope > dt"), child.outerHTML).not.toBeNull();
+      expect(child.querySelector(":scope > dd"), child.outerHTML).not.toBeNull();
+    }
   });
 
   it("does not fail the reason for an unknown scan unless the gate blocks on it", async () => {

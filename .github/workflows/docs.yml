@@ -9,6 +9,7 @@ name: Deploy Docs to GitHub Pages
 # with `build_type=workflow` (Settings → Pages → Source: GitHub Actions) for
 # the deploy job's `actions/deploy-pages@v4` step to publish.
 on:
+  # Also sent by demo-bundle.yml once a release's static demo is attached.
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -26,6 +27,8 @@ on:
       # spec above by tools/postman, so it needs the same backend trigger
       # plus its own tool changes.
       - "tools/postman/**"
+      # The step that adds the released static demo.
+      - "scripts/ci/static_demo_site.py"
 
 # Least-privilege default — the build job only reads source. The
 # subsequent deploy step has its own `permissions:` block elevating to
@@ -113,6 +116,26 @@ jobs:
       - name: Build site
         working-directory: docs-site
         run: npm run build
+
+      # The static demo is not built here: demo-bundle.yml builds it for each
+      # release and attaches it, and this step unpacks the newest published
+      # release's bundle under the site (scripts/ci/static_demo_site.py). A
+      # release whose bundle is not attached yet falls back to the one before,
+      # so a deploy between the reveal and the attach keeps a demo. The
+      # repository variable DEMO_BUNDLE_TAG pins a release for a rollback
+      # (`none` leaves the demo out). The summary always says which bundle went
+      # out; no demo, or an older one than the latest release, is a warning.
+      - name: Add the static demo from a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          DEMO_BUNDLE_TAG: ${{ vars.DEMO_BUNDLE_TAG }}
+        run: |
+          python scripts/ci/static_demo_site.py install \
+            --repo "$REPOSITORY" \
+            --build docs-site/build \
+            --docs-config docs-site/docusaurus.config.ts \
+            --pin "$DEMO_BUNDLE_TAG"
 
       - uses: actions/upload-pages-artifact@v3
         with:

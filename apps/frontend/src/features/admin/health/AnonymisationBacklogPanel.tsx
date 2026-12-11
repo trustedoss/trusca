@@ -95,6 +95,29 @@ function statusVisuals(status: PanelStatus): {
   };
 }
 
+/**
+ * What the static demo shows in the panel's place. The capture never stores
+ * the queue (FORBIDDEN in apps/backend/scripts/demo_capture/plan.py), so the
+ * panel's request would have no answer and the panel would show an error.
+ * Saying why the queue is absent keeps the page honest without publishing
+ * the list.
+ */
+export function AnonymisationBacklogStaticDemo() {
+  const { t } = useTranslation("admin");
+  return (
+    <section
+      className="rounded-lg border bg-card p-4 shadow-sm"
+      data-testid="anonymisation-backlog-panel"
+      data-status="static-demo"
+    >
+      <h2 className="text-sm font-semibold">{t("admin.anonymisation.title")}</h2>
+      <p className="mt-3 text-sm text-muted-foreground">
+        {t("admin.anonymisation.static_demo")}
+      </p>
+    </section>
+  );
+}
+
 export function AnonymisationBacklogPanel() {
   const { t, i18n } = useTranslation("admin");
   const { data, isLoading, isError, error } = useAdminAnonymisation();

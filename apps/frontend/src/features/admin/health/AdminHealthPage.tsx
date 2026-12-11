@@ -27,7 +27,10 @@ import {
   type HealthComponent,
   type HealthStatus,
 } from "@/features/admin/health/api/adminHealthApi";
-import { AnonymisationBacklogPanel } from "@/features/admin/health/AnonymisationBacklogPanel";
+import {
+  AnonymisationBacklogPanel,
+  AnonymisationBacklogStaticDemo,
+} from "@/features/admin/health/AnonymisationBacklogPanel";
 import { EolPanel } from "@/features/admin/health/EolPanel";
 import { MaliciousPanel } from "@/features/admin/health/MaliciousPanel";
 import { KevFeedPanel } from "@/features/admin/health/KevFeedPanel";
@@ -35,6 +38,7 @@ import { TrivyDBPanel } from "@/features/admin/health/TrivyDBPanel";
 import { useAdminHealth } from "@/features/admin/health/api/useAdminHealth";
 import { adminErrorMessageKey } from "@/features/admin/lib/adminErrorMessage";
 import { formatRelativeToNow } from "@/lib/relativeTime";
+import { isStaticDemo } from "@/lib/staticDemo";
 import { cn } from "@/lib/utils";
 
 function statusVisuals(status: HealthStatus): {
@@ -200,7 +204,11 @@ export function AdminHealthPage() {
           <KevFeedPanel />
           <EolPanel />
           <MaliciousPanel />
-          <AnonymisationBacklogPanel />
+          {isStaticDemo() ? (
+            <AnonymisationBacklogStaticDemo />
+          ) : (
+            <AnonymisationBacklogPanel />
+          )}
         </div>
 
         <div

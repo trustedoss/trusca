@@ -19,12 +19,32 @@ import {
   STATIC_DEMO_BASE_PATH,
   STATIC_DEMO_BUNDLE,
   STATIC_DEMO_DATA_BASE,
+  STATIC_DEMO_DATA_TAG,
   STATIC_DEMO_OUT_DIR,
+  STATIC_DEMO_SITE_MANIFEST,
 } from "./paths";
 
 const FRONTEND = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
+/**
+ * What the build is: the sub-path it was built for and its data folder. The
+ * packaging step (scripts/static_demo_site.py) checks the tree against it, and
+ * the documentation deploy unpacks the build where the base path says.
+ */
+function writeSiteManifest(): void {
+  const manifest = {
+    format: 1,
+    base_path: STATIC_DEMO_BASE_PATH,
+    data_tag: STATIC_DEMO_DATA_TAG,
+  };
+  writeFileSync(
+    join(FRONTEND, STATIC_DEMO_OUT_DIR, STATIC_DEMO_SITE_MANIFEST),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+}
+
 export default async function globalSetup(): Promise<void> {
+  writeSiteManifest();
   const dataDir = join(
     FRONTEND,
     STATIC_DEMO_OUT_DIR,

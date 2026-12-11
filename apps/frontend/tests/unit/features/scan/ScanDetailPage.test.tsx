@@ -282,6 +282,14 @@ describe("ScanDetailPage", () => {
     ).toHaveLength(2);
   });
 
+  // axe scrollable-region-focusable: a keyboard has to reach the scroller.
+  it("lets a keyboard focus the scrolling log", async () => {
+    wsState.logMessages = [];
+    renderPage();
+    await screen.findByTestId("scan-detail-page-log-empty");
+    expect(screen.getByTestId("scan-detail-page-log")).toHaveAttribute("tabindex", "0");
+  });
+
   it("renders the empty state when logMessages is empty", async () => {
     wsState.logMessages = [];
     renderPage();

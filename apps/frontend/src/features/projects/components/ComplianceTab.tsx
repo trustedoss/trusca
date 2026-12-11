@@ -532,7 +532,7 @@ export function ComplianceTab({
                 })}
               </span>
             ) : null}
-            <span className="opacity-80">{t("licenses.conflict.advisory")}</span>
+            <span>{t("licenses.conflict.advisory")}</span>
           </span>
         ) : declaredLicense ? (
           <span data-testid="compliance-outbound-not-assessed">

@@ -1,0 +1,300 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 TRUSCA contributors
+name: Static demo build
+
+# The static demo's capture, check and build, in one place. Two workflows call
+# it: ci.yml on every pull request and push (job `static-demo-capture`), and
+# demo-bundle.yml for a release. Neither copies these steps, so what a pull
+# request checks is what a release publishes.
+#
+# The public demo is a build of the web app that answers from stored
+# responses, and those files are public. This job makes them from a fresh
+# database seeded with `seed_demo --demo-only` plus the real scan data, then
+# restarts the backend in read-only demo mode, so the backend's own demo
+# guards decide what an administrator can read. `scripts.demo_capture`
+# requests the plan, refuses any status the plan does not expect, and refuses
+# the bundle if it holds one of this run's secrets (generated here, so a match
+# cannot be a coincidence), a password hash, a token or a runner path. The
+# list engine that answers filters, sorts and pages in the browser is held
+# against the server's answers to the plan's sample queries. Then the static
+# build walks every route and project tab as both roles and fails on a console
+# error (a request with no stored file is one), an error boundary or an axe
+# violation. The walked build is packed as
+# `trusca-static-demo-<data_tag>.tar.gz` (scripts/ci/static_demo_site.py) and
+# uploaded as a workflow artifact. Attaching it to a release is the caller's
+# business; this workflow only reads.
+#
+# No docker-compose: the services and a plain uvicorn are enough, and the
+# database password carries the run id so it appears nowhere else.
+#
+# Actions are pinned to commit SHAs because a release runs this workflow
+# (test_release_actions_pinned.py).
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Commit, branch or tag to build. Empty: the caller's commit."
+        type: string
+        required: false
+        default: ""
+      data_tag:
+        description: "Data folder name under demo/data/: the release tag, or preview."
+        type: string
+        required: false
+        default: preview
+      artifact:
+        description: "Name of the uploaded artifact."
+        type: string
+        required: false
+        default: static-demo-site
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: capture
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17.2-alpine
+        env:
+          POSTGRES_USER: trustedoss
+          POSTGRES_PASSWORD: capture-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: trustedoss
+          # The browser's list engine sorts text by code point, the `C`
+          # collation. Stated here rather than left to the image's libc,
+          # which on a glibc image sorts `axios` before `Jinja2`.
+          POSTGRES_INITDB_ARGS: --lc-collate=C
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U trustedoss -d trustedoss"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+asyncpg://trustedoss:capture-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/trustedoss
+      REDIS_URL: redis://localhost:6379/0
+      APP_ENV: demo
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          # Empty means the commit the calling workflow runs on.
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/backend/requirements-dev.txt
+
+      - name: Install backend deps
+        working-directory: apps/backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Generate this run's secrets
+        run: |
+          set -euo pipefail
+          for name in SECRET_KEY API_KEY_HMAC_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      # The data step's scans and uploads write here. Both paths are also
+      # searched for in the bundle (--secret-env below). The worker reads the
+      # Trivy database fetched by the next steps and never updates it itself.
+      - name: Point the worker at this run's folders
+        run: |
+          set -euo pipefail
+          {
+            echo "WORKSPACE_HOST_PATH=$RUNNER_TEMP/workspace"
+            echo "SECURITY_CHECK_STORAGE_PATH=$RUNNER_TEMP/security-checks"
+            echo "TRIVY_CACHE_DIR=$RUNNER_TEMP/trivy-cache"
+            echo "TRIVY_DB_BOOTSTRAP_ON_START=false"
+            echo "LICENSE_FETCH_ENABLED=false"
+          } >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/workspace" "$RUNNER_TEMP/security-checks"
+
+      # The same pinned Trivy as the worker image and sca-self.yml; keep the
+      # three in step when bumping.
+      - name: Install Trivy (pinned deb, checksum-verified)
+        env:
+          TRIVY_VERSION: "0.72.0"
+          TRIVY_SHA256_AMD64: 9bf8aba92f524b74f8e83d53b298a7dfc6b4d60aca779217e7817e5433c73eeb
+        run: |
+          set -euo pipefail
+          url="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.deb"
+          curl -fsSL -o "$RUNNER_TEMP/trivy.deb" "$url"
+          echo "${TRIVY_SHA256_AMD64}  $RUNNER_TEMP/trivy.deb" | sha256sum -c -
+          sudo dpkg -i "$RUNNER_TEMP/trivy.deb"
+          trivy --version
+
+      - name: Cache the Trivy database
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: static-demo-trivy-db-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            static-demo-trivy-db-${{ runner.os }}-
+
+      - name: Fetch the Trivy database
+        run: trivy image --download-db-only --cache-dir "$TRIVY_CACHE_DIR"
+
+      - name: Migrate and seed the demo dataset
+        working-directory: apps/backend
+        run: |
+          set -euo pipefail
+          alembic upgrade head
+          python scripts/seed_demo.py --demo-only
+
+      # Real scan data (scripts/demo_capture/data/README.md): SBOMs and SARIF
+      # documents kept in the repository, uploaded through the API while the
+      # backend still writes, and processed by a worker on all three queues
+      # the uploads use. Both are stopped, and waited for, before the
+      # read-only backend starts on the same port.
+      - name: Add the real scan data
+        working-directory: apps/backend
+        run: |
+          set -euo pipefail
+          # A worker that can reach the Docker API refuses scan tasks, and the
+          # runner has a socket. Hide it in the worker's own mount namespace so
+          # the worker really has no Docker access, then drop back to this user.
+          cat > "$RUNNER_TEMP/worker.sh" <<'SH'
+          set -eu
+          mount --bind /dev/null /run/docker.sock
+          exec setpriv --reuid="$RUN_UID" --regid="$RUN_GID" --init-groups \
+            env PATH="$RUN_PATH" LD_LIBRARY_PATH="$RUN_LD_LIBRARY_PATH" HOME="$RUN_HOME" \
+            celery -A tasks.celery_app worker --loglevel=info --pool=solo \
+              --pidfile="$RUNNER_TEMP/celery.pid" \
+              -Q trustedoss.scan,trustedoss.default,trustedoss.security_check
+          SH
+          RUN_UID="$(id -u)" RUN_GID="$(id -g)" RUN_PATH="$PATH" \
+            RUN_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" RUN_HOME="$HOME" \
+            nohup sudo -E unshare --mount sh "$RUNNER_TEMP/worker.sh" \
+            > "$RUNNER_TEMP/worker.log" 2>&1 &
+          nohup uvicorn main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend-write.log" 2>&1 &
+          backend=$!
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health; then break; fi
+            sleep 2
+          done
+          python -m scripts.demo_capture.enrich \
+            --base-url http://127.0.0.1:8000 \
+            --summary "$RUNNER_TEMP/demo-data-summary.md"
+          cat "$RUNNER_TEMP/demo-data-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          # Nothing may write while the read-only backend is captured.
+          worker="$(cat "$RUNNER_TEMP/celery.pid")"
+          kill "$backend" "$worker"
+          while kill -0 "$backend" 2>/dev/null || kill -0 "$worker" 2>/dev/null; do sleep 1; done
+
+      - name: Start the backend in read-only demo mode
+        working-directory: apps/backend
+        env:
+          DEMO_READ_ONLY: "true"
+          DEMO_ALLOW_SANDBOX_SCANS: "false"
+          # The capture sends thousands of requests as two users; the per-user
+          # limit would answer some of them 429.
+          RATELIMIT_DISABLED: "1"
+        run: |
+          set -euo pipefail
+          nohup uvicorn main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/backend.log"
+          exit 1
+
+      - name: Capture the static demo bundle
+        working-directory: apps/backend
+        run: |
+          set -euo pipefail
+          python -m scripts.demo_capture \
+            --base-url http://127.0.0.1:8000 \
+            --out "$RUNNER_TEMP/demo-data" \
+            --secret-env SECRET_KEY \
+            --secret-env API_KEY_HMAC_SECRET \
+            --secret-env DATABASE_URL \
+            --secret-env WORKSPACE_HOST_PATH \
+            --secret-env SECURITY_CHECK_STORAGE_PATH \
+            --mask-tokens \
+            --samples-out "$RUNNER_TEMP/demo-samples" \
+            --summary "$RUNNER_TEMP/demo-summary.md"
+          cat "$RUNNER_TEMP/demo-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install frontend deps
+        working-directory: apps/frontend
+        run: npm ci --no-audit --no-fund
+
+      # The server's answers to the list samples, against the browser's list
+      # engine on the bundle's full lists. The samples stay out of the bundle.
+      - name: Compare the browser's list answers with the server's
+        working-directory: apps/frontend
+        env:
+          STATIC_DEMO_BUNDLE: ${{ runner.temp }}/demo-data
+          STATIC_DEMO_SAMPLES: ${{ runner.temp }}/demo-samples
+        run: npm run static-demo:verify
+
+      # This build is the one published: the walk builds the app for the
+      # documentation site's sub-path, copies the bundle in under
+      # data/<data_tag>/ and visits every route as both roles.
+      - name: Walk the static build on the captured bundle
+        working-directory: apps/frontend
+        env:
+          STATIC_DEMO_BUNDLE: ${{ runner.temp }}/demo-data
+          STATIC_DEMO_DATA_TAG: ${{ inputs.data_tag }}
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:static-demo
+
+      # Only a build that passed every check is packed and uploaded. On a
+      # refusal the capture deletes its folder and prints rule and file names
+      # only.
+      - name: Package the static demo
+        env:
+          DATA_TAG: ${{ inputs.data_tag }}
+        run: |
+          python scripts/ci/static_demo_site.py package \
+            --site apps/frontend/tests/static-demo/.output/dist \
+            --tag "$DATA_TAG" \
+            --out "$RUNNER_TEMP/static-demo-site"
+
+      - name: Upload the static demo
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/static-demo-site
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Backend and worker logs on failure
+        if: failure()
+        run: |
+          for log in backend-write backend worker; do
+            echo "::group::$log"
+            cat "$RUNNER_TEMP/$log.log" || true
+            echo "::endgroup::"
+          done
