@@ -1,7 +1,7 @@
 ---
 id: gitlab-ci
 title: GitLab CI
-description: Wire TRUSCA into GitLab CI with the include-able templates/gitlab-ci.yml — trigger, poll, gate, comment.
+description: "Wire BomLens Portal into GitLab CI with the include-able templates/gitlab-ci.yml: trigger, poll, gate, comment."
 sidebar_label: GitLab CI
 sidebar_position: 2
 ---
@@ -190,7 +190,7 @@ No configuration is needed — running the template on branches and MRs gives co
 The gate result carries `component_outcome`, and the template prints it on the verdict line as `components=<value>`. Two values mean the scan produced no components, so every count is 0 for that reason and a `pass` means nothing was judged:
 
 - `empty_with_manifests`: the source declares dependencies (dependency manifests are present), but the scan produced no components. Something failed during the scan, for example dependency resolution. Check the scan log.
-- `empty_no_manifests`: the source has no dependency manifest TRUSCA reads. Check that TRUSCA supports the build system.
+- `empty_no_manifests`: the source has no dependency manifest BomLens Portal reads. Check that BomLens Portal supports the build system.
 
 For either value the template prints a `WARNING:` line after the verdict and leaves the exit code alone, so the job still passes. The value is also written to `trustedoss.env` as `TRUSTEDOSS_COMPONENT_OUTCOME` for later jobs.
 

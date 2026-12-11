@@ -1,22 +1,22 @@
 ---
 id: release-verification
 title: 릴리스 이미지 검증
-description: 배포된 TRUSCA 컨테이너 이미지가 이 저장소에서 만들어졌음을 확인하고, 이미지 안에 담긴 SLSA provenance와 SBOM을 읽습니다.
+description: 배포된 BomLens Portal 컨테이너 이미지가 이 저장소에서 만들어졌음을 확인하고, 이미지 안에 담긴 SLSA provenance와 SBOM을 읽습니다.
 sidebar_label: 릴리스 이미지 검증
 sidebar_position: 11
 ---
 
 # 릴리스 이미지 검증
 
-TRUSCA는 릴리스마다 멀티아키텍처 이미지 세 개를 GitHub Container Registry에 배포합니다. 각 이미지는 레지스트리 목록을 믿지 않고도 확인할 수 있는 두 가지를 함께 담고 있습니다.
+BomLens Portal은 릴리스마다 멀티아키텍처 이미지 세 개를 GitHub Container Registry에 배포합니다. 각 이미지는 레지스트리 목록을 믿지 않고도 확인할 수 있는 두 가지를 함께 담고 있습니다.
 
 - **SLSA provenance와 SBOM**. 이미지 자체에 attestation 매니페스트로 붙어 있고, 아키텍처별로 어떻게 빌드했고 무엇이 들어갔는지를 기록합니다.
 - **서명된 GitHub build provenance attestation**. 이미지 다이제스트를 그것을 만든 저장소·워크플로·커밋에 묶습니다. GitHub의 OIDC 신원으로 [Sigstore](https://www.sigstore.dev/)를 통해 서명하므로, 우리 쪽 키가 없어도 제3자가 확인할 수 있습니다.
 
-이 문서는 TRUSCA를 직접 호스팅하면서 내가 받은 것이 우리가 배포한 것과 같은지 확인하려는 분을 위한 것입니다.
+이 문서는 BomLens Portal을 직접 호스팅하면서 내가 받은 것이 우리가 배포한 것과 같은지 확인하려는 분을 위한 것입니다.
 
 :::note 범위
-여기서 다루는 것은 **컨테이너 이미지**입니다. TRUSCA가 여러분의 프로젝트를 스캔해 만드는 SBOM은 서명 방식이 따로 있는 별개 산출물입니다. [SBOM 서명 검증](./sbom-signature-verification.md)을 보세요. 릴리스를 자른 git 태그는 [릴리스 태그 검증](#릴리스-태그-검증)을 보세요.
+여기서 다루는 것은 **컨테이너 이미지**입니다. BomLens Portal이 여러분의 프로젝트를 스캔해 만드는 SBOM은 서명 방식이 따로 있는 별개 산출물입니다. [SBOM 서명 검증](./sbom-signature-verification.md)을 보세요. 릴리스를 자른 git 태그는 [릴리스 태그 검증](#릴리스-태그-검증)을 보세요.
 :::
 
 ## 사전 준비
@@ -162,7 +162,7 @@ git verify-tag v0.26.0
 서명자입니다.
 
 ```
-Good "git" signature for release@trusca with ED25519 key SHA256:...
+Good "git" signature for release@bomlens-portal with ED25519 key SHA256:...
 ```
 
 `Good "git" signature` 뒤에 서명자가 없고 `No principal matched`가 나오면 릴리스

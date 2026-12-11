@@ -1,20 +1,20 @@
 ---
 id: cra-compliance
-title: EU Cyber Resilience Act — how TRUSCA helps
-description: An honest mapping of the EU Cyber Resilience Act (Regulation (EU) 2024/2847) vulnerability-handling and reporting obligations to shipped TRUSCA capabilities — SBOM, VEX, remediation, exploitation signals — with the limits stated plainly.
+title: "EU Cyber Resilience Act: how BomLens Portal helps"
+description: An honest mapping of the EU Cyber Resilience Act (Regulation (EU) 2024/2847) vulnerability-handling and reporting obligations to shipped BomLens Portal capabilities (SBOM, VEX, remediation, exploitation signals), with the limits stated plainly.
 sidebar_label: CRA compliance
 ---
 
-# EU Cyber Resilience Act — how TRUSCA helps
+# EU Cyber Resilience Act: how BomLens Portal helps
 
 :::note Audience
 Security leads, product-security teams, and legal/compliance owners assessing
-how TRUSCA supports **CRA vulnerability-handling obligations**. This page maps
+how BomLens Portal supports **CRA vulnerability-handling obligations**. This page maps
 regulation text to shipped features and states the limits honestly.
 :::
 
 :::warning Not legal advice, not a compliance certificate
-TRUSCA is a tool that **supports** parts of a CRA programme. Using it does not
+BomLens Portal is a tool that **supports** parts of a CRA programme. Using it does not
 make a product CRA-compliant, and this page is not legal advice. Compliance is a
 property of your organization's processes, documentation, and product — assess it
 with qualified counsel against the regulation itself.
@@ -39,23 +39,23 @@ The mapping below covers only these. Secure-by-design product requirements
 regulatory report are your product's and organization's responsibility, not a
 scanner's.
 
-## Obligation → TRUSCA capability
+## Obligation → BomLens Portal capability
 
-| CRA obligation (Annex I Part II / Art. 14) | How TRUSCA helps | Where |
+| CRA obligation (Annex I Part II / Art. 14) | How BomLens Portal helps | Where |
 |---|---|---|
 | **§1 — Identify and document components and vulnerabilities, including an SBOM in a commonly used machine-readable format** | cdxgen detects components across 30+ ecosystems; Trivy correlates them against CVEs. SBOM export produces **CycloneDX and SPDX**, byte-stable. | [SBOM export](../user-guide/sbom.md), [components](../user-guide/components-and-licenses.md) |
 | **§2 — Address and remediate vulnerabilities without undue delay** | Findings carry fixed-version data; remediation dry-run and pull-request generation propose the upgrade. Per-severity **remediation-SLA tracking** ages every finding from its first detection against a due date, with an overdue filter and daily breach alerts. The CI build gate fails the build (`exit 1`) on Critical CVEs / forbidden licenses so regressions do not ship. | [SLA tracking](../user-guide/vulnerabilities.md#sla), [Remediation PR](./remediation-pull-request.md), [dry-run](./remediation-dry-run.md) |
 | **§3 — Apply effective and regular security tests and reviews** | Scheduled scans plus automatic re-matching: when the Trivy DB refreshes, a Celery beat re-scans existing SBOMs so newly published CVEs surface without a re-upload. | [Data sources](./data-sources.md), [scans](../user-guide/scans.md) |
 | **§4 / §6 — Share vulnerability information; state exploitability** | VEX import/export communicates per-finding exploitability status (`not_affected`, `under_investigation`, …) in CycloneDX and SPDX, so downstream consumers get an accurate picture rather than raw CVE noise. | [VEX](../user-guide/vex.md) |
-| **Art. 14 — identify actively exploited vulnerabilities** | The **KEV** flag (CISA Known Exploited Vulnerabilities) marks confirmed in-the-wild exploitation, and **EPSS** scores exploitation likelihood — the two signals that help you spot the findings a 24-hour report may hinge on. TRUSCA surfaces the signal; **it does not file the report**. | [Data sources](./data-sources.md), [triage](../user-guide/triage.md) |
+| **Art. 14: identify actively exploited vulnerabilities** | The **KEV** flag (CISA Known Exploited Vulnerabilities) marks confirmed in-the-wild exploitation, and **EPSS** scores exploitation likelihood. These are the two signals that help you spot the findings a 24-hour report may hinge on. BomLens Portal surfaces the signal; **it does not file the report**. | [Data sources](./data-sources.md), [triage](../user-guide/triage.md) |
 | **Evidence and audit trail** | Every write action is recorded in the audit log (searchable, CSV export), and reports export to Excel/PDF for an evidence package. | [Audit log](../admin-guide/audit-log.md) |
 
-## Limits — what TRUSCA does not do for you
+## Limits: what BomLens Portal does not do for you
 
 Honesty first: the CRA is a process-and-product regime, and a scanner covers
 only part of it.
 
-- **The SLA windows are your policy, not the regulation's.** TRUSCA now tracks
+- **The SLA windows are your policy, not the regulation's.** BomLens Portal now tracks
   each finding's age from first detection against per-severity remediation
   windows, with an overdue filter and breach alerts — see
   [Remediation SLA and aging](../user-guide/vulnerabilities.md#sla). But the
@@ -65,7 +65,7 @@ only part of it.
   vulnerability (via KEV/EPSS) is not the same as notifying ENISA or a CSIRT
   within 24 hours. That workflow is yours.
 - **It does not publish security advisories** or run your coordinated
-  vulnerability disclosure (CVD) process. TRUSCA's own disclosure channel is in
+  vulnerability disclosure (CVD) process. BomLens Portal's own disclosure channel is in
   [`SECURITY.md`](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md);
   your product needs its own.
 - **It does not distribute updates.** Secure, timely, free-of-charge delivery of
@@ -75,7 +75,7 @@ only part of it.
 
 ## Practical checklist
 
-A pragmatic way to use TRUSCA inside a CRA programme:
+A pragmatic way to use BomLens Portal inside a CRA programme:
 
 1. Generate and archive an **SBOM per release** (CycloneDX or SPDX) as your
    documented component inventory.

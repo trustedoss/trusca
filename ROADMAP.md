@@ -1,6 +1,6 @@
 # Roadmap
 
-Public roadmap for TRUSCA. Intentionally high-level — concrete
+Public roadmap for BomLens Portal. Intentionally high-level; concrete
 priorities and target dates are decided per release cycle and announced in
 [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -40,8 +40,8 @@ EPSS, the Helm chart, the design system), is in [`CHANGELOG.md`](CHANGELOG.md).
 Align with CISA 2025 / SLSA, cut noise further.
 
 - ☐ **Reachability**-based prioritization (best-effort, rolled out per language)
-- ☐ **Declared-vs-actual SBOM drift** — diff an uploaded SBOM against TRUSCA's own scan of the same ref and report what each side is missing. The conformance score grades whether the document's fields are filled in; this answers whether the document matches the code.
-- ☐ **Signed releases of TRUSCA itself**: signed git tags, cosign-signed container images, and a provenance attestation alongside the SBOM a release already attaches. This is about the artifacts we ship, not about the scans TRUSCA runs: signing the SBOM of a *scanned* project already works.
+- ☐ **Declared-vs-actual SBOM drift**: diff an uploaded SBOM against BomLens Portal's own scan of the same ref and report what each side is missing. The conformance score grades whether the document's fields are filled in; this answers whether the document matches the code.
+- ☐ **Signed releases of BomLens Portal itself**: signed git tags, cosign-signed container images, and a provenance attestation alongside the SBOM a release already attaches. This is about the artifacts we ship, not about the scans BomLens Portal runs: signing the SBOM of a *scanned* project already works.
 
 ## For 1.0.0
 

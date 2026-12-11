@@ -1,7 +1,7 @@
 ---
 id: faq
 title: FAQ
-description: TRUSCA에 대한 자주 묻는 질문 — 설치, 스캔, 에어갭 운영, Trivy 데이터베이스, 라이선스와 정책, 빌드 게이트, CI 연동. 각 항목은 전체 답이 있는 페이지로 연결됩니다.
+description: BomLens Portal에 대한 자주 묻는 질문 — 설치, 스캔, 에어갭 운영, Trivy 데이터베이스, 라이선스와 정책, 빌드 게이트, CI 연동. 각 항목은 전체 답이 있는 페이지로 연결됩니다.
 sidebar_label: FAQ
 sidebar_position: 12
 ---
@@ -12,7 +12,7 @@ sidebar_position: 12
 
 ## 시작하기 {#getting-started}
 
-### TRUSCA는 무엇을 하나요? {#what-is-trusca}
+### BomLens Portal은 무엇을 하나요? {#what-is-trusca}
 
 프로젝트에서 오픈소스 컴포넌트를 스캔하고, 라이선스를 분류하고, 알려진 취약점(CVE)을 매칭하며, 금지 라이선스나 Critical 취약점이 있으면 CI 빌드를 실패시킬 수 있습니다. 자체 호스팅하는 소프트웨어 구성 분석(SCA) 포털입니다. [소개](../intro.md)를 참고하세요.
 
@@ -52,7 +52,7 @@ sidebar_position: 12
 
 ## 에어갭·오프라인 {#air-gapped}
 
-### TRUSCA를 완전히 오프라인·에어갭으로 운영할 수 있나요? {#offline}
+### BomLens Portal을 완전히 오프라인·에어갭으로 운영할 수 있나요? {#offline}
 
 가능합니다. 취약점 매칭은 Trivy의 번들 데이터베이스를 사용하며, 이를 내부에 미러링할 수 있습니다(`TRIVY_DB_REPOSITORY`). 네트워크에 접근하는 기능(핑거프린트 기반 스니펫 매칭, 라이선스 보강 조회)은 게이트로 제어하며 끌 수 있습니다. [관리자 → 취약점 데이터](../admin-guide/vulnerability-data.md)와 [환경 변수](./env-variables.md)를 참고하세요.
 
@@ -124,7 +124,7 @@ finding을 제외 VEX 상태(`Not affected`, `False positive`, `Suppressed`, `Fi
 
 CycloneDX(JSON/XML)와 SPDX(JSON/Tag-Value)를 지원하며, 선택적으로 정책 주석·정책 필터 수출 프로파일을 제공합니다. [SBOM](../user-guide/sbom.md)을 참고하세요.
 
-### SBOM이 TRUSCA로 서명되었는지 검증할 수 있나요? {#sbom-verify}
+### SBOM이 BomLens Portal로 서명되었는지 검증할 수 있나요? {#sbom-verify}
 
 가능합니다. 기본 SBOM 수출은 cosign으로 서명되며 오프라인에서 검증할 수 있습니다. 수출 프로파일은 서명되지 않습니다. [SBOM 서명 검증](../ci-integration/sbom-signature-verification.md)을 참고하세요.
 
@@ -138,7 +138,7 @@ Super Admin(배포 전체), Team Admin(팀 설정·팀원), Developer(스캔 실
 
 기본적으로 매일 자동 백업이 실행되며, 관리자 UI에서 수동 백업·복원도 가능합니다. 마이그레이션은 forward-only이므로 업그레이드 전에는 항상 백업하세요. [관리자 → 백업과 복원](../admin-guide/backup-and-restore.md)과 [모범 사례 → 업그레이드 주기](../best-practices/upgrade-cadence.md)를 참고하세요.
 
-### TRUSCA를 어떻게 업그레이드하나요? {#upgrade}
+### BomLens Portal을 어떻게 업그레이드하나요? {#upgrade}
 
 릴리스 노트를 읽고, 백업한 뒤 업그레이드를 실행하세요. 마이그레이션은 forward-only로 적용됩니다. [설치 → 업그레이드](../installation/upgrade.md)와 [모범 사례 → 업그레이드 주기](../best-practices/upgrade-cadence.md)를 참고하세요.
 

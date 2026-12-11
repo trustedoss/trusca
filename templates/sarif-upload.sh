@@ -1,4 +1,4 @@
-# Uploads each $TRUSTEDOSS_SARIF_DIR/<check_type>.sarif to TRUSCA. The GitHub
+# Uploads each $TRUSTEDOSS_SARIF_DIR/<check_type>.sarif to BomLens Portal. The GitHub
 # Actions, GitLab CI and Jenkins templates carry a copy of this block, so change
 # them together. It never fails the job, and the API key reaches curl on stdin,
 # not on its command line.

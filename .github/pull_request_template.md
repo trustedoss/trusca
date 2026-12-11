@@ -1,5 +1,5 @@
 <!--
-Thanks for contributing to TrustedOSS Portal!
+Thanks for contributing to BomLens Portal!
 Please fill out every section. Empty checklists block review.
 See CONTRIBUTING.md for the full PR process.
 -->

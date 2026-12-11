@@ -14,6 +14,7 @@ const sidebars: SidebarsConfig = {
       items: [
         "installation/docker-compose",
         "installation/upgrade",
+        "installation/rename",
         "installation/helm",
         "installation/gcp-deploy",
         "installation/live-demo",

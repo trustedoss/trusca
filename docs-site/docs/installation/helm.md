@@ -1,7 +1,7 @@
 ---
 id: helm
 title: Install on Kubernetes with Helm
-description: Deploy TRUSCA on Kubernetes with the production-grade Helm chart — bundled or external PostgreSQL & Redis, Ingress TLS, and a migration Job.
+description: "Deploy BomLens Portal on Kubernetes with the production-grade Helm chart: bundled or external PostgreSQL & Redis, Ingress TLS, and a migration Job."
 sidebar_label: Helm / Kubernetes
 sidebar_position: 3
 ---
@@ -9,7 +9,7 @@ sidebar_position: 3
 # Install on Kubernetes with Helm
 
 :::note Audience
-Operators running Kubernetes who want to deploy TRUSCA with the
+Operators running Kubernetes who want to deploy BomLens Portal with the
 production-grade Helm chart. Assume `kubectl`, Helm 3, and basic cluster
 administration (Ingress, StorageClasses, cert-manager) proficiency. If you run a
 single host, the [Docker Compose install](./docker-compose.md) is simpler.
@@ -433,8 +433,8 @@ container waits for Postgres to accept connections before alembic runs.
 
 <!-- docs-uat: id=helm-upgrade kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
-git -C trusca pull && git -C trusca checkout <new-tag>
-helm upgrade trustedoss ./trusca/charts/trustedoss \
+git -C bomlens-portal pull && git -C bomlens-portal checkout <new-tag>
+helm upgrade trustedoss ./bomlens-portal/charts/trustedoss \
   --namespace trustedoss \
   -f values.prod.yaml
 ```

@@ -1,7 +1,7 @@
 ---
 id: jenkins
 title: Jenkins
-description: 번들된 Jenkinsfile 스니펫을 사용해 TRUSCA를 Jenkins declarative pipeline에 연결합니다.
+description: 번들된 Jenkinsfile 스니펫을 사용해 BomLens Portal을 Jenkins declarative pipeline에 연결합니다.
 sidebar_label: Jenkins
 sidebar_position: 3
 ---
@@ -28,7 +28,7 @@ pipeline {
   }
 
   stages {
-    stage('TRUSCA SCA') {
+    stage('BomLens Portal SCA') {
       steps {
         withCredentials([string(credentialsId: 'trustedoss-api-key',
                                 variable: 'TRUSTEDOSS_API_KEY')]) {
@@ -166,7 +166,7 @@ when {
 
 <!-- docs-uat: id=jenkins-warn-gate-snippet kind=shell ctx=host tier=manual waiver=jenkins-pipeline-snippet-not-standalone -->
 ```bash
-echo "::warning::TRUSCA gate=${GATE}"
+echo "::warning::BomLens Portal gate=${GATE}"
 ```
 
 빌드는 green을 유지하며 게이트 verdict는 콘솔 로그에만 기록됩니다.
@@ -203,7 +203,7 @@ archiveArtifacts artifacts: 'sbom-*.cdx.json', fingerprint: true
 게이트 결과에는 `component_outcome`이 들어 있고, `Evaluate gate` 단계는 판정 줄에 이 값을 `components=<값>`으로 출력하며 `env.TRUSTEDOSS_COMPONENT_OUTCOME`에도 담아 둡니다. 다음 두 값은 스캔 결과에 컴포넌트가 하나도 없다는 뜻입니다. 이때는 모든 수치가 그 때문에 0이고, `pass`는 판단할 대상이 없었다는 뜻일 뿐입니다.
 
 - `empty_with_manifests`: 소스가 의존성을 선언했는데(의존성 매니페스트가 있는데) 스캔 결과에 컴포넌트가 없습니다. 의존성 해석 같은 스캔 단계에서 문제가 생긴 것입니다. 스캔 로그를 확인하세요.
-- `empty_no_manifests`: 소스에 TRUSCA가 읽는 의존성 매니페스트가 없습니다. TRUSCA가 그 빌드 시스템을 지원하는지 확인하세요.
+- `empty_no_manifests`: 소스에 BomLens Portal이 읽는 의존성 매니페스트가 없습니다. BomLens Portal이 그 빌드 시스템을 지원하는지 확인하세요.
 
 두 값 모두 이 단계는 `WARNING:` 줄을 출력하고 빌드 결과는 그대로 두므로 빌드는 통과합니다. `empty_with_manifests`일 때 빌드를 실패시키려면 관리자가 포털에 `GATE_INCOMPLETE_SCAN_ENABLED=true`를 설정합니다([선택 게이트 축](./github-actions.md#gate-axes) 참고). 그러면 게이트가 `fail`을 반환하고 `incomplete_scan_basis`는 `empty_with_manifests`가 되며, `Apply gate verdict` 단계가 다른 게이트 실패와 똑같이 빌드를 실패시킵니다. 각 경우의 뜻은 [스캔이 아무것도 찾지 못했을 때](../user-guide/scans.md#empty-scan)를 보세요.
 
@@ -215,7 +215,7 @@ archiveArtifacts artifacts: 'sbom-*.cdx.json', fingerprint: true
 - **GitLab MR + Jenkins** — GitLab 플러그인을 설치해 빌드 상태를 게시. GitLab에서 파이프라인 통과를 요구하도록 브랜치 보호.
 - **Bitbucket / Gitea** — 등가의 status-publisher 플러그인 설치.
 
-TRUSCA 게이트는 와이어링을 바꾸지 않습니다 — 빌드의 종료 상태만 바꿉니다.
+BomLens Portal 게이트는 와이어링을 바꾸지 않습니다 — 빌드의 종료 상태만 바꿉니다.
 
 ## 멱등성
 

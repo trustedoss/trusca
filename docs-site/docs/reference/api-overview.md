@@ -149,7 +149,7 @@ client library or an export script needs a branch per shape, which is the cost
 this section exists to make visible rather than to excuse.
 
 New endpoints use one shared schema, so the count above stops growing. The
-existing twenty-nine are left alone deliberately. TRUSCA is pre-1.0 and
+existing twenty-nine are left alone deliberately. BomLens Portal is pre-1.0 and
 [`SECURITY.md`](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md)
 says a minor release may change the HTTP API; converging them is a breaking
 change that belongs at 1.0.0, where callers expect one, rather than spread

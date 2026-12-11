@@ -9,7 +9,7 @@ sidebar_position: 7
 # 인증과 프로필
 
 <!-- docs-uat: id=auth-login kind=ui harness=login(dev@demo.trustedoss.dev,DemoTest2026!) tier=nightly -->
-TRUSCA는 두 가지 대화형 로그인 방식 — **이메일 + 비밀번호**와 **OAuth**(GitHub 또는 Google) — 그리고 셀프 서비스 비밀번호 복구 흐름을 제공합니다. 이 페이지는 각 경로를 따라가고 `/profile` 페이지에서의 신원 관리를 다룹니다.
+BomLens Portal은 두 가지 대화형 로그인 방식 — **이메일 + 비밀번호**와 **OAuth**(GitHub 또는 Google) — 그리고 셀프 서비스 비밀번호 복구 흐름을 제공합니다. 이 페이지는 각 경로를 따라가고 `/profile` 페이지에서의 신원 관리를 다룹니다.
 
 :::note 대상 독자
 로그인된 모든 사용자. 본인의 신원을 관리하는 데 특별한 역할은 필요 없습니다. OAuth 버튼은 운영자가 해당 `*_CLIENT_ID` / `*_CLIENT_SECRET` 환경 변수를 구성한 경우에만 표시됩니다.
@@ -46,7 +46,7 @@ TRUSCA는 두 가지 대화형 로그인 방식 — **이메일 + 비밀번호**
 1. `/login`에서 **Forgot password?**를 클릭하면 `/forgot-password`로 이동합니다.
 2. 계정과 연결된 이메일을 입력합니다.
 3. 제출합니다. 포털은 해당 이메일에 계정이 없더라도 항상 204 No Content를 반환합니다 — 사용자 열거를 막기 위한 설계입니다.
-4. 메일함을 확인합니다. 계정이 존재한다면 **"Reset your TRUSCA password"** 제목의 메시지가 약 30초 이내에 도착합니다.
+4. 메일함을 확인합니다. 계정이 존재한다면 **"BomLens Portal - Reset your password"** 제목의 메시지가 약 30초 이내에 도착합니다.
 
 리셋 링크는 **24시간 동안 유효하며 1회만 사용 가능**합니다. 만료되거나 사용된 후에는 토큰이 폐기됩니다.
 
@@ -200,13 +200,13 @@ GitHub 또는 Google이 구성되어 있다면 `/login` 페이지의 이메일 �
 
 | 탭 | 파일 | 내용 |
 |---|---|---|
-| 라이선스 | `LICENSE` | TRUSCA 자체에 적용되는 라이선스(Apache-2.0). |
-| 고지 | `NOTICE` | Apache-2.0 라이선스 4(d)항이 요구하는 TRUSCA의 저작권 고지. |
+| 라이선스 | `LICENSE` | BomLens Portal 자체에 적용되는 라이선스(Apache-2.0). |
+| 고지 | `NOTICE` | Apache-2.0 라이선스 4(d)항이 요구하는 BomLens Portal의 저작권 고지. |
 | 서드파티 고지 | `THIRD_PARTY_NOTICES.md` | 소스 트리에 포함한 서드파티 자료와 컨테이너 이미지에 번들한 도구의 귀속 정보. |
 
 같은 파일 세 개가 모든 컨테이너 이미지의 `/licenses/` 경로와 Helm 차트에도 들어
 있습니다. 셸에 접근할 수 있는 운영자는 UI 없이도 읽을 수 있습니다. 제품 안에도
-둔 이유는 TRUSCA를 직접 설치해 운영하고 외부 망이 끊긴 환경도 지원하기 때문입니다.
+둔 이유는 BomLens Portal을 직접 설치해 운영하고 외부 망이 끊긴 환경도 지원하기 때문입니다.
 그런 환경에서는 GitHub 링크를 따라가는 방법이 통하지 않습니다.
 
 어떤 탭이 파일이 없다고 표시하면 이미지를 빌드할 때 파일이 빠진 것입니다. 포털이
@@ -217,4 +217,4 @@ GitHub 또는 Google이 구성되어 있다면 `/login` 페이지의 이메일 �
 - [알림](./notifications.md) — 프로젝트 이벤트가 어떻게 본인에게 도달하는지.
 - [통합](./integrations.md) — 비대화형 클라이언트를 위한 API Key.
 - [사용자 및 팀](../admin-guide/users-and-teams.md) — 동일 신원의 admin 관점.
-- [컴포넌트와 라이선스](./components-and-licenses.md) — TRUSCA 자체가 아니라 스캔 대상 코드의 라이선스.
+- [컴포넌트와 라이선스](./components-and-licenses.md) — BomLens Portal 자체가 아니라 스캔 대상 코드의 라이선스.

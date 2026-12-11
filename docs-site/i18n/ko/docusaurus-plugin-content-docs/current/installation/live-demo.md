@@ -1,14 +1,14 @@
 ---
 id: live-demo
 title: 읽기 전용 데모
-description: 브라우저에서 정적 데모로 TRUSCA를 둘러보거나, 매일 밤 데이터셋을 초기화하는 읽기 전용 데모 인스턴스를 직접 운영합니다.
+description: 브라우저에서 정적 데모로 BomLens Portal을 둘러보거나, 매일 밤 데이터셋을 초기화하는 읽기 전용 데모 인스턴스를 직접 운영합니다.
 sidebar_label: 데모
 sidebar_position: 4
 ---
 
 # 읽기 전용 데모
 
-TRUSCA를 실제로 쓰려고 설치하기 전에 살펴보는 방법은 두 가지입니다. 브라우저에서 여는
+BomLens Portal을 실제로 쓰려고 설치하기 전에 살펴보는 방법은 두 가지입니다. 브라우저에서 여는
 **정적 데모**와, 직접 운영하는 **읽기 전용 인스턴스**입니다.
 
 ## 정적 데모 둘러보기 {#try-the-static-demo}
@@ -34,7 +34,7 @@ TRUSCA를 실제로 쓰려고 설치하기 전에 살펴보는 방법은 두 가
   지난 시간만큼 앞으로 옮겨 최근 일처럼 보입니다. CVE 공개일 같은 외부 날짜는
   캡처한 값 그대로입니다.
 
-자기 코드를 스캔하려면 [TRUSCA를 설치](docker-compose.md)하거나
+자기 코드를 스캔하려면 [BomLens Portal을 설치](docker-compose.md)하거나
 [Quickstart](../quickstart.md)를 따라 하세요.
 
 ## 읽기 전용 데모 직접 운영하기 {#run-your-own-read-only-demo}

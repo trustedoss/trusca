@@ -1,14 +1,14 @@
 ---
 id: team-structure
 title: 팀 구조
-description: TRUSCA의 조직·팀·역할을 구성합니다 — Super Admin / Team Admin / Developer, team-only vs org-wide 프로젝트 가시성, 그리고 팀을 언제 나눌지.
+description: BomLens Portal의 조직·팀·역할을 구성합니다 — Super Admin / Team Admin / Developer, team-only vs org-wide 프로젝트 가시성, 그리고 팀을 언제 나눌지.
 sidebar_label: 팀 구조
 sidebar_position: 3
 ---
 
 # 팀 구조
 
-TRUSCA는 권한을 하나의 **조직**, 다수의 팀, 세 가지 역할로 모델링합니다. 프로젝트는 팀에 귀속되고 역할은 팀별로 부여됩니다. 이 구조가 누가 무엇을 스캔하고, 누가 승인을 처리하고, 누가 어떤 프로젝트를 보는지를 결정하므로 우연히 자라게 두기보다 설계할 가치가 있습니다. 이 페이지는 엔지니어링 조직이 실제로 일하는 방식에 맞는 팀 배치를 고르도록 돕습니다.
+BomLens Portal은 권한을 하나의 **조직**, 다수의 팀, 세 가지 역할로 모델링합니다. 프로젝트는 팀에 귀속되고 역할은 팀별로 부여됩니다. 이 구조가 누가 무엇을 스캔하고, 누가 승인을 처리하고, 누가 어떤 프로젝트를 보는지를 결정하므로 우연히 자라게 두기보다 설계할 가치가 있습니다. 이 페이지는 엔지니어링 조직이 실제로 일하는 방식에 맞는 팀 배치를 고르도록 돕습니다.
 
 :::note 대상 독자
 설치 시점에 조직을 배치하는 `super_admin`, 그리고 자기 팀을 나눌지 결정하는 `team_admin`. [RBAC 모델](../admin-guide/users-and-teams.md)에 익숙하다고 가정합니다. RBAC(역할 기반 접근 제어)는 권한이 개인이 아니라 역할에 붙는 방식입니다.

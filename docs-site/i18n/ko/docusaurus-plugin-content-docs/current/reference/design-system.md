@@ -1,7 +1,7 @@
 ---
 id: design-system
 title: 디자인 시스템
-description: TRUSCA 디자인 시스템 — 토큰(색·spacing·radius·shadow·motion·typography)·컴포넌트 규약·마이크로인터랙션·접근성·W11 시각 정체성 재정의.
+description: BomLens Portal 디자인 시스템 — 토큰(색·spacing·radius·shadow·motion·typography)·컴포넌트 규약·마이크로인터랙션·접근성·W11 시각 정체성 재정의.
 sidebar_label: 디자인 시스템
 sidebar_position: 10
 ---
@@ -22,7 +22,7 @@ sidebar_position: 10
 
 ## 철학
 
-TRUSCA는 **리스크 우선 · 정보 밀도 · 모던 엔터프라이즈** SCA 도구입니다. 시각 정체성이 충족해야 할 것:
+BomLens Portal은 **리스크 우선 · 정보 밀도 · 모던 엔터프라이즈** SCA 도구입니다. 시각 정체성이 충족해야 할 것:
 
 1. **한눈에 심각도 전달.** Severity 색 (Critical / High / Medium / Low / Info)은 항상 텍스트 라벨 + 아이콘/dot와 함께 — 색은 신호의 단독 수단이 아닙니다.
 2. **답답하지 않게 데이터 밀도.** 40 px compact 행 · 256 px 사이드바 · 56 px 글로벌 바 · 16/20/24 px 카드 padding 표준화.
@@ -295,7 +295,7 @@ success와 danger solid는 값이 그대로이고 비텍스트 마크로서 3:1�
 
 ### 미러링 범위
 
-TRUSCA와 BomLens는 계보를 공유하고 서로를 기준으로 검토됩니다. 그 검토에는 경계가 있고, 경계는 여기입니다.
+BomLens Portal과 BomLens는 계보를 공유하고 서로를 기준으로 검토됩니다. 그 검토에는 경계가 있고, 경계는 여기입니다.
 
 - **중립 토큰은 패밀리 공유 자산입니다.** 캔버스 · 카드 · border · muted · shadcn 시맨틱 세트 — 이것들은 관례이고, 맞춘다고 해서 모방이 아닙니다.
 - **액센트 · 다크 팔레트 · 셸 골격은 제품 정체성입니다.** 네이비 액센트와 틸 로고, 슬레이트 다크 테마, 잉크 글로벌 바, 사이드바 그룹 구성. 어느 방향으로도 미러링하지 않으며, 이것을 수렴시키자는 파리티 검토 제안은 제품이 만들려는 차이를 지우자는 제안입니다.

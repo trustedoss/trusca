@@ -1,14 +1,14 @@
 ---
 id: releasing
 title: 릴리스
-description: TRUSCA 릴리스 방식 — 이미지를 먼저 발행하고, 발행된 이미지가 정상 기동하는지 스모크 테스트로 확인할 때까지 GitHub Release는 draft로 두었다가 공개합니다.
+description: BomLens Portal 릴리스 방식 — 이미지를 먼저 발행하고, 발행된 이미지가 정상 기동하는지 스모크 테스트로 확인할 때까지 GitHub Release는 draft로 두었다가 공개합니다.
 sidebar_label: 릴리스
 sidebar_position: 5
 ---
 
 # 릴리스
 
-TRUSCA 릴리스는 `vX.Y.Z` 형식의 git 태그를 push하면 시작됩니다. 나머지는
+BomLens Portal 릴리스는 `vX.Y.Z` 형식의 git 태그를 push하면 시작됩니다. 나머지는
 [`.github/workflows/release.yml`](https://github.com/bomlens/bomlens-portal/blob/main/.github/workflows/release.yml)
 워크플로가 처리합니다. 목표는 하나입니다. 사용자가 실제로 pull하게 될 바로 그
 이미지로 설치가 되는지 확인하기 전에는 어떤 릴리스도 공개하지 않습니다.
@@ -88,7 +88,7 @@ pull해서 실행해봐야만 설치 가능 여부를 증명할 수 있기 때�
 ## 정적 데모 {#the-static-demo}
 
 공개 데모는 서버 대신 캡처해 둔 API 응답으로 동작하는 웹 앱 빌드이고, 문서
-사이트의 `/trusca/demo/` 아래에 게시됩니다. `main`이 아니라 릴리스마다 만들므로
+사이트의 `/bomlens-portal/demo/` 아래에 게시됩니다. `main`이 아니라 릴리스마다 만들므로
 아직 릴리스하지 않은 화면은 데모에 나오지 않습니다.
 
 1. 릴리스를 공개한 뒤 `static-demo` 잡이
@@ -198,14 +198,14 @@ gh workflow run demo-bundle.yml --ref vX.Y.Z -f ref=vX.Y.Z
 1. 서버 접속에 쓰는 키와 분리된 서명 전용 키를 만듭니다.
 
    ```bash
-   ssh-keygen -t ed25519 -C "release@trusca" -f ~/.ssh/trusca_release
+   ssh-keygen -t ed25519 -C "release@bomlens-portal" -f ~/.ssh/bomlens_portal_release
    ```
 
 2. git이 그 키로 태그에 서명하도록 설정합니다.
 
    ```bash
    git config --global gpg.format ssh
-   git config --global user.signingkey ~/.ssh/trusca_release.pub
+   git config --global user.signingkey ~/.ssh/bomlens_portal_release.pub
    ```
 
 3. GitHub의 Settings에서 SSH and GPG keys로 가서 공개키를 두 번 등록합니다.
@@ -217,7 +217,7 @@ gh workflow run demo-bundle.yml --ref vX.Y.Z -f ref=vX.Y.Z
    검증하는 쪽에 어느 키가 유효한지 알려 줍니다.
 
    ```
-   release@trusca ssh-ed25519 AAAA... release@trusca
+   release@bomlens-portal ssh-ed25519 AAAA... release@bomlens-portal
    ```
 
 5. `release.yml`의 `REQUIRE_SIGNED_TAGS`를 `"true"`로 바꿉니다.

@@ -179,7 +179,7 @@ reach, then remove those two lines from `.env`:
 The `docker-socket-proxy` image that the engine worker reaches Docker through
 is not in the bundle either.
 
-TRUSCA runs the BomLens images by digest. Each is a multi-platform index, so
+BomLens Portal runs the BomLens images by digest. Each is a multi-platform index, so
 copy the whole index; a copy of one platform's image has a different
 digest, and the pull by the pinned digest then fails. On the connected host, read the pinned
 references from the repository of the release you install:
@@ -207,7 +207,7 @@ If no single host reaches both registries, copy to an OCI layout directory
 first (`oci:/path/to/bomlens:<tag>` as the destination), carry the directory
 across, and copy it into your registry with the same flags.
 
-Then point TRUSCA at the copies, with the same tag and digest:
+Then point BomLens Portal at the copies, with the same tag and digest:
 
 ```bash
 # In the portal's .env
@@ -258,7 +258,7 @@ Then point stage 1 at that path:
 SCAN_BOMLENS_STAGE1_IMAGE_PREFIX=<your-registry>/cdxgen/
 ```
 
-TRUSCA passes the value to the execution plan as BomLens's
+BomLens Portal passes the value to the execution plan as BomLens's
 `CDXGEN_IMAGE_PREFIX`, and the plan then names each image under it, for
 example `<your-registry>/cdxgen/cdxgen-alpine-node24:13.3.0@sha256:...`, with
 the published digest. A final `/` is added when missing. The value must be a

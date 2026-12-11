@@ -1,7 +1,7 @@
 ---
 id: quickstart
 title: Quickstart
-description: Bring TRUSCA up on your laptop in 5 minutes with the dev Docker Compose stack, a seeded demo dataset, and your first real scan.
+description: Bring BomLens Portal up on your laptop in 5 minutes with the dev Docker Compose stack, a seeded demo dataset, and your first real scan.
 sidebar_label: Quickstart
 sidebar_position: 1
 slug: /quickstart
@@ -9,7 +9,7 @@ slug: /quickstart
 
 # Quickstart
 
-Run TRUSCA on your laptop in about 5 minutes. This page gives you a
+Run BomLens Portal on your laptop in about 5 minutes. This page gives you a
 populated dashboard you can click through — and, in
 [step 5](#first-real-scan), your first scan of a real repository. For a
 production deployment, see

@@ -7,12 +7,12 @@ sidebar_label: SARIF 결과 업로드
 
 # 보안 검사 결과 업로드(SARIF)
 
-TRUSCA는 여섯 가지 보안 검사의 결과를 프로젝트의
+BomLens Portal은 여섯 가지 보안 검사의 결과를 프로젝트의
 [DevSecOps 탭](../user-guide/devsecops.md)에 기록합니다. 스캐너는 CI에서 실행하고,
-업로드 단계가 SARIF 2.1.0 출력을 TRUSCA로 보냅니다. 이 문서는 GitHub Actions,
+업로드 단계가 SARIF 2.1.0 출력을 BomLens Portal로 보냅니다. 이 문서는 GitHub Actions,
 GitLab CI, Jenkins 템플릿으로 그 단계를 설정하는 방법을 설명합니다.
 
-업로드 API와 이 템플릿은 TRUSCA 0.25.0부터 쓸 수 있습니다.
+업로드 API와 이 템플릿은 BomLens Portal 0.25.0부터 쓸 수 있습니다.
 
 ## 스캐너가 쓰는 파일 {#result-files}
 
@@ -34,7 +34,7 @@ GitLab CI, Jenkins 템플릿으로 그 단계를 설정하는 방법을 설명�
 
 | 이름 | 값 |
 |---|---|
-| `TRUSTEDOSS_API_URL` | TRUSCA 서버의 기본 URL |
+| `TRUSTEDOSS_API_URL` | BomLens Portal 서버의 기본 URL |
 | `TRUSTEDOSS_PROJECT_ID` | 프로젝트 UUID. DevSecOps 탭의 CI 연동 화면에 표시됩니다 |
 | `TRUSTEDOSS_API_KEY` | 읽기·쓰기 [API 키](../admin-guide/api-keys.md). PR·MR 잡이 사용합니다 |
 | `TRUSTEDOSS_BASELINE_API_KEY` | 업로드가 근거로 인정되는 키. PR·MR 잡이 읽을 수 없는 곳에 둡니다 |
@@ -179,7 +179,7 @@ DevSecOps 탭에서 Group Admin이 검사별로
 업로드합니다. GitLab에서는 키 변수에
 [환경 범위](#gitlab-ci)를 지정하고 그 잡이 해당 환경을 선언하지 않아야 키가 없는 잡이
 됩니다. Jenkins에서는 PR 빌드를 다른 빌드가 쓰지 않는 에이전트에서 실행합니다.
-TRUSCA는 업로드에 담긴 키 말고는 보낸 주체를 구별하지 못합니다. 근거 판정을 보호하는
+BomLens Portal은 업로드에 담긴 키 말고는 보낸 주체를 구별하지 못합니다. 근거 판정을 보호하는
 수단은 어떤 잡이 근거 업로드 비밀을 읽을 수 있는지를 CI가 통제하는 것입니다.
 
 ## 나눠서 검사하기 {#scan-target}

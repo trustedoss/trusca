@@ -1,14 +1,14 @@
 ---
 id: live-demo
 title: Read-only demo
-description: Try TRUSCA in the static demo in your browser, or run your own read-only demo instance with a nightly dataset reset.
+description: Try BomLens Portal in the static demo in your browser, or run your own read-only demo instance with a nightly dataset reset.
 sidebar_label: Demo
 sidebar_position: 4
 ---
 
 # Read-only demo
 
-There are two ways to look at TRUSCA without installing it for real use: the
+There are two ways to look at BomLens Portal without installing it for real use: the
 **static demo** in your browser, and a **read-only instance** you run yourself.
 
 ## Try the static demo
@@ -40,7 +40,7 @@ server.
   the capture, so they read as recent. External dates such as CVE publication
   dates are left as captured.
 
-To scan your own code, [install TRUSCA](docker-compose.md) or follow the
+To scan your own code, [install BomLens Portal](docker-compose.md) or follow the
 [Quickstart](../quickstart.md).
 
 ## Run your own read-only demo

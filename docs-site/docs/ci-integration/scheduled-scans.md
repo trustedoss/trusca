@@ -8,7 +8,7 @@ sidebar_position: 5
 
 # Scheduled scans
 
-A scheduled scan is one TRUSCA starts on its own, on a recurring cadence, with no person clicking **Scan** and no CI job or webhook delivery involved. It is a third way to start a `source` scan, alongside the manual trigger and the [webhook](./webhooks.md) / CI paths.
+A scheduled scan is one BomLens Portal starts on its own, on a recurring cadence, with no person clicking **Scan** and no CI job or webhook delivery involved. It is a third way to start a `source` scan, alongside the manual trigger and the [webhook](./webhooks.md) / CI paths.
 
 The contract is opt-in both ways: with no schedule configured anywhere, nothing scans on its own, and a fresh install behaves exactly as it did before this feature existed. Configuration in this release is **API-only**; there is no settings-page UI yet.
 

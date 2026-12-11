@@ -21,7 +21,7 @@
 // iac, dast), and optionally its exit code to <check_type>.exit. This needs a
 // multibranch pipeline. For evidence uploads, add a Secret text credential and
 // put its id in TRUSTEDOSS_BASELINE_CREDENTIAL, then designate that key as the
-// baseline key for each check on the project's DevSecOps tab in TRUSCA. A
+// baseline key for each check on the project's DevSecOps tab in BomLens Portal. A
 // service account key is recommended. Jenkins cannot keep a credential from
 // pull request builds by itself, so keep the CHANGE_ID checks below.
 //
@@ -424,7 +424,7 @@ pipeline {
                             seconds=$((TRUSTEDOSS_BUILD_STARTED_MS / 1000))
                             TRUSTEDOSS_EXECUTED_AT="$(date -u -d "@$seconds" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$seconds" +%Y-%m-%dT%H:%M:%SZ)"
                             # >>> trusca-sarif-upload
-                            # Uploads each $TRUSTEDOSS_SARIF_DIR/<check_type>.sarif to TRUSCA. The GitHub
+                            # Uploads each $TRUSTEDOSS_SARIF_DIR/<check_type>.sarif to BomLens Portal. The GitHub
                             # Actions, GitLab CI and Jenkins templates carry a copy of this block, so change
                             # them together. It never fails the job, and the API key reaches curl on stdin,
                             # not on its command line.

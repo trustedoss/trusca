@@ -1,8 +1,8 @@
 # Security Policy
 
-The TRUSCA team takes the security of our software and our users seriously. This document describes how to report a vulnerability, what you can expect from us, and which versions we support.
+The BomLens Portal team takes the security of our software and our users seriously. This document describes how to report a vulnerability, what you can expect from us, and which versions we support.
 
-> **Reminder:** TRUSCA is itself an SCA (Software Composition Analysis) tool. We hold ourselves to the same standard we help our users enforce.
+> **Reminder:** BomLens Portal is itself an SCA (Software Composition Analysis) tool. We hold ourselves to the same standard we help our users enforce.
 
 ---
 
@@ -76,7 +76,7 @@ We do not currently run a paid bug bounty program. We may offer swag for high-qu
 
 ## Supported Versions
 
-TRUSCA is pre-1.0. Only the newest release receives security patches.
+BomLens Portal is pre-1.0. Only the newest release receives security patches.
 
 | Version | Support status |
 |---|---|
@@ -92,8 +92,8 @@ Because the project is pre-1.0, a minor release may change the HTTP API, the con
 
 This policy covers vulnerabilities in:
 
-- TRUSCA backend (`apps/backend/`)
-- TRUSCA frontend (`apps/frontend/`)
+- BomLens Portal backend (`apps/backend/`)
+- BomLens Portal frontend (`apps/frontend/`)
 - Bundled integrations and Celery tasks (`apps/backend/integrations/`, `apps/backend/tasks/`)
 - Official Docker images, Docker Compose configurations, and Helm chart
 - Official install / upgrade / backup / restore scripts (`scripts/`)
@@ -112,7 +112,7 @@ This policy covers vulnerabilities in:
 
 ## Hardening Guidance
 
-If you operate a TRUSCA deployment, we recommend reviewing:
+If you operate a BomLens Portal deployment, we recommend reviewing:
 
 - Enabling HTTPS at the edge (Traefik configuration is included in the production compose file).
 - Rotating the `SECRET_KEY` and the database passwords on installation.
@@ -141,4 +141,4 @@ Release tags are not GPG-signed and container images are not cosign-signed today
 | Conduct concerns | A private report to the maintainers, see [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) |
 | Everything else | [GitHub Issues](https://github.com/bomlens/bomlens-portal/issues) |
 
-Thank you for helping keep TRUSCA and its users safe.
+Thank you for helping keep BomLens Portal and its users safe.

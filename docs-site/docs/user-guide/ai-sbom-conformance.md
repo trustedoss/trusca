@@ -8,10 +8,10 @@ sidebar_position: 6
 
 # SBOM conformance baselines
 
-When an uploaded SBOM (software bill of materials) describes an AI system — it contains at least one CycloneDX `machine-learning-model` component — TRUSCA extends the [conformance verdict](./scans.md#conformance-verdict) with the **G7 AI SBOM minimum elements** checklist: 51 elements in seven clusters, each reported as present, missing, or needing human review. The checklist is advisory throughout; it never changes the overall pass / warn / fail verdict.
+When an uploaded SBOM (software bill of materials) describes an AI system (it contains at least one CycloneDX `machine-learning-model` component), BomLens Portal extends the [conformance verdict](./scans.md#conformance-verdict) with the **G7 AI SBOM minimum elements** checklist: 51 elements in seven clusters, each reported as present, missing, or needing human review. The checklist is advisory throughout; it never changes the overall pass / warn / fail verdict.
 
 :::note Audience
-Engineers and compliance leads who receive or produce AI SBOMs (ML-BOMs) and need to judge how complete they are. Assumes you can already [upload an SBOM](../ci-integration/sbom-upload.md) to a TRUSCA project.
+Engineers and compliance leads who receive or produce AI SBOMs (ML-BOMs) and need to judge how complete they are. Assumes you can already [upload an SBOM](../ci-integration/sbom-upload.md) to a BomLens Portal project.
 :::
 
 ## What the G7 minimum elements are
@@ -24,7 +24,7 @@ The timing is regulatory: the European Union's Artificial Intelligence Act (AI A
 
 Two baselines now score an uploaded document, and they differ in what they apply to.
 
-*2026 Minimum Elements for a Software Bill of Materials (SBOM)* (v2.1, published July 29, 2026 by CISA, the NSA and the FBI with fifteen international partners, among them Germany's BSI, Japan's METI and Korea's KISA) [replaces the NTIA minimum elements of 2021](https://www.cisa.gov/resources-tools/resources/2026-minimum-elements-software-bill-materials-sbom). It applies to all software rather than a subset, so TRUSCA measures it on **every CycloneDX document**, AI or not — 17 data fields and 6 practices, 23 checks in three clusters.
+*2026 Minimum Elements for a Software Bill of Materials (SBOM)* (v2.1, published July 29, 2026 by CISA, the NSA and the FBI with fifteen international partners, among them Germany's BSI, Japan's METI and Korea's KISA) [replaces the NTIA minimum elements of 2021](https://www.cisa.gov/resources-tools/resources/2026-minimum-elements-software-bill-materials-sbom). It applies to all software rather than a subset, so BomLens Portal measures it on **every CycloneDX document**, AI or not: 17 data fields and 6 practices, 23 checks in three clusters.
 
 Ten of the fields are new since 2021: SBOM author signature, data format name and version, generation context, tool name and version, SBOM version, component hash value and hash algorithm, and component license. One 2021 element, access control, was removed and folded into distribution and delivery.
 
@@ -36,17 +36,17 @@ Three things are worth knowing before reading the rows.
 
 **Identification is wider here than the submission criteria.** A component counts as identified under this baseline if it carries a PURL, a CPE, a SWHID, or an intrinsic identifier such as a hash — while the [PURL coverage check](../ci-integration/sbom-upload.md#read-the-conformance-verdict) still asks for a PURL. A file entry carrying only a hash is identified under one and short under the other, and the report says both rather than only the stricter one.
 
-One row will not pass on a TRUSCA-generated document: **SBOM author signature** looks for a signature carried inside the document, and TRUSCA signs detached — a signature file beside the SBOM ([verify it here](../ci-integration/sbom-signature-verification.md)). The row carries a review note saying so, because a supplier who signed detached should not be read as having left the document unsigned.
+One row will not pass on a document BomLens Portal generated: **SBOM author signature** looks for a signature carried inside the document, and BomLens Portal signs detached, with a signature file beside the SBOM ([verify it here](../ci-integration/sbom-signature-verification.md)). The row carries a review note saying so, because a supplier who signed detached should not be read as having left the document unsigned.
 
 The API returns these as `cisa-*` entries in the same `checks[]` array. A row that is not a pass may also carry `guidance` (the CycloneDX fragment that would satisfy it) or `review` (what a person has to establish instead), joined at read time.
 
 ## Upload an ML-BOM
 
-There is no separate upload path or setting. Send the document through the regular received-SBOM ingest — see [Upload an SBOM](../ci-integration/sbom-upload.md) — and TRUSCA detects the AI content automatically:
+There is no separate upload path or setting. Send the document through the regular received-SBOM ingest (see [Upload an SBOM](../ci-integration/sbom-upload.md)) and BomLens Portal detects the AI content automatically:
 
 - **CycloneDX `specVersion` 1.7 is accepted.** 1.7 is the version that carries the ML-BOM fields (`modelCard`, model parameters, dataset governance). Earlier versions (`1.2`–`1.6`) remain accepted as before.
 - **Detection is automatic.** If the document contains at least one component of type `machine-learning-model`, the 51 G7 checks are appended to the scan's conformance verdict. The document's own subject counts: a BOM published *about* a model carries it in `metadata.component` rather than in the component list, and that is read the same way. Documents without one get the core checks and the [regulatory field checks](../ci-integration/sbom-upload.md#regulatory-field-checks-advisory) only.
-- **Any generator works.** Tools such as BomLens or the OWASP AIBOM Generator emit CycloneDX 1.7 ML-BOMs that TRUSCA evaluates out of the box; a hand-assembled document is fine too, as long as it is valid CycloneDX JSON.
+- **Any generator works.** Tools such as BomLens or the OWASP AIBOM Generator emit CycloneDX 1.7 ML-BOMs that BomLens Portal evaluates out of the box; a hand-assembled document is fine too, as long as it is valid CycloneDX JSON.
 
 ## Read the checklist
 
@@ -100,7 +100,7 @@ The G7 elements enumerate the inventory facts that regulatory technical document
 The response's `regulatory_crosswalk.frameworks[]` block rolls the mapped elements up per framework — present, gap, or needs human review — and the scan detail page's conformance panel shows the same rollup. The classic (non-AI) checks map to BSI TR-03183-2 and the NTIA minimum elements the same way; the field shapes and the rollup semantics are documented at [Upload an SBOM → Regulatory crosswalk](../ci-integration/sbom-upload.md#regulatory-crosswalk).
 
 :::note Not a compliance determination
-The crosswalk is a documentation-preparation aid. TRUSCA does not certify or determine compliance with the EU AI Act, the Korean AI Framework Act, or any other regulation — it covers only what an SBOM can carry. The AI Act's fairness and non-discrimination duties (bias examination, the fundamental-rights impact assessment) have no SBOM-expressible element and are not covered; an AI Framework Act 제32조 link points at the duty's subject, not a determination that the duty applies to your system. This is a summary; the response carries the crosswalk's own disclaimer in full, quoted under [SBOM upload](../ci-integration/sbom-upload.md).
+The crosswalk is a documentation-preparation aid. BomLens Portal does not certify or determine compliance with the EU AI Act, the Korean AI Framework Act, or any other regulation; it covers only what an SBOM can carry. The AI Act's fairness and non-discrimination duties (bias examination, the fundamental-rights impact assessment) have no SBOM-expressible element and are not covered; an AI Framework Act 제32조 link points at the duty's subject, not a determination that the duty applies to your system. This is a summary; the response carries the crosswalk's own disclaimer in full, quoted under [SBOM upload](../ci-integration/sbom-upload.md).
 :::
 
 ## Usage-scenario license verdicts {#ai-usage-verdicts}
@@ -133,7 +133,7 @@ Two things follow from where the verdict is computed. It is calculated when you 
 
 ## What the tool does not check
 
-The working principle — shared with the OpenChain AI SBOM guidance — is **generate with tools, interpret with humans**. TRUSCA verifies that a field is present and extracts its value; it does not vouch for what the value means:
+The working principle, shared with the OpenChain AI SBOM guidance, is **generate with tools, interpret with humans**. BomLens Portal verifies that a field is present and extracts its value; it does not vouch for what the value means:
 
 - **Non-standard license interpretation.** Many model licenses (OpenRAIL variants, bespoke research licenses) have no SPDX identifier and terms that require legal reading. The *Model license* check confirms a license entry exists — whether its terms permit your use is a policy and legal call.
 - **Dataset provenance truth.** The *Dataset provenance* check confirms a provenance or governance field is filled in. Whether the stated origin is accurate — and whether the data was lawfully collected — is not machine-verifiable from the SBOM.
@@ -158,7 +158,7 @@ The document has no component with `"type": "machine-learning-model"` — many A
 
 ### The upload is rejected with `422`
 
-TRUSCA releases earlier than this feature reject `specVersion: 1.7` at ingest. Upgrade the portal, then re-upload. The `detail` field of the error names the exact reason — see [Upload an SBOM → Troubleshooting](../ci-integration/sbom-upload.md#troubleshooting).
+BomLens Portal releases earlier than this feature reject `specVersion: 1.7` at ingest. Upgrade the portal, then re-upload. The `detail` field of the error names the exact reason; see [Upload an SBOM → Troubleshooting](../ci-integration/sbom-upload.md#troubleshooting).
 
 ### Many rows say "requires human review"
 
@@ -173,4 +173,4 @@ The model component has no `purl`, so it was not persisted to the component list
 - [Upload an SBOM](../ci-integration/sbom-upload.md) — the ingest endpoint, fields, and errors
 - [Scans → SBOM upload](./scans.md#received-sboms-uploaded) — how `sbom`-kind scans behave
 - [Scans → Conformance verdict](./scans.md#conformance-verdict) — the nine core checks the G7 rows extend
-- [SBOM](./sbom.md) — exporting SBOMs that TRUSCA generates
+- [SBOM](./sbom.md): exporting SBOMs that BomLens Portal generates

@@ -1,14 +1,14 @@
 ---
 id: triage
 title: Triage
-description: The consolidated map of TRUSCA triage — how a finding flows across VEX vulnerability triage, component approval, and the build gate.
+description: "The consolidated map of BomLens Portal triage: how a finding flows across VEX vulnerability triage, component approval, and the build gate."
 sidebar_label: Triage
 sidebar_position: 5
 ---
 
 # Triage
 
-**Triage** is where a raw scan result becomes a decision. TRUSCA has three triage surfaces, each documented in full on its own page: **VEX vulnerability triage** for CVEs, **component approval** for conditional-license components, and the **build gate** that turns those decisions into a pass/fail for CI. This page is the map that ties them together — one place to see how a single finding travels across all three, and, just as important, **which decisions actually reach the build gate and which do not**.
+**Triage** is where a raw scan result becomes a decision. BomLens Portal has three triage surfaces, each documented in full on its own page: **VEX vulnerability triage** for CVEs, **component approval** for conditional-license components, and the **build gate** that turns those decisions into a pass/fail for CI. This page is the map that ties them together, one place to see how a single finding travels across all three, and, just as important, **which decisions actually reach the build gate and which do not**.
 
 VEX (Vulnerability Exploitability eXchange) is the standard vocabulary for recording whether a CVE (Common Vulnerabilities and Exposures) genuinely affects your product. A CVE is the public identifier for a known vulnerability.
 

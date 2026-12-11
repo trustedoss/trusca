@@ -1,22 +1,22 @@
 ---
 id: intro
 title: 소개
-description: TRUSCA — 자체 호스팅 가능한 Apache-2.0 SCA 포털. CVE, 라이선스 컴플라이언스, SBOM을 하나의 UI에서 관리합니다.
+description: BomLens Portal — 자체 호스팅 가능한 Apache-2.0 SCA 포털. CVE, 라이선스 컴플라이언스, SBOM을 하나의 UI에서 관리합니다.
 sidebar_label: 소개
 sidebar_position: 0
 slug: /intro
 ---
 
-# TRUSCA
+# BomLens Portal
 
-**TRUSCA**는 Trusted SCA에서 온 이름으로, 자체 호스팅이 가능한
+**BomLens Portal**은 자체 호스팅이 가능한
 Apache-2.0 라이선스의 SCA(Software Composition Analysis) 플랫폼입니다.
 CVE 추적, 라이선스 컴플라이언스, SBOM 관리를 한 화면에서 통합 제공하며,
 상용 제품과 달리 사용자 수에 따른 라이선스 비용 없이 운영할 수 있습니다.
 
 ## 시작 지점
 
-TRUSCA가 처음이라면 권장 경로를 따르십시오. 각 단계는 앞 단계를 바탕으로 이어집니다.
+BomLens Portal이 처음이라면 권장 경로를 따르십시오. 각 단계는 앞 단계를 바탕으로 이어집니다.
 
 1. **5분 안에 체험**: [Quickstart](./quickstart.md)에서 몇 개의 명령으로 데모 데이터셋과 함께 실행합니다.
 2. **실제 프로젝트 첫 스캔**: [Quickstart 5단계](./quickstart.md#first-real-scan)에서 데모 스택 그대로 프로젝트를 등록하고 자기 코드를 스캔합니다.
@@ -33,7 +33,7 @@ TRUSCA가 처음이라면 권장 경로를 따르십시오. 각 단계는 앞 �
 | 취약점 탐지 | Trivy가 로컬 DB를 통해 NVD + OSV + GHSA + EPSS + KEV와 컴포넌트를 매칭합니다. 주간 DB 갱신 시 새로운 CVE가 자동으로 반영됩니다. |
 | 컨테이너 스캔 | Trivy가 컨테이너 이미지의 OS 패키지 CVE를 탐지합니다. |
 | SBOM 내보내기 | CycloneDX(JSON / XML) + SPDX(JSON / Tag-Value), byte-stable. |
-| SBOM 받기 | 고객 도구가 만든 CycloneDX 또는 SPDX SBOM을 업로드하면, TRUSCA가 소스를 복제하지 않고 적합성(pass / warn / fail)을 채점하고 CVE를 매칭합니다. |
+| SBOM 받기 | 고객 도구가 만든 CycloneDX 또는 SPDX SBOM을 업로드하면, BomLens Portal이 소스를 복제하지 않고 적합성(pass / warn / fail)을 채점하고 CVE를 매칭합니다. |
 | CI/CD 통합 | GitHub Action, GitLab CI 템플릿, Jenkinsfile 예제, REST API + API Key. Critical CVE 또는 금지 라이선스 발견 시 빌드 게이트가 `exit 1`을 반환합니다. |
 | 워크플로 | 컴포넌트 승인, 추가 전용 감사 로그, 이메일·Slack·Teams 알림. |
 | 다국어 | 영어·한국어. UI·오류 메시지·본 문서 모두 지원합니다. |

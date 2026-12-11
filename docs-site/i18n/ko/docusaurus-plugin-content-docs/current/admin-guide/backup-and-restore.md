@@ -330,7 +330,7 @@ cron 대신 systemd 타이머를 선호한다면:
 ```ini
 # /etc/systemd/system/trustedoss-backup.service
 [Unit]
-Description=TRUSCA nightly backup
+Description=BomLens Portal nightly backup
 
 [Service]
 Type=oneshot
@@ -341,7 +341,7 @@ StandardError=journal
 
 # /etc/systemd/system/trustedoss-backup.timer
 [Unit]
-Description=TRUSCA nightly backup timer
+Description=BomLens Portal nightly backup timer
 
 [Timer]
 OnCalendar=*-*-* 03:00:00

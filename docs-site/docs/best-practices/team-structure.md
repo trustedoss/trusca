@@ -1,14 +1,14 @@
 ---
 id: team-structure
 title: Team structure
-description: Organize TRUSCA Organizations, Teams, and roles — Super Admin / Team Admin / Developer, team-only vs org-wide project visibility, and when to split a team.
+description: "Organize BomLens Portal Organizations, Teams, and roles: Super Admin / Team Admin / Developer, team-only vs org-wide project visibility, and when to split a team."
 sidebar_label: Team structure
 sidebar_position: 3
 ---
 
 # Team structure
 
-TRUSCA models authorization as one **Organization**, many **Teams**, and three **Roles**. Projects belong to teams; roles are granted per team. The structure decides who can scan what, who can dispose approvals, and who sees which projects — so it is worth designing rather than growing by accident. This page helps you choose a team layout that matches how your engineering org actually works.
+BomLens Portal models authorization as one **Organization**, many **Teams**, and three **Roles**. Projects belong to teams; roles are granted per team. The structure decides who can scan what, who can dispose approvals, and who sees which projects, so it is worth designing rather than growing by accident. This page helps you choose a team layout that matches how your engineering org actually works.
 
 :::note Audience
 `super_admin` laying out the organization at install time, and `team_admin` deciding whether their team should split. Familiarity with the [RBAC model](../admin-guide/users-and-teams.md). RBAC is Role-Based Access Control — permissions attach to roles, not individuals.

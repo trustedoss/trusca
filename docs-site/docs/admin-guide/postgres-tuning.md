@@ -1,7 +1,7 @@
 ---
 id: postgres-tuning
 title: Postgres sizing and connection tuning
-description: Size Postgres max_connections against TRUSCA's own pool knobs across the backend, worker, and beat processes, using the formula the backend enforces at boot.
+description: Size Postgres max_connections against BomLens Portal's own pool knobs across the backend, worker, and beat processes, using the formula the backend enforces at boot.
 sidebar_label: Postgres sizing and tuning
 sidebar_position: 8.6
 ---
@@ -12,7 +12,7 @@ sidebar_position: 8.6
 `super_admin` operators sizing Postgres for a production deployment, or diagnosing connection exhaustion on an existing one. Assumes familiarity with `.env` / Helm values and basic Postgres administration.
 :::
 
-TRUSCA does not run one connection pool against Postgres - it runs several, one per process, and every one of them is a separate SQLAlchemy engine with its own `pool_size` + `max_overflow`. Sizing Postgres correctly means adding all of them up, not tuning any single one in isolation. This page covers that arithmetic and where TRUSCA-side tuning ends and your own Postgres instance's tuning begins.
+BomLens Portal does not run one connection pool against Postgres - it runs several, one per process, and every one of them is a separate SQLAlchemy engine with its own `pool_size` + `max_overflow`. Sizing Postgres correctly means adding all of them up, not tuning any single one in isolation. This page covers that arithmetic and where the portal's own tuning ends and your own Postgres instance's tuning begins.
 
 ## Which processes hold a pool
 
@@ -90,7 +90,7 @@ total   = 8 + 6 + 2 + 5 = 21   (fits max_connections=100 comfortably)
 
 Each pool knob is independently clamped (200 for a pool size, 200 for overflow) so a single fat-fingered value cannot exhaust `max_connections` on its own; raising a knob past that ceiling is logged at WARNING and clamped down rather than applied.
 
-## What TRUSCA tunes, and what it leaves to you
+## What BomLens Portal tunes, and what it leaves to you
 
 Neither the production `docker-compose.yml` nor the Helm chart's bundled Postgres applies any `shared_buffers` / `work_mem` / `effective_cache_size` tuning - both run Postgres with its own upstream defaults, sized only by the container resource limits (`docker-compose.yml`: 2 CPU / 2 GB; the chart's `postgres.resources`: 250m–2 CPU / 256Mi–2Gi). The one place a tuned `command:` exists in this repository is the **demo overlay** (`docker-compose.demo.yml`), which sets `shared_buffers=256MB`, `effective_cache_size=768MB`, and `max_connections=60` for a deliberately small 4 GB evaluation box - those numbers are sized to that overlay's own resource limits, not a general recommendation, and are not meant to be copied onto a production instance with different RAM.
 
@@ -98,7 +98,7 @@ Sizing Postgres' own memory parameters for your instance is standard Postgres ad
 
 ### Managed / external Postgres
 
-The Helm chart's bundled Postgres is a single Pod with no replication - suitable for evaluation, not production HA (`postgres.bundled: true`, see [Install on Kubernetes with Helm](../installation/helm.md#self-hosted-ha)). For production, that guide recommends `postgres.bundled: false` against a managed instance (Cloud SQL, RDS) or a dedicated in-cluster operator (CloudNativePG, the Zalando operator). In that shape, memory tuning, storage IOPS, replication, and failover are the managed service's or the operator's job, not this chart's. What stays TRUSCA's job either way is the connection-budget math above: hand your DBA (or your managed-instance console) the `total` you calculated and ask for `max_connections` at least that high, with headroom for future replica growth.
+The Helm chart's bundled Postgres is a single Pod with no replication - suitable for evaluation, not production HA (`postgres.bundled: true`, see [Install on Kubernetes with Helm](../installation/helm.md#self-hosted-ha)). For production, that guide recommends `postgres.bundled: false` against a managed instance (Cloud SQL, RDS) or a dedicated in-cluster operator (CloudNativePG, the Zalando operator). In that shape, memory tuning, storage IOPS, replication, and failover are the managed service's or the operator's job, not this chart's. What stays BomLens Portal's job either way is the connection-budget math above: hand your DBA (or your managed-instance console) the `total` you calculated and ask for `max_connections` at least that high, with headroom for future replica growth.
 
 ## Verify it worked
 

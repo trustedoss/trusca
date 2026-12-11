@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-name: 'TRUSCA Scan'
-description: 'Trigger a TRUSCA scan and gate the build on Critical CVEs / forbidden licenses.'
+name: 'BomLens Portal Scan'
+description: 'Trigger a BomLens Portal scan and gate the build on Critical CVEs / forbidden licenses.'
 author: 'TrustedOSS'
 branding:
   icon: 'shield'
@@ -16,13 +16,13 @@ branding:
 # -----------------------------------------------------------------------------
 inputs:
   api-url:
-    description: 'TrustedOSS Portal API base URL (e.g., https://trustedoss.example.com). Trailing slash is allowed.'
+    description: 'BomLens Portal API base URL (e.g., https://trustedoss.example.com). Trailing slash is allowed.'
     required: true
   api-key:
-    description: 'TrustedOSS API key (use a GitHub secret). Format: tos_<8-char prefix>_<32-char secret>.'
+    description: 'BomLens Portal API key (use a GitHub secret). Format: tos_<8-char prefix>_<32-char secret>.'
     required: true
   project-id:
-    description: 'TrustedOSS project UUID — the last path segment of the project URL.'
+    description: 'BomLens Portal project UUID, the last path segment of the project URL.'
     required: true
   scan-kind:
     description: 'Scan pipeline to enqueue. "source" runs cdxgen + Trivy. "container" runs Trivy.'
@@ -105,7 +105,7 @@ outputs:
       ordinary case. `empty_no_manifests` and `empty_with_manifests` both mean
       no components were produced, so a passing gate reflects the absence of
       anything to judge rather than a clean result; the first is expected for a
-      build system TRUSCA cannot read, the second points at a scan failure.
+      build system BomLens Portal cannot read, the second points at a scan failure.
       Empty on a portal too old to report it.
     value: ${{ steps.gate.outputs.component_outcome }}
   kev-gate-count:

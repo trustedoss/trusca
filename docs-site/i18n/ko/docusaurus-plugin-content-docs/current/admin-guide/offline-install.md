@@ -172,7 +172,7 @@ bash scripts/install.sh --no-prompt --offline /path/to/bomlens-portal-offline-bu
 엔진 워커가 Docker에 접근하는 통로인 `docker-socket-proxy` 이미지도
 번들에 들어 있지 않습니다.
 
-TRUSCA는 BomLens 이미지를 다이제스트로 실행합니다. 각 이미지는 멀티 플랫폼
+BomLens Portal은 BomLens 이미지를 다이제스트로 실행합니다. 각 이미지는 멀티 플랫폼
 인덱스이므로 인덱스 전체를 복사해야 합니다. 플랫폼 하나의 이미지만 복사하면
 다이제스트가 달라져, 고정된 다이제스트로 받는 단계에서 실패합니다. 연결된
 호스트에서, 설치할 릴리스의 저장소로 고정된 참조를 확인합니다.
@@ -200,7 +200,7 @@ skopeo copy --all --preserve-digests \
 디렉터리로 복사하고(대상을 `oci:/path/to/bomlens:<tag>`로 지정) 그
 디렉터리를 망 분리 구간 너머로 옮긴 뒤, 같은 옵션으로 레지스트리에 복사합니다.
 
-그다음 TRUSCA가 복사본을 쓰도록, 같은 태그와 다이제스트로 설정합니다.
+그다음 BomLens Portal이 복사본을 쓰도록, 같은 태그와 다이제스트로 설정합니다.
 
 ```bash
 # 포털의 .env
@@ -251,7 +251,7 @@ done
 SCAN_BOMLENS_STAGE1_IMAGE_PREFIX=<your-registry>/cdxgen/
 ```
 
-TRUSCA는 이 값을 BomLens의 `CDXGEN_IMAGE_PREFIX`로 실행 계획에 넘기고,
+BomLens Portal은 이 값을 BomLens의 `CDXGEN_IMAGE_PREFIX`로 실행 계획에 넘기고,
 실행 계획은 각 이미지를 그 아래 이름과 공개된 다이제스트로 지정합니다(예:
 `<your-registry>/cdxgen/cdxgen-alpine-node24:13.3.0@sha256:...`). 끝에 `/`가
 없으면 붙입니다. 값은 레지스트리 호스트(점이나 포트가 있거나 `localhost`)와

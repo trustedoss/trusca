@@ -8,7 +8,7 @@ sidebar_position: 5
 
 # 취약점 데이터 출처
 
-TRUSCA는 5개 공개 취약점 피드를 컴파일한 번들인 **Trivy DB**로 SBOM을 CVE에 대조합니다. 본 페이지는 각 출처가 무엇을 기여하는지, 언제 갱신되는지, 어떤 생태계를 커버하는지 정리한 레퍼런스입니다.
+BomLens Portal은 5개 공개 취약점 피드를 컴파일한 번들인 **Trivy DB**로 SBOM을 CVE에 대조합니다. 본 페이지는 각 출처가 무엇을 기여하는지, 언제 갱신되는지, 어떤 생태계를 커버하는지 정리한 레퍼런스입니다.
 
 :::note 대상 독자
 "이 CVE는 어디서 오는가?", "왜 이 생태계는 빠졌나?"에 답해야 하는 보안 리드·감사인·운영자. 다운로드·갱신·air-gapped 미러 같은 운영자 라이프사이클은 [취약점 데이터 (Trivy DB)](../admin-guide/vulnerability-data.md)를 참조하세요.
@@ -118,7 +118,7 @@ Dependency-Track 급 도구와 비교해 Trivy DB는 finding별로 다음 신호
 
 - 상용 SCA 도구가 번들하는 독점 피드의 큐레이션된 취약점 리서치 — 설계상 공개 피드만 사용.
 - NVD로 흘러드는 것 외 벤더 어드바이저리(Oracle CPU, Microsoft MSRC). 향후 릴리스에서 추가 Trivy data source로 붙일 수 있음.
-- **Trivy DB 신호로서의** reachability — Trivy DB는 reachability를 담지 않습니다. TRUSCA는 reachability를 실행하지만, Trivy DB 데이터가 아니라 **Go**를 위한 별도 `govulncheck` 분석기로 실행합니다([분석 유형 → Reachability](./analysis-types.md#reachability-detail) 참조). Go finding을 reachable / not-reachable / not-analysed로 표시하며, 다른 생태계의 finding은 분석되지 않고 "영향 가능"으로 표시됩니다.
+- **Trivy DB 신호로서의** reachability — Trivy DB는 reachability를 담지 않습니다. BomLens Portal은 reachability를 실행하지만, Trivy DB 데이터가 아니라 **Go**를 위한 별도 `govulncheck` 분석기로 실행합니다([분석 유형 → Reachability](./analysis-types.md#reachability-detail) 참조). Go finding을 reachable / not-reachable / not-analysed로 표시하며, 다른 생태계의 finding은 분석되지 않고 "영향 가능"으로 표시됩니다.
 
 ## 트리아지에의 의미
 

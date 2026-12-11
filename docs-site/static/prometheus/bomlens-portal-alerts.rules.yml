@@ -1,4 +1,4 @@
-# TrustedOSS Portal - example Prometheus alerting rules (#438).
+# BomLens Portal - example Prometheus alerting rules (#438).
 #
 # Covers only series /metrics already publishes (METRICS_ENABLED=true; see
 # the admin guide's "Alerting" page for how to load this file and wire it to
@@ -47,7 +47,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "TRUSCA vulnerability database has not refreshed in over 2x its configured interval"
+          summary: "BomLens Portal vulnerability database has not refreshed in over 2x its configured interval"
           description: >-
             Scans keep succeeding against a stale database with no error anywhere -
             see oncall-runbook.md Scenario 1.
@@ -67,7 +67,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "TRUSCA background task recorder has stopped advancing"
+          summary: "BomLens Portal background task recorder has stopped advancing"
           description: >-
             Recording history is designed never to fail a task, so a missing DB
             grant or unrun migration produces no error anywhere - only that this
@@ -83,7 +83,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "TRUSCA auto-backup has not succeeded in 3 days"
+          summary: "BomLens Portal auto-backup has not succeeded in 3 days"
           description: "See oncall-runbook.md Scenario 2."
           runbook_scenario: "2"
 
@@ -99,7 +99,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "TRUSCA workspace volume is at or above its hard limit"
+          summary: "BomLens Portal workspace volume is at or above its hard limit"
           description: >-
             New scans are blocked at DISK_HARD_LIMIT_PCT. See oncall-runbook.md
             Scenario 4 - this only covers the workspace mount, not the host disk
@@ -122,7 +122,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "TRUSCA scan queue backlog is over threshold"
+          summary: "BomLens Portal scan queue backlog is over threshold"
           description: "See oncall-runbook.md Scenario 5."
           runbook_scenario: "5"
 
@@ -132,6 +132,6 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "TRUSCA default queue backlog is over threshold"
+          summary: "BomLens Portal default queue backlog is over threshold"
           description: "See oncall-runbook.md Scenario 5."
           runbook_scenario: "5"

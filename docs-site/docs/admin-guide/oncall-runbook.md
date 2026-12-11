@@ -1,7 +1,7 @@
 ---
 id: oncall-runbook
 title: On-call runbook
-description: First-response playbook for PagerDuty / production alerts targeting TRUSCA.
+description: First-response playbook for PagerDuty / production alerts targeting BomLens Portal.
 sidebar_label: On-call runbook
 sidebar_position: 99
 ---
@@ -9,7 +9,7 @@ sidebar_position: 99
 # On-call runbook
 
 Quick-reference playbook for the most common PagerDuty / notification
-alerts against a production TRUSCA stack. Each scenario lists:
+alerts against a production BomLens Portal stack. Each scenario lists:
 
 - **Symptom** — what triggered the page
 - **Customer impact** — what users can/cannot do right now
@@ -41,7 +41,7 @@ ACCESS_TOKEN=$(curl -fsS -X POST "https://<your-host>/api/auth/login" \
 ## Scenario 1 — Trivy DB stale or missing
 
 ### Symptom
-PagerDuty: `TrustedOSSVulnDbStale` (example rule, see [Alerting](./alerting.md)) or `TRUSCA Trivy DB missing on worker`. The `/admin/health → Vulnerability data` card's Trivy DB panel shows the same freshness classification.
+PagerDuty: `TrustedOSSVulnDbStale` (example rule, see [Alerting](./alerting.md)) or `BomLens Portal Trivy DB missing on worker`. The `/admin/health → Vulnerability data` card's Trivy DB panel shows the same freshness classification.
 
 ### Customer impact
 - New scans CAN still be queued — `cdxgen` + scancode still produce SBOMs and licence findings.
@@ -150,7 +150,7 @@ docker-compose -f docker-compose.yml exec backend df -h /opt/trustedoss/backups
 ## Scenario 3 — Scan stuck in `running` for ≥ 4 hours
 
 ### Symptom
-PagerDuty: `TRUSCA scan running > 4h for project X`. No rule in [Alerting](./alerting.md#what-is-not-covered-here-and-why) produces this yet, since `/metrics` publishes a count of scans by status, not how long any one of them has been running, so this page currently has to come from your own query against the API or database rather than `/metrics`.
+PagerDuty: `BomLens Portal scan running > 4h for project X`. No rule in [Alerting](./alerting.md#what-is-not-covered-here-and-why) produces this yet, since `/metrics` publishes a count of scans by status, not how long any one of them has been running, so this page currently has to come from your own query against the API or database rather than `/metrics`.
 
 ### Customer impact
 - That project: blocked from new scans (one-running-at-a-time).

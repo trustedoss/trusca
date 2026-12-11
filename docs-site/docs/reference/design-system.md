@@ -1,7 +1,7 @@
 ---
 id: design-system
 title: Design system
-description: TRUSCA design system — tokens (colour, spacing, radius, shadow, motion, typography), component conventions, micro-interactions, accessibility, and the W11 visual-identity refresh.
+description: "BomLens Portal design system: tokens (colour, spacing, radius, shadow, motion, typography), component conventions, micro-interactions, accessibility, and the W11 visual-identity refresh."
 sidebar_label: Design system
 sidebar_position: 10
 ---
@@ -22,7 +22,7 @@ This page is the single source of truth for visual decisions. The implementation
 
 ## Philosophy
 
-TRUSCA is a **risk-first, information-dense, modern enterprise SCA** tool. The visual identity must:
+BomLens Portal is a **risk-first, information-dense, modern enterprise SCA** tool. The visual identity must:
 
 1. **Communicate severity at a glance.** Risk colours (Critical / High / Medium / Low / Info) appear next to a textual label and an icon or dot — colour is never the sole signal.
 2. **Pack data without feeling cramped.** Compact 40 px table rows; 256 px sidebar; 56 px global bar; 16 / 20 / 24 px card padding scale.
@@ -293,7 +293,7 @@ The names still hold: `--brand` is "the accent, whatever the theme decides that 
 
 ### Mirroring scope
 
-TRUSCA and BomLens share a lineage and are reviewed against each other. That review has a boundary, and it runs here:
+BomLens Portal and BomLens share a lineage and are reviewed against each other. That review has a boundary, and it runs here:
 
 - **Neutral tokens are family assets.** Canvas, card, border, muted, the shadcn semantic set — these are conventions, and matching them is not imitation.
 - **The accent, the dark palette and the shell skeleton are product identity.** The navy accent with the teal logo, the slate dark theme, the ink global bar, the sidebar grouping. These are deliberately not mirrored in either direction, and a parity review that proposes converging them is proposing to delete the difference the product is being built to have.

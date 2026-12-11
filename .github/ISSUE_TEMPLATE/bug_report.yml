@@ -58,7 +58,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: TrustedOSS Portal version
+      label: BomLens Portal version
       description: The release tag you deployed (your `IMAGE_TAG`, or the chart's `appVersion`), or the Git commit SHA if running from source.
       placeholder: v0.22.4 / 9c19b5a
     validations:

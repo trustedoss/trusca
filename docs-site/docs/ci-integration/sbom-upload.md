@@ -1,28 +1,28 @@
 ---
 id: sbom-upload
 title: Upload an SBOM
-description: Upload a CycloneDX or SPDX SBOM that an external tool already produced — TRUSCA queues a scan that matches CVEs, classifies declared licenses, scores conformance, and runs the build gate.
+description: Upload a CycloneDX or SPDX SBOM that an external tool already produced. BomLens Portal queues a scan that matches CVEs, classifies declared licenses, scores conformance, and runs the build gate.
 sidebar_label: Upload an SBOM
 sidebar_position: 5
 ---
 
 # Upload an SBOM
 
-Already have an SBOM (software bill of materials) from another tool? Upload it to an existing TRUSCA project and TRUSCA matches its components against vulnerability data, classifies declared licenses, builds the dependency graph, scores the SBOM's conformance, and runs the build gate — without cloning or scanning your source. Both **CycloneDX-JSON** and **SPDX** (JSON or Tag-Value) are accepted.
+Already have an SBOM (software bill of materials) from another tool? Upload it to an existing BomLens Portal project and BomLens Portal matches its components against vulnerability data, classifies declared licenses, builds the dependency graph, scores the SBOM's conformance, and runs the build gate, without cloning or scanning your source. Both **CycloneDX-JSON** and **SPDX** (JSON or Tag-Value) are accepted.
 
 The endpoint is `POST /v1/projects/{project_id}/sbom-ingest`. It is asynchronous: a successful request returns `202 Accepted` with a queued scan row, and you poll the scan to read the result.
 
 :::note Audience
-Engineers and CI pipelines that produce a CycloneDX JSON SBOM with a tool of their own (for example a build that runs cdxgen) and want TRUSCA to analyze it. You need a TRUSCA API key — see [API keys](../admin-guide/api-keys.md).
+Engineers and CI pipelines that produce a CycloneDX JSON SBOM with a tool of their own (for example a build that runs cdxgen) and want BomLens Portal to analyze it. You need a BomLens Portal API key; see [API keys](../admin-guide/api-keys.md).
 :::
 
 :::caution Not a Dependency-Track endpoint
-TRUSCA is **not** Dependency-Track API compatible. The Dependency-Track flow — `POST /api/v1/bom` with an `X-Api-Key` header, an `autoCreate` form field, and a base64 `bom` field — does not work here. Use the TRUSCA endpoint, the `Authorization: Bearer` header, and the multipart fields documented below. The project must already exist; there is no auto-create.
+BomLens Portal is **not** Dependency-Track API compatible. The Dependency-Track flow (`POST /api/v1/bom` with an `X-Api-Key` header, an `autoCreate` form field, and a base64 `bom` field) does not work here. Use the BomLens Portal endpoint, the `Authorization: Bearer` header, and the multipart fields documented below. The project must already exist; there is no auto-create.
 :::
 
 ## Prerequisites
 
-- A TRUSCA API key in the `tos_<prefix>_<secret>` format. Create one at **/integrations → API keys → Create API key**; see [API keys](../admin-guide/api-keys.md) for the scope model.
+- A BomLens Portal API key in the `tos_<prefix>_<secret>` format. Create one at **/integrations → API keys → Create API key**; see [API keys](../admin-guide/api-keys.md) for the scope model.
 - The target **project already exists**. Copy its UUID from **Project Settings → CI/CD**. Uploading an SBOM does not create a project.
 - The API key's scope covers that project — a `project`-scoped key bound to it, or a `team`-scoped key for a project the team owns.
 - A **CycloneDX-JSON** document (supported `specVersion` values are `1.2` through `1.7`; 1.7 adds the ML-BOM fields — see [AI SBOM conformance](../user-guide/ai-sbom-conformance.md)) **or** an **SPDX** document in JSON or Tag-Value form. Trivy auto-detects the format for CVE matching; SPDX is mapped to CycloneDX for component persistence. SPDX RDF/XML is not accepted.
@@ -35,7 +35,7 @@ Send the document as `multipart/form-data`:
 | Field | Required | Example | Description |
 |---|---|---|---|
 | `sbom` | yes | `@bom.cdx.json` | The CycloneDX JSON SBOM file. |
-| `ref` | no | `main` | The git ref the SBOM was produced from (branch name, tag, or full ref). TRUSCA normalizes it into a retention key. |
+| `ref` | no | `main` | The git ref the SBOM was produced from (branch name, tag, or full ref). BomLens Portal normalizes it into a retention key. |
 | `release` | no | `v1.2.3` | A release or version label for the resulting snapshot. |
 
 Authenticate with the API key as a bearer token. The header is `Authorization: Bearer <API_KEY>` — **not** `X-Api-Key`.
@@ -79,7 +79,7 @@ printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
 
 ## Read the conformance verdict
 
-When you upload an SBOM, TRUSCA scores its **quality** against a fixed bar before (and regardless of) matching — so a "shell" SBOM with no versions, no package URLs, or no dependency graph is flagged rather than silently producing an empty result. Read the verdict with:
+When you upload an SBOM, BomLens Portal scores its **quality** against a fixed bar before (and regardless of) matching, so a "shell" SBOM with no versions, no package URLs, or no dependency graph is flagged rather than silently producing an empty result. Read the verdict with:
 
 ```bash
 printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
@@ -112,7 +112,7 @@ The response is the verdict for that scan:
 - **Mandatory checks**: a timestamp, tool info, a top-level component with name and version, 100% component name+version, PURL coverage at or above `SBOM_CONFORMANCE_PURL_MIN_PCT` (default `90`), no `pkg:generic` placeholders, and a transitive dependency graph.
 - **Recommended checks** (warn only): license coverage at or above `SBOM_CONFORMANCE_LICENSE_MIN_PCT` (default `80`) and hash coverage at or above `SBOM_CONFORMANCE_HASH_MIN_PCT` (default `50`).
 - **Regulatory field checks** (CycloneDX only, verdict-neutral): five per-component field coverage checks at or above `SBOM_CONFORMANCE_FIELD_MIN_PCT` (default `80`) — see [Regulatory field checks](#regulatory-field-checks-advisory) below. They never change `result`.
-- A `fail` verdict does **not** abort the ingest — TRUSCA still matches CVEs and classifies licenses so you get the partial result alongside the concrete reasons. Use the verdict to decide whether to accept a supplier's SBOM or send it back.
+- A `fail` verdict does **not** abort the ingest: BomLens Portal still matches CVEs and classifies licenses so you get the partial result alongside the concrete reasons. Use the verdict to decide whether to accept a supplier's SBOM or send it back.
 - `purl_coverage_pct`, `license_coverage_pct`, and `hash_coverage_pct` are `null` for SPDX Tag-Value documents, which are scored on presence rather than per-package coverage.
 - An SBOM with **zero package components** does not fail the coverage checks: with nothing to measure, PURL coverage reports `no packages to measure` and passes instead of scoring 0%. In a CycloneDX document, dataset components (`"type": "data"` — a training dataset in an ML-BOM, say) are excluded from the package-natured checks (name+version, PURL, and four of the regulatory field checks) but still count toward license and checksum coverage, which they can carry. One guard rides along: a document whose components are **all** typed `"data"` is not a plausible ML-BOM, so instead of passing on the empty denominator, its name+version and PURL checks report `all components are typed "data"` and degrade the verdict to `warn`.
 
@@ -202,7 +202,7 @@ If the project has a build gate policy, the gate runs on the uploaded SBOM exact
 
 ## What an uploaded SBOM fills in
 
-An uploaded SBOM carries only what the producing tool wrote into it, so TRUSCA can enrich some surfaces and not others.
+An uploaded SBOM carries only what the producing tool wrote into it, so BomLens Portal can enrich some surfaces and not others.
 
 **Filled in:**
 
@@ -225,7 +225,7 @@ If you need detected licenses, signing, or source preservation, run a source sca
 
 A vulnerability scanner matches an operating-system package — an rpm, a deb, an apk — against that distribution's advisory database, and it chooses the database from an `operating-system` component in the document rather than from the package identifiers. An SBOM can therefore list every rpm on an image, each PURL well formed, and still report zero vulnerabilities because it never names the distribution.
 
-When an uploaded SBOM has distribution packages but no such component, TRUSCA infers one from the packages themselves and scans a copy that carries it. The scan log records what was added and how much of the document supported it:
+When an uploaded SBOM has distribution packages but no such component, BomLens Portal infers one from the packages themselves and scans a copy that carries it. The scan log records what was added and how much of the document supported it:
 
 ```
 [os-context] synthesized operating-system component centos 7 (412/415 distro packages) for CVE matching
@@ -234,7 +234,7 @@ When an uploaded SBOM has distribution packages but no such component, TRUSCA in
 Three things bound this:
 
 - The upload is never modified. The document you sent is what the conformance verdict scores, what the signature bundle serves, and what the SBOM download returns. The enriched copy exists only for the duration of the scan.
-- A distribution is inferred, never guessed. An rpm states its major release in an `.elN` suffix or a `distro=` qualifier; a deb or apk states it only in `distro=`. Packages that state nothing, or that name a distribution TRUSCA has no mapping for, contribute nothing and the document is scanned as it arrived. A wrong distribution would produce findings against packages that were never affected, which is worse than producing none.
+- A distribution is inferred, never guessed. An rpm states its major release in an `.elN` suffix or a `distro=` qualifier; a deb or apk states it only in `distro=`. Packages that state nothing, or that name a distribution BomLens Portal has no mapping for, contribute nothing and the document is scanned as it arrived. A wrong distribution would produce findings against packages that were never affected, which is worse than producing none.
 - A document that already carries an `operating-system` component is left alone.
 
 SPDX uploads work the same way, with one exception: Tag-Value documents are not rewritten, so an OS-less Tag-Value upload keeps the gap. Use SPDX-JSON or CycloneDX if your producer omits the operating system.
@@ -266,7 +266,7 @@ All errors are RFC 7807 (Problem Details for HTTP APIs) responses with the `appl
 
 ### `401 Unauthorized`
 
-The bearer token is missing, malformed, or expired. Confirm the header is `Authorization: Bearer <API_KEY>` — TRUSCA does not read an `X-Api-Key` header. Re-paste the key from the API key modal; it is exactly `tos_` + 8 characters + `_` + 32 characters.
+The bearer token is missing, malformed, or expired. Confirm the header is `Authorization: Bearer <API_KEY>`; BomLens Portal does not read an `X-Api-Key` header. Re-paste the key from the API key modal; it is exactly `tos_` + 8 characters + `_` + 32 characters.
 
 ### `403 Forbidden`
 
@@ -274,11 +274,11 @@ The API key's scope does not cover the project. Re-issue the key with scope `pro
 
 ### `409 Conflict`
 
-A scan is already queued or running for this project — TRUSCA allows one in-flight scan per project. Wait for it to finish (poll `GET /v1/scans/{scan_id}`), then retry. A `409` also fires when the project is archived; restore it first.
+A scan is already queued or running for this project. BomLens Portal allows one in-flight scan per project. Wait for it to finish (poll `GET /v1/scans/{scan_id}`), then retry. A `409` also fires when the project is archived; restore it first.
 
 ### `415 Unsupported Media Type`
 
-TRUSCA accepts CycloneDX-JSON and SPDX (JSON or Tag-Value). Confirm the upload sets an accepted media type (`application/json`, `application/vnd.cyclonedx+json`, `application/spdx+json`, `text/spdx`) or a recognised filename (`.json`, `.cdx.json`, `.spdx`, `.tag`). SPDX RDF/XML and CycloneDX XML are not accepted here.
+BomLens Portal accepts CycloneDX-JSON and SPDX (JSON or Tag-Value). Confirm the upload sets an accepted media type (`application/json`, `application/vnd.cyclonedx+json`, `application/spdx+json`, `text/spdx`) or a recognised filename (`.json`, `.cdx.json`, `.spdx`, `.tag`). SPDX RDF/XML and CycloneDX XML are not accepted here.
 
 ### `422 Unprocessable Entity`
 

@@ -1,22 +1,22 @@
 ---
 id: intro
 title: Introduction
-description: TRUSCA is a self-hosted, Apache-2.0 SCA portal that unifies CVEs, license compliance, and SBOMs in one UI.
+description: BomLens Portal is a self-hosted, Apache-2.0 SCA portal that unifies CVEs, license compliance, and SBOMs in one UI.
 sidebar_label: Introduction
 sidebar_position: 0
 slug: /intro
 ---
 
-# TRUSCA
+# BomLens Portal
 
-**TRUSCA** (short for Trusted SCA) is a self-hosted, Apache-2.0 Software
+**BomLens Portal** is a self-hosted, Apache-2.0 Software
 Composition Analysis (SCA) platform. It unifies CVE tracking, license compliance, and
 SBOM management in a single web UI — without the per-seat licensing of
 commercial products.
 
 ## Where to start
 
-New to TRUSCA? Follow the recommended path — each step builds on the one
+New to BomLens Portal? Follow the recommended path; each step builds on the one
 before it:
 
 1. **Try it in 5 minutes** → [Quickstart](./quickstart.md) — a few commands,
@@ -40,7 +40,7 @@ Evaluating rather than installing? Click through the read-only
 | Vulnerability detection | Trivy matches components against NVD + OSV + GitHub Advisory + EPSS + KEV via a local DB. New CVEs are picked up automatically on the weekly DB refresh. |
 | Container scanning | Trivy detects OS-package CVEs in container images. |
 | SBOM export | CycloneDX (JSON / XML) and SPDX (JSON / Tag-Value), byte-stable. |
-| SBOM ingest | Upload a CycloneDX or SPDX SBOM your own tooling produced; TRUSCA scores its conformance (pass / warn / fail) and matches CVEs without cloning your source. |
+| SBOM ingest | Upload a CycloneDX or SPDX SBOM your own tooling produced; BomLens Portal scores its conformance (pass / warn / fail) and matches CVEs without cloning your source. |
 | CI/CD integration | GitHub Action, GitLab CI template, Jenkinsfile example, REST API + API keys. Build gate exits `1` on Critical CVE or forbidden license. |
 | Workflow | Component approval, append-only audit log, notifications via email / Slack / Teams. |
 | Bilingual | English and Korean — UI, error messages, and this documentation site. |

@@ -1,28 +1,28 @@
 ---
 id: sbom-upload
 title: SBOM 업로드
-description: 외부 도구가 이미 생성한 CycloneDX 또는 SPDX SBOM을 업로드하면 TRUSCA가 CVE를 매칭하고 선언 라이선스를 분류하며 적합성을 채점하고 빌드 게이트를 실행하는 스캔을 큐에 넣습니다.
+description: 외부 도구가 이미 생성한 CycloneDX 또는 SPDX SBOM을 업로드하면 BomLens Portal이 CVE를 매칭하고 선언 라이선스를 분류하며 적합성을 채점하고 빌드 게이트를 실행하는 스캔을 큐에 넣습니다.
 sidebar_label: SBOM 업로드
 sidebar_position: 5
 ---
 
 # SBOM 업로드
 
-다른 도구로 만든 SBOM(software bill of materials, 소프트웨어 구성 명세)이 이미 있습니까? 기존 TRUSCA 프로젝트에 업로드하면 TRUSCA가 소스를 복제하거나 스캔하지 않고도 그 컴포넌트를 취약점 데이터와 매칭하고, 선언 라이선스를 분류하고, 의존성 그래프를 구성하고, SBOM의 적합성을 채점하고, 빌드 게이트를 실행합니다. **CycloneDX-JSON**과 **SPDX**(JSON 또는 Tag-Value)를 모두 받습니다.
+다른 도구로 만든 SBOM(software bill of materials, 소프트웨어 구성 명세)이 이미 있습니까? 기존 BomLens Portal 프로젝트에 업로드하면 BomLens Portal이 소스를 복제하거나 스캔하지 않고도 그 컴포넌트를 취약점 데이터와 매칭하고, 선언 라이선스를 분류하고, 의존성 그래프를 구성하고, SBOM의 적합성을 채점하고, 빌드 게이트를 실행합니다. **CycloneDX-JSON**과 **SPDX**(JSON 또는 Tag-Value)를 모두 받습니다.
 
 엔드포인트는 `POST /v1/projects/{project_id}/sbom-ingest` 입니다. 비동기로 동작합니다. 요청이 성공하면 큐에 들어간 스캔 행과 함께 `202 Accepted`를 반환하므로, 스캔을 폴링해 결과를 확인합니다.
 
 :::note 대상 독자
-자체 도구(예: 빌드에서 실행하는 cdxgen)로 CycloneDX JSON SBOM을 생성하고 TRUSCA로 분석하려는 엔지니어와 CI 파이프라인. TRUSCA API Key가 필요합니다 — [API keys](../admin-guide/api-keys.md) 참고.
+자체 도구(예: 빌드에서 실행하는 cdxgen)로 CycloneDX JSON SBOM을 생성하고 BomLens Portal로 분석하려는 엔지니어와 CI 파이프라인. BomLens Portal API Key가 필요합니다 — [API keys](../admin-guide/api-keys.md) 참고.
 :::
 
 :::caution Dependency-Track 엔드포인트 아님
-TRUSCA는 Dependency-Track API 호환이 **아닙니다**. Dependency-Track 방식 — `X-Api-Key` 헤더와 `autoCreate` 폼 필드, base64 `bom` 필드를 쓰는 `POST /api/v1/bom` — 은 여기서 통하지 않습니다. 아래에 정리한 TRUSCA 엔드포인트와 `Authorization: Bearer` 헤더, multipart 필드를 사용하세요. 프로젝트는 사전에 존재해야 하며 자동 생성은 없습니다.
+BomLens Portal은 Dependency-Track API 호환이 **아닙니다**. Dependency-Track 방식 — `X-Api-Key` 헤더와 `autoCreate` 폼 필드, base64 `bom` 필드를 쓰는 `POST /api/v1/bom` — 은 여기서 통하지 않습니다. 아래에 정리한 BomLens Portal 엔드포인트와 `Authorization: Bearer` 헤더, multipart 필드를 사용하세요. 프로젝트는 사전에 존재해야 하며 자동 생성은 없습니다.
 :::
 
 ## 사전 조건
 
-- `tos_<prefix>_<secret>` 형식의 TRUSCA API Key. **/integrations → API keys → Create API key**에서 생성하며, 스코프 모델은 [API keys](../admin-guide/api-keys.md) 참고.
+- `tos_<prefix>_<secret>` 형식의 BomLens Portal API Key. **/integrations → API keys → Create API key**에서 생성하며, 스코프 모델은 [API keys](../admin-guide/api-keys.md) 참고.
 - 대상 **프로젝트가 이미 존재**. UUID는 **Project Settings → CI/CD**에서 복사합니다. SBOM 업로드는 프로젝트를 생성하지 않습니다.
 - API Key의 스코프가 그 프로젝트를 커버 — 프로젝트에 바인딩된 `project` 스코프 키이거나, 팀이 소유한 프로젝트라면 `team` 스코프 키.
 - **CycloneDX-JSON** 문서(지원하는 `specVersion`은 `1.2`부터 `1.7`. 1.7이 ML-BOM 필드를 담는 버전입니다 — [AI SBOM 적합성](../user-guide/ai-sbom-conformance.md) 참고) 또는 JSON·Tag-Value 형식의 **SPDX** 문서. CVE 매칭에서는 Trivy가 포맷을 자동 감지하고, 컴포넌트 적재를 위해 SPDX는 CycloneDX로 변환됩니다. SPDX RDF/XML은 받지 않습니다.
@@ -35,7 +35,7 @@ TRUSCA는 Dependency-Track API 호환이 **아닙니다**. Dependency-Track 방�
 | 필드 | 필수 | 예 | 설명 |
 |---|---|---|---|
 | `sbom` | 예 | `@bom.cdx.json` | CycloneDX JSON SBOM 파일. |
-| `ref` | 아니오 | `main` | SBOM을 생성한 git ref(브랜치명·태그·전체 ref). TRUSCA가 보존 키로 정규화합니다. |
+| `ref` | 아니오 | `main` | SBOM을 생성한 git ref(브랜치명·태그·전체 ref). BomLens Portal이 보존 키로 정규화합니다. |
 | `release` | 아니오 | `v1.2.3` | 결과 스냅샷에 붙일 릴리스/버전 레이블. |
 
 API Key를 베어러 토큰으로 인증합니다. 헤더는 `Authorization: Bearer <API_KEY>` 이며, `X-Api-Key`가 **아닙니다**.
@@ -79,7 +79,7 @@ printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
 
 ## 적합성(conformance) 결과 읽기
 
-SBOM을 업로드하면 TRUSCA는 매칭 이전에(그리고 매칭 여부와 무관하게) SBOM의 **품질**을 정해진 기준으로 채점합니다. 버전, 패키지 URL, 의존성 그래프가 없는 "껍데기" SBOM이 조용히 빈 결과를 내는 대신 드러나게 하기 위해서입니다. 결과는 다음으로 읽습니다.
+SBOM을 업로드하면 BomLens Portal은 매칭 이전에(그리고 매칭 여부와 무관하게) SBOM의 **품질**을 정해진 기준으로 채점합니다. 버전, 패키지 URL, 의존성 그래프가 없는 "껍데기" SBOM이 조용히 빈 결과를 내는 대신 드러나게 하기 위해서입니다. 결과는 다음으로 읽습니다.
 
 ```bash
 printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
@@ -112,7 +112,7 @@ printf 'header = "Authorization: Bearer %s"\n' "$TRUSTEDOSS_API_KEY" |
 - **필수 검사**: 타임스탬프, 도구 정보, name·version을 가진 최상위 컴포넌트, 컴포넌트 name+version 100%, PURL 커버리지가 `SBOM_CONFORMANCE_PURL_MIN_PCT`(기본 `90`) 이상, `pkg:generic` 자리표시자 없음, 전이 의존성 그래프 존재.
 - **권장 검사**(warn만): 라이선스 커버리지가 `SBOM_CONFORMANCE_LICENSE_MIN_PCT`(기본 `80`) 이상, 해시 커버리지가 `SBOM_CONFORMANCE_HASH_MIN_PCT`(기본 `50`) 이상.
 - **규제 필드 검사**(CycloneDX 전용, 판정 불변): 컴포넌트별 필드 커버리지 검사 5종이 `SBOM_CONFORMANCE_FIELD_MIN_PCT`(기본 `80`) 이상인지 봅니다 — 아래 [규제 필드 검사](#규제-필드-검사권고) 참고. `result`를 바꾸지 않습니다.
-- `fail` 결과여도 인제스트를 **중단하지 않습니다** — TRUSCA는 CVE 매칭과 라이선스 분류를 그대로 수행하므로 구체적 사유와 함께 부분 결과를 얻습니다. 공급사의 SBOM을 받아들일지 반려할지 판단하는 근거로 씁니다.
+- `fail` 결과여도 인제스트를 **중단하지 않습니다** — BomLens Portal은 CVE 매칭과 라이선스 분류를 그대로 수행하므로 구체적 사유와 함께 부분 결과를 얻습니다. 공급사의 SBOM을 받아들일지 반려할지 판단하는 근거로 씁니다.
 - `purl_coverage_pct`, `license_coverage_pct`, `hash_coverage_pct`는 SPDX Tag-Value 문서에서는 `null`입니다. Tag-Value는 패키지별 커버리지가 아니라 존재 여부로 채점하기 때문입니다.
 - **패키지 컴포넌트가 0개인 SBOM**은 커버리지 검사에서 실패하지 않습니다. 측정할 대상이 없으면 PURL 커버리지는 0%로 깎이는 대신 `no packages to measure`로 통과합니다. CycloneDX 문서에서 데이터셋 컴포넌트(`"type": "data"` — 예: ML-BOM의 학습 데이터셋)는 패키지 성격의 검사(name+version, PURL, 규제 필드 검사 중 4종)의 측정 대상에서 빠지지만, 라이선스·체크섬 커버리지에는 그대로 포함됩니다. 데이터셋도 라이선스와 체크섬은 담을 수 있기 때문입니다. 다만 한 가지 보호 장치가 있습니다. 컴포넌트 **전부**가 `"data"` 타입인 문서는 정상적인 ML-BOM일 수 없으므로, 빈 분모로 통과하는 대신 name+version·PURL 검사가 `all components are typed "data"`를 보고하고 판정을 `warn`으로 내립니다.
 
@@ -202,7 +202,7 @@ BomLens Portal은 EU 인공지능법, AI 기본법, EU 사이버복원력법을 
 
 ## 업로드된 SBOM이 채우는 것
 
-업로드된 SBOM은 생성한 도구가 안에 기록한 내용만 담으므로, TRUSCA가 보강하는 영역과 그렇지 않은 영역이 나뉩니다.
+업로드된 SBOM은 생성한 도구가 안에 기록한 내용만 담으므로, BomLens Portal이 보강하는 영역과 그렇지 않은 영역이 나뉩니다.
 
 **채워지는 것:**
 
@@ -225,7 +225,7 @@ BomLens Portal은 EU 인공지능법, AI 기본법, EU 사이버복원력법을 
 
 취약점 스캐너는 운영체제 패키지(rpm, deb, apk)를 해당 배포판의 어드바이저리 데이터베이스와 대조합니다. 어느 데이터베이스를 쓸지는 패키지 식별자가 아니라 문서 안의 `operating-system` 컴포넌트를 보고 정합니다. 그래서 이미지에 설치된 rpm을 하나도 빠짐없이 담고 PURL도 모두 올바른 SBOM이, 배포판 이름을 적지 않았다는 이유만으로 취약점 0건을 보고할 수 있습니다.
 
-업로드된 SBOM에 배포판 패키지는 있는데 이 컴포넌트가 없으면, TRUSCA가 패키지들에서 배포판을 추론해 그 컴포넌트를 넣은 사본으로 스캔합니다. 무엇을 넣었고 근거가 얼마나 되는지는 스캔 로그에 남습니다.
+업로드된 SBOM에 배포판 패키지는 있는데 이 컴포넌트가 없으면, BomLens Portal이 패키지들에서 배포판을 추론해 그 컴포넌트를 넣은 사본으로 스캔합니다. 무엇을 넣었고 근거가 얼마나 되는지는 스캔 로그에 남습니다.
 
 ```
 [os-context] synthesized operating-system component centos 7 (412/415 distro packages) for CVE matching
@@ -234,7 +234,7 @@ BomLens Portal은 EU 인공지능법, AI 기본법, EU 사이버복원력법을 
 여기에는 세 가지 제약이 있습니다.
 
 - 업로드한 문서는 고치지 않습니다. 적합성 판정의 대상도, 서명 번들이 제공하는 것도, SBOM 다운로드가 돌려주는 것도 사용자가 보낸 그 문서입니다. 보강한 사본은 스캔 동안에만 존재합니다.
-- 배포판은 추론하되 추측하지 않습니다. rpm은 `.elN` 접미사나 `distro=` 한정자에 주 버전을 적고, deb와 apk는 `distro=`에만 적습니다. 아무것도 적지 않은 패키지나 TRUSCA에 매핑이 없는 배포판은 판단 근거로 세지 않고, 그런 문서는 받은 그대로 스캔합니다. 배포판을 잘못 고르면 영향을 받은 적 없는 패키지에 취약점이 붙는데, 이는 아무것도 못 찾는 것보다 나쁩니다.
+- 배포판은 추론하되 추측하지 않습니다. rpm은 `.elN` 접미사나 `distro=` 한정자에 주 버전을 적고, deb와 apk는 `distro=`에만 적습니다. 아무것도 적지 않은 패키지나 BomLens Portal에 매핑이 없는 배포판은 판단 근거로 세지 않고, 그런 문서는 받은 그대로 스캔합니다. 배포판을 잘못 고르면 영향을 받은 적 없는 패키지에 취약점이 붙는데, 이는 아무것도 못 찾는 것보다 나쁩니다.
 - 이미 `operating-system` 컴포넌트가 있는 문서는 건드리지 않습니다.
 
 SPDX 업로드도 같은 방식으로 동작하며, 한 가지만 다릅니다. Tag-Value 문서는 다시 쓰지 않으므로 운영체제가 빠진 Tag-Value 업로드는 그 상태로 남습니다. 생성 도구가 운영체제를 적지 않는다면 SPDX-JSON이나 CycloneDX를 쓰세요.
@@ -266,7 +266,7 @@ SPDX 업로드도 같은 방식으로 동작하며, 한 가지만 다릅니다. 
 
 ### `401 Unauthorized`
 
-베어러 토큰이 없거나 형식이 잘못됐거나 만료됐습니다. 헤더가 `Authorization: Bearer <API_KEY>`인지 확인하세요 — TRUSCA는 `X-Api-Key` 헤더를 읽지 않습니다. API Key 모달에서 키를 다시 붙여 넣으세요. 키는 정확히 `tos_` + 8자 + `_` + 32자입니다.
+베어러 토큰이 없거나 형식이 잘못됐거나 만료됐습니다. 헤더가 `Authorization: Bearer <API_KEY>`인지 확인하세요 — BomLens Portal은 `X-Api-Key` 헤더를 읽지 않습니다. API Key 모달에서 키를 다시 붙여 넣으세요. 키는 정확히 `tos_` + 8자 + `_` + 32자입니다.
 
 ### `403 Forbidden`
 
@@ -274,11 +274,11 @@ API Key의 스코프가 프로젝트를 커버하지 않습니다. 그 프로젝
 
 ### `409 Conflict`
 
-이 프로젝트에 스캔이 이미 큐 대기 중이거나 실행 중입니다 — TRUSCA는 프로젝트당 진행 스캔 1개만 허용합니다. 끝날 때까지 기다린 다음(`GET /v1/scans/{scan_id}` 폴링) 다시 시도하세요. 프로젝트가 archived 상태일 때도 `409`가 발생합니다. 먼저 복원하세요.
+이 프로젝트에 스캔이 이미 큐 대기 중이거나 실행 중입니다 — BomLens Portal은 프로젝트당 진행 스캔 1개만 허용합니다. 끝날 때까지 기다린 다음(`GET /v1/scans/{scan_id}` 폴링) 다시 시도하세요. 프로젝트가 archived 상태일 때도 `409`가 발생합니다. 먼저 복원하세요.
 
 ### `415 Unsupported Media Type`
 
-TRUSCA는 CycloneDX-JSON과 SPDX(JSON 또는 Tag-Value)를 받습니다. 업로드가 허용된 미디어 타입(`application/json`, `application/vnd.cyclonedx+json`, `application/spdx+json`, `text/spdx`)이나 인식되는 파일명(`.json`, `.cdx.json`, `.spdx`, `.tag`)을 설정하는지 확인하세요. SPDX RDF/XML과 CycloneDX XML은 여기서 받지 않습니다.
+BomLens Portal은 CycloneDX-JSON과 SPDX(JSON 또는 Tag-Value)를 받습니다. 업로드가 허용된 미디어 타입(`application/json`, `application/vnd.cyclonedx+json`, `application/spdx+json`, `text/spdx`)이나 인식되는 파일명(`.json`, `.cdx.json`, `.spdx`, `.tag`)을 설정하는지 확인하세요. SPDX RDF/XML과 CycloneDX XML은 여기서 받지 않습니다.
 
 ### `422 Unprocessable Entity`
 

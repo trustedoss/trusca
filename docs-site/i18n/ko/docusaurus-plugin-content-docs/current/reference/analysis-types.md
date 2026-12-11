@@ -1,17 +1,17 @@
 ---
 id: analysis-types
 title: 분석 유형
-description: TRUSCA가 실행하는 분석의 종류 — 소스 SBOM 스캔, 컨테이너 이미지 스캔, 빌드 게이트, reachability — 각각이 무엇을 입력받고 어떤 도구로 실행되며 무엇을 산출하는지.
+description: BomLens Portal이 실행하는 분석의 종류 — 소스 SBOM 스캔, 컨테이너 이미지 스캔, 빌드 게이트, reachability — 각각이 무엇을 입력받고 어떤 도구로 실행되며 무엇을 산출하는지.
 sidebar_label: 분석 유형
 sidebar_position: 6
 ---
 
 # 분석 유형
 
-TRUSCA는 코드와 그 의존성에 대해 서로 다른 여러 **종류**의 분석을 실행합니다. 각 종류는 다른 입력을 받고 다른 도구를 실행하며 다른 결과를 냅니다 — finding 집합, 품질 점수, 또는 pass/fail 빌드 판정. 본 페이지는 **무엇을 실행할지** 정하는 진입 매트릭스입니다. 물음에 답하는 분석을 고른 뒤, 해당 분석을 자세히 다루는 페이지로 이어지는 링크를 따라가세요.
+BomLens Portal은 코드와 그 의존성에 대해 서로 다른 여러 **종류**의 분석을 실행합니다. 각 종류는 다른 입력을 받고 다른 도구를 실행하며 다른 결과를 냅니다 — finding 집합, 품질 점수, 또는 pass/fail 빌드 판정. 본 페이지는 **무엇을 실행할지** 정하는 진입 매트릭스입니다. 물음에 답하는 분석을 고른 뒤, 해당 분석을 자세히 다루는 페이지로 이어지는 링크를 따라가세요.
 
 :::note 대상 독자
-어떤 분석을 실행할지 고르는 신규 도입자·플랫폼 담당자, 그리고 TRUSCA의 기능을 내부 체크리스트에 대응시키는 검토자. SBOM(Software Bill of Materials — 빌드의 의존성 목록), CVE(Common Vulnerabilities and Exposures), CI 빌드 게이트에 익숙하면 도움이 됩니다. 용어 정의는 [용어집](./glossary.md)을 참조하세요.
+어떤 분석을 실행할지 고르는 신규 도입자·플랫폼 담당자, 그리고 BomLens Portal의 기능을 내부 체크리스트에 대응시키는 검토자. SBOM(Software Bill of Materials — 빌드의 의존성 목록), CVE(Common Vulnerabilities and Exposures), CI 빌드 게이트에 익숙하면 도움이 됩니다. 용어 정의는 [용어집](./glossary.md)을 참조하세요.
 :::
 
 :::note 데이터 신호가 아니라 파이프라인의 매트릭스입니다
@@ -35,7 +35,7 @@ TRUSCA는 코드와 그 의존성에 대해 서로 다른 여러 **종류**의 �
 
 결과는 모든 프로젝트 탭 — Components, Licenses, Vulnerabilities, SBOM — 으로 흘러갑니다. 단계별 흐름은 [아키텍처 → 스캔 파이프라인](./architecture.md#스캔-파이프라인)을, 실행 방법은 [스캔](../user-guide/scans.md)을 참조하세요.
 
-**업로드한 SBOM**(팀의 빌드가 이미 만든 SBOM)은 이 종류의 변형입니다. TRUSCA는 소스를 클론하거나 빌드하지 않고, SBOM의 적합성을 채점하고 컴포넌트를 저장하며 동일한 `trivy sbom` 매칭을 실행합니다. [SBOM 업로드](../user-guide/scans.md#받은-sbom-업로드)을 참조하세요.
+**업로드한 SBOM**(팀의 빌드가 이미 만든 SBOM)은 이 종류의 변형입니다. BomLens Portal은 소스를 클론하거나 빌드하지 않고, SBOM의 적합성을 채점하고 컴포넌트를 저장하며 동일한 `trivy sbom` 매칭을 실행합니다. [SBOM 업로드](../user-guide/scans.md#받은-sbom-업로드)을 참조하세요.
 
 ## 컨테이너 이미지 스캔 {#container-detail}
 
@@ -70,7 +70,7 @@ Reachability는 현재 **Go에 대해** 제공됩니다. 성공한 소스 스캔
 
 각 **Go** finding(`govulncheck`가 보고한 CVE / GHSA / GO id를 지닌 `pkg:golang/` 컴포넌트)에 분석기가 판정을 찍습니다: `reachable = true`(콜 그래프에서 취약 심볼에 도달 가능), `reachable = false`(분석기는 실행됐으나 심볼에 도달 불가), `reachable = null`(미분석). 이 신호는 reachability 배지, `?reachable=true|false|unknown` 필터, `sort=reachable` 순위로 노출되며, 정책·빌드 게이트에도 반영될 수 있습니다.
 
-**다른 생태계(Java, JS/TS, Python 등)의 finding은 아직 분석되지 않습니다** — `reachable = null`로 남으며 "영향 가능"으로 표시됩니다. 다중 언어 reachability가 현재의 상용 격차입니다: 일부 상용 도구는 독점 다중 언어 reachability를 실행하지만, TRUSCA는 `govulncheck`로 Go 전용 reachability를 제공합니다.
+**다른 생태계(Java, JS/TS, Python 등)의 finding은 아직 분석되지 않습니다** — `reachable = null`로 남으며 "영향 가능"으로 표시됩니다. 다중 언어 reachability가 현재의 상용 격차입니다: 일부 상용 도구는 독점 다중 언어 reachability를 실행하지만, BomLens Portal은 `govulncheck`로 Go 전용 reachability를 제공합니다.
 :::
 
 다중 언어 로드맵은 [로드맵](https://github.com/bomlens/bomlens-portal/blob/main/ROADMAP.md)에서 확인하세요.

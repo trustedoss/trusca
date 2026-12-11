@@ -1,17 +1,17 @@
 ---
 id: analysis-types
 title: Analysis types
-description: The kinds of analysis TRUSCA runs — source SBOM scan, container image scan, build gate, reachability — what each consumes, the tool behind it, and what it produces.
+description: "The kinds of analysis BomLens Portal runs (source SBOM scan, container image scan, build gate, reachability): what each consumes, the tool behind it, and what it produces."
 sidebar_label: Analysis types
 sidebar_position: 6
 ---
 
 # Analysis types
 
-TRUSCA runs several distinct **kinds** of analysis over your code and its dependencies. Each kind consumes a different input, runs a different tool, and produces a different result — a set of findings, a quality score, or a pass/fail build verdict. This page is the entry-point matrix for deciding **what to run**: pick the analysis that answers your question, then follow the cross-link to the page that documents it in depth.
+BomLens Portal runs several distinct **kinds** of analysis over your code and its dependencies. Each kind consumes a different input, runs a different tool, and produces a different result: a set of findings, a quality score, or a pass/fail build verdict. This page is the entry-point matrix for deciding **what to run**: pick the analysis that answers your question, then follow the cross-link to the page that documents it in depth.
 
 :::note Audience
-New adopters and platform owners choosing which analysis to run, and reviewers mapping TRUSCA's capabilities to an internal checklist. Familiarity with SBOMs (Software Bill of Materials — the dependency inventory of a build), CVEs (Common Vulnerabilities and Exposures), and CI build gates helps. For term definitions see the [glossary](./glossary.md).
+New adopters and platform owners choosing which analysis to run, and reviewers mapping BomLens Portal's capabilities to an internal checklist. Familiarity with SBOMs (Software Bill of Materials, the dependency inventory of a build), CVEs (Common Vulnerabilities and Exposures), and CI build gates helps. For term definitions see the [glossary](./glossary.md).
 :::
 
 :::note This is a matrix of pipelines, not data signals
@@ -35,7 +35,7 @@ A source scan is the default analysis. `cdxgen` (a CycloneDX SBOM generator cove
 
 The result feeds every project tab — Components, Licenses, Vulnerabilities, SBOM. See [Architecture → Scan pipeline](./architecture.md#scan-pipeline) for the stage-by-stage flow and [Scans](../user-guide/scans.md) for how to trigger one.
 
-An **uploaded SBOM** (an SBOM your own build already produced) is a variant of this kind: TRUSCA scores its conformance, persists its components, and runs the same `trivy sbom` matching, without cloning or building your source. See [SBOM upload](../user-guide/scans.md#received-sboms-uploaded).
+An **uploaded SBOM** (an SBOM your own build already produced) is a variant of this kind: BomLens Portal scores its conformance, persists its components, and runs the same `trivy sbom` matching, without cloning or building your source. See [SBOM upload](../user-guide/scans.md#received-sboms-uploaded).
 
 ## Container image scan {#container-detail}
 
@@ -72,7 +72,7 @@ Reachability ships today **for Go**. After every successful source scan, the wor
 
 For each **Go** finding (a `pkg:golang/` component whose CVE / GHSA / GO id `govulncheck` reported), the analyser stamps a verdict: `reachable = true` (the vulnerable symbol is reachable on the call graph), `reachable = false` (the analyser ran but the symbol is not reachable), or `reachable = null` (not analysed). The signal is surfaced by the reachability badge, the `?reachable=true|false|unknown` filter, and the `sort=reachable` ranking, and it can inform the policy/build gate.
 
-**Findings in other ecosystems (Java, JS/TS, Python, and so on) are not yet analysed** — they stay `reachable = null` and are shown as "potentially affected". Multi-language reachability is the current commercial gap: some commercial tools run proprietary multi-language reachability, whereas TRUSCA ships Go-only reachability via `govulncheck`.
+**Findings in other ecosystems (Java, JS/TS, Python, and so on) are not yet analysed**: they stay `reachable = null` and are shown as "potentially affected". Multi-language reachability is the current commercial gap: some commercial tools run proprietary multi-language reachability, whereas BomLens Portal ships Go-only reachability via `govulncheck`.
 :::
 
 Track the multi-language roadmap on the [roadmap](https://github.com/bomlens/bomlens-portal/blob/main/ROADMAP.md).
