@@ -59,7 +59,12 @@ log = structlog.get_logger("tasks.registry_auth")
 
 #: Marks the directories this module owns, so the sweep never removes anything
 #: else that happens to live in the temp root.
-_DIR_PREFIX = "trusca-registry-auth-"
+_DIR_PREFIX = "bomlens-portal-registry-auth-"
+
+#: The same prefix as releases before 0.27.0 wrote it. Nothing creates one any
+#: more; the sweep still matches it for one release, so credentials a worker of
+#: the previous release left behind are removed after the upgrade.
+_LEGACY_DIR_PREFIX = "trusca-registry-auth-"
 
 
 class RegistryAuthLocationError(RuntimeError):
@@ -204,7 +209,7 @@ def sweep_stale_auth_dirs(*, now: float | None = None) -> int:
         if not root.is_dir():
             return 0
         for entry in root.iterdir():
-            if not entry.name.startswith(_DIR_PREFIX) or not entry.is_dir():
+            if not entry.name.startswith((_DIR_PREFIX, _LEGACY_DIR_PREFIX)) or not entry.is_dir():
                 continue
             try:
                 if entry.stat().st_mtime >= cutoff:

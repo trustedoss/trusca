@@ -183,8 +183,8 @@ row it did not write. That is why "a database per branch" became the habit
 here. Give the run its own:
 
 ```bash
-createdb trusca_mybranch          # or docker exec ... psql -c 'CREATE DATABASE ...'
-export DATABASE_URL=postgresql+asyncpg://trustedoss:trustedoss@localhost:5432/trusca_mybranch
+createdb bomlens_portal_mybranch          # or docker exec ... psql -c 'CREATE DATABASE ...'
+export DATABASE_URL=postgresql+asyncpg://trustedoss:trustedoss@localhost:5432/bomlens_portal_mybranch
 ```
 
 Sharing a **Redis index** is silent, which is why no habit grew around it.
@@ -212,7 +212,7 @@ situations that used to be treated alike.
 
 **No database** is an environment fact. On a laptop with no Postgres running,
 or pointed at a database that does not exist, those tests skip - that is what
-makes the suite runnable without setting anything up. `TRUSCA_TESTS_REQUIRE_DB`
+makes the suite runnable without setting anything up. `BOMLENS_PORTAL_TESTS_REQUIRE_DB`
 governs this one: CI sets it, because there a database is promised and its
 absence is a fault.
 
@@ -250,7 +250,7 @@ Two details of the helper follow from the same measurement:
 To see what CI sees, set the flag:
 
 ```bash
-TRUSCA_TESTS_REQUIRE_DB=1 pytest tests/integration
+BOMLENS_PORTAL_TESTS_REQUIRE_DB=1 pytest tests/integration
 ```
 
 ### Coverage

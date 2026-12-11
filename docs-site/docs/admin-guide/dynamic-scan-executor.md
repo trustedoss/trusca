@@ -108,14 +108,14 @@ Recreate the workers after editing `.env` (`docker-compose -f docker-compose.yml
 <!-- docs-uat: id=dynamic-scan-executor-verify-routing kind=manual tier=manual -->
 1. Trigger a source scan against an Android project. The worker log shows the executor routing to the sidecar (the resolved image tag and `local_docker` strategy are logged at the start of the SBOM stage), not an in-process cdxgen subprocess.
 <!-- docs-uat: id=dynamic-scan-executor-verify-sidecar kind=manual tier=manual -->
-2. While the scan runs, `docker ps --filter label=trusca.role=scan-sidecar` lists exactly one sidecar. Inspect it — `docker inspect <id>` shows `CapDrop: [ALL]`, the named workspace volume as its only mount, and the `scan-egress` network.
+2. While the scan runs, `docker ps --filter label=bomlens_portal.role=scan-sidecar` lists exactly one sidecar. Inspect it: `docker inspect <id>` shows `CapDrop: [ALL]`, the named workspace volume as its only mount, and the `scan-egress` network.
 <!-- docs-uat: id=dynamic-scan-executor-verify-sbom kind=manual tier=manual -->
 3. The scan reaches `succeeded` with a non-empty component count, and the sidecar is gone from `docker ps` after completion.
 
 ## Limitations
 
 :::warning Orphan sidecar after a hard kill
-On a graceful scan finish the executor removes its sidecar. On a hard `SIGKILL` of the worker, a sidecar can be orphaned. Identify orphans by the label `trusca.role=scan-sidecar` and remove them by hand; an automatic reaper is a follow-up increment.
+On a graceful scan finish the executor removes its sidecar. On a hard `SIGKILL` of the worker, a sidecar can be orphaned. Identify orphans by the label `bomlens_portal.role=scan-sidecar` (`trusca.role=scan-sidecar` for a sidecar started before 0.27.0) and remove them by hand; an automatic reaper is a follow-up increment.
 :::
 
 - **Multi-tenant SaaS is out of scope.** This model trusts the host boundary, which a single tenant controls. The SaaS path uses a Kubernetes Job per scan with a gVisor sandbox instead — a separate follow-up increment, not this executor.
@@ -242,7 +242,7 @@ Rules added with `iptables` are lost on reboot unless you save them (for example
 Source scans queued with `SCAN_ENGINE=bomlens`, and container scans queued with `SCAN_CONTAINER_ENGINE=bomlens`, go to `trustedoss.engine`, which only `worker-engine` consumes. Without it they stay queued, and a project with a queued scan does not start another, so the project's scans stop until the engine worker runs or the queued scans are cancelled. Under compose the engine worker starts with the stack. Start it before setting either to `bomlens` on a stack that has it stopped, and set both to `inprocess` before stopping it.
 :::
 
-When several TRUSCA installations share one Docker daemon, give each its own `TRUSCA_INSTANCE_ID`. Engine containers carry it as a label, and each installation's reaper removes only its own.
+When several TRUSCA installations share one Docker daemon, give each its own `BOMLENS_PORTAL_INSTANCE_ID`. Engine containers carry it as the `bomlens_portal.instance` label, and each installation's reaper removes only its own. Before 0.27.0 the variable was `TRUSCA_INSTANCE_ID` and the label `trusca.instance`: the old variable is still read, with a deprecation warning, while the new one is unset, and for one release the reaper also removes this installation's containers that carry the old label.
 
 When `SCANCODE_ENABLED` is on, stage 2 uses the published BomLens variant with scancode (`bomlens-deep-license`), so first-party licence detection still runs.
 
@@ -394,9 +394,10 @@ docker-compose up -d    # the API, beat and workers read both settings again
 
 # Once the engine worker is idle: remove engine containers still left (a scan
 # in flight when the worker stops leaves its container behind). <instance> is
-# TRUSCA_INSTANCE_ID, "default" unless you set it.
+# BOMLENS_PORTAL_INSTANCE_ID, "default" unless you set it. Run it a second time
+# with trusca.instance for containers started before 0.27.0.
 docker ps -aq --filter label=app.kubernetes.io/part-of=bomlens-engine \
-  --filter label=trusca.instance=<instance> | xargs -r docker rm -f
+  --filter label=bomlens_portal.instance=<instance> | xargs -r docker rm -f
 
 docker-compose stop worker-engine docker-socket-proxy
 docker-compose rm -f worker-engine docker-socket-proxy
@@ -415,7 +416,7 @@ Scans already queued for the engine stay queued until the engine worker runs aga
 ### Not in this preview {#engine-not-yet}
 
 - Reusing the SBOM of an earlier scan with an unchanged dependency set: a BomLens scan always runs the engine.
-- Private package-registry credentials for stage 1 (the `/etc/trusca/registry` files the in-process pipeline reads), and the SCANOSS step.
+- Private package-registry credentials for stage 1 (the `/etc/bomlens-portal/registry` files the in-process pipeline reads), and the SCANOSS step.
 - Private container registries for image scans: an image whose registry has a stored credential is refused (see [Container image scans on the engine](#engine-container-scans)).
 - A proxy that inspects container-create requests, and running the engine's containers under a separate runtime.
 

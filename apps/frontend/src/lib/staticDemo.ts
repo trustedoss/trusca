@@ -25,7 +25,7 @@ export type StaticDemoRole = (typeof STATIC_DEMO_ROLES)[number];
  * sessionStorage key for the chosen role. The demo shares its origin with the
  * documentation site, so the key carries the product name.
  */
-export const STATIC_DEMO_ROLE_STORAGE_KEY = "trusca-static-demo:role";
+export const STATIC_DEMO_ROLE_STORAGE_KEY = "bomlens-portal-static-demo:role";
 
 /** What the integration screens print instead of the (absent) API origin. */
 export const STATIC_DEMO_API_EXAMPLE_BASE = "https://trusca.example.com";

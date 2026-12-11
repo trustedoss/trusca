@@ -97,7 +97,7 @@ _DEFAULT_MEMORY = "4g"
 _DEFAULT_CPUS = "2"
 
 # Sidecar labels so an orphan reaper can find exactly our containers.
-_LABEL_ROLE = "trusca.role=scan-sidecar"
+_LABEL_ROLE = "bomlens_portal.role=scan-sidecar"
 
 # Redact a PEM private-key block if an untrusted build echoes one to stderr
 # (the streamed log lines pass through the shared credential scrubber, but that
@@ -323,7 +323,7 @@ class LocalDockerExecutor(ScanExecutor):
         image = self._resolve_image(request)
         request.output_dir.mkdir(parents=True, exist_ok=True)
         sbom_path = request.output_dir / "cdxgen.cdx.json"
-        container = f"truscan-{request.scan_uuid.hex}"
+        container = f"bomlens-portal-scan-{request.scan_uuid.hex}"
         timeout = request.timeout_seconds or _DEFAULT_SIDECAR_TIMEOUT
 
         cmd = self._docker_cmd(
@@ -399,7 +399,7 @@ class LocalDockerExecutor(ScanExecutor):
         build_prep = _BUILD_PREP_SOURCE.read_text(encoding="utf-8")
         cmd = ["docker", "run", "--rm", "--name", container]
         # Label so an orphan reaper can target exactly our sidecars.
-        cmd += ["--label", _LABEL_ROLE, "--label", f"trusca.scan={request.scan_uuid.hex}"]
+        cmd += ["--label", _LABEL_ROLE, "--label", f"bomlens_portal.scan={request.scan_uuid.hex}"]
         cmd += _security_run_args()
 
         # Resource bounds default ON (untrusted build must not OOM the host).

@@ -102,7 +102,7 @@ screens that have not been released.
    fails the walk. This is the same workflow every pull request runs as
    `static-demo-capture`, so a green pull request has already passed it.
 2. The walked build is attached to the release as
-   `trusca-static-demo-X.Y.Z.tar.gz` with a `.sha256` beside it, and its build
+   `bomlens-portal-static-demo-X.Y.Z.tar.gz` with a `.sha256` beside it, and its build
    provenance is signed as an artifact attestation. Only a `vX.Y.Z` tag whose
    release is published gets an attachment, and only from a run on that tag;
    any other run keeps the bundle as a workflow artifact. Before packing, the

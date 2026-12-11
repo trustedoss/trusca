@@ -178,7 +178,7 @@ jobs:
 
           existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
             --paginate \
-            --jq '.[] | select(.body | contains("<!-- trusca:ai-review -->")) | .id' \
+            --jq '.[] | select(.body | (contains("<!-- bomlens-portal:ai-review -->") or contains("<!-- trusca:ai-review -->"))) | .id' \
             | head -1)
 
           if [ -n "$existing" ]; then

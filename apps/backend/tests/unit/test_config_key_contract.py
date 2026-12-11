@@ -373,7 +373,9 @@ DELIBERATE_COMPOSE_DEFAULTS: dict[str, str] = {
     "SCAN_ENGINE": "compose and Helm run the BomLens engine by default; the code does not",
     "SCAN_CONTAINER_ENGINE": "compose and Helm run the BomLens engine by default; code does not",
     "SCAN_WORKSPACE_MOUNT": "the workspace volume is mounted at /workspace here",
-    "TRUSCA_INSTANCE_ID": "the code reads an empty value as 'default', the value given here",
+    # renamed_env's second argument is the old name, not a default: empty lets
+    # the code fall back to TRUSCA_INSTANCE_ID, then read empty as 'default'.
+    "BOMLENS_PORTAL_INSTANCE_ID": "empty lets the code fall back to the pre-0.27.0 name",
     # Decided: compose deployments run scancode by default; the code default
     # (and so Helm, which does not set it) stays off. .env.example and the
     # reference page say both.
@@ -501,6 +503,8 @@ EMPTY_READS_AS_UNSET: dict[str, tuple[Callable[[], Any], str]] = {
     "PORTAL_PUBLIC_URL": (_portal_url, "https://portal.example"),
     "CONTAINER_SCAN_ALLOWED_REGISTRIES": (_registries, "registry.example"),
     "OSORI_SNAPSHOT_PATH": (_osori_path, "/data/osori.json"),
+    # The name before 0.27.0, read by renamed_env while the new one is empty.
+    "TRUSCA_INSTANCE_ID": (_config("portal_instance_id"), "an-old-instance"),
     # Read through a constant name in core.crypto, so the tree walk misses it.
     "GITHUB_APP_ENCRYPTION_KEY": (_crypto_keys, "A" * 43 + "="),
 }

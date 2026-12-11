@@ -52,7 +52,12 @@ log = structlog.get_logger("tasks.log_context")
 
 #: Header key on the Celery message. Namespaced to avoid colliding with the
 #: protocol's own header names, present and future.
-REQUEST_ID_HEADER = "trusca_request_id"
+REQUEST_ID_HEADER = "bomlens_portal_request_id"
+
+#: The same header as releases before 0.27.0 wrote it. Read, never written, for
+#: one release: a message the previous release queued before the upgrade keeps
+#: its request id in the worker's logs.
+LEGACY_REQUEST_ID_HEADER = "trusca_request_id"
 
 #: Context keys this module owns. ``task_postrun`` clears exactly these, so a
 #: task that binds something of its own keeps responsibility for unbinding it.
@@ -72,12 +77,21 @@ def _current_request_id() -> str | None:
 
 
 
+def _header_request_id(request: Any) -> str | None:
+    """The request id on a task's request: the current header, else the legacy one."""
+    if request is None:
+        return None
+    for header in (REQUEST_ID_HEADER, LEGACY_REQUEST_ID_HEADER):
+        value = getattr(request, header, None)
+        if value:
+            return str(value)
+    return None
+
+
 def _request_id_of(task: Any) -> str | None:
     """The request id this task was dispatched with, if any."""
     try:
-        request = getattr(task, "request", None)
-        value = getattr(request, REQUEST_ID_HEADER, None) if request else None
-        return str(value) if value else None
+        return _header_request_id(getattr(task, "request", None))
     except Exception:  # noqa: BLE001 - a missing field is not worth an error
         return None
 
@@ -130,10 +144,9 @@ def bind_task_context(
         if name:
             fields["task_name"] = str(name)
 
-        request = getattr(task, "request", None)
-        request_id = getattr(request, REQUEST_ID_HEADER, None) if request else None
+        request_id = _header_request_id(getattr(task, "request", None))
         if request_id:
-            fields["request_id"] = str(request_id)
+            fields["request_id"] = request_id
 
         if fields:
             structlog.contextvars.bind_contextvars(**fields)

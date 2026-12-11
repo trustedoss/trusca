@@ -43,6 +43,9 @@ env surface that we forward).
 from __future__ import annotations
 
 import os
+from typing import Final
+
+import structlog
 
 # ---------------------------------------------------------------------------
 # Base allowlist (shared)
@@ -317,13 +320,60 @@ def scrubbed_env_for_prep() -> dict[str, str]:
     )
 
 
+#: Where the compose files mount the private package-registry config files
+#: (``REGISTRY_CONFIG_HOST_PATH``), and the path releases before 0.27.0 used.
+#: Nothing reads either directory by itself; the three variables below point
+#: Maven, npm and pip at a file in it.
+REGISTRY_CONFIG_DIR: Final = "/etc/bomlens-portal/registry"
+LEGACY_REGISTRY_CONFIG_DIR: Final = "/etc/trusca/registry"
+_REGISTRY_POINTER_KEYS: Final = ("MVN_ARGS", "NPM_CONFIG_USERCONFIG", "PIP_CONFIG_FILE")
+
+
+def _registry_dir_fallback(env: dict[str, str]) -> None:
+    """Keep a registry pointer working across the 0.27.0 path rename, for one release.
+
+    A value naming the old directory is a deployment that has not renamed it
+    yet: it is pointed at the new directory when only that one is mounted, and
+    a WARNING asks for the rename either way. A value naming the new directory
+    when only the old one is mounted (a hand-written mount that kept the old
+    path) is pointed back at the old one, also with a WARNING. Paths, not
+    credentials, so the values may be logged.
+    """
+    new_dir, old_dir = REGISTRY_CONFIG_DIR, LEGACY_REGISTRY_CONFIG_DIR
+    new_exists, old_exists = os.path.isdir(new_dir), os.path.isdir(old_dir)
+    log = structlog.get_logger("integrations.subprocess_env")
+    for key in _REGISTRY_POINTER_KEYS:
+        value = env.get(key)
+        if not value:
+            continue
+        if old_dir in value:
+            if new_exists and not old_exists:
+                env[key] = value.replace(old_dir, new_dir)
+            log.warning(
+                "registry_config_path_deprecated",
+                env_var=key,
+                path=old_dir,
+                replacement=new_dir,
+            )
+        elif new_dir in value and old_exists and not new_exists:
+            env[key] = value.replace(new_dir, old_dir)
+            log.warning(
+                "registry_config_path_fallback",
+                env_var=key,
+                path=new_dir,
+                mounted=old_dir,
+            )
+
+
 def scrubbed_env_for_cdxgen() -> dict[str, str]:
     """Env dict for the cdxgen invocation."""
-    return _build_env(
+    env = _build_env(
         explicit=_BASE_ALLOWLIST | _CDXGEN_EXTRA_ALLOWLIST,
         prefix_allow=_CDXGEN_PREFIX_ALLOWLIST,
         defaults=_GENERIC_DEFAULTS,
     )
+    _registry_dir_fallback(env)
+    return env
 
 
 # scancode native-lib path hints. The worker image (Dockerfile.worker) sets

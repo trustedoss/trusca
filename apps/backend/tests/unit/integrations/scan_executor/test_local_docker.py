@@ -143,7 +143,7 @@ def test_android_docker_command_shape(
     assert "--volumes-from" not in cmd
     assert "-v" in cmd and "scan-workspace:/tmp/trustedoss" in cmd
     assert "--security-opt" in cmd and "no-new-privileges" in cmd
-    assert f"truscan-{req.scan_uuid.hex}" in cmd
+    assert f"bomlens-portal-scan-{req.scan_uuid.hex}" in cmd
     assert "ghcr.io/sktelecom/sbom-scanner-android-sdk33:latest" in cmd
     # Inline build-prep: the gradle script body is passed via `sh -c <script>`.
     assert cmd[cmd.index("-c") + 1].lstrip().startswith("#!/bin/sh")
@@ -205,7 +205,7 @@ def test_force_remove_runs_on_success(
     req = _request(tmp_path, detected_env="android")
     LocalDockerExecutor().generate_sbom(req)
     rm_calls = captured.get("rm_calls", [])
-    assert ["docker", "rm", "-f", f"truscan-{req.scan_uuid.hex}"] in rm_calls
+    assert ["docker", "rm", "-f", f"bomlens-portal-scan-{req.scan_uuid.hex}"] in rm_calls
 
 
 # --------------------------------------------------------------------------- #
@@ -348,8 +348,8 @@ def test_sidecar_is_labelled_for_reaping(
     req = _request(tmp_path, detected_env="android")
     LocalDockerExecutor().generate_sbom(req)
     labels = {captured["cmd"][i + 1] for i, a in enumerate(captured["cmd"]) if a == "--label"}
-    assert "trusca.role=scan-sidecar" in labels
-    assert f"trusca.scan={req.scan_uuid.hex}" in labels
+    assert "bomlens_portal.role=scan-sidecar" in labels
+    assert f"bomlens_portal.scan={req.scan_uuid.hex}" in labels
 
 
 # --------------------------------------------------------------------------- #

@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AUTH_CHANNEL_NAME,
   AUTH_STORAGE_KEY,
+  LEGACY_AUTH_CHANNEL_NAME,
+  LEGACY_AUTH_STORAGE_KEY,
   bindAuthBroadcast,
   type AuthMessage,
 } from "@/lib/authBroadcast";
@@ -40,6 +42,7 @@ function signIn(u: AuthUser) {
 
 let unbind: (() => void) | null = null;
 let otherTab: BroadcastChannel | null = null;
+let oldBundleTab: BroadcastChannel | null = null;
 
 beforeEach(() => {
   useAuthStore.setState({
@@ -55,6 +58,10 @@ afterEach(() => {
   unbind = null;
   otherTab?.close();
   otherTab = null;
+  oldBundleTab?.close();
+  oldBundleTab = null;
+  window.localStorage.removeItem(AUTH_STORAGE_KEY);
+  window.localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
   vi.unstubAllGlobals();
 });
 
@@ -123,6 +130,34 @@ describe("over BroadcastChannel", () => {
     expect(useAuthStore.getState().user?.id).toBe("alice");
   });
 
+  it("also tells a tab still on the 0.26 bundle, on its old channel", async () => {
+    signIn(user("alice"));
+    unbind = bindAuthBroadcast();
+    const received = listenAsOtherTab();
+    const legacyReceived: AuthMessage[] = [];
+    oldBundleTab = new BroadcastChannel(LEGACY_AUTH_CHANNEL_NAME);
+    oldBundleTab.onmessage = (event: MessageEvent) => {
+      legacyReceived.push(event.data as AuthMessage);
+    };
+
+    useAuthStore.getState().reset();
+
+    await vi.waitFor(() => expect(legacyReceived).toHaveLength(1));
+    expect(legacyReceived).toEqual([{ type: "signed-out" }]);
+    expect(received).toEqual([{ type: "signed-out" }]);
+  });
+
+  it("does not listen on the old channel", async () => {
+    signIn(user("alice"));
+    unbind = bindAuthBroadcast();
+    oldBundleTab = new BroadcastChannel(LEGACY_AUTH_CHANNEL_NAME);
+
+    oldBundleTab.postMessage({ type: "signed-out" });
+    await settle();
+
+    expect(useAuthStore.getState().user?.id).toBe("alice");
+  });
+
   it("stops listening once unbound", async () => {
     signIn(user("alice"));
     unbind = bindAuthBroadcast();
@@ -160,6 +195,29 @@ describe("over storage events, where BroadcastChannel is missing", () => {
       type: "signed-in",
       userId: "bob",
     });
+  });
+
+  it("writes the sign-out under the 0.26 key too, for old-bundle tabs", () => {
+    signIn(user("alice"));
+    unbind = bindAuthBroadcast();
+
+    useAuthStore.getState().reset();
+
+    const legacy = window.localStorage.getItem(LEGACY_AUTH_STORAGE_KEY);
+    expect(JSON.parse(legacy as string)).toMatchObject({ type: "signed-out" });
+    expect(legacy).toBe(window.localStorage.getItem(AUTH_STORAGE_KEY));
+  });
+
+  it("does not act on the old key", () => {
+    signIn(user("alice"));
+    unbind = bindAuthBroadcast();
+
+    storageEvent(
+      JSON.stringify({ type: "signed-out", nonce: "1" }),
+      LEGACY_AUTH_STORAGE_KEY,
+    );
+
+    expect(useAuthStore.getState().user?.id).toBe("alice");
   });
 
   it("signs this tab out when another tab signs out", () => {

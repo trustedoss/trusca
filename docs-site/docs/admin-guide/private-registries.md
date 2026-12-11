@@ -36,10 +36,18 @@ Put whichever of these four files you need under one directory:
 
 You do not need all four - cdxgen tolerates the others being absent. The
 worker mounts this directory read-only at the fixed path
-`/etc/trusca/registry`. The path is fixed rather than configurable so it
+`/etc/bomlens-portal/registry`. The path is fixed rather than configurable so it
 cannot become an arbitrary-file-read: nothing about a project or a scan
 request chooses what gets mounted there, only the operator's deployment
 configuration does.
+
+Before 0.27.0 the path was `/etc/trusca/registry`. For one release the compose
+files mount the directory at both paths, so `MVN_ARGS`, `NPM_CONFIG_USERCONFIG`
+and `PIP_CONFIG_FILE` values that still name the old path keep working. The
+worker logs `registry_config_path_deprecated` for each such value; change them
+to `/etc/bomlens-portal/registry` before the next release removes the old
+mount. On Helm you write the mount yourself, so the path in your values is the
+one that applies.
 
 ## Example file contents
 
@@ -142,12 +150,12 @@ worker:
           secretName: trustedoss-registry-config
     extraVolumeMounts:
  - name: registry-config
-        mountPath: /etc/trusca/registry
+        mountPath: /etc/bomlens-portal/registry
         readOnly: true
     extraEnv:
-      MVN_ARGS: "--settings /etc/trusca/registry/settings.xml"
-      NPM_CONFIG_USERCONFIG: /etc/trusca/registry/.npmrc
-      PIP_CONFIG_FILE: /etc/trusca/registry/pip.conf
+      MVN_ARGS: "--settings /etc/bomlens-portal/registry/settings.xml"
+      NPM_CONFIG_USERCONFIG: /etc/bomlens-portal/registry/.npmrc
+      PIP_CONFIG_FILE: /etc/bomlens-portal/registry/pip.conf
 ```
 
 `worker.scan.*` is scoped to the scan-pipeline worker alone - unlike the
@@ -158,7 +166,7 @@ reason to be readable from a pod that never runs `cdxgen`.
 
 For `.netrc`, mount the same Secret a second time with an explicit `subPath`
 so it lands at `$HOME/.netrc` (this image's `HOME` is `/home/trustedoss`)
-instead of under `/etc/trusca/registry`:
+instead of under `/etc/bomlens-portal/registry`:
 
 ```yaml
     extraVolumeMounts:
@@ -171,21 +179,21 @@ instead of under `/etc/trusca/registry`:
 ## Pointing the tools at it
 
 Mounting the directory changes nothing by itself - nothing reads
-`/etc/trusca/registry` on its own. `settings.xml`, `.npmrc`, and `pip.conf`
+`/etc/bomlens-portal/registry` on its own. `settings.xml`, `.npmrc`, and `pip.conf`
 each need a matching variable that tells the relevant tool where to look:
 
 | Variable | Read by | Effect |
 |---|---|---|
-| `MVN_ARGS` | `cdxgen`'s own Maven invocation | Extra arguments appended to the `mvn` command line. Set it to `--settings /etc/trusca/registry/settings.xml`. |
+| `MVN_ARGS` | `cdxgen`'s own Maven invocation | Extra arguments appended to the `mvn` command line. Set it to `--settings /etc/bomlens-portal/registry/settings.xml`. |
 | `NPM_CONFIG_USERCONFIG` | `npm` (standard npm environment variable) | Alternate `.npmrc` path. |
 | `PIP_CONFIG_FILE` | `pip` (standard pip environment variable) | Alternate `pip.conf` path. |
 
 Add whichever you need to `.env`:
 
 ```bash
-MVN_ARGS=--settings /etc/trusca/registry/settings.xml
-NPM_CONFIG_USERCONFIG=/etc/trusca/registry/.npmrc
-PIP_CONFIG_FILE=/etc/trusca/registry/pip.conf
+MVN_ARGS=--settings /etc/bomlens-portal/registry/settings.xml
+NPM_CONFIG_USERCONFIG=/etc/bomlens-portal/registry/.npmrc
+PIP_CONFIG_FILE=/etc/bomlens-portal/registry/pip.conf
 ```
 
 **There is no `MAVEN_SETTINGS` environment variable**, and setting one does
@@ -223,7 +231,7 @@ an environment variable.
 - **One shared credential set per worker, not per project or team.** Unlike
   the container-image registry credentials (ER3), which are scoped per
   organisation and matched against the image being pulled, everything under
-  `/etc/trusca/registry` is visible to every source scan the scan-pipeline
+  `/etc/bomlens-portal/registry` is visible to every source scan the scan-pipeline
   worker runs. If different teams need different private-registry
   credentials, they currently share one worker-wide set; per-project scoping
   is not implemented.

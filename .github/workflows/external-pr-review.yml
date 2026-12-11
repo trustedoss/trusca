@@ -155,13 +155,13 @@ jobs:
         # failure rather than a deliberate cap.
         run: |
           set -euo pipefail
-          body="<!-- trusca:external-pr-review -->
+          body="<!-- bomlens-portal:external-pr-review -->
           ## AI review of an external contribution
 
           Skipped: this workflow has already run ${{ steps.budget.outputs.count }} times in the last 24 hours, at its cap of ${MAX_RUNS_PER_DAY}. No automated review ran for this revision - a maintainer should read this pull request directly before approving its workflow run."
           existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
             --paginate \
-            --jq '.[] | select(.body | contains("<!-- trusca:external-pr-review -->")) | .id' \
+            --jq '.[] | select(.body | (contains("<!-- bomlens-portal:external-pr-review -->") or contains("<!-- trusca:external-pr-review -->"))) | .id' \
             | head -1)
           if [ -n "$existing" ]; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -f body="$body" > /dev/null
@@ -223,7 +223,7 @@ jobs:
 
           existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
             --paginate \
-            --jq '.[] | select(.body | contains("<!-- trusca:external-pr-review -->")) | .id' \
+            --jq '.[] | select(.body | (contains("<!-- bomlens-portal:external-pr-review -->") or contains("<!-- trusca:external-pr-review -->"))) | .id' \
             | head -1)
 
           if [ -n "$existing" ]; then

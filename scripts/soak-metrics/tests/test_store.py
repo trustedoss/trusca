@@ -18,16 +18,16 @@ import pytest
 import store
 
 SAMPLE_BODY = (
-    "# HELP trusca_projects_total Projects that exist, archived ones included.\n"
-    "# TYPE trusca_projects_total gauge\n"
-    "trusca_projects_total 12\n"
-    "# HELP trusca_scans_total Scans by status.\n"
-    "# TYPE trusca_scans_total gauge\n"
-    'trusca_scans_total{status="succeeded"} 40\n'
-    'trusca_scans_total{status="queued"} 2\n'
-    "# HELP trusca_workspace_disk_used_ratio Workspace volume in use, 0 to 1.\n"
-    "# TYPE trusca_workspace_disk_used_ratio gauge\n"
-    "trusca_workspace_disk_used_ratio 0.4123\n"
+    "# HELP bomlens_portal_projects_total Projects that exist, archived ones included.\n"
+    "# TYPE bomlens_portal_projects_total gauge\n"
+    "bomlens_portal_projects_total 12\n"
+    "# HELP bomlens_portal_scans_total Scans by status.\n"
+    "# TYPE bomlens_portal_scans_total gauge\n"
+    'bomlens_portal_scans_total{status="succeeded"} 40\n'
+    'bomlens_portal_scans_total{status="queued"} 2\n'
+    "# HELP bomlens_portal_workspace_disk_used_ratio Workspace volume in use, 0 to 1.\n"
+    "# TYPE bomlens_portal_workspace_disk_used_ratio gauge\n"
+    "bomlens_portal_workspace_disk_used_ratio 0.4123\n"
 )
 
 
@@ -44,25 +44,25 @@ def test_parse_samples_reads_bare_and_labelled_gauges():
     for s in samples:
         by_name.setdefault(s.name, []).append(s)
 
-    assert by_name["trusca_projects_total"][0].value == 12
-    assert by_name["trusca_projects_total"][0].labels == {}
+    assert by_name["bomlens_portal_projects_total"][0].value == 12
+    assert by_name["bomlens_portal_projects_total"][0].labels == {}
 
-    scans = {s.labels["status"]: s.value for s in by_name["trusca_scans_total"]}
+    scans = {s.labels["status"]: s.value for s in by_name["bomlens_portal_scans_total"]}
     assert scans == {"succeeded": 40, "queued": 2}
 
-    assert by_name["trusca_workspace_disk_used_ratio"][0].value == pytest.approx(0.4123)
+    assert by_name["bomlens_portal_workspace_disk_used_ratio"][0].value == pytest.approx(0.4123)
 
 
 def test_parse_samples_skips_comments_and_blank_lines():
-    body = "# just a comment\n\n\ntrusca_projects_total 3\n"
+    body = "# just a comment\n\n\nbomlens_portal_projects_total 3\n"
     samples = store.parse_samples(body)
     assert len(samples) == 1
-    assert samples[0].name == "trusca_projects_total"
+    assert samples[0].name == "bomlens_portal_projects_total"
     assert samples[0].value == 3
 
 
 def test_parse_samples_ignores_malformed_lines():
-    body = "this is not a metric line\ntrusca_projects_total 5\n"
+    body = "this is not a metric line\nbomlens_portal_projects_total 5\n"
     samples = store.parse_samples(body)
     assert len(samples) == 1
 
@@ -103,5 +103,5 @@ def test_known_metric_names_covers_every_series_seen(conn):
 
     names = store.known_metric_names(conn)
     assert names == sorted(
-        {"trusca_projects_total", "trusca_scans_total", "trusca_workspace_disk_used_ratio"}
+        {"bomlens_portal_projects_total", "bomlens_portal_scans_total", "bomlens_portal_workspace_disk_used_ratio"}
     )

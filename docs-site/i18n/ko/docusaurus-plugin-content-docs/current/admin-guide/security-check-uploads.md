@@ -216,7 +216,7 @@ kubectl exec deploy/<release>-backend -- python -m scripts.backfill_self_scan_ru
 ## 모니터링
 
 `QUEUE_BACKLOG_METRICS_ENABLED`를 켜면 `/metrics`가 이 큐를
-`trusca_broker_queue_backlog{queue="trustedoss.security_check"}`로 보고하고,
+`bomlens_portal_broker_queue_backlog{queue="trustedoss.security_check"}`로 보고하고,
 적체 알림은 `QUEUE_BACKLOG_ALERT_SECURITY_CHECK_QUEUE_THRESHOLD`를 기준으로
 삼습니다. 이 볼륨을 포함해 감시하는 디스크가 `DISK_HARD_LIMIT_PCT`를 넘으면 새
 업로드를 503으로 거절합니다.

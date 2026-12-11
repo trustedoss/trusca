@@ -1265,7 +1265,7 @@ def test_the_metrics_contract_declares_only_aggregates_with_closed_labels() -> N
 
     assert contract["series"], "the contract must list what is published"
     for series in contract["series"]:
-        assert series["name"].startswith("trusca_"), series["name"]
+        assert series["name"].startswith("bomlens_portal_"), series["name"]
         assert series["type"] in {"gauge", "counter"}, series
         assert series["help"].strip(), f"{series['name']} has no help text"
         for label in series["labels"]:
@@ -1324,11 +1324,12 @@ def test_the_queue_backlog_series_declare_the_toggle_that_actually_gates_them() 
     queue_backlog_series = {
         series["name"]: series
         for series in contract["series"]
-        if series["name"] in {"trusca_broker_queue_backlog", "trusca_scan_queue_wait_seconds"}
+        if series["name"]
+        in {"bomlens_portal_broker_queue_backlog", "bomlens_portal_scan_queue_wait_seconds"}
     }
     assert set(queue_backlog_series) == {
-        "trusca_broker_queue_backlog",
-        "trusca_scan_queue_wait_seconds",
+        "bomlens_portal_broker_queue_backlog",
+        "bomlens_portal_scan_queue_wait_seconds",
     }, "M2's two series must both be declared in the contract"
 
     toggle_source = inspect.getsource(config_module.queue_backlog_metrics_enabled)

@@ -1642,16 +1642,42 @@ def celery_worker_remote_control() -> bool:
     return raw not in {"false", "0", "no"}
 
 
-def trusca_instance_id() -> str:
-    """Which TRUSCA installation this is, on a Docker host several may share.
+def renamed_env(name: str, old_name: str) -> str | None:
+    """Read ``name``, or ``old_name`` when ``name`` is unset or empty.
 
-    Engine containers carry it as the ``trusca.instance`` label, and the
-    engine-container reaper only ever looks at containers with its own value,
-    so one installation never removes another's running scan. Empty reads as
-    ``default``; set it to something unique per installation when two share a
-    Docker daemon.
+    For a variable renamed in 0.27.0 (the product rename): a deployment's
+    ``.env`` or Helm values still carrying the old name keep working for one
+    release, and every read through the old name logs a WARNING naming both,
+    so the operator learns to rename it before the fallback is removed. The
+    new name wins whenever it holds a value. Read per call (rule #11).
     """
-    return os.getenv("TRUSCA_INSTANCE_ID", "").strip() or "default"
+    value = os.getenv(name)
+    if value is not None and value.strip():
+        return value
+    old = os.getenv(old_name)
+    if old is None or not old.strip():
+        return value
+    # Local import keeps config import-time free of the logging stack.
+    import structlog
+
+    structlog.get_logger("config").warning(
+        "config.env_var_deprecated", env_var=old_name, replacement=name
+    )
+    return old
+
+
+def portal_instance_id() -> str:
+    """Which installation this is, on a Docker host several may share.
+
+    Engine containers carry it as the ``bomlens_portal.instance`` label, and
+    the engine-container reaper only ever looks at containers with its own
+    value, so one installation never removes another's running scan. Empty
+    reads as ``default``; set ``BOMLENS_PORTAL_INSTANCE_ID`` to something
+    unique per installation when two share a Docker daemon. The name before
+    0.27.0, ``TRUSCA_INSTANCE_ID``, is still read when the new one is unset.
+    """
+    raw = renamed_env("BOMLENS_PORTAL_INSTANCE_ID", "TRUSCA_INSTANCE_ID")
+    return (raw or "").strip() or "default"
 
 
 # ---------------------------------------------------------------------------
@@ -2216,7 +2242,7 @@ def slsa_builder_id() -> str:
     """
     raw = os.getenv("SLSA_BUILDER_ID")
     if raw is None or raw.strip() == "":
-        return "https://github.com/trustedoss/trusca/worker"
+        return "https://github.com/bomlens/bomlens-portal/worker"
     return raw.strip()
 
 
@@ -2248,7 +2274,7 @@ def trustedoss_commit() -> str:
     ``--build-arg TRUSTEDOSS_COMMIT`` (see Dockerfile.prod), same mechanism as
     ``slsa_builder_version()`` above. "unknown" for a local/dev build with no
     build-arg, not a guessed value: this is read on the About screen and the
-    ``trusca_build_info`` metric, and a plausible-looking default would state
+    ``bomlens_portal_build_info`` metric, and a plausible-looking default would state
     a commit the running image was not actually built from.
     """
     raw = os.getenv("TRUSTEDOSS_COMMIT")

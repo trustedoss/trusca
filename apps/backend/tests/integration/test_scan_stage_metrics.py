@@ -43,7 +43,7 @@ async def db_session() -> AsyncIterator[AsyncSession]:
     await engine.dispose()
 
 
-_SAMPLE = re.compile(r"^(trusca_[a-z0-9_]+)(?:\{([^}]*)\})? (\S+)$")
+_SAMPLE = re.compile(r"^(bomlens_portal_[a-z0-9_]+)(?:\{([^}]*)\})? (\S+)$")
 
 
 def _samples(document: str) -> dict[tuple[str, frozenset[tuple[str, str]]], float]:
@@ -89,7 +89,7 @@ async def _seed(
 async def test_degraded_stages_are_counted_per_stage_and_reason_inside_the_window(
     db_session: AsyncSession,
 ) -> None:
-    name = "trusca_scan_stages_degraded_24h"
+    name = "bomlens_portal_scan_stages_degraded_24h"
     before = await _render(db_session)
 
     recent = timedelta(hours=1)
@@ -143,7 +143,7 @@ async def test_degraded_stages_are_counted_per_stage_and_reason_inside_the_windo
     assert delta(stage="sign", reason="unknown") == 1
     assert delta(stage="prep", reason="unknown") == 1
 
-    finished = "trusca_scans_finished_24h"
+    finished = "bomlens_portal_scans_finished_24h"
     assert (
         _value(after, finished, status="succeeded") - _value(before, finished, status="succeeded")
         == 2
@@ -154,8 +154,8 @@ async def test_degraded_stages_are_counted_per_stage_and_reason_inside_the_windo
 async def test_scancode_skips_and_license_lookup_gaps_are_published_by_reason(
     db_session: AsyncSession,
 ) -> None:
-    scancode = "trusca_scan_scancode_skipped_24h"
-    lookups = "trusca_scan_license_lookups_skipped_24h"
+    scancode = "bomlens_portal_scan_scancode_skipped_24h"
+    lookups = "bomlens_portal_scan_license_lookups_skipped_24h"
     before = await _render(db_session)
     recent = timedelta(minutes=30)
 

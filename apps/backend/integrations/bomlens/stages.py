@@ -210,7 +210,7 @@ def is_degradation(step: Step) -> bool:
     return step.status == "skipped" and step.reason != "no_input"
 
 
-def _trusca_reason(step: Step) -> str:
+def _portal_reason(step: Step) -> str:
     reason = step.reason
     if reason in scan_outcome.STAGE_REASONS:
         return str(reason)
@@ -241,7 +241,7 @@ def stage_outcomes(result: EngineResult) -> list[StageOutcome]:
                 severity,
                 StageOutcome(
                     stage=stage,
-                    reason=_trusca_reason(step),
+                    reason=_portal_reason(step),
                     step=step.id,
                     status=step.status,
                     engine_reason=(

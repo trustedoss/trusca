@@ -17,6 +17,7 @@ import pytest
 import structlog
 
 from tasks.log_context import (
+    LEGACY_REQUEST_ID_HEADER,
     REQUEST_ID_HEADER,
     attach_request_id,
     bind_task_context,
@@ -113,6 +114,31 @@ def test_worker_binds_all_three_fields() -> None:
         "task_name": "trustedoss.scan_source",
         "task_id": "celery-1",
     }
+
+
+def test_the_header_is_written_under_the_current_name() -> None:
+    assert REQUEST_ID_HEADER == "bomlens_portal_request_id"
+    assert LEGACY_REQUEST_ID_HEADER == "trusca_request_id"
+
+
+def test_a_message_queued_before_the_rename_keeps_its_request_id() -> None:
+    """A 0.26 producer wrote the old header; the upgraded worker still reads it."""
+    task = _Task("trustedoss.scan_source", _Request(**{LEGACY_REQUEST_ID_HEADER: "req-old"}))
+
+    bind_task_context(task_id="celery-9", task=task)
+
+    assert _bound()["request_id"] == "req-old"
+
+
+def test_the_current_header_wins_over_the_legacy_one() -> None:
+    task = _Task(
+        "trustedoss.scan_source",
+        _Request(**{REQUEST_ID_HEADER: "req-new", LEGACY_REQUEST_ID_HEADER: "req-old"}),
+    )
+
+    bind_task_context(task_id="celery-10", task=task)
+
+    assert _bound()["request_id"] == "req-new"
 
 
 def test_worker_binds_what_it_has_when_there_is_no_request_id() -> None:

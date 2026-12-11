@@ -166,7 +166,7 @@ async def test_the_trigger_refuses_the_app_role_even_holding_the_grant(
     await session.commit()
     try:
         await session.execute(text(f"SET ROLE {APP_ROLE}"))
-        await session.execute(text("SELECT set_config('trusca.audit_scrub','on',false)"))
+        await session.execute(text("SELECT set_config('bomlens_portal.audit_scrub','on',false)"))
         with pytest.raises((IntegrityError, DBAPIError)) as excinfo:
             await session.execute(
                 text(
@@ -342,7 +342,7 @@ async def test_a_shadow_table_cannot_forge_the_owner_check(
         await session.execute(
             text("CREATE TEMP TABLE audit_logs (shadow int)")
         )
-        await session.execute(text("SELECT set_config('trusca.audit_scrub','on',false)"))
+        await session.execute(text("SELECT set_config('bomlens_portal.audit_scrub','on',false)"))
         with pytest.raises((IntegrityError, DBAPIError)) as excinfo:
             await session.execute(
                 text(

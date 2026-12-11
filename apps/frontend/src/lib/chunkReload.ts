@@ -13,7 +13,7 @@
  * once per RELOAD_WINDOW_MS, tracked in sessionStorage.
  */
 
-export const CHUNK_RELOAD_STORAGE_KEY = "trusca:chunk-reload-at";
+export const CHUNK_RELOAD_STORAGE_KEY = "bomlens-portal:chunk-reload-at";
 
 /** A second reload inside this window is treated as a loop and skipped. */
 export const RELOAD_WINDOW_MS = 60_000;

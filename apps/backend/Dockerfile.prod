@@ -50,7 +50,7 @@ ENV TRUSTEDOSS_VERSION=${TRUSTEDOSS_VERSION}
 # O11 (observability gap plan): the commit and build timestamp, same
 # mechanism and same "unknown" default reasoning as TRUSTEDOSS_VERSION
 # above. There is no other way for a running container to learn either
-# value; both feed the trusca_build_info metric and the About screen.
+# value; both feed the bomlens_portal_build_info metric and the About screen.
 ARG TRUSTEDOSS_COMMIT=unknown
 ENV TRUSTEDOSS_COMMIT=${TRUSTEDOSS_COMMIT}
 ARG TRUSTEDOSS_BUILT_AT=unknown

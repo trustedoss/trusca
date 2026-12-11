@@ -27,6 +27,7 @@ import {
   PRIMER_DARK_THEME_ATTR,
   PRIMER_LIGHT_THEME,
   PRIMER_LIGHT_THEME_ATTR,
+  LEGACY_THEME_STORAGE_KEY,
   THEME_STORAGE_KEY,
 } from "../../../src/lib/theme";
 
@@ -44,6 +45,10 @@ const inlineScript = (() => {
 describe("theme bootstrap", () => {
   it("reads the same storage key the module writes", () => {
     expect(inlineScript).toContain(`"${THEME_STORAGE_KEY}"`);
+  });
+
+  it("falls back to the same pre-0.27.0 key the module moves", () => {
+    expect(inlineScript).toContain(`"${LEGACY_THEME_STORAGE_KEY}"`);
   });
 
   it("adds the same class Tailwind's dark variant looks for", () => {
@@ -157,6 +162,39 @@ describe("Primer colour-mode attributes agree with the dark class", () => {
     } finally {
       spy.mockRestore();
     }
+    expectAgreement(document.documentElement, "light");
+  });
+
+  it.each(STATES)(
+    "inline script, preference stored before 0.27.0: $name",
+    ({ stored, osDark, expected }) => {
+      mockOs(osDark);
+      if (stored) window.localStorage.setItem(LEGACY_THEME_STORAGE_KEY, stored);
+      new Function(inlineScript)();
+      expectAgreement(document.documentElement, expected);
+    },
+  );
+
+  it.each(STATES)(
+    "applyTheme via initTheme, preference stored before 0.27.0: $name",
+    ({ stored, osDark, expected }) => {
+      mockOs(osDark);
+      if (stored) window.localStorage.setItem(LEGACY_THEME_STORAGE_KEY, stored);
+      initTheme();
+      expectAgreement(document.documentElement, expected);
+      // Moved, not copied: the old key does not outlive the read.
+      expect(window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY)).toBeNull();
+      expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe(stored);
+    },
+  );
+
+  it("the current key wins over the pre-0.27.0 one, in both readers", () => {
+    mockOs(false);
+    window.localStorage.setItem(THEME_STORAGE_KEY, "light");
+    window.localStorage.setItem(LEGACY_THEME_STORAGE_KEY, "dark");
+    new Function(inlineScript)();
+    expectAgreement(document.documentElement, "light");
+    initTheme();
     expectAgreement(document.documentElement, "light");
   });
 

@@ -56,7 +56,7 @@ def test_the_registry_counts_bomlens_wrote_are_the_ones_this_reader_classifies()
     assert set(step["counts"]) == set(records.REGISTRY_COUNT_KEYS)
 
 
-def test_every_skip_reason_from_bomlens_is_one_trusca_records_and_labels() -> None:
+def test_every_skip_reason_from_bomlens_is_one_the_portal_records_and_labels() -> None:
     assert set(records.REGISTRY_NOT_LOOKED_UP.values()) <= set(so.LICENSE_LOOKUP_REASONS)
     assert set(records.REGISTRY_NOT_LOOKED_UP) <= set(records.REGISTRY_COUNT_KEYS)
     assert set(records.REGISTRY_LOOKUP_FAILURES) <= set(records.REGISTRY_COUNT_KEYS)

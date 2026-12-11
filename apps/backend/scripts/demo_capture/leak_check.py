@@ -104,7 +104,7 @@ SHAPE_SAMPLES: dict[str, str] = {
     "JWT": "eyJ" + "hbGciOiJIUzI1NiJ9.eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0.sig",
     "private key": "-----BEGIN " + "RSA PRIVATE KEY-----",
     "credentials in a URL": "postgresql://" + "app:s3cret" + "@db.internal:5432/x",
-    "runner home path": "/home/" + "runner/work/trusca/trusca/apps",
+    "runner home path": "/home/" + "runner/work/bomlens-portal/bomlens-portal/apps",
     "local home path": "cloned into /Us" + "ers/someone/src/app",
     "AWS access key": "AK" + "IA" + "Q3EXAMPLE7KEYID0",
     "payment API key": "sk" + "_live_" + "0123456789abcdefABCD",

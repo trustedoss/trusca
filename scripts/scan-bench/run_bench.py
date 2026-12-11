@@ -57,7 +57,7 @@ SCAN_TIMEOUT_SEC = 60 * 60  # 60 min hard ceiling
 DEFAULT_WAREHOUSE_DB = Path(__file__).resolve().parent / "warehouse.db"
 
 
-def _trusca_commit() -> str | None:
+def _portal_commit() -> str | None:
     try:
         out = subprocess.run(
             ["git", "rev-parse", "HEAD"],
@@ -689,7 +689,7 @@ def main() -> int:
                 suite=args.suite,
                 started_at=run_started_at,
                 finished_at=datetime.now(timezone.utc).isoformat(),
-                trusca_commit=_trusca_commit(),
+                portal_commit=_portal_commit(),
                 host=socket.gethostname(),
                 portal_url=args.portal_url,
                 target_count=len(results),

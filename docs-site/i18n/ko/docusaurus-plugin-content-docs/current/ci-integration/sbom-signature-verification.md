@@ -261,6 +261,23 @@ attestation은 provenance에 빌더 신원을 새깁니다. 검증자가 provena
 
 전체 키 목록과 런타임 의미는 [환경 변수 → cosign signing](../reference/env-variables.md)을 참고하십시오.
 
+#### 0.27.0 이전의 빌더와 빌드 유형 {#builder-before-0-27}
+
+0.27.0부터 기본 `builder.id`는 `https://github.com/bomlens/bomlens-portal/worker`이고 `buildType`은 `https://github.com/bomlens/bomlens-portal/buildtypes/source-scan@v1`입니다. 그전에 서명된 SBOM은 서명 당시의 값인 `https://github.com/trustedoss/trusca/worker`와 `https://github.com/trustedoss/trusca/buildtypes/source-scan@v1`을 그대로 담고 있습니다. `.env`에 `SLSA_BUILDER_ID`를 이미 적어 둔 설치는 업그레이드 뒤에도 그 값을 씁니다. 업그레이드 스크립트는 없는 키만 추가하기 때문입니다. 두 종류의 SBOM이 함께 쓰이는 동안에는 두 쌍을 모두 허용합니다.
+
+```bash
+jq -r '.payload' sbom-<slug>.intoto.jsonl | base64 -d | jq -e '
+  .predicate as $p
+  | ($p.runDetails.builder.id | IN(
+      "https://github.com/bomlens/bomlens-portal/worker",
+      "https://github.com/trustedoss/trusca/worker"))
+  and ($p.buildDefinition.buildType | IN(
+      "https://github.com/bomlens/bomlens-portal/buildtypes/source-scan@v1",
+      "https://github.com/trustedoss/trusca/buildtypes/source-scan@v1"))'
+```
+
+`jq -e`는 두 값 중 하나라도 목록에 없으면 0이 아닌 코드로 끝납니다. 아직 의존하는 SBOM이 모두 0.27.0 이후에 서명된 것이 되면 정책에서 이전 값을 지웁니다.
+
 ## 트러블슈팅
 
 ### 서명 엔드포인트에서 `404` — 스캔이 서명되지 않음

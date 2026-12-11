@@ -267,7 +267,7 @@ describe("another tab of the same browser", () => {
     const qc = mountProviders();
     signIn(user("alice"));
     seed(qc);
-    const otherTab = new BroadcastChannel("trusca-auth");
+    const otherTab = new BroadcastChannel("bomlens-portal-auth");
 
     try {
       otherTab.postMessage({ type: "signed-out" });

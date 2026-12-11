@@ -15,7 +15,10 @@ properties:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+import structlog
 
 from integrations._subprocess_env import (
     _looks_like_credential,
@@ -227,7 +230,7 @@ def test_cdxgen_forwards_private_registry_auth_config(
 ) -> None:
     """The #400 mount convention only helps if these three actually forward.
 
-    ``/etc/trusca/registry`` gives cdxgen's Maven/npm/pip subprocesses a
+    ``/etc/bomlens-portal/registry`` gives cdxgen's Maven/npm/pip subprocesses a
     settings file to read; these three variables are how each ecosystem is
     told where that file is. ``MVN_ARGS`` is Maven's real mechanism (there is
     no ``MAVEN_SETTINGS`` -- verified against cdxgen's own source). npm's
@@ -235,17 +238,17 @@ def test_cdxgen_forwards_private_registry_auth_config(
     prefix band, asserted here so a future narrowing of that band doesn't
     silently break it.
     """
-    monkeypatch.setenv("MVN_ARGS", "--settings /etc/trusca/registry/settings.xml")
-    monkeypatch.setenv("PIP_CONFIG_FILE", "/etc/trusca/registry/pip.conf")
+    monkeypatch.setenv("MVN_ARGS", "--settings /etc/bomlens-portal/registry/settings.xml")
+    monkeypatch.setenv("PIP_CONFIG_FILE", "/etc/bomlens-portal/registry/pip.conf")
     monkeypatch.setenv(
-        "NPM_CONFIG_USERCONFIG", "/etc/trusca/registry/.npmrc"
+        "NPM_CONFIG_USERCONFIG", "/etc/bomlens-portal/registry/.npmrc"
     )
 
     env = scrubbed_env_for_cdxgen()
 
-    assert env["MVN_ARGS"] == "--settings /etc/trusca/registry/settings.xml"
-    assert env["PIP_CONFIG_FILE"] == "/etc/trusca/registry/pip.conf"
-    assert env["NPM_CONFIG_USERCONFIG"] == "/etc/trusca/registry/.npmrc"
+    assert env["MVN_ARGS"] == "--settings /etc/bomlens-portal/registry/settings.xml"
+    assert env["PIP_CONFIG_FILE"] == "/etc/bomlens-portal/registry/pip.conf"
+    assert env["NPM_CONFIG_USERCONFIG"] == "/etc/bomlens-portal/registry/.npmrc"
 
 
 def test_prep_forwards_pip_cache_control(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -524,3 +527,87 @@ def test_curl_ca_bundle_is_deliberately_not_forwarded(
 
     for builder in (scrubbed_env_for_prep, scrubbed_env_for_cdxgen):
         assert "CURL_CA_BUNDLE" not in builder()
+
+
+# ---------------------------------------------------------------------------
+# The 0.27.0 rename of the registry config directory
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def registry_dirs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> tuple[Path, Path]:
+    """The new and old directory, as tmp paths the test creates or not."""
+    from integrations import _subprocess_env
+
+    new, old = tmp_path / "bomlens-portal" / "registry", tmp_path / "trusca" / "registry"
+    monkeypatch.setattr(_subprocess_env, "REGISTRY_CONFIG_DIR", str(new))
+    monkeypatch.setattr(_subprocess_env, "LEGACY_REGISTRY_CONFIG_DIR", str(old))
+    return new, old
+
+
+def _path_events(captured: list[dict[str, object]]) -> list[dict[str, object]]:
+    return [e for e in captured if str(e["event"]).startswith("registry_config_path_")]
+
+
+def test_an_old_path_is_moved_to_the_new_mount_with_a_warning(
+    monkeypatch: pytest.MonkeyPatch, registry_dirs: tuple[Path, Path]
+) -> None:
+    new, old = registry_dirs
+    new.mkdir(parents=True)
+    monkeypatch.setenv("MVN_ARGS", f"--settings {old}/settings.xml")
+
+    with structlog.testing.capture_logs() as captured:
+        env = scrubbed_env_for_cdxgen()
+
+    assert env["MVN_ARGS"] == f"--settings {new}/settings.xml"
+    [event] = _path_events(captured)
+    assert event["event"] == "registry_config_path_deprecated"
+    assert event["log_level"] == "warning"
+    assert event["env_var"] == "MVN_ARGS"
+
+
+def test_an_old_path_stays_while_its_directory_is_mounted(
+    monkeypatch: pytest.MonkeyPatch, registry_dirs: tuple[Path, Path]
+) -> None:
+    """Both mounted (the compose files of 0.27.0): the value works as written."""
+    new, old = registry_dirs
+    new.mkdir(parents=True)
+    old.mkdir(parents=True)
+    monkeypatch.setenv("PIP_CONFIG_FILE", f"{old}/pip.conf")
+
+    with structlog.testing.capture_logs() as captured:
+        env = scrubbed_env_for_cdxgen()
+
+    assert env["PIP_CONFIG_FILE"] == f"{old}/pip.conf"
+    assert [e["event"] for e in _path_events(captured)] == ["registry_config_path_deprecated"]
+
+
+def test_a_new_path_falls_back_to_the_old_mount(
+    monkeypatch: pytest.MonkeyPatch, registry_dirs: tuple[Path, Path]
+) -> None:
+    new, old = registry_dirs
+    old.mkdir(parents=True)
+    monkeypatch.setenv("NPM_CONFIG_USERCONFIG", f"{new}/.npmrc")
+
+    with structlog.testing.capture_logs() as captured:
+        env = scrubbed_env_for_cdxgen()
+
+    assert env["NPM_CONFIG_USERCONFIG"] == f"{old}/.npmrc"
+    assert [e["event"] for e in _path_events(captured)] == ["registry_config_path_fallback"]
+
+
+def test_the_new_path_wins_when_it_is_mounted(
+    monkeypatch: pytest.MonkeyPatch, registry_dirs: tuple[Path, Path]
+) -> None:
+    new, old = registry_dirs
+    new.mkdir(parents=True)
+    old.mkdir(parents=True)
+    monkeypatch.setenv("NPM_CONFIG_USERCONFIG", f"{new}/.npmrc")
+
+    with structlog.testing.capture_logs() as captured:
+        env = scrubbed_env_for_cdxgen()
+
+    assert env["NPM_CONFIG_USERCONFIG"] == f"{new}/.npmrc"
+    assert _path_events(captured) == []

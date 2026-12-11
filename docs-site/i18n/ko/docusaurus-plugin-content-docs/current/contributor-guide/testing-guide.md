@@ -99,8 +99,8 @@ pytest -s tests/integration/test_api_key_endpoints.py::test_revoke_immediate
 **데이터베이스**를 공유하면 곧바로 드러납니다. alembic이 거부하거나, 테스트가 자기가 쓰지 않은 행을 읽습니다. "브랜치마다 데이터베이스 하나"가 관행으로 자리 잡은 이유가 그것입니다. 실행마다 따로 만드십시오.
 
 ```bash
-createdb trusca_mybranch          # 또는 docker exec ... psql -c 'CREATE DATABASE ...'
-export DATABASE_URL=postgresql+asyncpg://trustedoss:trustedoss@localhost:5432/trusca_mybranch
+createdb bomlens_portal_mybranch          # 또는 docker exec ... psql -c 'CREATE DATABASE ...'
+export DATABASE_URL=postgresql+asyncpg://trustedoss:trustedoss@localhost:5432/bomlens_portal_mybranch
 ```
 
 **Redis 인덱스**를 공유하면 조용합니다. 그래서 관행이 생기지 않았습니다. Celery 브로커가 거기 있으므로, 다른 실행이 띄운 워커가 이 실행이 발행한 메시지를 그대로 가져갑니다. 작업은 도착하지 않고 테스트는 시간 초과까지 기다리며, 그 실패는 지금 손에 든 코드의 결함처럼 보입니다. 아무도 쓰지 않는 인덱스를 잡으십시오.
@@ -117,7 +117,7 @@ CI에는 이 준비가 필요 없습니다. 잡마다 Postgres와 Redis 컨테�
 
 스키마가 필요한 테스트는 `tests._db_required`를 부릅니다. 이 모듈이 예전에는 같이 다루던 두 상황을 나눕니다.
 
-데이터베이스가 없는 것은 환경의 사실입니다. Postgres를 띄우지 않은 노트북이거나 존재하지 않는 데이터베이스를 가리키고 있으면 그 테스트들은 건너뜁니다. 아무것도 준비하지 않고도 스위트를 돌릴 수 있는 것이 이 덕분입니다. `TRUSCA_TESTS_REQUIRE_DB`가 다스리는 것이 이 경우입니다. CI에서는 켜 둡니다. 거기서는 데이터베이스가 있다고 약속된 환경이므로 없는 것이 잘못입니다.
+데이터베이스가 없는 것은 환경의 사실입니다. Postgres를 띄우지 않은 노트북이거나 존재하지 않는 데이터베이스를 가리키고 있으면 그 테스트들은 건너뜁니다. 아무것도 준비하지 않고도 스위트를 돌릴 수 있는 것이 이 덕분입니다. `BOMLENS_PORTAL_TESTS_REQUIRE_DB`가 다스리는 것이 이 경우입니다. CI에서는 켜 둡니다. 거기서는 데이터베이스가 있다고 약속된 환경이므로 없는 것이 잘못입니다.
 
 데이터베이스는 응답하는데 마이그레이션이 되지 않는 것은 결함입니다. 그리고 CI에서든 노트북에서든 같은 결함입니다. 그래서 이쪽은 플래그와 무관하게 어디서나 실패합니다. 로컬에서 건너뛰면 마이그레이션을 깨뜨린 사람이 방금 돌린 실행이 아니라 CI에서 그 사실을 알게 됩니다.
 
@@ -133,7 +133,7 @@ CI에는 이 준비가 필요 없습니다. 잡마다 Postgres와 Redis 컨테�
 CI와 같은 조건으로 보려면 값을 켜고 돌립니다.
 
 ```bash
-TRUSCA_TESTS_REQUIRE_DB=1 pytest tests/integration
+BOMLENS_PORTAL_TESTS_REQUIRE_DB=1 pytest tests/integration
 ```
 
 ### Coverage

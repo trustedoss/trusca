@@ -77,8 +77,8 @@ from core.config import (
     engine_k8s_service_account,
     engine_k8s_trivy_claim,
     engine_k8s_workspace_claim,
+    portal_instance_id,
     scan_engine_backend,
-    trusca_instance_id,
     workspace_root,
 )
 from integrations.bomlens import contract
@@ -99,6 +99,22 @@ log = structlog.get_logger("integrations.bomlens.engine")
 #: top of the ones the package refuses (``host``, ``none``, ``bridge``,
 #: ``default``). An engine container on either would reach TRUSCA's database.
 REFUSED_NETWORKS: Final = ("trustedoss", "trustedoss-docker-api")
+
+#: The label that scopes engine containers to this installation
+#: (``BOMLENS_PORTAL_INSTANCE_ID``). The reaper lists only containers carrying
+#: it with this installation's value.
+INSTANCE_LABEL: Final = "bomlens_portal.instance"
+
+#: The same label as releases before 0.27.0 wrote it. Nothing starts a
+#: container with it any more; the reaper still lists it for one release, so a
+#: container a stopped worker of the previous release left behind is removed.
+LEGACY_INSTANCE_LABEL: Final = "trusca.instance"
+
+
+def instance_labels(label: str = INSTANCE_LABEL) -> dict[str, str]:
+    """``{label: this installation's id}``, read per call."""
+    return {label: portal_instance_id()}
+
 
 #: The last lines of each stage's output kept for an error message.
 _TAIL_LINES_KEPT: Final = 60
@@ -255,7 +271,9 @@ def _kubernetes_options() -> tuple[Volume, Volume, KubernetesOptions]:
     )
 
 
-def _volumes() -> tuple[Volume, Volume | None, DockerOptions | KubernetesOptions]:
+def _volumes(
+    instance_label: str = INSTANCE_LABEL,
+) -> tuple[Volume, Volume | None, DockerOptions | KubernetesOptions]:
     """The workspace and Trivy database volumes and the options of the backend for them.
 
     ``SCAN_ENGINE_BACKEND=kubernetes`` selects the Job backend
@@ -271,7 +289,7 @@ def _volumes() -> tuple[Volume, Volume | None, DockerOptions | KubernetesOptions
     if scan_engine_backend() == "kubernetes":
         return _kubernetes_options()
     strategy = os.getenv("SCAN_DOCKER_VOLUME_STRATEGY", "named").strip().lower()
-    instance = {"trusca.instance": trusca_instance_id()}
+    instance = instance_labels(instance_label)
     network = bomlens_network() or None
     if strategy == "named":
         volume = os.getenv("SCAN_WORKSPACE_VOLUME", "").strip()
@@ -362,7 +380,7 @@ def build_policy(
             # On Kubernetes the Jobs carry the instance as a label (the Docker
             # backend gets it through its own options), which is what scopes the
             # reaper's listing to this installation.
-            labels={"trusca.instance": trusca_instance_id()} if on_kubernetes else {},
+            labels=instance_labels() if on_kubernetes else {},
             deep_license=deep_license,
         )
     except PackageError as exc:
@@ -528,14 +546,16 @@ def _make_backend(options: DockerOptions | KubernetesOptions) -> Any:
     return _docker_backend(options)
 
 
-def engine_backend() -> Any:
+def engine_backend(instance_label: str = INSTANCE_LABEL) -> Any:
     """The package's backend as the settings describe it, for what is not a run.
 
     The reaper lists and removes engine containers with it. On Docker its
     options carry the instance label, so the backend only ever sees this
     installation's containers; on Kubernetes the reaper asks for that label.
+    ``instance_label`` is :data:`LEGACY_INSTANCE_LABEL` only for the reaper's
+    pass over the containers of the release before 0.27.0.
     """
-    _, _, options = _volumes()
+    _, _, options = _volumes(instance_label)
     try:
         return _make_backend(options)
     except PackageError as exc:
@@ -814,6 +834,8 @@ def _finish(on_finish: Callable[[RunRecord], None] | None, record: RunRecord) ->
 
 
 __all__ = [
+    "INSTANCE_LABEL",
+    "LEGACY_INSTANCE_LABEL",
     "REFUSED_NETWORKS",
     "BomLensEngineError",
     "EngineContainer",
@@ -824,6 +846,7 @@ __all__ = [
     "build_policy",
     "engine_backend",
     "image_target",
+    "instance_labels",
     "run_image",
     "run_source",
     "stage1_image_prefix",

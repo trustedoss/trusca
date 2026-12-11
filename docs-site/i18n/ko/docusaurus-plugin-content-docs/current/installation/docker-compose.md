@@ -324,8 +324,8 @@ docker-compose -f docker-compose.yml up -d --scale worker-scan=4
 :::
 
 **언제 확장해야 하는지 알기.** `QUEUE_BACKLOG_METRICS_ENABLED`를
-켜면(`/metrics`에 `trusca_broker_queue_backlog`와
-`trusca_scan_queue_wait_seconds`가 노출됩니다)
+켜면(`/metrics`에 `bomlens_portal_broker_queue_backlog`와
+`bomlens_portal_scan_queue_wait_seconds`가 노출됩니다)
 `QUEUE_BACKLOG_ALERT_ENABLED`를 함께 켤 수 있습니다. 큐 하나가
 임계값을 넘은 채 일정 시간 지속되면 Slack/Teams로 알립니다(새 채널이
 아니라 기존 알림 채널을 그대로 씁니다). 둘 다 기본은 꺼짐입니다.

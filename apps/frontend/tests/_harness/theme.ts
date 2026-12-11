@@ -19,7 +19,7 @@ export const THEMES = ["light", "dark"] as const;
 export type GateTheme = (typeof THEMES)[number];
 
 /** Shared with `src/lib/theme.ts`; `themeGuard.test.ts` keeps them in step. */
-const THEME_STORAGE_KEY = "trusca-theme";
+const THEME_STORAGE_KEY = "bomlens-portal-theme";
 
 /**
  * Pin the theme for everything this page subsequently loads.

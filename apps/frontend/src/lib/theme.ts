@@ -29,7 +29,14 @@ export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
 /** Shared with the inline script in `index.html`. */
-export const THEME_STORAGE_KEY = "trusca-theme";
+export const THEME_STORAGE_KEY = "bomlens-portal-theme";
+
+/**
+ * The key releases before 0.27.0 stored the preference under. Read only while
+ * the current key is absent, and moved to it on first read, so a returning
+ * user keeps their choice across the rename. Also read by `index.html`.
+ */
+export const LEGACY_THEME_STORAGE_KEY = "trusca-theme";
 
 /** Shared with the inline script in `index.html`, and with Tailwind's `darkMode: ["class"]`. */
 export const DARK_CLASS = "dark";
@@ -68,7 +75,12 @@ function isPreference(value: unknown): value is ThemePreference {
 export function readStoredPreference(): ThemePreference {
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isPreference(raw) ? raw : "system";
+    if (raw !== null) return isPreference(raw) ? raw : "system";
+    const legacy = window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+    if (!isPreference(legacy)) return "system";
+    // Moved once, so the old key does not outlive the next change.
+    storePreference(legacy);
+    return legacy;
   } catch {
     // Private browsing modes throw on access rather than returning null.
     // A theme is not worth a crash.
@@ -78,6 +90,7 @@ export function readStoredPreference(): ThemePreference {
 
 export function storePreference(preference: ThemePreference): void {
   try {
+    window.localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
     if (preference === "system") {
       window.localStorage.removeItem(THEME_STORAGE_KEY);
     } else {

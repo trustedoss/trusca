@@ -63,7 +63,7 @@ def pytest_configure(config: pytest.Config) -> None:
         raise pytest.UsageError(str(exc)) from exc
     config.pluginmanager.register(
         _ShardHooks(_shard.ShardPlugin(shard, total, config.getoption("--shard-report"))),
-        "trusca-shard",
+        "bomlens-portal-shard",
     )
 
 

@@ -18,9 +18,12 @@ This task removes an engine container (the ``bomlens-runner`` package's
   covers a scan this database does not know;
 * it has no readable scan id or deadline label.
 
-Only containers carrying this installation's ``trusca.instance`` label
-(``TRUSCA_INSTANCE_ID``) are listed at all, and the package refuses to remove
-one that is not in that scope.
+Only containers carrying this installation's ``bomlens_portal.instance``
+label (``BOMLENS_PORTAL_INSTANCE_ID``) are listed at all, and the package
+refuses to remove one that is not in that scope. Releases before 0.27.0
+labelled them ``trusca.instance``; that label is listed too, in its own scope,
+for one release, so a container a stopped worker of the previous release left
+behind does not outlive the upgrade.
 
 It runs on the engine queue, on the only worker that can reach the Docker
 API: every five minutes from beat when the BomLens engine is in use, and right
@@ -43,7 +46,7 @@ from typing import Any
 import structlog
 from sqlalchemy import select
 
-from core.config import scan_engine_backend, trusca_instance_id
+from core.config import portal_instance_id, scan_engine_backend
 from core.db import sync_session_scope
 from integrations.bomlens import engine
 from models import Scan
@@ -98,9 +101,10 @@ def remove_legacy_containers() -> int:
     whose scans are gone with it, so none is kept. Best-effort: a daemon that
     cannot be asked is logged and the count is 0.
     """
-    instance = trusca_instance_id()
+    instance = portal_instance_id()
     listed = ["docker", "ps", "--all", "--quiet", "--no-trunc"]
-    for label in (_LEGACY_LABEL, f"trusca.instance={instance}"):
+    # Both labels as that runner wrote them: it predates the 0.27.0 rename.
+    for label in (_LEGACY_LABEL, f"{engine.LEGACY_INSTANCE_LABEL}={instance}"):
         listed += ["--filter", f"label={label}"]
     try:
         done = subprocess.run(  # noqa: S603 - fixed arguments, a label from settings
@@ -124,17 +128,8 @@ def remove_legacy_containers() -> int:
     return len(ids)
 
 
-def reap_engine_containers(
-    backend: Any | None = None, *, now: float | None = None
-) -> dict[str, int]:
-    """Remove the engine containers no running scan needs; return the counts."""
-    moment = time.time() if now is None else now
-    try:
-        client = backend or engine.engine_backend()
-        containers = client.list_engine_containers({"trusca.instance": trusca_instance_id()})
-    except Exception:  # noqa: BLE001 - a daemon that cannot be asked is not a crash
-        log.warning("bomlens_reaper_list_failed", exc_info=True)
-        return {"seen": 0, "removed": 0}
+def _reap_listed(client: Any, containers: list[Any], moment: float, label: str) -> int:
+    """Remove the listed containers no running scan needs; the count removed."""
     statuses = _scan_statuses({c.scan_id for c in containers if c.scan_id})
     removed = 0
     for container in containers:
@@ -149,9 +144,46 @@ def reap_engine_containers(
                 container=container.name,
                 scan_id=container.scan_id,
                 reason=reason,
+                label=label,
             )
-    log.info("bomlens_reaper_done", seen=len(containers), removed=removed)
-    return {"seen": len(containers), "removed": removed}
+    return removed
+
+
+def reap_engine_containers(
+    backend: Any | None = None,
+    *,
+    legacy_backend: Any | None = None,
+    now: float | None = None,
+) -> dict[str, int]:
+    """Remove the engine containers no running scan needs; return the counts.
+
+    Two scopes: this release's instance label, then the label of the release
+    before 0.27.0 (:data:`engine.LEGACY_INSTANCE_LABEL`). On Docker the
+    backend's own options carry the label it may see, so each scope needs its
+    own backend; with neither argument both are built from the settings.
+    Passing only ``backend`` reaps its scope alone. A scope whose listing
+    fails is logged and skipped; it does not stop the other.
+    """
+    moment = time.time() if now is None else now
+    scopes: list[tuple[str, Any | None]] = [(engine.INSTANCE_LABEL, backend)]
+    if backend is None or legacy_backend is not None:
+        scopes.append((engine.LEGACY_INSTANCE_LABEL, legacy_backend))
+    handled: set[str] = set()
+    seen = removed = 0
+    for label, given in scopes:
+        try:
+            client = given or engine.engine_backend(label)
+            listed = client.list_engine_containers(engine.instance_labels(label))
+        except Exception:  # noqa: BLE001 - a daemon that cannot be asked is not a crash
+            log.warning("bomlens_reaper_list_failed", label=label, exc_info=True)
+            continue
+        # A container carrying both labels is handled once.
+        containers = [c for c in listed if c.name not in handled]
+        handled.update(c.name for c in containers)
+        seen += len(containers)
+        removed += _reap_listed(client, containers, moment, label)
+    log.info("bomlens_reaper_done", seen=seen, removed=removed)
+    return {"seen": seen, "removed": removed}
 
 
 @celery_app.task(  # type: ignore[misc]

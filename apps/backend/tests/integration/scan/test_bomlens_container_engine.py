@@ -81,7 +81,7 @@ def _engine_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv("SCAN_BOMLENS_IMAGE", captured_images())
     monkeypatch.setenv("SCAN_BOMLENS_NETWORK", "bomlens-egress")
     monkeypatch.setenv("SCAN_CONTAINER_ENGINE", "bomlens")
-    monkeypatch.setenv("TRUSCA_INSTANCE_ID", "container-tests")
+    monkeypatch.setenv("BOMLENS_PORTAL_INSTANCE_ID", "container-tests")
     monkeypatch.delenv("CONTAINER_SCAN_ALLOWED_REGISTRIES", raising=False)
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"):
         monkeypatch.delenv(name, raising=False)
@@ -318,7 +318,7 @@ def test_the_engine_container_gets_the_hardened_run_and_nothing_more(
     # The instance label that scopes the reaper and the leftover removal to this
     # installation goes on every container through the backend's options.
     _, options = engine_mod.build_policy(deep_license=False, include_non_shipped=False)
-    assert options.instance_labels == {"trusca.instance": "container-tests"}
+    assert options.instance_labels == {"bomlens_portal.instance": "container-tests"}
 
 
 def test_progress_reports_the_container_stages_in_order(

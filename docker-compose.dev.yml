@@ -416,7 +416,7 @@ x-backend-env: &backend-env
   # the running container. Defaults match core/config.py exactly, so an
   # unset .env changes nothing for an existing deployment.
   COSIGN_PUBLIC_KEY_PATH: ${COSIGN_PUBLIC_KEY_PATH:-}
-  SLSA_BUILDER_ID: ${SLSA_BUILDER_ID:-https://github.com/trustedoss/trusca/worker}
+  SLSA_BUILDER_ID: ${SLSA_BUILDER_ID:-https://github.com/bomlens/bomlens-portal/worker}
   TICKET_WEBHOOK_EVENTS: ${TICKET_WEBHOOK_EVENTS:-}
   TICKET_WEBHOOK_TOKEN: ${TICKET_WEBHOOK_TOKEN:-}
   TICKET_WEBHOOK_URL: ${TICKET_WEBHOOK_URL:-}
@@ -570,12 +570,14 @@ services:
       - ${COSIGN_KEYS_HOST_PATH:-./secrets/cosign}:/cosign:ro
       # #400 - private package-registry auth for source-scan dependency
       # resolution. Default ./secrets/registry, mounted read-only at the
-      # FIXED path /etc/trusca/registry - see docker-compose.yml's
+      # FIXED path /etc/bomlens-portal/registry - see docker-compose.yml's
       # worker-scan volumes for the full rationale (why the path is fixed,
       # why settings.xml/.npmrc/pip.conf need the matching MVN_ARGS /
       # NPM_CONFIG_USERCONFIG / PIP_CONFIG_FILE above to take effect, and
       # the .netrc bind-mount-creates-a-directory gotcha). Empty/absent dir
       # is harmless, same as the cosign mount above.
+      - ${REGISTRY_CONFIG_HOST_PATH:-./secrets/registry}:/etc/bomlens-portal/registry:ro
+      # Also at the pre-0.27.0 path for one release; see docker-compose.yml.
       - ${REGISTRY_CONFIG_HOST_PATH:-./secrets/registry}:/etc/trusca/registry:ro
       # Uncomment ONLY if you created <REGISTRY_CONFIG_HOST_PATH>/.netrc -
       # see docker-compose.yml for why an absent source file is unsafe here.

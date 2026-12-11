@@ -4,9 +4,9 @@
 """report.py, reads back what collector.py has logged.
 
     python3 report.py summary
-    python3 report.py history --metric trusca_scans_total
+    python3 report.py history --metric bomlens_portal_scans_total
     python3 report.py failures
-    python3 report.py csv --metric trusca_workspace_disk_used_ratio --out disk.csv
+    python3 report.py csv --metric bomlens_portal_workspace_disk_used_ratio --out disk.csv
 """
 
 from __future__ import annotations

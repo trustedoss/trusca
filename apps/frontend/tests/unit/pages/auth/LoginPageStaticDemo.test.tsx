@@ -120,7 +120,7 @@ describe("LoginPage in the static demo", () => {
 
     expect(await screen.findByTestId("project-stub")).toBeInTheDocument();
     expect(useAuthStore.getState().user?.id).toBe("u-dev");
-    expect(window.sessionStorage.getItem("trusca-static-demo:role")).toBe("dev");
+    expect(window.sessionStorage.getItem("bomlens-portal-static-demo:role")).toBe("dev");
   });
 
   it("says so when the role cannot be opened", async () => {

@@ -15,7 +15,7 @@ sidebar_position: 3.6
 파일입니다. 이렇게 하면 [온콜 런북](./oncall-runbook.md)에 나오는 알림 이름
 뒤에 페이지가 알아서 도착했다는 가정이 아니라 실제 근거가 생깁니다.
 
-다운로드: [`trusca-alerts.rules.yml`](/prometheus/trusca-alerts.rules.yml)
+다운로드: [`bomlens-portal-alerts.rules.yml`](/prometheus/bomlens-portal-alerts.rules.yml)
 
 ## 불러오기
 
@@ -24,9 +24,9 @@ Prometheus 서버의 `rule_files` 글롭이 찾는 위치에 파일을 두고 re
 ```yaml
 # prometheus.yml
 rule_files:
-  - /etc/prometheus/rules/trusca-alerts.rules.yml
+  - /etc/prometheus/rules/bomlens-portal-alerts.rules.yml
 scrape_configs:
-  - job_name: trusca
+  - job_name: bomlens-portal
     metrics_path: /metrics
     # bearer_token: "<METRICS_TOKEN을 설정했다면 그 값>"
     static_configs:
@@ -41,11 +41,12 @@ scrape_configs:
 
 | 규칙 | 계열 | 런북 시나리오 |
 |---|---|---|
-| `TrustedOSSVulnDbStale` | `trusca_vuln_db_last_update_timestamp_seconds`, `trusca_vuln_db_refresh_interval_hours` | [시나리오 1](./oncall-runbook.md) |
-| `TrustedOSSTaskRunRecorderStalled` | `trusca_task_runs_last_recorded_timestamp_seconds` | (번호 붙은 시나리오는 없음 - disk-and-health.md에서 이 계열에 대해 직접 언급하는 대목 참고) |
-| `TrustedOSSAutoBackupNotSucceeding` | `trusca_task_runs_24h{task="trustedoss.backup.run"}` | [시나리오 2](./oncall-runbook.md) |
-| `TrustedOSSWorkspaceDiskCritical` | `trusca_workspace_disk_used_ratio` | [시나리오 4](./oncall-runbook.md) |
-| `TrustedOSSScanQueueBacklogHigh` / `TrustedOSSDefaultQueueBacklogHigh` | `trusca_broker_queue_backlog`(옵트인, `QUEUE_BACKLOG_METRICS_ENABLED`) | [시나리오 5](./oncall-runbook.md) |
+| `TrustedOSSMetricsAbsent` | `bomlens_portal_build_info`(10분 동안 없음: 수집이 멈췄거나, 규칙이 이 릴리스가 내보내지 않는 계열을 가리킴) | (번호 붙은 시나리오 없음) |
+| `TrustedOSSVulnDbStale` | `bomlens_portal_vuln_db_last_update_timestamp_seconds`, `bomlens_portal_vuln_db_refresh_interval_hours` | [시나리오 1](./oncall-runbook.md) |
+| `TrustedOSSTaskRunRecorderStalled` | `bomlens_portal_task_runs_last_recorded_timestamp_seconds` | (번호 붙은 시나리오는 없음 - disk-and-health.md에서 이 계열에 대해 직접 언급하는 대목 참고) |
+| `TrustedOSSAutoBackupNotSucceeding` | `bomlens_portal_task_runs_24h{task="trustedoss.backup.run"}` | [시나리오 2](./oncall-runbook.md) |
+| `TrustedOSSWorkspaceDiskCritical` | `bomlens_portal_workspace_disk_used_ratio` | [시나리오 4](./oncall-runbook.md) |
+| `TrustedOSSScanQueueBacklogHigh` / `TrustedOSSDefaultQueueBacklogHigh` | `bomlens_portal_broker_queue_backlog`(옵트인, `QUEUE_BACKLOG_METRICS_ENABLED`) | [시나리오 5](./oncall-runbook.md) |
 
 각 임계값은 문서화된 앱 기본값과 정확히 맞거나(디스크 규칙, 큐 적체 규칙)
 규칙 파일 자체 주석이 재조정 방법을 설명하는 출발점입니다(취약점 DB
@@ -59,7 +60,7 @@ scrape_configs:
 
 - **시나리오 3**(스캔이 몇 시간째 running으로 멈춤): 가장 오래된 실행 중
   스캔이 얼마나 오래됐는지 추적하는 계열이 없습니다.
-  `trusca_scans_total{status=...}`는 개수이지 경과 시간이 아닙니다.
+  `bomlens_portal_scans_total{status=...}`는 개수이지 경과 시간이 아닙니다.
 - **시나리오 6**(워커가 부팅하다 크래시 루프에 빠짐): 이건 오케스트레이터가
   이미 갖고 있는 컨테이너 재시작 신호(Kubernetes 자체 재시작 횟수,
   `cAdvisor`, `kube-state-metrics`)이지, 부팅을 끝내지도 못한 프로세스

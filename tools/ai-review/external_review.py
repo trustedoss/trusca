@@ -44,7 +44,7 @@ MAX_TOKENS = 4000
 # so, rather than silently reviewing a prefix and looking complete.
 MAX_DIFF_CHARS = 80_000
 
-COMMENT_MARKER = "<!-- trusca:external-pr-review -->"
+COMMENT_MARKER = "<!-- bomlens-portal:external-pr-review -->"
 
 # Paths whose presence in a diff changes what "approve the workflow run"
 # actually means: touching any of these lets a pull request's own commit

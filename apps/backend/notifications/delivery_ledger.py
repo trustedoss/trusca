@@ -57,7 +57,13 @@ LEDGER_TTL_SECONDS = 7 * 24 * 60 * 60
 #: which a killed worker's message is redelivered.
 CLAIM_TTL_SECONDS = 5 * 60
 
-_KEY_PREFIX = "trusca:notify:delivery"
+_KEY_PREFIX = "bomlens_portal:notify:delivery"
+
+#: The prefix releases before 0.27.0 wrote. Never written now; read for one
+#: release so an event the previous release had started delivering is not sent
+#: again by a retry that lands after the upgrade. Its keys expire on their own
+#: within :data:`LEDGER_TTL_SECONDS`.
+_LEGACY_KEY_PREFIX = "trusca:notify:delivery"
 
 UNIT_IN_APP = "in_app"
 UNIT_TICKET = "ticket"
@@ -112,9 +118,12 @@ class RedisDeliveryLedger:
     def _key(self, unit: str) -> str:
         return f"{_KEY_PREFIX}:{self._event_id}:{unit}"
 
+    def _legacy_key(self, unit: str) -> str:
+        return f"{_LEGACY_KEY_PREFIX}:{self._event_id}:{unit}"
+
     def is_done(self, unit: str) -> bool:
         try:
-            return bool(self._client.exists(self._key(unit)))
+            return bool(self._client.exists(self._key(unit), self._legacy_key(unit)))
         except Exception as exc:  # noqa: BLE001 (deliver rather than lose it)
             log.warning("notification_ledger_read_failed", unit=unit, error=str(exc)[:200])
             return False
@@ -127,6 +136,9 @@ class RedisDeliveryLedger:
 
     def claim(self, unit: str, *, ttl_seconds: int = CLAIM_TTL_SECONDS) -> bool:
         try:
+            # Claimed or done by the release before 0.27.0: not ours to write.
+            if self._client.exists(self._legacy_key(unit)):
+                return False
             return bool(self._client.set(self._key(unit), "1", nx=True, ex=ttl_seconds))
         except Exception as exc:  # noqa: BLE001 (deliver rather than lose it)
             log.warning("notification_ledger_claim_failed", unit=unit, error=str(exc)[:200])

@@ -58,7 +58,7 @@ def test_record_run_and_results_roundtrip(conn):
         suite="fixtures",
         started_at="2026-08-30T00:00:00+00:00",
         finished_at="2026-08-30T00:10:00+00:00",
-        trusca_commit="abc123",
+        portal_commit="abc123",
         host="test-host",
         portal_url="http://localhost:8000",
         target_count=1,
@@ -71,13 +71,13 @@ def test_record_run_and_results_roundtrip(conn):
     assert summary["failed"] == 0
     assert summary["component_count_total"] == 42
     assert summary["cve_total_sum"] == 3
-    assert summary["run"]["trusca_commit"] == "abc123"
+    assert summary["run"]["portal_commit"] == "abc123"
 
 
 def test_record_results_flattens_notes_list(conn):
     run_id = warehouse.record_run(
         conn, suite="fixtures", started_at="t0", finished_at="t1",
-        trusca_commit=None, host=None, portal_url=None, target_count=1,
+        portal_commit=None, host=None, portal_url=None, target_count=1,
     )
     r = _result()
     r.notes = ["empty zip", "overview 500"]
@@ -91,7 +91,7 @@ def test_latest_and_previous_run_id(conn):
     ids = [
         warehouse.record_run(
             conn, suite="fixtures", started_at=f"t{i}", finished_at=f"t{i}",
-            trusca_commit=None, host=None, portal_url=None, target_count=0,
+            portal_commit=None, host=None, portal_url=None, target_count=0,
         )
         for i in range(3)
     ]
@@ -105,7 +105,7 @@ def test_latest_and_previous_run_id(conn):
 def test_diff_runs_detects_status_change_and_numeric_delta(conn):
     run_a = warehouse.record_run(
         conn, suite="fixtures", started_at="t0", finished_at="t0",
-        trusca_commit=None, host=None, portal_url=None, target_count=2,
+        portal_commit=None, host=None, portal_url=None, target_count=2,
     )
     warehouse.record_results(conn, run_a, [
         _result(slug="fx-node", scan_status="succeeded", component_count=10, cve_total=1),
@@ -114,7 +114,7 @@ def test_diff_runs_detects_status_change_and_numeric_delta(conn):
 
     run_b = warehouse.record_run(
         conn, suite="fixtures", started_at="t1", finished_at="t1",
-        trusca_commit=None, host=None, portal_url=None, target_count=2,
+        portal_commit=None, host=None, portal_url=None, target_count=2,
     )
     warehouse.record_results(conn, run_b, [
         _result(slug="fx-node", scan_status="failed", component_count=10, cve_total=1),
@@ -136,13 +136,13 @@ def test_diff_runs_detects_status_change_and_numeric_delta(conn):
 def test_diff_runs_reports_numeric_delta_when_value_changes(conn):
     run_a = warehouse.record_run(
         conn, suite="fixtures", started_at="t0", finished_at="t0",
-        trusca_commit=None, host=None, portal_url=None, target_count=1,
+        portal_commit=None, host=None, portal_url=None, target_count=1,
     )
     warehouse.record_results(conn, run_a, [_result(slug="fx-node", cve_total=1)])
 
     run_b = warehouse.record_run(
         conn, suite="fixtures", started_at="t1", finished_at="t1",
-        trusca_commit=None, host=None, portal_url=None, target_count=1,
+        portal_commit=None, host=None, portal_url=None, target_count=1,
     )
     warehouse.record_results(conn, run_b, [_result(slug="fx-node", cve_total=4)])
 
@@ -155,7 +155,7 @@ def test_diff_runs_reports_numeric_delta_when_value_changes(conn):
 def test_record_metric_upserts(conn):
     run_id = warehouse.record_run(
         conn, suite="load", started_at="t0", finished_at="t0",
-        trusca_commit=None, host=None, portal_url=None, target_count=0,
+        portal_commit=None, host=None, portal_url=None, target_count=0,
     )
     warehouse.record_metric(conn, run_id, "p95_ms", value=1420.0)
     warehouse.record_metric(conn, run_id, "p95_ms", value=1380.0)  # re-measured, should replace, not duplicate
@@ -166,3 +166,41 @@ def test_record_metric_upserts(conn):
     ).fetchall()
     assert len(rows) == 1
     assert rows[0]["metric_value"] == 1380.0
+
+
+def test_a_warehouse_from_before_the_rename_keeps_its_runs(tmp_path):
+    """0.26 named the column ``trusca_commit``; opening renames it in place."""
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript(warehouse.SCHEMA.replace("portal_commit", "trusca_commit"))
+    old.execute(
+        "INSERT INTO runs (suite, started_at, trusca_commit, target_count) "
+        "VALUES ('fixtures', '2026-08-30T00:00:00+00:00', 'abc123', 1)"
+    )
+    old.commit()
+    old.close()
+
+    conn = warehouse.connect(path)
+    try:
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(runs)")}
+        assert "portal_commit" in columns and "trusca_commit" not in columns
+        [row] = conn.execute("SELECT portal_commit FROM runs").fetchall()
+        assert row["portal_commit"] == "abc123"
+        # The write path uses the new name on the renamed table.
+        warehouse.record_run(
+            conn, suite="fixtures", started_at="2026-08-31T00:00:00+00:00",
+            finished_at="2026-08-31T00:01:00+00:00", portal_commit="def456",
+            host=None, portal_url=None, target_count=1,
+        )
+    finally:
+        conn.close()
+
+    # Opening again is a no-op on a warehouse already renamed.
+    again = warehouse.connect(path)
+    try:
+        commits = [r["portal_commit"] for r in again.execute("SELECT portal_commit FROM runs")]
+        assert commits == ["abc123", "def456"]
+    finally:
+        again.close()

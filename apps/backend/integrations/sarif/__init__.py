@@ -7,7 +7,7 @@ Pure functions: no database, network, filesystem or logging.
 
 from .catalog import tool_versions_match
 from .errors import ERROR_CODES, SarifError
-from .fingerprint import FINGERPRINT_VERSION, trusca_package_fingerprint
+from .fingerprint import FINGERPRINT_VERSION, portal_package_fingerprint
 from .normalizer import (
     NORMALIZER_VERSION,
     REASON_PROCESSING_FAILED,
@@ -34,5 +34,5 @@ __all__ = [
     "normalize_scan_target",
     "normalize_tool_family",
     "tool_versions_match",
-    "trusca_package_fingerprint",
+    "portal_package_fingerprint",
 ]

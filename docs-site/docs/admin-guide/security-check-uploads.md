@@ -215,7 +215,7 @@ usually means `scan_target` contains a value that changes from run to run.
 ## Monitoring
 
 With `QUEUE_BACKLOG_METRICS_ENABLED`, `/metrics` reports the queue as
-`trusca_broker_queue_backlog{queue="trustedoss.security_check"}`, and the
+`bomlens_portal_broker_queue_backlog{queue="trustedoss.security_check"}`, and the
 backlog alert uses `QUEUE_BACKLOG_ALERT_SECURITY_CHECK_QUEUE_THRESHOLD`.
 New uploads are refused with 503 when a guarded disk, including this volume,
 is past `DISK_HARD_LIMIT_PCT`.

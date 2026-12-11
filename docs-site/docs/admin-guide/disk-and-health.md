@@ -194,23 +194,23 @@ What it publishes is a fixed list of aggregate counts:
 
 | Series | Labels | What it counts |
 |---|---|---|
-| `trusca_projects_total` | | Projects, archived ones included |
-| `trusca_scans_total` | `status` | Scans by status; queued and running are the ones to watch |
-| `trusca_vulnerability_findings_open` | `severity` | Open findings, counted per project rather than per CVE |
-| `trusca_component_approvals_pending` | | Approvals waiting on somebody |
-| `trusca_users_active` | | Accounts that can sign in |
-| `trusca_service_accounts_active` | | Automation identities that can still authenticate |
-| `trusca_workspace_disk_used_ratio` | | Workspace volume in use, 0 to 1 |
-| `trusca_task_runs_24h` | `task`, `outcome` | Background task runs in the last day. `outcome=running` counts runs that started and never reported an end |
-| `trusca_task_run_duration_seconds_p50_24h` | `task` | Median duration of runs that finished in the last day |
-| `trusca_task_run_duration_seconds_p95_24h` | `task` | Same at the 95th percentile |
-| `trusca_vuln_db_last_update_timestamp_seconds` | | Unix time the vulnerability database was last updated upstream, `0` when none has been downloaded |
-| `trusca_vuln_db_refresh_interval_hours` | | Configured hours between refresh attempts |
-| `trusca_task_runs_last_recorded_timestamp_seconds` | | Unix time of the newest task-run row, `0` when the table is empty |
-| `trusca_scans_finished_24h` | `status` | Scans that reached `succeeded`, `failed` or `cancelled` in the last day. The denominator for the three series below |
-| `trusca_scan_stages_degraded_24h` | `stage`, `reason` | Scans finished in the last day on which an optional stage degraded, the same list the project Overview shows. A stage and reason pair appears once a scan in the window records it |
-| `trusca_scan_scancode_skipped_24h` | `reason` | Scans finished in the last day on which license detection in the project's own files did not run. Turned off on purpose is not counted |
-| `trusca_scan_license_lookups_skipped_24h` | `reason` | License lookups not made by scans finished in the last day, summed, so one scan that skipped 300 lookups counts 300 |
+| `bomlens_portal_projects_total` | | Projects, archived ones included |
+| `bomlens_portal_scans_total` | `status` | Scans by status; queued and running are the ones to watch |
+| `bomlens_portal_vulnerability_findings_open` | `severity` | Open findings, counted per project rather than per CVE |
+| `bomlens_portal_component_approvals_pending` | | Approvals waiting on somebody |
+| `bomlens_portal_users_active` | | Accounts that can sign in |
+| `bomlens_portal_service_accounts_active` | | Automation identities that can still authenticate |
+| `bomlens_portal_workspace_disk_used_ratio` | | Workspace volume in use, 0 to 1 |
+| `bomlens_portal_task_runs_24h` | `task`, `outcome` | Background task runs in the last day. `outcome=running` counts runs that started and never reported an end |
+| `bomlens_portal_task_run_duration_seconds_p50_24h` | `task` | Median duration of runs that finished in the last day |
+| `bomlens_portal_task_run_duration_seconds_p95_24h` | `task` | Same at the 95th percentile |
+| `bomlens_portal_vuln_db_last_update_timestamp_seconds` | | Unix time the vulnerability database was last updated upstream, `0` when none has been downloaded |
+| `bomlens_portal_vuln_db_refresh_interval_hours` | | Configured hours between refresh attempts |
+| `bomlens_portal_task_runs_last_recorded_timestamp_seconds` | | Unix time of the newest task-run row, `0` when the table is empty |
+| `bomlens_portal_scans_finished_24h` | `status` | Scans that reached `succeeded`, `failed` or `cancelled` in the last day. The denominator for the three series below |
+| `bomlens_portal_scan_stages_degraded_24h` | `stage`, `reason` | Scans finished in the last day on which an optional stage degraded, the same list the project Overview shows. A stage and reason pair appears once a scan in the window records it |
+| `bomlens_portal_scan_scancode_skipped_24h` | `reason` | Scans finished in the last day on which license detection in the project's own files did not run. Turned off on purpose is not counted |
+| `bomlens_portal_scan_license_lookups_skipped_24h` | `reason` | License lookups not made by scans finished in the last day, summed, so one scan that skipped 300 lookups counts 300 |
 
 No project, package, repository or person's name appears anywhere in the
 output, and the list is held to a fixture in the repository, so a series
@@ -235,7 +235,7 @@ running, keep finding what the database knew when it stopped, and report
 success. One deployment was found 46 days behind with every scan green, and
 what surfaced it was somebody looking at the disk for an unrelated reason.
 
-`trusca_task_runs_last_recorded_timestamp_seconds` is worth an alert of its
+`bomlens_portal_task_runs_last_recorded_timestamp_seconds` is worth an alert of its
 own. It watches the recorder rather than the work: recording history is
 designed never to fail a task, so a missing database grant or an unrun
 migration produces no error anywhere, and the symptom is only that this value
@@ -246,8 +246,8 @@ busiest schedule.
 
 The four scan series answer what a single project's Overview cannot: whether
 a stage is failing everywhere. A worker image that lost scancode shows as a
-notice on each project, and only `trusca_scan_scancode_skipped_24h` rising
-against `trusca_scans_finished_24h` shows it as one problem. They are gauges
+notice on each project, and only `bomlens_portal_scan_scancode_skipped_24h` rising
+against `bomlens_portal_scans_finished_24h` shows it as one problem. They are gauges
 over a one-day window of `completed_at`, for the same reason as the task-run
 series: scans are swept by retention. A stage or reason this release does not
 know (a record left by another version, or a malformed one) is counted under

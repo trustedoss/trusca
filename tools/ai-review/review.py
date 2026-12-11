@@ -62,7 +62,7 @@ CONTEXT_RADIUS = 5
 
 # Marker used to find our own previous comment on a pull request so the
 # workflow can edit it in place instead of appending a new one per push.
-COMMENT_MARKER = "<!-- trusca:ai-review -->"
+COMMENT_MARKER = "<!-- bomlens-portal:ai-review -->"
 
 # semgrep SARIF levels we forward. `note` (INFO) is dropped: it is mostly
 # style advice, and it would crowd out the ERROR findings under the cap.

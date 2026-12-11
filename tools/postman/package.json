@@ -1,5 +1,5 @@
 {
-  "name": "trusca-postman-tooling",
+  "name": "bomlens-portal-postman-tooling",
   "private": true,
   "description": "Build-time tool: converts the committed OpenAPI spec into a Postman collection (C6). Not shipped, not a runtime dependency of the product.",
   "type": "module",

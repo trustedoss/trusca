@@ -16,7 +16,7 @@ already publishes, so the [on-call runbook](./oncall-runbook.md)'s named
 alerts have something real behind them instead of assuming a page arrived
 with context.
 
-Download: [`trusca-alerts.rules.yml`](/prometheus/trusca-alerts.rules.yml)
+Download: [`bomlens-portal-alerts.rules.yml`](/prometheus/bomlens-portal-alerts.rules.yml)
 
 ## Load it
 
@@ -26,9 +26,9 @@ and reload:
 ```yaml
 # prometheus.yml
 rule_files:
-  - /etc/prometheus/rules/trusca-alerts.rules.yml
+  - /etc/prometheus/rules/bomlens-portal-alerts.rules.yml
 scrape_configs:
-  - job_name: trusca
+  - job_name: bomlens-portal
     metrics_path: /metrics
     # bearer_token: "<METRICS_TOKEN, if you set one>"
     static_configs:
@@ -44,11 +44,12 @@ deployment's paging setup is different, and the runbook only needs an alert
 
 | Rule | Series | Runbook scenario |
 |---|---|---|
-| `TrustedOSSVulnDbStale` | `trusca_vuln_db_last_update_timestamp_seconds`, `trusca_vuln_db_refresh_interval_hours` | [Scenario 1](./oncall-runbook.md) |
-| `TrustedOSSTaskRunRecorderStalled` | `trusca_task_runs_last_recorded_timestamp_seconds` | (no numbered scenario - see disk-and-health.md's own callout on this series) |
-| `TrustedOSSAutoBackupNotSucceeding` | `trusca_task_runs_24h{task="trustedoss.backup.run"}` | [Scenario 2](./oncall-runbook.md) |
-| `TrustedOSSWorkspaceDiskCritical` | `trusca_workspace_disk_used_ratio` | [Scenario 4](./oncall-runbook.md) |
-| `TrustedOSSScanQueueBacklogHigh` / `TrustedOSSDefaultQueueBacklogHigh` | `trusca_broker_queue_backlog` (opt-in, `QUEUE_BACKLOG_METRICS_ENABLED`) | [Scenario 5](./oncall-runbook.md) |
+| `TrustedOSSMetricsAbsent` | `bomlens_portal_build_info` (absent for 10 minutes: the scrape stopped, or the rules name series this release does not publish) | (no numbered scenario) |
+| `TrustedOSSVulnDbStale` | `bomlens_portal_vuln_db_last_update_timestamp_seconds`, `bomlens_portal_vuln_db_refresh_interval_hours` | [Scenario 1](./oncall-runbook.md) |
+| `TrustedOSSTaskRunRecorderStalled` | `bomlens_portal_task_runs_last_recorded_timestamp_seconds` | (no numbered scenario - see disk-and-health.md's own callout on this series) |
+| `TrustedOSSAutoBackupNotSucceeding` | `bomlens_portal_task_runs_24h{task="trustedoss.backup.run"}` | [Scenario 2](./oncall-runbook.md) |
+| `TrustedOSSWorkspaceDiskCritical` | `bomlens_portal_workspace_disk_used_ratio` | [Scenario 4](./oncall-runbook.md) |
+| `TrustedOSSScanQueueBacklogHigh` / `TrustedOSSDefaultQueueBacklogHigh` | `bomlens_portal_broker_queue_backlog` (opt-in, `QUEUE_BACKLOG_METRICS_ENABLED`) | [Scenario 5](./oncall-runbook.md) |
 
 Each threshold either matches a documented app default exactly (the disk and
 queue-backlog rules) or is a starting point the rule file's own comment says
@@ -62,7 +63,7 @@ Three runbook scenarios have no rule above because `/metrics` does not
 publish anything they could alert on:
 
 - **Scenario 3** (scan stuck running for hours): no series tracks how long
-  the oldest running scan has been running. `trusca_scans_total{status=...}`
+  the oldest running scan has been running. `bomlens_portal_scans_total{status=...}`
   is a count, not an age.
 - **Scenario 6** (a worker crash-loops on boot): this is a container restart
   signal your orchestrator already has (Kubernetes' own restart count,

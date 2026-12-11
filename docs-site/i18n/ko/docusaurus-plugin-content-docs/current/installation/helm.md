@@ -156,7 +156,7 @@ git clone https://github.com/bomlens/bomlens-portal.git && cd bomlens-portal
 helm install trustedoss ./charts/trustedoss \
   --namespace trustedoss --create-namespace \
   -f ../values.engine.yaml \
-  --set fullnameOverride=trusca \
+  --set fullnameOverride=bomlens-portal \
   --set env.secret.secretKey="$(openssl rand -hex 32)" \
   --set env.secret.apiKeyHmacSecret="$(openssl rand -hex 32)" \
   --set env.secret.githubAppEncryptionKey="$(openssl rand -base64 32 | tr '+/' '-_')" \
@@ -188,21 +188,21 @@ helm install trustedoss ./charts/trustedoss \
 :::
 
 :::note 리소스 이름
-차트 이름이 아직 `trustedoss`라서 `fullnameOverride`를 지정하지 않으면 모든 오브젝트 이름이 `<릴리스>-trustedoss-<구성요소>` 형태가 됩니다(예: `trusca-trustedoss-backend`). `fullnameOverride=trusca`를 지정하면 `trusca-backend`, `trusca-worker-scan`처럼 짧아집니다. 최초 설치 때 정하고 업그레이드 때도 같은 값을 유지하십시오. 나중에 바꾸면 오브젝트 이름이 바뀌고 Deployment 셀렉터는 변경할 수 없어 업그레이드가 실패합니다.
+차트 이름이 아직 `trustedoss`라서 `fullnameOverride`를 지정하지 않으면 모든 오브젝트 이름이 `<릴리스>-trustedoss-<구성요소>` 형태가 됩니다(예: 릴리스 이름이 `portal`이면 `portal-trustedoss-backend`). `fullnameOverride=bomlens-portal`을 지정하면 `bomlens-portal-backend`, `bomlens-portal-worker-scan`처럼 짧아집니다. 최초 설치 때 정하고 업그레이드 때도 같은 값을 유지하십시오. 나중에 바꾸면 오브젝트 이름이 바뀌고 Deployment 셀렉터는 변경할 수 없어 업그레이드가 실패합니다. 0.27.0 이전 안내는 `fullnameOverride=trusca`를 제시했습니다. 그렇게 설치한 곳은 `trusca`를 그대로 유지하고, 이 페이지의 명령에서도 `trusca-backend`, `trusca-migrate`를 씁니다.
 :::
 
 ## 첫 관리자 만들기 {#first-admin}
 
 새로 설치하면 로그인할 사용자가 없습니다. 백엔드 파드가 `Ready`가 되면 첫 슈퍼
 관리자를 만드십시오. 비밀번호는 표준 입력으로 전달하므로 파드의 프로세스 인자나
-셸 기록에 남지 않습니다. 아래 명령은 `fullnameOverride=trusca`와 bash를 전제로
+셸 기록에 남지 않습니다. 아래 명령은 `fullnameOverride=bomlens-portal`과 bash를 전제로
 합니다.
 
 <!-- docs-uat: id=helm-create-super-admin kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
 read -r -p '관리자 이메일: ' ADMIN_EMAIL
 read -r -s -p '관리자 비밀번호(12자 이상): ' ADMIN_PASSWORD; echo
-printf '%s' "$ADMIN_PASSWORD" | kubectl -n trustedoss exec -i deploy/trusca-backend -- \
+printf '%s' "$ADMIN_PASSWORD" | kubectl -n trustedoss exec -i deploy/bomlens-portal-backend -- \
   sh -c 'ADMIN_PASSWORD="$(cat)" ADMIN_EMAIL="$1" python -m scripts.create_super_admin' sh "$ADMIN_EMAIL"
 unset ADMIN_PASSWORD
 ```
@@ -217,7 +217,7 @@ ElastiCache를 권장합니다. values 파일을 제공하십시오.
 
 ```yaml
 # values.prod.yaml
-fullnameOverride: trusca
+fullnameOverride: bomlens-portal
 postgres:
   bundled: false
 redis:
@@ -743,7 +743,7 @@ Helm 설치에서 OAuth 로그인, SMTP·Slack·Teams 알림, 저장소에 포�
 3. 클러스터 내부에서 readiness 프로브가 통과하는지 확인합니다.
 
    ```bash
-   kubectl -n trustedoss exec deploy/trusca-backend -- \
+   kubectl -n trustedoss exec deploy/bomlens-portal-backend -- \
      curl -fsS http://localhost:8000/health/ready
    # → {"status":"ready","redis":"ok"}
    ```
@@ -761,7 +761,7 @@ Helm 설치에서 OAuth 로그인, SMTP·Slack·Teams 알림, 저장소에 포�
   `/health/ready`는 `503`을 반환합니다. 마이그레이션 Job 로그를 확인하십시오.
 
   ```bash
-  kubectl -n trustedoss logs job/trusca-migrate
+  kubectl -n trustedoss logs job/bomlens-portal-migrate
   ```
 
   Job 실패는 보통 owner DSN(`DATABASE_URL_OWNER`)에 DDL 권한이 없거나

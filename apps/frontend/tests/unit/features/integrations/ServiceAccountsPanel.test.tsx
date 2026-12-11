@@ -40,7 +40,7 @@ vi.mock("react-i18next", () => ({
 function account(overrides: Record<string, unknown> = {}) {
   return {
     id: "sa-1",
-    email: "nightly@svc.trusca.internal",
+    email: "nightly@svc.bomlens-portal.internal",
     full_name: "Nightly build",
     is_active: true,
     managed_by_user_id: "u-1",
