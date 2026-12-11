@@ -364,7 +364,7 @@ A release tag names one commit today, but a tag can be moved or deleted.
 Pin to the commit itself for reproducibility:
 
 ```yaml
-- uses: trustedoss/trusca/actions/scan@729e98bfb45b2714dfcd010141a96089064e6f89  # v0.26.0
+- uses: trustedoss/trusca/actions/scan@c7ccfb027e70237443699119e489837d4d265366  # v0.26.0
 ```
 
 ## What the ref does {#how-the-ref-becomes-a-retention-key}
