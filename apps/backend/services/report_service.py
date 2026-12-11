@@ -203,7 +203,8 @@ def build_report_html(
 
     - ``header_text``: an extra plain-text line under the header. Absent by
       default (no line rendered).
-    - ``org_label``: replaces the "TRUSCA" brand text. Defaults to "TRUSCA".
+    - ``org_label``: replaces the product name brand text. Defaults to
+      "BomLens Portal".
     - ``vulnerability_columns`` / ``component_columns``: a subset of
       :data:`models.REPORT_VULNERABILITY_COLUMNS` /
       :data:`models.REPORT_COMPONENT_COLUMNS` to render, always in canonical
@@ -233,7 +234,7 @@ def build_report_html(
 
     # --- Header ---------------------------------------------------------
     parts.append('<header class="report-header">')
-    parts.append(f'<div class="brand">{_esc(org_label or "TRUSCA")}</div>')
+    parts.append(f'<div class="brand">{_esc(org_label or "BomLens Portal")}</div>')
     parts.append('<h1 class="report-title">Vulnerability Report</h1>')
     parts.append(f'<div class="project-name">{_esc(project_name)}</div>')
     parts.append(f'<div class="generated">Generated: {_esc(generated_iso)}</div>')

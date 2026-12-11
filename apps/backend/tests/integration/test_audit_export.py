@@ -313,7 +313,7 @@ def test_the_batch_carries_the_columns_the_audit_screen_shows(
     body = build_body(collect_batch(session, cursor=cursor), destination=destination)
 
     assert body["version"] == BATCH_VERSION
-    assert body["source"] == "trusca"
+    assert body["source"] == "bomlens-portal"
     assert body["count"] == len(body["rows"])
     assert set(body["rows"][0]) == {
         "id",

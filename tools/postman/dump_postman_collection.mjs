@@ -41,7 +41,7 @@ const OUTPUT_PATH = path.join(
   "docs-site",
   "static",
   "postman",
-  "trusca.postman_collection.json",
+  "bomlens-portal.postman_collection.json",
 );
 
 const DEFAULT_BASE_URL = "https://trustedoss.example.com";
@@ -197,7 +197,7 @@ function walk(items, fn) {
 
 function postProcess(collection) {
   collection.info.description =
-    "TRUSCA REST API. Run 'Login', then 'Create a project', then 'Trigger a " +
+    "BomLens Portal REST API. Run 'Login', then 'Create a project', then 'Trigger a " +
     "scan', then 'Export SBOM' in order: each carries its result into the " +
     "next via collection variables (bearerToken / projectId / scanId). " +
     "Every other request in this collection needs the same bearerToken " +
@@ -208,7 +208,7 @@ function postProcess(collection) {
       key: "baseUrl",
       value: DEFAULT_BASE_URL,
       type: "string",
-      description: "Your TRUSCA deployment's base URL, no trailing slash.",
+      description: "Your BomLens Portal deployment's base URL, no trailing slash.",
     },
     {
       key: "bearerToken",
@@ -287,7 +287,7 @@ async function main() {
     if (committed !== text) {
       console.error(
         "Postman collection drift: the committed " +
-          "docs-site/static/postman/trusca.postman_collection.json does not " +
+          "docs-site/static/postman/bomlens-portal.postman_collection.json does not " +
           "match the current OpenAPI spec. Regenerate and commit:\n" +
           "    node tools/postman/dump_postman_collection.mjs",
       );

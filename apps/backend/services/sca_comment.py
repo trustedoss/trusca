@@ -43,7 +43,10 @@ from typing import Any, Literal
 import httpx
 import structlog
 
+from core.product_identity import PRODUCT_NAME, user_agent
 from services.policy_gate import GateResult
+
+_USER_AGENT = user_agent("sca-comment")
 
 log = structlog.get_logger("sca_comment.service")
 
@@ -223,8 +226,8 @@ COMPONENT_OUTCOME_ADVISORIES: dict[str, str] = {
     ),
     "empty_no_manifests": (
         "> **Note: no components found.** The source has no dependency "
-        "manifest TRUSCA reads, so nothing was scanned. Check that TRUSCA "
-        "supports this build system before treating the verdict as a pass."
+        "manifest BomLens Portal reads, so nothing was scanned. Check that "
+        "BomLens Portal supports this build system before treating the verdict as a pass."
     ),
 }
 
@@ -256,7 +259,7 @@ def build_pr_comment_markdown(
 
     lines: list[str] = []
     lines.append(COMMENT_MARKER)
-    lines.append("## TRUSCA SCA Report")
+    lines.append(f"## {PRODUCT_NAME} SCA Report")
     lines.append("")
     lines.append(f"**Gate**: **{_gate_badge(gate_result.gate)}**")
     if gate_result.reason:
@@ -337,7 +340,7 @@ def _auth_headers(token: str) -> dict[str, str]:
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "trustedoss-sca-bot",
+        "User-Agent": _USER_AGENT,
     }
 
 
@@ -489,7 +492,7 @@ def _gitlab_auth_headers(token: str) -> dict[str, str]:
     """GitLab REST headers. Token is in-memory only, never logged."""
     return {
         "PRIVATE-TOKEN": token,
-        "User-Agent": "trustedoss-sca-bot",
+        "User-Agent": _USER_AGENT,
     }
 
 

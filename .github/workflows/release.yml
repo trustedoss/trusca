@@ -648,7 +648,7 @@ jobs:
         with:
           path: .
           format: cyclonedx-json
-          output-file: trusca-${{ steps.resolve.outputs.version }}.cdx.json
+          output-file: bomlens-portal-${{ steps.resolve.outputs.version }}.cdx.json
           upload-artifact: false
           upload-release-assets: false
 
@@ -659,7 +659,7 @@ jobs:
           VERSION: ${{ steps.resolve.outputs.version }}
         run: |
           set -euo pipefail
-          gh release upload "$TAG" "trusca-${VERSION}.cdx.json" --clobber
+          gh release upload "$TAG" "bomlens-portal-${VERSION}.cdx.json" --clobber
 
       # C5: the official Python client, generated from THIS release's own
       # API rather than committed to the repo (tools/python-sdk/generate.sh's

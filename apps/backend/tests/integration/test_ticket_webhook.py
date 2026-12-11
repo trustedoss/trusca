@@ -153,7 +153,7 @@ def test_the_payload_shape_is_the_one_an_adapter_was_written_against() -> None:
     assert set(payload) == {"version", "event", "occurred_at", "source", "context"}
     assert payload["version"] == PAYLOAD_VERSION
     assert payload["event"] == "new_critical_cve"
-    assert payload["source"] == "trusca"
+    assert payload["source"] == "bomlens-portal"
     assert payload["context"] == {"cve_id": "CVE-2026-1", "project_name": "demo"}
 
 

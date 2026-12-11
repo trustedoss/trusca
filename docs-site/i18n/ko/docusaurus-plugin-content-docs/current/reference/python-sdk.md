@@ -21,26 +21,28 @@ API를 손으로 `requests` 호출을 짜는 대신 타입이 있는 메서드�
 ## 설치
 
 ```bash
-pip install trusca_client-2.2.0-py3-none-any.whl
+pip install bomlens_portal_client-2.2.0-py3-none-any.whl
 ```
 
 wheel의 버전은 배포한 인스턴스의 버전과 맞추세요. 서버가 더 새 버전이면 이전 클라이언트의 모델이 모르는 필드가 추가됐을 수 있고(응답의 여분 필드는 무시되므로 무해합니다), 반대로 어떤 동작의 이름이 바뀌었다면 이전 클라이언트는 옛 이름으로 호출해 404를 받게 됩니다.
+
+0.27.0 이전에는 패키지 이름이 `trusca_client`였습니다. wheel에는 아직 `trusca_client` 별칭이 들어 있어 기존 스크립트도 그대로 동작합니다. 이 별칭은 `bomlens_portal_client`를 다시 내보내고, 가져올 때 `DeprecationWarning`을 냅니다. 별칭은 이후 릴리스에서 제거되므로 import 문을 `bomlens_portal_client`로 바꾸세요.
 
 ## 빠른 시작
 
 [Postman 컬렉션](./postman-collection.md)과 같은 4단계 시나리오입니다. 로그인, 프로젝트 생성, 스캔 트리거, SBOM 다운로드 순서입니다.
 
 ```python
-import trusca_client
-from trusca_client.models.login_request import LoginRequest
-from trusca_client.models.project_create import ProjectCreate
-from trusca_client.models.scan_create import ScanCreate
+import bomlens_portal_client
+from bomlens_portal_client.models.login_request import LoginRequest
+from bomlens_portal_client.models.project_create import ProjectCreate
+from bomlens_portal_client.models.scan_create import ScanCreate
 
-configuration = trusca_client.Configuration(host="https://trustedoss.example.com")
+configuration = bomlens_portal_client.Configuration(host="https://trustedoss.example.com")
 
-with trusca_client.ApiClient(configuration) as api_client:
-    auth_api = trusca_client.AuthApi(api_client)
-    projects_api = trusca_client.ProjectsApi(api_client)
+with bomlens_portal_client.ApiClient(configuration) as api_client:
+    auth_api = bomlens_portal_client.AuthApi(api_client)
+    projects_api = bomlens_portal_client.ProjectsApi(api_client)
 
     # admin@demo.trustedoss.dev는 seed_demo로 시드된 인스턴스에서만 동작합니다.
     # 그 외에는 실제 계정을 쓰세요.
@@ -66,7 +68,7 @@ with trusca_client.ApiClient(configuration) as api_client:
 
 API 키(`tos_<prefix>_<secret>` 형식, [API keys](../admin-guide/api-keys.md) 참고)도 같은 방식으로 인증합니다. `login_auth_login_post`를 부르는 대신 `configuration.access_token`에 키 원문을 그대로 넣으면 됩니다.
 
-wheel에 함께 들어 있는 전체 README(`pip show -f trusca_client`로 확인하거나, `.whl`이 zip 파일이니 그대로 열어 봐도 됩니다)에는 SBOM 다운로드 단계와 그때 주의할 점까지 함께 적혀 있습니다.
+wheel에 함께 들어 있는 전체 README(`pip show -f bomlens_portal_client`로 확인하거나, `.whl`이 zip 파일이니 그대로 열어 봐도 됩니다)에는 SBOM 다운로드 단계와 그때 주의할 점까지 함께 적혀 있습니다.
 
 ## 메서드 이름은 스펙의 operation id이지, 사람이 고른 이름이 아닙니다
 

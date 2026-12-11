@@ -18,7 +18,7 @@ An organization can set a header line, replace the default brand text, and narro
 
 One row per organization, covering the PDF/HTML report only; the separate Excel report keeps its own, wider column set and is not affected.
 
-- `header_text` and `org_label` are plain text, not markup. `header_text` adds one line under the report header; `org_label` replaces the "TRUSCA" brand text. Both are HTML-escaped exactly like every other value the report already prints.
+- `header_text` and `org_label` are plain text, not markup. `header_text` adds one line under the report header; `org_label` replaces the "BomLens Portal" brand text. Both are HTML-escaped exactly like every other value the report already prints.
 - `vulnerability_columns` and `component_columns` are each a non-empty **subset** of a fixed vocabulary. Selecting fewer columns never reorders, renames, or computes a column; it only hides ones you did not list, always rendered in the same order the full report already uses.
 - Vulnerability columns: `cve`, `cvss`, `summary`, `status`.
 - Component columns: `name`, `version`, `license`, `severity`, `vulns`.
@@ -60,7 +60,7 @@ curl -sS -H "Authorization: Bearer ${JWT}" \
 ## Verify it worked
 
 <!-- docs-uat: id=report-format-template-verify kind=manual tier=manual -->
-1. Download the project's PDF report (`GET /v1/projects/{project_id}/vulnerability-report.pdf`) and confirm the organization label replaces "TRUSCA" and the selected columns are the only ones rendered.
+1. Download the project's PDF report (`GET /v1/projects/{project_id}/vulnerability-report.pdf`) and confirm the organization label replaces "BomLens Portal" and the selected columns are the only ones rendered.
 
 ## API endpoints
 

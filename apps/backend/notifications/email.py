@@ -62,7 +62,7 @@ def _build_message(
     msg["From"] = from_address
     msg["To"] = ", ".join(to)
     msg["Date"] = email.utils.formatdate(localtime=True)
-    msg["Message-ID"] = email.utils.make_msgid(domain="trustedoss")
+    msg["Message-ID"] = email.utils.make_msgid(domain="bomlens-portal")
     msg.set_content(body_text)
     if body_html:
         msg.add_alternative(body_html, subtype="html")

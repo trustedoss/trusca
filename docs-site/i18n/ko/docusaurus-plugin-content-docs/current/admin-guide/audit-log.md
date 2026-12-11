@@ -195,7 +195,7 @@ docker-compose -f docker-compose.yml logs backend \
 ```json
 {
   "version": 1,
-  "source": "trusca",
+  "source": "bomlens-portal",
   "destination": "https://logs.example.com/ingest/trusca-audit",
   "count": 500,
   "rows": [

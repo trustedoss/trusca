@@ -29,6 +29,7 @@ from core.config import demo_read_only
 from core.db import get_db
 from core.errors import problem_response
 from core.login_throttle import record_failure, seconds_until_retry
+from core.product_identity import PRODUCT_ID
 from core.security import (
     TOKEN_TYPE_MFA_ENROLLING,
     CurrentUser,
@@ -312,7 +313,7 @@ async def export_self(
             # Named for the person, dated, so a support inbox holding several
             # of these can tell them apart.
             "Content-Disposition": (
-                f'attachment; filename="trusca-export-{actor.id}.json"'
+                f'attachment; filename="{PRODUCT_ID}-export-{actor.id}.json"'
             )
         },
     )

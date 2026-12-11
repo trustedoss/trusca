@@ -298,7 +298,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="TRUSCA API",
+    title="BomLens Portal API",
     version="2.2.0",
     description=(
         "Open-source self-hosted SCA portal — CVE, license compliance, and SBOM "

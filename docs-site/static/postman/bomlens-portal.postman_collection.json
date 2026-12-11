@@ -71104,7 +71104,7 @@
       "key": "baseUrl",
       "value": "https://trustedoss.example.com",
       "type": "string",
-      "description": "Your TRUSCA deployment's base URL, no trailing slash."
+      "description": "Your BomLens Portal deployment's base URL, no trailing slash."
     },
     {
       "key": "bearerToken",
@@ -71125,8 +71125,8 @@
   ],
   "info": {
     "_postman_id": "b5d18f6b-0fef-4079-8290-5c2a5531cd57",
-    "name": "TRUSCA API",
+    "name": "BomLens Portal API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "TRUSCA REST API. Run 'Login', then 'Create a project', then 'Trigger a scan', then 'Export SBOM' in order: each carries its result into the next via collection variables (bearerToken / projectId / scanId). Every other request in this collection needs the same bearerToken (set it directly, or run Login first) and its own path/query values."
+    "description": "BomLens Portal REST API. Run 'Login', then 'Create a project', then 'Trigger a scan', then 'Export SBOM' in order: each carries its result into the next via collection variables (bearerToken / projectId / scanId). Every other request in this collection needs the same bearerToken (set it directly, or run Login first) and its own path/query values."
   }
 }

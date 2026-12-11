@@ -100,6 +100,7 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.product_identity import PRODUCT_NAME, PRODUCT_VENDOR
 from models import (
     Component,
     ComponentVersion,
@@ -159,7 +160,7 @@ _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 # OpenVEX context + author are document-level constants (not config).
 _OPENVEX_CONTEXT = "https://openvex.dev/ns/v0.2.0"
-_OPENVEX_AUTHOR = "TRUSCA"
+_OPENVEX_AUTHOR = PRODUCT_NAME
 
 
 # ---------------------------------------------------------------------------
@@ -411,8 +412,8 @@ def _build_cyclonedx_doc(
             "timestamp": _utc_iso(now),
             "tools": [
                 {
-                    "vendor": "TrustedOSS",
-                    "name": "TRUSCA",
+                    "vendor": PRODUCT_VENDOR,
+                    "name": PRODUCT_NAME,
                     "version": "0.0.1",
                 }
             ],

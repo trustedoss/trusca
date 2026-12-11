@@ -17,13 +17,13 @@ from pathlib import Path
 
 REPLACEMENTS = [
     (
-        'description = "TRUSCA API"',
-        'description = "Official Python client for the TRUSCA REST API, '
+        'description = "BomLens Portal API"',
+        'description = "Official Python client for the BomLens Portal REST API, '
         'generated from the published OpenAPI spec."',
     ),
     (
         'authors = [\n  {name = "OpenAPI Generator Community",email = "team@openapitools.org"},\n]',
-        'authors = [\n  {name = "TRUSCA contributors"},\n]',
+        'authors = [\n  {name = "BomLens Portal contributors"},\n]',
     ),
     (
         'readme = "README.md"',
@@ -36,6 +36,13 @@ REPLACEMENTS = [
     ),
 ]
 
+# Two top-level packages (the client and its deprecated trusca_client alias,
+# see generate.sh) stop setuptools' automatic discovery, so name them.
+PACKAGES_TABLE = (
+    "[tool.setuptools.packages.find]\n"
+    'include = ["bomlens_portal_client*", "trusca_client*"]\n'
+)
+
 
 def main() -> int:
     if len(sys.argv) != 2:
@@ -43,6 +50,13 @@ def main() -> int:
         return 1
     path = Path(sys.argv[1])
     text = path.read_text(encoding="utf-8")
+    if "[tool.setuptools" in text:
+        print(
+            "patch_pyproject: the generator now writes its own [tool.setuptools] "
+            "table; merge PACKAGES_TABLE into it instead of appending",
+            file=sys.stderr,
+        )
+        return 1
     for old, new in REPLACEMENTS:
         if old not in text:
             print(
@@ -52,6 +66,7 @@ def main() -> int:
             )
             return 1
         text = text.replace(old, new, 1)
+    text = text.rstrip("\n") + "\n\n" + PACKAGES_TABLE
     path.write_text(text, encoding="utf-8")
     return 0
 

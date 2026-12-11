@@ -82,7 +82,7 @@ signed and matched against the vulnerability DB:
   `scan_metadata.scope_filter.dropped_refs`.
 
 The number of excluded components is recorded on the scan, and the SBOM's
-`metadata.properties` carries a `trusca:scope_filter` entry with per-ecosystem
+`metadata.properties` carries a `bomlens-portal:scope_filter` entry with per-ecosystem
 counts, so a filtered document self-documents what was removed. SBOMs uploaded
 through the ingest API are **never** filtered — an uploaded SBOM is the
 supplier's declared truth.

@@ -102,6 +102,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import sbom_author
+from core.product_identity import (
+    PRODUCT_NAME,
+    PRODUCT_VENDOR,
+    property_name,
+    spdx_tool_creator,
+)
 from models import (
     Component,
     ComponentDependencyEdge,
@@ -179,12 +185,13 @@ SUPPORTED_PROFILES: frozenset[str] = frozenset({PROFILE_ANNOTATED, PROFILE_FILTE
 # too, since a conditional license is exactly what a reviewer wants surfaced.
 _ANNOTATE_CATEGORIES: frozenset[str] = frozenset({"forbidden", "conditional"})
 
-# CycloneDX property / SPDX annotation field names. Namespaced under ``trusca:``
-# so a consumer can distinguish TRUSCA policy annotations from other tools'.
-_PROP_PROFILE = "trusca:policy:profile"
-_PROP_EXCLUDED = "trusca:policy:excluded_count"
-_PROP_CATEGORY = "trusca:policy:category"
-_PROP_SPDX = "trusca:policy:spdx"
+# CycloneDX property / SPDX annotation field names. Namespaced under
+# ``bomlens-portal:`` (``trusca:`` before 0.27.0) so a consumer can distinguish
+# our policy annotations from other tools'.
+_PROP_PROFILE = property_name("policy:profile")
+_PROP_EXCLUDED = property_name("policy:excluded_count")
+_PROP_CATEGORY = property_name("policy:category")
+_PROP_SPDX = property_name("policy:spdx")
 
 
 @dataclass(frozen=True)
@@ -439,7 +446,7 @@ def _spdx_license_expr(entries: list[LicenseEntry]) -> str:
 
 def _spdx_creators() -> list[str]:
     """SPDX ``creationInfo.creators`` — tool, and the author if one is declared."""
-    creators = [f"Tool: TRUSCA-{_tool_version()}"]
+    creators = [spdx_tool_creator(_tool_version())]
     author = sbom_author()
     if author:
         creators.append(f"Organization: {author}")
@@ -701,8 +708,8 @@ def _build_cyclonedx_doc(
         "timestamp": _utc_iso(now),
         "tools": [
             {
-                "vendor": "TrustedOSS",
-                "name": "TRUSCA",
+                "vendor": PRODUCT_VENDOR,
+                "name": PRODUCT_NAME,
                 "version": _tool_version(),
             }
         ],
@@ -959,14 +966,14 @@ def _spdx_policy_annotation(
     ``annotationDate`` uses the export's deterministic timestamp — never a
     wall-clock now — so a profiled export stays byte-stable across re-exports.
     """
-    comment = f"TRUSCA policy: {verdict.category}"
+    comment = f"{PRODUCT_NAME} policy: {verdict.category}"
     if verdict.spdx_id:
         # spdx_id is scan-derived; strip XML-illegal controls so a downstream
         # SPDX→XML re-serialization of this comment stays well-formed.
         comment += f" ({_xml_safe(verdict.spdx_id)})"
     return {
         "annotationType": "REVIEW",
-        "annotator": f"Tool: TRUSCA-{_tool_version()}",
+        "annotator": spdx_tool_creator(_tool_version()),
         "annotationDate": _utc_iso(now),
         "comment": comment,
     }
@@ -1055,10 +1062,10 @@ def _build_spdx_doc(
         doc["annotations"] = [
             {
                 "annotationType": "OTHER",
-                "annotator": f"Tool: TRUSCA-{_tool_version()}",
+                "annotator": spdx_tool_creator(_tool_version()),
                 "annotationDate": _utc_iso(now),
                 "comment": (
-                    f"TRUSCA policy profile: {profile.profile}; "
+                    f"{PRODUCT_NAME} policy profile: {profile.profile}; "
                     f"excluded_count: {profile.excluded_count}"
                 ),
             }

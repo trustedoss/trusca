@@ -45,7 +45,7 @@ def test_the_scan_document_states_context_tool_and_unknowns() -> None:
 
     assert metadata["lifecycles"] == [{"phase": "pre-build"}]
     names = [t["name"] for t in metadata["tools"]["components"]]
-    assert "cdxgen" in names and "TRUSCA" in names
+    assert "cdxgen" in names and "BomLens Portal" in names
     assert any(
         p["name"] == meta.UNDECLARED_FIELDS_PROPERTY and p["value"]
         for p in metadata["properties"]
@@ -59,7 +59,7 @@ def test_a_generator_tool_with_no_version_says_unknown() -> None:
         t["name"]: t["version"] for t in doc["metadata"]["tools"]["components"]
     }
     assert versions["cdxgen"] == meta.UNKNOWN_VERSION
-    assert versions["TRUSCA"] == meta.tool_version()
+    assert versions["BomLens Portal"] == meta.tool_version()
 
 
 def test_the_legacy_array_tools_shape_is_preserved() -> None:
@@ -69,7 +69,7 @@ def test_the_legacy_array_tools_shape_is_preserved() -> None:
     doc["metadata"]["tools"] = [{"name": "cdxgen", "version": "12.3.3"}]
     stamped = meta.stamp_document_metadata(doc, scan_kind="source")
     assert isinstance(stamped["metadata"]["tools"], list)
-    assert {t["name"] for t in stamped["metadata"]["tools"]} == {"cdxgen", "TRUSCA"}
+    assert {t["name"] for t in stamped["metadata"]["tools"]} == {"cdxgen", "BomLens Portal"}
 
 
 def test_stamping_twice_changes_nothing() -> None:
@@ -103,7 +103,7 @@ def test_amending_a_document_does_not_claim_authorship(
     assert "lifecycles" not in doc["metadata"]
     # The tool and the unknowns statement are still true of an amended document.
     assert any(
-        t["name"] == "TRUSCA" for t in doc["metadata"]["tools"]["components"]
+        t["name"] == "BomLens Portal" for t in doc["metadata"]["tools"]["components"]
     )
 
 

@@ -193,7 +193,7 @@ def test_cyclonedx_gains_the_component_trivy_needs() -> None:
     assert added[0]["name"] == "centos"
     assert added[0]["version"] == "7"
     # Traceable to us rather than to the supplier.
-    assert added[0]["bom-ref"] == "trusca-os-context"
+    assert added[0]["bom-ref"] == "bomlens-portal-os-context"
 
 
 def test_cyclonedx_with_an_os_component_is_left_alone() -> None:
@@ -271,7 +271,7 @@ def test_spdx_gains_a_package_with_the_id_prefix_trivy_matches_on() -> None:
     # a readable operating system. The purpose is correct SPDX but not what
     # Trivy keys on.
     assert added[0]["SPDXID"].startswith("SPDXRef-OperatingSystem")
-    assert added[0]["SPDXID"] == "SPDXRef-OperatingSystem-trusca-os-context"
+    assert added[0]["SPDXID"] == "SPDXRef-OperatingSystem-bomlens-portal-os-context"
     assert added[0]["primaryPackagePurpose"] == "OPERATING_SYSTEM"
     assert added[0]["name"] == "centos"
     assert added[0]["versionInfo"] == "7"

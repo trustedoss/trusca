@@ -310,6 +310,18 @@ steps:
 문서는 워크플로가 도는 브랜치를 기술하며 게이트 판정과 같은 방식으로 해석하므로,
 Pull Request의 경보는 main이 아니라 그 PR 자신의 것입니다.
 
+SARIF 도구 이름은 `BomLens Portal`이고, 경보마다 지문은
+`partialFingerprints.bomlensPortalFindingId`에 들어갑니다. 0.26.0까지는 도구
+이름이 `TRUSCA`, 키가 `truscaFindingId`였습니다. 코드 스캐닝은 도구마다 분석을
+따로 두므로, 업그레이드한 뒤에는 새 도구가 옛 도구 옆에 나타나고 옛 경보는 그
+이름으로 더는 업로드되지 않아 열린 채로 남습니다. 새 이름으로 첫 업로드가 들어온
+뒤 옛 분석을 지우세요. 코드 스캐닝의 **Tool status** 화면에서 `TRUSCA`를 골라
+그 구성을 삭제하거나 REST API를 씁니다. 옛 분석 목록은
+`GET /repos/{owner}/{repo}/code-scanning/analyses?tool_name=TRUSCA`로 조회하고,
+하나씩 `DELETE /repos/{owner}/{repo}/code-scanning/analyses/{analysis_id}`로
+지웁니다. 한 묶음의 마지막 분석은 `confirm_delete` 파라미터도 필요합니다. 도구 이름이나
+지문 키를 비교하는 규칙이나 스크립트도 새 이름으로 바꿔야 합니다.
+
 ### EPSS로 빌드 게이팅 (선택)
 
 빌드 게이트는 기본적으로 Critical CVE와 금지 라이선스를 평가합니다. 여기에 EPSS 차원을 더하면 악용 예측 확률이 높은 CVE가 **Critical이 아니어도** 빌드를 실패시킬 수 있습니다 — 가장 공격받기 쉬운 소수의 결과를 잡는 데 유용합니다.

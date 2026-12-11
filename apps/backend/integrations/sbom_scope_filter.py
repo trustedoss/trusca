@@ -70,6 +70,7 @@ from typing import Any
 
 import structlog
 
+from core.product_identity import property_name, property_names
 from integrations.npm_lockfile import NpmLockfileData
 
 log = structlog.get_logger("integrations.sbom_scope_filter")
@@ -118,7 +119,10 @@ _DRIVE_PREFIX = re.compile(r"^[a-z]:")
 # SBOM metadata property stamped onto a filtered document so the signed /
 # downloadable artifact self-documents what was removed (mirrors the
 # ``bomlens:*`` provenance convention).
-FILTER_PROPERTY_NAME = "trusca:scope_filter"
+FILTER_PROPERTY_NAME = property_name("scope_filter")
+# The same property under the namespace releases before 0.27.0 wrote. Restamping
+# a document drops either one, so it never carries two filter statements.
+_FILTER_PROPERTY_NAMES = property_names("scope_filter")
 
 # Audit-trail bound (security review finding): the purls of dropped components
 # are recorded (a bounded sample + the exact totals) so a reviewer can verify
@@ -402,7 +406,7 @@ def _prune_dependencies(sbom: dict[str, Any], kept_refs: set[str]) -> None:
 
 
 def _stamp_filter_property(sbom: dict[str, Any], dropped: dict[str, int]) -> None:
-    """Idempotently stamp ``trusca:scope_filter`` into ``metadata.properties``."""
+    """Idempotently stamp :data:`FILTER_PROPERTY_NAME` into ``metadata.properties``."""
     metadata = sbom.setdefault("metadata", {})
     if not isinstance(metadata, dict):
         return
@@ -412,7 +416,7 @@ def _stamp_filter_property(sbom: dict[str, Any], dropped: dict[str, int]) -> Non
     properties[:] = [
         prop
         for prop in properties
-        if not (isinstance(prop, dict) and prop.get("name") == FILTER_PROPERTY_NAME)
+        if not (isinstance(prop, dict) and prop.get("name") in _FILTER_PROPERTY_NAMES)
     ]
     value = ",".join(f"{eco}={count}" for eco, count in sorted(dropped.items()))
     properties.append({"name": FILTER_PROPERTY_NAME, "value": value})

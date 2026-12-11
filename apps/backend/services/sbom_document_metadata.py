@@ -26,6 +26,7 @@ from __future__ import annotations
 from typing import Any
 
 from core.config import sbom_author, slsa_builder_version
+from core.product_identity import PRODUCT_NAME, PRODUCT_VENDOR, property_name
 
 #: Document property naming the fields this document leaves empty and why. The
 #: guidance asks an author to tell an absent value the author could not
@@ -34,7 +35,7 @@ from core.config import sbom_author, slsa_builder_version
 #: held back — so the statement is made ONCE for the document rather than on
 #: every empty field: the claim is identical for all of them, and on a large
 #: SBOM the per-field form would add thousands of properties saying it again.
-UNDECLARED_FIELDS_PROPERTY = "trusca:undeclared-fields"
+UNDECLARED_FIELDS_PROPERTY = property_name("undeclared-fields")
 UNDECLARED_FIELDS_VALUE = (
     "unknown to the SBOM author: any field left empty in this document is one "
     "this scan could not establish. Nothing is withheld."
@@ -43,7 +44,7 @@ UNDECLARED_FIELDS_VALUE = (
 #: Marks a component whose version the scan could not establish. Read by
 #: services/cisa_conformance.py, which matches the suffix so a document written
 #: by the sibling upstream tool (``bomlens:evidenceGrade``) is read the same way.
-EVIDENCE_GRADE_PROPERTY = "trusca:evidenceGrade"
+EVIDENCE_GRADE_PROPERTY = property_name("evidenceGrade")
 
 #: Lifecycle phase per scan kind, using the distinction the minimum elements
 #: draw themselves. A scan of source manifests describes software that is not
@@ -60,8 +61,8 @@ _LIFECYCLE_PHASE_BY_SCAN_KIND = {
 #: rather than an empty field: "unknown" tells a reader the question was asked.
 UNKNOWN_VERSION = "unknown"
 
-_TOOL_VENDOR = "TrustedOSS"
-_TOOL_NAME = "TRUSCA"
+_TOOL_VENDOR = PRODUCT_VENDOR
+_TOOL_NAME = PRODUCT_NAME
 
 
 def tool_version() -> str:

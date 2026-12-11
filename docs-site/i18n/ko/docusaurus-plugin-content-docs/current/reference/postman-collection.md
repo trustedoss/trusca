@@ -8,7 +8,7 @@ sidebar_position: 4
 
 # Postman 컬렉션
 
-다운로드: [`trusca.postman_collection.json`](/postman/trusca.postman_collection.json)
+다운로드: [`bomlens-portal.postman_collection.json`](/postman/bomlens-portal.postman_collection.json)
 
 Swagger UI, Redoc 레퍼런스와 같은 [OpenAPI 스펙](./api-overview.md)에서 생성하므로 API의 모든 경로가 여기에 들어 있습니다. 클라이언트 코드를 짜기 전에 호출을 한번 시험해 보기 위한 것이지, 스펙 자체를 대신하지는 않습니다.
 

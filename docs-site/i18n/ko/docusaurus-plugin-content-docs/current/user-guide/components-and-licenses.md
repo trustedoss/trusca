@@ -80,7 +80,7 @@ cdxgen은 해석된 모든 노드를 기록하므로, 산출물과 함께 배포
   `scan_metadata.scope_filter.dropped_refs`에 남습니다.
 
 제외된 컴포넌트 수는 스캔에 기록되고, SBOM의 `metadata.properties` 에는
-생태계별 개수를 담은 `trusca:scope_filter` 항목이 남아 필터된 문서가 제거 내역을
+생태계별 개수를 담은 `bomlens-portal:scope_filter` 항목이 남아 필터된 문서가 제거 내역을
 스스로 설명합니다. 인제스트 API로 업로드한 SBOM은 **절대** 필터링하지
 않습니다 — 업로드된 SBOM은 공급자가 선언한 내용 그대로를 신뢰합니다.
 

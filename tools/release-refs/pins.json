@@ -98,7 +98,7 @@
     },
     {
       "file": "docs-site/docs/admin-guide/offline-install.md",
-      "pattern": "trusca-offline-bundle-(\\d+\\.\\d+\\.\\d+)\\.tar",
+      "pattern": "bomlens-portal-offline-bundle-(\\d+\\.\\d+\\.\\d+)\\.tar",
       "note": "bundle file name the install commands load"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "file": "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/admin-guide/offline-install.md",
-      "pattern": "trusca-offline-bundle-(\\d+\\.\\d+\\.\\d+)\\.tar",
+      "pattern": "bomlens-portal-offline-bundle-(\\d+\\.\\d+\\.\\d+)\\.tar",
       "note": "KO mirror of the bundle file name"
     },
     {

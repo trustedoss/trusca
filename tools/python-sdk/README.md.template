@@ -1,4 +1,4 @@
-# trusca_client
+# bomlens_portal_client
 
 Official Python client for the [TRUSCA](https://github.com/bomlens/bomlens-portal) REST API, generated from the project's published OpenAPI spec with [OpenAPI Generator](https://openapi-generator.tech/).
 
@@ -7,27 +7,29 @@ Official Python client for the [TRUSCA](https://github.com/bomlens/bomlens-porta
 Download the wheel from the [GitHub Release](https://github.com/bomlens/bomlens-portal/releases) matching your deployment's version and install it directly:
 
 ```bash
-pip install trusca_client-2.2.0-py3-none-any.whl
+pip install bomlens_portal_client-2.2.0-py3-none-any.whl
 ```
 
 There is no PyPI package yet (roadmap) — the wheel attached to each release is generated from that exact release's API, so pinning the wheel to your deployment's version keeps the client and server in step.
+
+The package was called `trusca_client` before 0.27.0. The wheel still contains a `trusca_client` alias that re-exports this package and raises a `DeprecationWarning` on import; change your imports to `bomlens_portal_client`, because the alias will be removed in a later release.
 
 ## Quickstart
 
 The example below runs the same four-step scenario as the project's [Postman collection](https://bomlens.github.io/bomlens-portal/docs/reference/postman-collection): log in, create a project, trigger a scan, then export its SBOM.
 
 ```python
-import trusca_client
-from trusca_client.models.login_request import LoginRequest
-from trusca_client.models.project_create import ProjectCreate
-from trusca_client.models.scan_create import ScanCreate
-from trusca_client.rest import ApiException
+import bomlens_portal_client
+from bomlens_portal_client.models.login_request import LoginRequest
+from bomlens_portal_client.models.project_create import ProjectCreate
+from bomlens_portal_client.models.scan_create import ScanCreate
+from bomlens_portal_client.rest import ApiException
 
-configuration = trusca_client.Configuration(host="https://trustedoss.example.com")
+configuration = bomlens_portal_client.Configuration(host="https://trustedoss.example.com")
 
-with trusca_client.ApiClient(configuration) as api_client:
-    auth_api = trusca_client.AuthApi(api_client)
-    projects_api = trusca_client.ProjectsApi(api_client)
+with bomlens_portal_client.ApiClient(configuration) as api_client:
+    auth_api = bomlens_portal_client.AuthApi(api_client)
+    projects_api = bomlens_portal_client.ProjectsApi(api_client)
 
     # 1. Log in. The published demo login below only works against a
     #    seed_demo-seeded instance — swap in a real account otherwise.
@@ -57,7 +59,7 @@ with trusca_client.ApiClient(configuration) as api_client:
     print(f"scan {scan.id} queued for project {project.id}")
 
     # 4. Once that scan has succeeded, export its SBOM:
-    sbom_api = trusca_client.SbomApi(api_client)
+    sbom_api = bomlens_portal_client.SbomApi(api_client)
     try:
         cyclonedx = sbom_api.export_project_sbom_endpoint_v1_projects_project_id_sbom_get(
             project_id=project.id, format="cyclonedx-json"

@@ -49,6 +49,8 @@ from urllib.parse import quote
 
 import structlog
 
+from core.product_identity import property_name, property_names
+
 log = structlog.get_logger("integrations.cocoapods_lockfile")
 
 # Defensive cap on PODS entries. Real Podfile.locks top out in the hundreds;
@@ -76,7 +78,12 @@ _SUB_RE = re.compile(r"^    - (?P<name>.+?)(?: \([^)]*\))?\s*$")
 
 # Provenance property stamped on every emitted component (raw_data-visible
 # after persist, mirrors the scanoss/npm_lockfile source-marker family).
-IDENTIFIED_BY_PROPERTY = {"name": "trusca:identifiedBy", "value": "podfile_lock"}
+IDENTIFIED_BY_PROPERTY = {"name": property_name("identifiedBy"), "value": "podfile_lock"}
+
+# Document property counting the pods merged in. Restamping drops the name
+# releases before 0.27.0 wrote as well, so a document never carries two.
+COCOAPODS_PROPERTY = property_name("cocoapods")
+_COCOAPODS_PROPERTY_NAMES = property_names("cocoapods")
 
 
 @dataclass(frozen=True)
@@ -260,12 +267,12 @@ def merge_into_sbom(sbom: dict[str, Any], data: CocoapodsLockfileData) -> int:
                     for prop in properties
                     if not (
                         isinstance(prop, dict)
-                        and prop.get("name") == "trusca:cocoapods"
+                        and prop.get("name") in _COCOAPODS_PROPERTY_NAMES
                     )
                 ]
                 properties.append(
                     {
-                        "name": "trusca:cocoapods",
+                        "name": COCOAPODS_PROPERTY,
                         "value": f"podfile_lock:{len(pod_components)}",
                     }
                 )
@@ -276,6 +283,8 @@ def merge_into_sbom(sbom: dict[str, Any], data: CocoapodsLockfileData) -> int:
 
 
 __all__ = [
+    "COCOAPODS_PROPERTY",
+    "IDENTIFIED_BY_PROPERTY",
     "MAX_PODS",
     "CocoapodsLockfileData",
     "merge_into_sbom",

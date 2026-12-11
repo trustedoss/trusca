@@ -62,8 +62,14 @@ bash scripts/bundle-offline.sh --tag 0.26.0 --registry ghcr.io/bomlens
 출력 경로는 `-o`/`--output`으로 바꿀 수 있습니다.
 
 ```bash
-bash scripts/bundle-offline.sh -o /mnt/usb/trusca-offline-bundle.tar
+bash scripts/bundle-offline.sh -o /mnt/usb/bomlens-portal-offline-bundle.tar
 ```
+
+`-o`를 주지 않으면 번들은 저장소 루트에
+`bomlens-portal-offline-bundle-<tag>.tar`로 만들어집니다. 0.26.0 이하의
+스크립트는 `trusca-offline-bundle-<tag>.tar`라는 이름을 썼습니다.
+`install.sh --offline`은 파일 이름이 아니라 번들 안의 `MANIFEST.txt`를 읽으므로
+두 이름 모두 받습니다.
 
 스크립트는 로컬에 없는 이미지가 있으면 먼저 pull한 뒤 여섯 개를 모두
 `docker save`로 하나의 tar에 담고, Trivy DB(및 최선 노력으로 Java DB)를
@@ -107,7 +113,7 @@ Compose/env 파일을 복사한 다음 전체를 하나의 출력 tar로 묶습�
 있어야 합니다) 다음을 실행합니다.
 
 ```bash
-bash scripts/install.sh --offline /path/to/trusca-offline-bundle-0.26.0.tar
+bash scripts/install.sh --offline /path/to/bomlens-portal-offline-bundle-0.26.0.tar
 ```
 
 완전히 무인으로 진행되는 망 분리 설치를 원하면 `--no-prompt`와 함께
@@ -115,7 +121,7 @@ bash scripts/install.sh --offline /path/to/trusca-offline-bundle-0.26.0.tar
 [UAT 체크리스트](./../installation/uat-checklist.md) 참고).
 
 ```bash
-bash scripts/install.sh --no-prompt --offline /path/to/trusca-offline-bundle-0.26.0.tar
+bash scripts/install.sh --no-prompt --offline /path/to/bomlens-portal-offline-bundle-0.26.0.tar
 ```
 
 `--offline`을 지정하면 `install.sh`는 다음을 합니다.

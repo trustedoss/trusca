@@ -200,7 +200,7 @@ reach the column, so they cannot reach your collector.
 ```json
 {
   "version": 1,
-  "source": "trusca",
+  "source": "bomlens-portal",
   "destination": "https://logs.example.com/ingest/trusca-audit",
   "count": 500,
   "rows": [

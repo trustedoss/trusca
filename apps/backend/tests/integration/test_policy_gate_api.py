@@ -408,7 +408,7 @@ async def test_post_pr_comment_dry_run_returns_body_preview(client) -> None:
     assert body["status"] == "dry_run"
     assert body["comment_id"] is None
     assert body["comment_url"] is None
-    assert "TRUSCA" in body["body_preview"]
+    assert "## BomLens Portal SCA Report" in body["body_preview"]
     assert body["gate"] in ("pass", "fail")
 
 
@@ -796,7 +796,7 @@ async def test_gate_sarif_without_a_scan_is_valid_and_empty(client) -> None:
     body = response.json()
     assert body["version"] == "2.1.0"
     assert body["runs"][0]["results"] == []
-    assert body["runs"][0]["tool"]["driver"]["name"] == "TRUSCA"
+    assert body["runs"][0]["tool"]["driver"]["name"] == "BomLens Portal"
 
 
 async def test_gate_sarif_reports_an_open_finding(client) -> None:
@@ -827,7 +827,7 @@ async def test_gate_sarif_reports_an_open_finding(client) -> None:
     location = result["locations"][0]["physicalLocation"]
     assert location["artifactLocation"]["uri"]
     assert location["region"]["startLine"] == 1
-    assert result["partialFingerprints"]["truscaFindingId"]
+    assert result["partialFingerprints"]["bomlensPortalFindingId"]
 
 
 async def test_gate_sarif_omits_a_suppressed_finding(client) -> None:

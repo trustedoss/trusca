@@ -48,7 +48,7 @@ CVE or a component waiting on review usually is.
   "version": 1,
   "event": "new_critical_cve",
   "occurred_at": "2026-08-20T09:12:44.128301+00:00",
-  "source": "trusca",
+  "source": "bomlens-portal",
   "context": {
     "cve_id": "CVE-2026-1234",
     "project_id": "3f1c…",

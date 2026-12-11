@@ -44,6 +44,8 @@ from typing import Protocol
 import httpx
 import structlog
 
+from core.product_identity import user_agent
+
 from .budget import active_budget
 
 # SPDX 3.x licence-id token shape — ASCII letters/digits + ``-`` ``.``
@@ -71,10 +73,7 @@ DEFAULT_RETRY_BACKOFF_SECONDS = 0.5
 # the same observable state as a registry without metadata.
 DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024
 
-USER_AGENT = (
-    "TrustedOSS-Portal/0.1 "
-    "(+https://github.com/bomlens/bomlens-portal; license-fetcher)"
-)
+USER_AGENT = user_agent("license-fetcher")
 
 
 @dataclass(frozen=True)
