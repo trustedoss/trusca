@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-"""BomLens steps in TRUSCA's stage vocabulary.
+"""BomLens steps in BomLens Portal's stage vocabulary.
 
 A BomLens run records one entry per step (``integrations.bomlens.contract``).
 BomLens Portal records two things per scan in ``scan_metadata`` (U3-B):

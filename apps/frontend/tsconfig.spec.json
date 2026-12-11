@@ -4,7 +4,7 @@
   // never type-checks tests: the contract tests import shared catalogs from
   // the REPO ROOT (e.g. ../../tests/contracts/*.json), which does not exist
   // inside the Docker build context (apps/frontend only) and broke the
-  // v0.11.0 trusca-frontend image build. CI's `npm run typecheck`
+  // v0.11.0 frontend image build. CI's `npm run typecheck`
   // (`tsc -b --noEmit`) still builds every referenced project, tests included.
   "compilerOptions": {
     "composite": true,

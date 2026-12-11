@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-"""What an SBOM says about itself — shared by both documents TRUSCA produces.
+"""What an SBOM says about itself, shared by both documents BomLens Portal produces.
 
 BomLens Portal emits two CycloneDX documents by two different routes, and they are
 easy to mistake for one:

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal — development stack.
+# BomLens Portal - development stack.
 #
 # Compose V1 file format (CLAUDE.md core rule #10: `docker-compose` not
 # `docker compose`). Image tags are pinned (rule #9: no `:latest`).

@@ -413,7 +413,7 @@ def test_pipeline_filters_before_artifact_persist_and_signing() -> None:
     assert order.index("_apply_scope_filter") < order.index("_persist_artifact")
     assert order.index("_apply_scope_filter") < order.index("_sign_sbom")
     # Phase L — the CocoaPods fill-in must precede the scope filter so the
-    # filter's counts + trusca:scope_filter property describe the FINAL
+    # filter's counts + bomlens-portal:scope_filter property describe the FINAL
     # document (and both precede the artifact persist).
     assert order.index("_merge_cocoapods_components") < order.index(
         "_apply_scope_filter"

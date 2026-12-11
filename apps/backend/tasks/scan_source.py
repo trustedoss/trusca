@@ -609,7 +609,7 @@ def _run_pipeline(
         # crashes without the `pod` CLI (see integrations/cdxgen.py), so the
         # pods are reconstructed offline from Podfile.lock and merged here.
         # MUST precede the scope filter so the filter's counts and the
-        # trusca:scope_filter property describe the FINAL document (cocoapods
+        # bomlens-portal:scope_filter property describe the FINAL document (cocoapods
         # purls pass both keep-predicates untouched). Best-effort, never
         # fatal.
         _merge_cocoapods_components(

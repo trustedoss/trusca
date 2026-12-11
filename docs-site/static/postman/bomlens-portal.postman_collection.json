@@ -2168,7 +2168,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"copyright\": \"Copyright 2026 BomLens Portal contributors\",\n  \"documents\": [],\n  \"license_name\": \"Apache License, Version 2.0\",\n  \"license_spdx_id\": \"Apache-2.0\",\n  \"license_url\": \"https://www.apache.org/licenses/LICENSE-2.0\",\n  \"product\": \"TRUSCA\",\n  \"source_url\": \"https://github.com/trustedoss/trusca\",\n  \"version\": \"2.3.0-dev\"\n}",
+              "body": "{\n  \"copyright\": \"Copyright 2026 BomLens Portal contributors\",\n  \"documents\": [],\n  \"license_name\": \"Apache License, Version 2.0\",\n  \"license_spdx_id\": \"Apache-2.0\",\n  \"license_url\": \"https://www.apache.org/licenses/LICENSE-2.0\",\n  \"product\": \"BomLens Portal\",\n  \"source_url\": \"https://github.com/bomlens/bomlens-portal\",\n  \"version\": \"2.3.0-dev\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },

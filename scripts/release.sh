@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal — git tag + GitHub Release helper.
+# BomLens Portal - git tag + GitHub Release helper.
 #
 # Usage:
 #   bash scripts/release.sh v2.0.0-rc.1

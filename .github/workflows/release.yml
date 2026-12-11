@@ -13,9 +13,10 @@ name: Release (publish container images)
 #   ghcr.io/bomlens/bomlens-portal-backend-worker  ← apps/backend/Dockerfile.worker
 #   ghcr.io/bomlens/bomlens-portal-frontend        ← apps/frontend/Dockerfile.prod
 #
-# Image names carry the trusca- prefix from v0.11.0 onwards (TRUSCA rebrand
-# W4). Releases <= 0.10.0 stay under the pre-rename names backend /
-# backend-worker / frontend so that older pinned compose files keep pulling.
+# Image names carry the bomlens-portal- prefix from v0.27.0, when the
+# repository moved to the bomlens org. Releases 0.11.0 to 0.26.0 stay under
+# ghcr.io/trustedoss/trusca-* and releases <= 0.10.0 under the older names
+# backend / backend-worker / frontend, so that pinned compose files keep pulling.
 #
 # ── Build topology: native-arch runners (no QEMU) ──────────────────────────
 #   Each platform is built on a NATIVE GitHub-hosted runner — amd64 on

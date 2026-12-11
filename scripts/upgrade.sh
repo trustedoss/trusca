@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal — upgrade the running stack to a newer image set.
+# BomLens Portal - upgrade the running stack to a newer image set.
 #
 # Flow:
 #   0.7 Image registry: rewrite the pre-move default ghcr.io/trustedoss to

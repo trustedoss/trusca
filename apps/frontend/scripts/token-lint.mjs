@@ -105,8 +105,8 @@ const RAW_HEX = /#[0-9a-fA-F]{3,8}\b/g;
  * Files that legitimately hold raw colour values.
  *
  * `index.css` and `tailwind.config.ts` are where tokens are *defined*.
- * Brand marks are fixed-palette SVG artwork (brand-trusca.md §4), not
- * themeable surfaces. Test files assert on literals by nature.
+ * Brand marks are fixed-palette SVG artwork, not themeable surfaces. Test
+ * files assert on literals by nature.
  */
 const EXEMPT = [
   /^src\/index\.css$/,

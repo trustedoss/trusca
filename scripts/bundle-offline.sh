@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TRUSCA - offline install bundle builder (#400).
+# BomLens Portal - offline install bundle builder (#400).
 #
 # Run on a CONNECTED host (build server, developer laptop, a bastion with
 # internet egress). Packages everything an air-gapped `scripts/install.sh

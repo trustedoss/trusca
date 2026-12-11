@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TRUSCA - assert a multi-arch image still carries its build attestations (ER18).
+# BomLens Portal - assert a multi-arch image still carries its build attestations (ER18).
 #
 # Usage:
 #   scripts/verify-image-attestations.sh <image-ref> <expected-platform-count>

@@ -196,7 +196,7 @@ docker-compose -f docker-compose.yml logs backend \
 {
   "version": 1,
   "source": "bomlens-portal",
-  "destination": "https://logs.example.com/ingest/trusca-audit",
+  "destination": "https://logs.example.com/ingest/bomlens-portal-audit",
   "count": 500,
   "rows": [
     {

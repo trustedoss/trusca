@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal - what the BomLens scan engine needs from the host.
+# BomLens Portal - what the BomLens scan engine needs from the host.
 #
 # The engine is the default scan engine under docker-compose.yml. It runs on
 # worker-engine, which creates the engine's containers through the Docker API,

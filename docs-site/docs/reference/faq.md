@@ -12,7 +12,7 @@ This page answers the questions new adopters ask most often, and points to the p
 
 ## Getting started {#getting-started}
 
-### What does BomLens Portal actually do? {#what-is-trusca}
+### What does BomLens Portal actually do? {#what-is-bomlens-portal}
 
 It scans your projects for open-source components, classifies their licenses, matches known vulnerabilities (CVEs) against them, and can fail a CI build on a forbidden license or a Critical vulnerability. It is a self-hosted software composition analysis (SCA) portal. See the [Introduction](../intro.md).
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal — push local backups to an offsite object store (optional).
+# BomLens Portal - push local backups to an offsite object store (optional).
 #
 # scripts/backup.sh writes point-in-time backups under backups/<UTC-stamp>/.
 # Those are LOCAL only, so a dead server loses them. This script copies the
