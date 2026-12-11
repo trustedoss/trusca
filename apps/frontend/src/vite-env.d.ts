@@ -19,7 +19,7 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
   /**
    * Where the in-app documentation link points. Defaults to the public site
-   * at `https://trustedoss.github.io/trusca/`; set this to a mirror when the
+   * at `https://bomlens.github.io/bomlens-portal/`; set this to a mirror when the
    * deployment has no route to the public one. See `src/lib/docsUrl.ts`.
    */
   readonly VITE_DOCS_URL?: string;

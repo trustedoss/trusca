@@ -99,13 +99,13 @@ does not enter the ACME flow.
 
 ## Quick install (no clone)
 
-If you just want the stack running and don't need the helper scripts, you can install directly from the published images without cloning the repository — a single-file install experience. The production images are published to GitHub Container Registry (`ghcr.io/trustedoss/trusca-backend`, `…/trusca-backend-worker`, `…/trusca-frontend`) and pull anonymously.
+If you just want the stack running and don't need the helper scripts, you can install directly from the published images without cloning the repository, a single-file install experience. The production images are published to GitHub Container Registry (`ghcr.io/bomlens/bomlens-portal-backend`, `…/bomlens-portal-backend-worker`, `…/bomlens-portal-frontend`) and pull anonymously.
 
 Fetch the three files the compose stack needs (the compose file, the env template, and the one-time Postgres role init script), edit `.env`, then start:
 
 ```bash
 mkdir -p trustedoss && cd trustedoss
-BASE=https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0
+BASE=https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0
 
 # 1. The self-contained production compose file (no `build:` section — pulls
 #    images from ghcr.io) and the env template.
@@ -189,8 +189,8 @@ The `install.sh` wizard (Steps 1–3 below) does all of this for you — secret 
 ## Step 1 — Clone the repository
 
 ```bash
-git clone https://github.com/trustedoss/trusca.git
-cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git
+cd bomlens-portal
 ```
 
 If you maintain a fork, clone the fork instead. Pin to a release tag for reproducible installs:
@@ -432,7 +432,7 @@ sudo rm -rf /opt/trustedoss/workspace
 
 ## Maintainer note — publishing the images (one-time org setup)
 
-The portal images are published to GitHub Container Registry by the [`release.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/release.yml) workflow, triggered by pushing a `vX.Y.Z` git tag (or via **Run workflow** with a tag input). For that workflow to push, the **organisation must let GitHub Actions write packages** — Org → Settings → Actions → Workflow permissions → *Read and write permissions* (or grant the repo the *Write* role under the package's *Manage Actions access*). The workflow uses the built-in `GITHUB_TOKEN`; no personal access token is required.
+The portal images are published to GitHub Container Registry by the [`release.yml`](https://github.com/bomlens/bomlens-portal/blob/main/.github/workflows/release.yml) workflow, triggered by pushing a `vX.Y.Z` git tag (or via **Run workflow** with a tag input). For that workflow to push, the **organisation must let GitHub Actions write packages**: Org → Settings → Actions → Workflow permissions → *Read and write permissions* (or grant the repo the *Write* role under the package's *Manage Actions access*). The workflow uses the built-in `GITHUB_TOKEN`; no personal access token is required.
 
 After the first push, set each package's visibility to **Public** (ghcr package → Package settings → Change visibility → Public) so operators can `docker pull` anonymously — the no-clone quick install relies on this. Each release publishes an immutable `X.Y.Z` tag and a movable `X.Y` tag; there is no `latest` tag (CLAUDE.md rule #9).
 

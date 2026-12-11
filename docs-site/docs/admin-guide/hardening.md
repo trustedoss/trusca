@@ -65,7 +65,7 @@ None of these need touching for a standard internet-connected install. For a dep
 
 - The CI build gate blocks a build on Critical CVEs and forbidden licenses unconditionally, and on known-malicious packages by default (`GATE_MALICIOUS_ENABLED=true`) - a malicious package has no honest version to upgrade to, so this one stays on even when the other `GATE_*` knobs are tuned looser. An optional EPSS threshold (`GATE_EPSS_THRESHOLD`) adds exploitation-likelihood as a fourth axis. See the [build gate reference](../reference/glossary.md#build-gates).
 - The About screen (and `/metrics`, if enabled) report the running image's version, commit, and build time, which is the fastest way to confirm a host has actually picked up a released patch rather than an older cached image.
-- Container images are not cosign-signed and release tags are not GPG-signed yet; verify a release by commit SHA and the image digest the release workflow prints until that ships. See [`SECURITY.md`](https://github.com/trustedoss/trusca/blob/main/SECURITY.md) for the full disclosure policy and current verification story, and [Upgrade cadence](../best-practices/upgrade-cadence.md) for how often to apply patch releases.
+- Container images are not cosign-signed and release tags are not GPG-signed yet; verify a release by commit SHA and the image digest the release workflow prints until that ships. See [`SECURITY.md`](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md) for the full disclosure policy and current verification story, and [Upgrade cadence](../best-practices/upgrade-cadence.md) for how often to apply patch releases.
 
 ## Verify it worked
 

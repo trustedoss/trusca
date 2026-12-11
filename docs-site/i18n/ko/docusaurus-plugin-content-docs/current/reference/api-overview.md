@@ -150,13 +150,13 @@ Authorization: Bearer tos_<prefix>_<secret>
 
 새 엔드포인트는 공용 스키마 하나를 쓰므로 위 숫자는 더 늘지 않습니다. 기존 29개는
 의도적으로 두었습니다. TRUSCA는 1.0 이전이고
-[`SECURITY.md`](https://github.com/trustedoss/trusca/blob/main/SECURITY.md)가 마이너
+[`SECURITY.md`](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md)가 마이너
 릴리스에서 HTTP API가 바뀔 수 있다고 밝히고 있습니다. 형태를 통일하는 것은 파괴적
 변경이므로, 여러 마이너에 걸쳐 작은 놀라움을 반복하기보다 호출자가 파괴적 변경을
 예상하는 1.0.0에서 한 번에 하는 편이 맞습니다. 두 표기를 모두 받는 호환 계층도
 검토했지만 채택하지 않았습니다. 지금 이 프로젝트가 제공하는 것보다 강한 안정성을
 시사하게 되고, 그동안 올바르게 유지해야 할 코드 경로가 두 벌이 됩니다. 통일 작업은
-[로드맵](https://github.com/trustedoss/trusca/blob/main/ROADMAP.md)에 있습니다.
+[로드맵](https://github.com/bomlens/bomlens-portal/blob/main/ROADMAP.md)에 있습니다.
 
 ## 배치 엔드포인트
 

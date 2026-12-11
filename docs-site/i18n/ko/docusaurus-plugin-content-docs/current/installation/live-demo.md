@@ -14,7 +14,7 @@ TRUSCA를 실제로 쓰려고 설치하기 전에 살펴보는 방법은 두 가
 ## 정적 데모 둘러보기 {#try-the-static-demo}
 
 정적 데모는
-**[trustedoss.github.io/trusca/demo/](https://trustedoss.github.io/trusca/demo/)**에
+**[bomlens.github.io/bomlens-portal/demo/](https://bomlens.github.io/bomlens-portal/demo/)**에
 있습니다. 릴리스를 만들 때 캡처한 API 응답으로 동작하는 웹 앱 빌드라서, 브라우저
 안에서만 동작하고 서버로는 아무것도 보내지 않습니다.
 

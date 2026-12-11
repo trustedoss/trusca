@@ -128,7 +128,7 @@ def _registry_is_allowed(host: str) -> bool:
     A host is all a credential has, so this asks the host-level question. It
     used to append a synthetic repository path and ask the reference-level
     predicate, which was wrong whenever an allow-list entry carried a path
-    prefix: no synthetic path matches ``ghcr.io/trustedoss``, so saving a
+    prefix: no synthetic path matches ``ghcr.io/bomlens``, so saving a
     credential for ``ghcr.io`` was refused on exactly the narrow configuration
     the allow-list documentation recommends, and stored credentials in active
     use were reported to operators as ``allowed: false``.

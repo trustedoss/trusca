@@ -1,6 +1,6 @@
 # TrustedOSS Portal Helm chart
 
-Production-complete Kubernetes deployment of [TrustedOSS Portal](https://github.com/trustedoss/trusca)
+Production-complete Kubernetes deployment of [TrustedOSS Portal](https://github.com/bomlens/bomlens-portal)
 — enterprise open-source risk management (SCA: CVE, license compliance, SBOM).
 
 - **Chart version:** see `Chart.yaml` `version`
@@ -32,14 +32,14 @@ once. To run the in-process engine instead, set `env.scan.engine=inprocess`,
 Vulnerability matching runs from the worker via `trivy sbom` against the
 locally-cached Trivy DB — no external engine. Air-gapped sites override the
 upstream OCI registry with `env.trivy.dbRepository`. See
-[Vulnerability data (Trivy DB)](https://trustedoss.github.io/trusca/docs/admin-guide/vulnerability-data).
+[Vulnerability data (Trivy DB)](https://bomlens.github.io/bomlens-portal/docs/admin-guide/vulnerability-data).
 
 ## Quick start (bundled datastores, evaluation)
 
 The chart is not published to a registry yet, so install it from a checkout.
 Its `appVersion` also trails the current portal release — set `image.tag`
 explicitly for anything but a look around. Both are tracked in
-[issue #81](https://github.com/trustedoss/trusca/issues/81).
+[issue #81](https://github.com/bomlens/bomlens-portal/issues/81).
 
 Give the chart the address of the Kubernetes API server first
 (`kubectl get endpoints kubernetes` shows the address and port), in a values
@@ -59,7 +59,7 @@ networkPolicy:
 ```
 
 ```bash
-git clone https://github.com/trustedoss/trusca.git && cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git && cd bomlens-portal
 helm install trustedoss ./charts/trustedoss \
   --namespace trustedoss --create-namespace \
   -f ../values.engine.yaml \
@@ -167,9 +167,9 @@ connections before alembic runs.
 
 | Key | Default | Description |
 |---|---|---|
-| `image.backendRepository` | `ghcr.io/trustedoss/trusca-backend` | API image. |
-| `image.workerRepository` | `ghcr.io/trustedoss/trusca-backend-worker` | Worker/beat/migrate image (ships alembic). |
-| `image.frontendRepository` | `ghcr.io/trustedoss/trusca-frontend` | SPA image. |
+| `image.backendRepository` | `ghcr.io/bomlens/bomlens-portal-backend` | API image. |
+| `image.workerRepository` | `ghcr.io/bomlens/bomlens-portal-backend-worker` | Worker/beat/migrate image (ships alembic). |
+| `image.frontendRepository` | `ghcr.io/bomlens/bomlens-portal-frontend` | SPA image. |
 | `image.tag` | `0.11.0` | Tag for all three (lock-step with `appVersion`). Never `:latest`. |
 | `image.backendDigest` / `image.workerDigest` / `image.frontendDigest` | `""` | Optional `sha256:` digest per image. When set the image renders as `repository@digest` and the tag is not used for it; empty keeps `repository:tag`. The worker digest also covers beat and the migration Job. A malformed digest fails the render. |
 | `postgres.image.digest` / `redis.image.digest` | `""` | Same, for the bundled datastores. |

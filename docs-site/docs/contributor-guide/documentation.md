@@ -100,7 +100,7 @@ Every page under `docs-site/docs/**` has a Korean mirror under
 `docs-site/i18n/ko/.../current/**`. Change them in the same PR — a KO page that
 lags its EN source is drift. Korean pages additionally pass the translation-tone
 linter (`node tools/ko-style/lint.mjs --changed --fail-on S2`); see the
-[ko-style README](https://github.com/trustedoss/trusca/blob/main/tools/ko-style/README.md).
+[ko-style README](https://github.com/bomlens/bomlens-portal/blob/main/tools/ko-style/README.md).
 
 ## See also
 

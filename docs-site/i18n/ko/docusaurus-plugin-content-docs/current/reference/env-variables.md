@@ -43,7 +43,7 @@ sidebar_position: 2
 | `LOG_LEVEL` | `INFO` | `config.py` | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 | `LOG_MAX_SIZE` | `20m` | `docker-compose.yml` | 컨테이너 로그 파일이 회전하는 크기. |
 | `LOG_MAX_FILE` | `5` | `docker-compose.yml` | 컨테이너마다 보관하는 회전 파일 수. 기본 크기와 합치면 서비스당 100 MB입니다. |
-| `IMAGE_TAG` | `0.11.0` | `docker-compose.yml` | `ghcr.io/trustedoss/trusca-backend`, `…/trusca-backend-worker`, `…/trusca-frontend`의 핀 태그. |
+| `IMAGE_TAG` | `0.11.0` | `docker-compose.yml` | `ghcr.io/bomlens/bomlens-portal-backend`, `…/bomlens-portal-backend-worker`, `…/bomlens-portal-frontend`의 핀 태그. |
 | `UVICORN_WORKERS` | `4` | `Dockerfile.prod`(uvicorn CLI), `config.py` | 백엔드 컨테이너가 띄우는 uvicorn 워커 프로세스 수. 값을 올리면 컨테이너를 늘리는 대신 컨테이너 하나가 쓰는 CPU 코어 수가 늘어나며, 값을 올리기 전에 아래 커넥션 예산 계산식에도 반영해야 한다. |
 
 ## 데이터베이스 {#database}
@@ -450,7 +450,7 @@ docker-compose -f docker-compose.yml logs --tail=50 backend | grep backend_start
 
 ## 함께 보기
 
-- [`/.env.example`](https://github.com/trustedoss/trusca/blob/main/.env.example) — 표준 레퍼런스, 항상 최신.
+- [`/.env.example`](https://github.com/bomlens/bomlens-portal/blob/main/.env.example): 표준 레퍼런스, 항상 최신.
 - [아키텍처](./architecture.md)
 - [Docker Compose 설치](../installation/docker-compose.md)
 - [하드닝](../admin-guide/hardening.md) - 위 키 중 보안과 관련된 것만 추려 작업 순서대로 훑는 가이드.

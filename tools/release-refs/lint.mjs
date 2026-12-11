@@ -101,6 +101,15 @@ export function isVersionAgnosticRef(ref) {
 }
 
 /**
+ * This repository's owner/name, as a regex fragment.
+ *
+ * The repository moved from `trustedoss/trusca` to `bomlens/bomlens-portal`.
+ * GitHub redirects the old name, so a reference written against it still
+ * resolves and can still go stale; both spellings are checked.
+ */
+const REPO = String.raw`(?:bomlens\/bomlens-portal|trustedoss\/trusca)`;
+
+/**
  * Reference forms a reader executes. Group `ref` is the git ref each resolves.
  *
  * Deliberately narrow: prose like "v0.10.0 removed Dependency-Track" is
@@ -112,15 +121,21 @@ export const REF_PATTERNS = [
   // no trailing slash and was missed until it did.
   {
     name: "raw-url",
-    re: /raw\.githubusercontent\.com\/trustedoss\/trusca\/(?<ref>[^/\s'"`)]+)(?=[/\s'"`)]|$)/g,
+    re: new RegExp(
+      String.raw`raw\.githubusercontent\.com\/${REPO}\/(?<ref>[^/\s'"\`)]+)(?=[/\s'"\`)]|$)`,
+      "g",
+    ),
   },
   {
     name: "blob-url",
-    re: /github\.com\/trustedoss\/trusca\/(?:blob|tree|raw)\/(?<ref>[^/\s'"`)]+)(?=[/\s'"`)]|$)/g,
+    re: new RegExp(
+      String.raw`github\.com\/${REPO}\/(?:blob|tree|raw)\/(?<ref>[^/\s'"\`)]+)(?=[/\s'"\`)]|$)`,
+      "g",
+    ),
   },
   {
     name: "action-ref",
-    re: /trustedoss\/trusca\/actions\/[A-Za-z0-9._/-]+@(?<ref>[^\s'"`)]+)/g,
+    re: new RegExp(String.raw`${REPO}\/actions\/[A-Za-z0-9._/-]+@(?<ref>[^\s'"\`)]+)`, "g"),
   },
   { name: "git-checkout", re: /git checkout (?<ref>v\d[^\s'"`)]*)/g },
   { name: "git-clone-branch", re: /git clone [^\n]*?-b (?<ref>v\d[^\s'"`)]*)/g },
@@ -219,8 +234,10 @@ export function pinFindings(text, version, pattern) {
  * the old glossary, a runbook) kept rendering on the published site and in the
  * chart README while every one of them returned 404.
  */
-const MAIN_PATH_RE =
-  /(?:github\.com\/trustedoss\/trusca\/(?:blob|tree|raw)|raw\.githubusercontent\.com\/trustedoss\/trusca)\/main\/(?<path>[^\s'"`)#?>\]]+)/g;
+const MAIN_PATH_RE = new RegExp(
+  String.raw`(?:github\.com\/${REPO}\/(?:blob|tree|raw)|raw\.githubusercontent\.com\/${REPO})\/main\/(?<path>[^\s'"\`)#?>\]]+)`,
+  "g",
+);
 
 /**
  * Every `main`-branch link in `text` whose path is not in the repository.

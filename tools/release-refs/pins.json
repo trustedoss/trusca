@@ -123,7 +123,7 @@
     },
     {
       "file": "docs-site/docs/admin-guide/vulnerability-data.md",
-      "pattern": "trusca-backend-worker:(\\d+\\.\\d+\\.\\d+) \\\\",
+      "pattern": "bomlens-portal-backend-worker:(\\d+\\.\\d+\\.\\d+) \\\\",
       "note": "worker image the offline Trivy DB export runs"
     },
     {
@@ -138,7 +138,7 @@
     },
     {
       "file": "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/admin-guide/vulnerability-data.md",
-      "pattern": "trusca-backend-worker:(\\d+\\.\\d+\\.\\d+) \\\\",
+      "pattern": "bomlens-portal-backend-worker:(\\d+\\.\\d+\\.\\d+) \\\\",
       "note": "KO mirror: worker image the offline Trivy DB export runs"
     }
   ],

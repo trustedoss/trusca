@@ -63,7 +63,7 @@ jobs:
       # there for why each one is needed to boot the production file without
       # install.sh (APP_ENV=dev for http CORS and the single DB role, the CPU
       # clamp for a 2-vCPU runner, no Trivy DB download).
-      IMAGE_REGISTRY: ghcr.io/trustedoss
+      IMAGE_REGISTRY: ghcr.io/bomlens
       WORKER_CPU_LIMIT: "2.0"
       SCAN_ENGINE: inprocess
       SCAN_CONTAINER_ENGINE: inprocess
@@ -101,7 +101,7 @@ jobs:
             echo "::error::could not resolve a published IMAGE_TAG"
             exit 1
           fi
-          echo "Scanning ${IMAGE_REGISTRY}/trusca-*:${tag}"
+          echo "Scanning ${IMAGE_REGISTRY}/bomlens-portal-*:${tag}"
           echo "IMAGE_TAG=${tag}" >> "$GITHUB_ENV"
 
       # Project standard (CLAUDE.md rule #10): docker-compose V1. Ubuntu 22.04
@@ -192,7 +192,7 @@ jobs:
           {
             echo "### DAST baseline (passive)"
             echo ""
-            echo "Images: \`${IMAGE_REGISTRY}/trusca-*:${IMAGE_TAG:-unresolved}\`, production compose without Traefik."
+            echo "Images: \`${IMAGE_REGISTRY}/bomlens-portal-*:${IMAGE_TAG:-unresolved}\`, production compose without Traefik."
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
           for name in spa api; do

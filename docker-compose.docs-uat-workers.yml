@@ -21,7 +21,7 @@
 # in the same job - not a second, separate stack:
 #   * image: reuses the already-built docker-compose.dev.yml celery-worker
 #     image tag (same commit, same schema) instead of pulling
-#     ghcr.io/trustedoss/trusca-backend-worker over the network.
+#     ghcr.io/bomlens/bomlens-portal-backend-worker over the network.
 #   * stop_grace_period: shortened for these two ephemeral CI containers only
 #     (production keeps its own long grace period in docker-compose.yml,
 #     untouched by this file) - no hour-long scan can be in flight here, and a

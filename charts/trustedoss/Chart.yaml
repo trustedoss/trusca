@@ -26,12 +26,12 @@ keywords:
   - sbom
   - vulnerability
   - license-compliance
-home: https://github.com/trustedoss/trusca
+home: https://github.com/bomlens/bomlens-portal
 sources:
-  - https://github.com/trustedoss/trusca
+  - https://github.com/bomlens/bomlens-portal
 maintainers:
   - name: TrustedOSS
-icon: https://raw.githubusercontent.com/trustedoss/trusca/main/docs-site/static/img/logo.png
+icon: https://raw.githubusercontent.com/bomlens/bomlens-portal/main/docs-site/static/img/logo.png
 
 # ArtifactHub metadata (https://artifacthub.io/docs/topics/annotations/helm/).
 # Surfaced on the ArtifactHub package page once the OCI repo is registered (a
@@ -40,9 +40,9 @@ annotations:
   artifacthub.io/license: Apache-2.0
   artifacthub.io/links: |
     - name: source
-      url: https://github.com/trustedoss/trusca
+      url: https://github.com/bomlens/bomlens-portal
     - name: documentation
-      url: https://trustedoss.github.io/trusca
+      url: https://bomlens.github.io/bomlens-portal
   artifacthub.io/maintainers: |
     - name: TrustedOSS
       email: maintainers@trustedoss.dev

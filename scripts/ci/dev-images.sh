@@ -34,7 +34,7 @@
 
 set -euo pipefail
 
-REGISTRY="${DEV_IMAGE_REGISTRY:-ghcr.io/trustedoss}"
+REGISTRY="${DEV_IMAGE_REGISTRY:-ghcr.io/bomlens}"
 COMPOSE_FILE="${DEV_IMAGE_COMPOSE_FILE:-docker-compose.dev.yml}"
 
 # Compose V1 where the caller installed it (docs-uat, verify-specs), V2
@@ -71,9 +71,9 @@ key_inputs() {
 # The ghcr package a service's image is published under.
 package_name() {
   case "$1" in
-    backend) echo "trusca-dev-backend" ;;
-    celery-worker|celery-beat) echo "trusca-dev-worker" ;;
-    frontend) echo "trusca-dev-frontend" ;;
+    backend) echo "bomlens-portal-dev-backend" ;;
+    celery-worker|celery-beat) echo "bomlens-portal-dev-worker" ;;
+    frontend) echo "bomlens-portal-dev-frontend" ;;
     *) echo "unknown service: $1" >&2; return 1 ;;
   esac
 }

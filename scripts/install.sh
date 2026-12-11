@@ -32,7 +32,7 @@
 # `--offline <bundle.tar>` (#400 - offline install bundle) points at a tar
 # built by scripts/bundle-offline.sh on a connected host. It carries the six
 # images docker-compose.yml pulls (traefik, postgres, redis,
-# trusca-backend, trusca-backend-worker, trusca-frontend) plus an optional
+# bomlens-portal-backend, bomlens-portal-backend-worker, bomlens-portal-frontend) plus an optional
 # Trivy DB snapshot. Requires the sidecar checksum file bundle-offline.sh
 # writes alongside it (<bundle.tar>.sha256) - this script verifies it before
 # touching the bundle's contents and refuses to proceed without one; a

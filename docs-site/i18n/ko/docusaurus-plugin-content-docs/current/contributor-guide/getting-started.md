@@ -30,8 +30,8 @@ Python(FastAPI / Pydantic), TypeScript(React 18 / Vite), Docker, Git에 익숙�
 ## 클론과 브랜치
 
 ```bash
-git clone https://github.com/trustedoss/trusca.git
-cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git
+cd bomlens-portal
 
 # 브랜치 명명: 새 기능은 feature/*, 유지보수는 chore/*,
 # 버그 픽스는 fix/*, 문서 전용 변경은 docs/*.

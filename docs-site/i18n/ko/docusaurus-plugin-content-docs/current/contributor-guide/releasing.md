@@ -9,7 +9,7 @@ sidebar_position: 5
 # 릴리스
 
 TRUSCA 릴리스는 `vX.Y.Z` 형식의 git 태그를 push하면 시작됩니다. 나머지는
-[`.github/workflows/release.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/release.yml)
+[`.github/workflows/release.yml`](https://github.com/bomlens/bomlens-portal/blob/main/.github/workflows/release.yml)
 워크플로가 처리합니다. 목표는 하나입니다. 사용자가 실제로 pull하게 될 바로 그
 이미지로 설치가 되는지 확인하기 전에는 어떤 릴리스도 공개하지 않습니다.
 
@@ -17,8 +17,8 @@ TRUSCA 릴리스는 `vX.Y.Z` 형식의 git 태그를 push하면 시작됩니다.
 
 워크플로는 네 단계를 순서대로 실행하며, 각 단계는 앞 단계에 의존합니다.
 
-1. **`build`** — 각 이미지(`trusca-backend`, `trusca-backend-worker`,
-   `trusca-frontend`)를 amd64와 arm64 네이티브 러너에서 빌드하고 GitHub
+1. **`build`**: 각 이미지(`bomlens-portal-backend`, `bomlens-portal-backend-worker`,
+   `bomlens-portal-frontend`)를 amd64와 arm64 네이티브 러너에서 빌드하고 GitHub
    Container Registry에 다이제스트 단위로 push합니다.
 2. **`merge`** — 이미지마다 멀티아치 매니페스트 리스트를 만들고 버전 태그를
    붙입니다(`X.Y.Z`는 불변, `X.Y`는 이동 가능 — `:latest`는 절대 쓰지 않습니다).
@@ -30,7 +30,7 @@ TRUSCA 릴리스는 `vX.Y.Z` 형식의 git 태그를 push하면 시작됩니다.
    내놓습니다.
 4. **`release-gate`** — 방금 발행한 `X.Y.Z` 이미지를 pull해서 **프로덕션**
    `docker-compose.yml`을 기동합니다. 이때 작은 오버레이
-   [`docker-compose.smoke.yml`](https://github.com/trustedoss/trusca/blob/main/docker-compose.smoke.yml)이
+   [`docker-compose.smoke.yml`](https://github.com/bomlens/bomlens-portal/blob/main/docker-compose.smoke.yml)이
    backend와 frontend 포트를 노출해 Traefik/DNS/TLS 없이도 스모크를 돌릴 수
    있게 합니다. 그다음 문서화된 Quickstart first-scan 스모크를 실행합니다.
    헬스 폴링 → `create_super_admin` → 로그인 → projects API 순서입니다. 성공하면
@@ -92,7 +92,7 @@ pull해서 실행해봐야만 설치 가능 여부를 증명할 수 있기 때�
 아직 릴리스하지 않은 화면은 데모에 나오지 않습니다.
 
 1. 릴리스를 공개한 뒤 `static-demo` 잡이
-   [`demo-bundle.yml`](https://github.com/trustedoss/trusca/blob/main/.github/workflows/demo-bundle.yml)을
+   [`demo-bundle.yml`](https://github.com/bomlens/bomlens-portal/blob/main/.github/workflows/demo-bundle.yml)을
    호출합니다. 새 데이터베이스에 시드와 실제 스캔 데이터를 넣고, 읽기 전용 데모
    모드에서 응답을 캡처하고, 브라우저의 목록 처리를 서버 응답과 대조한 뒤, 앱을
    빌드해 모든 경로와 프로젝트 탭을 두 데모 역할로 돌아봅니다. 콘솔 오류, 오류

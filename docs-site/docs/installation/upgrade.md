@@ -175,4 +175,4 @@ Then re-run `bash scripts/upgrade.sh`.
 
 - [Backup & restore](../admin-guide/backup-and-restore.md)
 - [System health dashboard](../admin-guide/disk-and-health.md)
-- [Release notes](https://github.com/trustedoss/trusca/releases)
+- [Release notes](https://github.com/bomlens/bomlens-portal/releases)

@@ -29,7 +29,7 @@ Ingress, 데이터베이스 마이그레이션 Job을 포함합니다. PostgreSQ
 차트의 `appVersion`은 이제 포털 릴리스를 따라갑니다. 따라서 기본 설치에서도
 `image.tag`를 따로 지정하지 않아도 현재 이미지를 받습니다. 레지스트리 발행에는
 `chart-vX.Y.Z` 태그와 패키지 공개 설정이 한 번 필요하고, 그것이
-[이슈 #81](https://github.com/trustedoss/trusca/issues/81)의 남은 절반입니다.
+[이슈 #81](https://github.com/bomlens/bomlens-portal/issues/81)의 남은 절반입니다.
 :::
 
 :::info 취약점 매칭은 차트 내장
@@ -152,7 +152,7 @@ networkPolicy:
 
 <!-- docs-uat: id=helm-install-bundled kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
-git clone https://github.com/trustedoss/trusca.git && cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git && cd bomlens-portal
 helm install trustedoss ./charts/trustedoss \
   --namespace trustedoss --create-namespace \
   -f ../values.engine.yaml \
@@ -390,7 +390,7 @@ Postgres(단일 Pod, 복제 없음)와 Redis(단일 Pod, Sentinel/Cluster 없음
   둘로 나눠도 달라지지 않습니다. 브로커의 역할 자체가 Redis이기 때문입니다
   (이 차트는 다른 브로커를 지원하지 않습니다).
 - WebSocket 연결 레지스트리(`core/ws_registry.py`)도 **fail open**
-  합니다([이슈 #458](https://github.com/trustedoss/trusca/issues/458)).
+  합니다([이슈 #458](https://github.com/bomlens/bomlens-portal/issues/458)).
   새 연결은 거부되지 않고 받아들여지므로, 실시간 스캔 진행률 스트리밍도
   여기서 Redis를 쓰는 다른 것들과 마찬가지로 장애 동안 계속 동작합니다.
   다만 이쪽의 트레이드오프는 더 좁습니다: 사용자당/전체 연결 수 상한이
@@ -450,7 +450,7 @@ pre-upgrade 마이그레이션 Job이 새 파드 롤아웃 전에 새 스키마�
 
 ## 주요 values
 
-전체 표는 [차트 README](https://github.com/trustedoss/trusca/blob/main/charts/trustedoss/README.md)에
+전체 표는 [차트 README](https://github.com/bomlens/bomlens-portal/blob/main/charts/trustedoss/README.md)에
 있습니다. 가장 자주 설정하는 값은 다음과 같습니다.
 
 | 키 | 기본값 | 용도 |
@@ -545,7 +545,7 @@ image:
 ```
 
 공개된 이미지의 다이제스트는
-`crane digest ghcr.io/trustedoss/trusca-backend:0.23.1`(또는
+`crane digest ghcr.io/bomlens/bomlens-portal-backend:0.23.1`(또는
 `docker buildx imagetools inspect`)로 확인합니다. `sha256:` 뒤에 소문자 16진수
 64자가 오지 않는 값이면 렌더링이 실패합니다.
 
@@ -788,7 +788,7 @@ Helm 설치에서 OAuth 로그인, SMTP·Slack·Teams 알림, 저장소에 포�
   kubectl -n trustedoss describe certificate
   ```
 
-차트 버그를 만나면 [버그 신고 템플릿](https://github.com/trustedoss/trusca/issues/new/choose)으로
+차트 버그를 만나면 [버그 신고 템플릿](https://github.com/bomlens/bomlens-portal/issues/new/choose)으로
 이슈를 열어 주십시오.
 
 ## 함께 보기

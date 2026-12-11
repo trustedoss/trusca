@@ -10,7 +10,7 @@ body:
 
         **Do NOT file a public issue for an unpatched vulnerability.**
 
-        For confidential vulnerability reports, use [GitHub private vulnerability reporting](https://github.com/trustedoss/trusca/security/advisories/new). It is the only private channel we operate; see [SECURITY.md](https://github.com/trustedoss/trusca/blob/main/SECURITY.md) for what to include.
+        For confidential vulnerability reports, use [GitHub private vulnerability reporting](https://github.com/bomlens/bomlens-portal/security/advisories/new). It is the only private channel we operate; see [SECURITY.md](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md) for what to include.
 
         Use this **public** template only for:
         - Questions about our security model or policies

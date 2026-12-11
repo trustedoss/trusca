@@ -3,7 +3,7 @@ name: Release (publish Helm chart to OCI)
 # v2.1 / B3 — publish the Helm chart as an OCI artifact to GitHub Container
 # Registry so operators can `helm install` straight from the registry:
 #
-#   helm install trustedoss oci://ghcr.io/trustedoss/charts/trustedoss \
+#   helm install trustedoss oci://ghcr.io/bomlens/charts/trustedoss \
 #     --version <chart-version> -n trustedoss --create-namespace -f my-values.yaml
 #
 # Triggers on chart tags `chart-vX.Y.Z` (decoupled from the app image tags in
@@ -17,7 +17,7 @@ name: Release (publish Helm chart to OCI)
 #   2. After the first push, set the `charts/trustedoss` ghcr package visibility
 #      to PUBLIC for anonymous `helm pull` (Package settings → Change visibility).
 #   3. Register the OCI repo on ArtifactHub (Control Panel → Add → Helm,
-#      URL: oci://ghcr.io/trustedoss/charts). The artifacthub-repo.yml ownership
+#      URL: oci://ghcr.io/bomlens/charts). The artifacthub-repo.yml ownership
 #      artifact is pushed by this workflow.
 
 on:
@@ -43,7 +43,7 @@ permissions:
 
 env:
   CHART_DIR: charts/trustedoss
-  OCI_REPO: oci://ghcr.io/trustedoss/charts
+  OCI_REPO: oci://ghcr.io/bomlens/charts
 
 jobs:
   publish:
@@ -163,5 +163,5 @@ jobs:
           set -euo pipefail
           # ArtifactHub reads its repo-metadata layer from a fixed tag.
           oras push \
-            "ghcr.io/trustedoss/charts/trustedoss:artifacthub.io" \
+            "ghcr.io/bomlens/charts/trustedoss:artifacthub.io" \
             "${CHART_DIR}/artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml"

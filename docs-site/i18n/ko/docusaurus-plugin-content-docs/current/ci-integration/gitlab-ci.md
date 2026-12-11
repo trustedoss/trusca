@@ -34,7 +34,7 @@ GitLab CI/CD를 사용하는 GitLab 프로젝트를 운영하는 엔지니어. �
 ```yaml
 # .gitlab-ci.yml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0/templates/gitlab-ci.yml'
 
 variables:
   TRUSTEDOSS_API_URL: 'https://trustedoss.example.com'
@@ -99,7 +99,7 @@ masked 플래그는 잡 로그에 Key가 그대로 노출되는 것을 막습니
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0/templates/gitlab-ci.yml'
 
 variables:
   TRUSTEDOSS_API_URL: 'https://trustedoss.example.com'
@@ -115,7 +115,7 @@ include한 잡의 rules를 오버라이드:
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0/templates/gitlab-ci.yml'
 
 .trustedoss-sca:
   rules:
@@ -127,7 +127,7 @@ include:
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.26.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0/templates/gitlab-ci.yml'
 
 trustedoss:scan-container:
   extends: .trustedoss-sca
@@ -170,7 +170,7 @@ trustedoss:scan-container:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 ```
 
-전체 표준 버전은 [`templates/gitlab-ci.yml`](https://github.com/trustedoss/trusca/blob/main/templates/gitlab-ci.yml)에 있습니다. fork 전에 읽어 보세요 — 다시 구현하고 싶지 않은 엣지 케이스(폴링 중 네트워크 단절, masked-token 회전)를 다룹니다.
+전체 표준 버전은 [`templates/gitlab-ci.yml`](https://github.com/bomlens/bomlens-portal/blob/main/templates/gitlab-ci.yml)에 있습니다. fork 전에 읽어 보세요. 다시 구현하고 싶지 않은 엣지 케이스(폴링 중 네트워크 단절, masked-token 회전)를 다룹니다.
 
 ## ref가 보존 키가 되는 방식 {#how-the-ref-becomes-a-retention-key}
 

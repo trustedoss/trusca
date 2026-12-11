@@ -110,8 +110,8 @@ def test_check_config_job_runs_the_check_config_module() -> None:
     assert container["command"] == ["python", "-m", "scripts.check_config"]
     # The backend image, not the worker image - core.config's dependencies
     # ship there and this needs nothing else.
-    assert "trusca-backend" in container["image"]
-    assert "trusca-backend-worker" not in container["image"]
+    assert "bomlens-portal-backend" in container["image"]
+    assert "bomlens-portal-backend-worker" not in container["image"]
 
 
 @pytest.mark.skipif(HELM is None, reason="helm binary not available")

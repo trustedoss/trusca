@@ -9,8 +9,8 @@
 # registry or the internet:
 #
 #   1. `docker save` of the six images docker-compose.yml actually pulls -
-#      traefik, postgres, redis, trusca-backend, trusca-backend-worker,
-#      trusca-frontend. The originating issue (#400) says "four images";
+#      traefik, postgres, redis, bomlens-portal-backend, bomlens-portal-backend-worker,
+#      bomlens-portal-frontend. The originating issue (#400) says "four images";
 #      measured against docker-compose.yml, six distinct image references
 #      are pulled (the backend-worker image is reused three times, for
 #      worker-scan / worker-default / beat, but that is still one `docker
@@ -26,7 +26,7 @@
 #
 # Usage:
 #   bash scripts/bundle-offline.sh
-#   bash scripts/bundle-offline.sh --tag 0.23.0 --registry ghcr.io/trustedoss
+#   bash scripts/bundle-offline.sh --tag 0.23.0 --registry ghcr.io/bomlens
 #   bash scripts/bundle-offline.sh -o /path/to/trusca-offline-bundle.tar
 #
 # IMAGE_TAG / IMAGE_REGISTRY default from .env when present (same convention
@@ -98,7 +98,7 @@ Usage: bash scripts/bundle-offline.sh [--tag <tag>] [--registry <registry>] [-o|
 
   --tag <tag>          Override IMAGE_TAG (default: from .env, else 0.26.0).
   --registry <reg>     Override IMAGE_REGISTRY (default: from .env, else
-                        ghcr.io/trustedoss).
+                        ghcr.io/bomlens).
   -o, --output <path>  Output tar path (default:
                         trusca-offline-bundle-<tag>.tar in the repo root).
 USAGE
@@ -139,7 +139,7 @@ if [[ -f .env ]]; then
   # shellcheck disable=SC1091
   set -a; . ./.env; set +a
 fi
-IMAGE_REGISTRY="${CLI_REGISTRY:-${IMAGE_REGISTRY:-ghcr.io/trustedoss}}"
+IMAGE_REGISTRY="${CLI_REGISTRY:-${IMAGE_REGISTRY:-ghcr.io/bomlens}}"
 IMAGE_TAG="${CLI_TAG:-${IMAGE_TAG:-0.26.0}}"
 
 # The six images docker-compose.yml actually pulls (measured, not the
@@ -150,9 +150,9 @@ IMAGES=(
   "traefik:v3.6.1"
   "postgres:17.2-alpine"
   "redis:7.4-alpine"
-  "${IMAGE_REGISTRY}/trusca-backend:${IMAGE_TAG}"
-  "${IMAGE_REGISTRY}/trusca-backend-worker:${IMAGE_TAG}"
-  "${IMAGE_REGISTRY}/trusca-frontend:${IMAGE_TAG}"
+  "${IMAGE_REGISTRY}/bomlens-portal-backend:${IMAGE_TAG}"
+  "${IMAGE_REGISTRY}/bomlens-portal-backend-worker:${IMAGE_TAG}"
+  "${IMAGE_REGISTRY}/bomlens-portal-frontend:${IMAGE_TAG}"
 )
 
 OUTPUT="${OUTPUT:-$ROOT_DIR/trusca-offline-bundle-${IMAGE_TAG}.tar}"

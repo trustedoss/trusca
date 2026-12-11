@@ -9,8 +9,8 @@ body:
         Thanks for proposing a new feature.
 
         Before submitting, please:
-        - Search [existing issues](https://github.com/trustedoss/trusca/issues?q=is%3Aissue) to avoid duplicates.
-        - Check the [roadmap](https://github.com/trustedoss/trusca/blob/main/ROADMAP.md); your idea may already be planned.
+        - Search [existing issues](https://github.com/bomlens/bomlens-portal/issues?q=is%3Aissue) to avoid duplicates.
+        - Check the [roadmap](https://github.com/bomlens/bomlens-portal/blob/main/ROADMAP.md); your idea may already be planned.
 
   - type: textarea
     id: problem

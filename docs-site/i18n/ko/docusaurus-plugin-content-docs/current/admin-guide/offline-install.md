@@ -32,8 +32,8 @@ sidebar_position: 7.6
 | `charts/trustedoss/` | 복사 | 예 |
 | `docker-compose.yml`, `docker-compose.dev.yml`, `.env.example` | 복사 | 예 |
 
-여섯 개 이미지는 traefik, postgres, redis, `trusca-backend`,
-`trusca-backend-worker`, `trusca-frontend`입니다. 이 기능이 시작된 이슈는
+여섯 개 이미지는 traefik, postgres, redis, `bomlens-portal-backend`,
+`bomlens-portal-backend-worker`, `bomlens-portal-frontend`입니다. 이 기능이 시작된 이슈는
 "이미지 네 개"라고 적었지만, 짐작이 아니라 `docker-compose.yml`을 실측한
 결과 compose 스택이 실제로 pull하는 이미지 참조는 여섯 개입니다
 (backend-worker 이미지는 `worker-scan`·`worker-default`·`beat` 세 서비스가
@@ -56,7 +56,7 @@ bash scripts/bundle-offline.sh
 오버라이드합니다.
 
 ```bash
-bash scripts/bundle-offline.sh --tag 0.26.0 --registry ghcr.io/trustedoss
+bash scripts/bundle-offline.sh --tag 0.26.0 --registry ghcr.io/bomlens
 ```
 
 출력 경로는 `-o`/`--output`으로 바꿀 수 있습니다.

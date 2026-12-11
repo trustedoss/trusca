@@ -65,10 +65,10 @@ def test_an_empty_allowlist_allows_everything() -> None:
         ("registry.example.com/team/app", ("ghcr.io", "registry.example.com")),
         ("registry:5000/app", ("registry:5000",)),
         # Path prefix, exact and with a child path.
-        ("ghcr.io/trustedoss", ("ghcr.io/trustedoss",)),
-        ("ghcr.io/trustedoss/app:1", ("ghcr.io/trustedoss",)),
+        ("ghcr.io/bomlens", ("ghcr.io/bomlens",)),
+        ("ghcr.io/bomlens/app:1", ("ghcr.io/bomlens",)),
         # A trailing slash in the entry must not change the meaning.
-        ("ghcr.io/trustedoss/app:1", ("ghcr.io/trustedoss/",)),
+        ("ghcr.io/bomlens/app:1", ("ghcr.io/bomlens/",)),
     ],
 )
 def test_allowed_references_pass(ref: str, allowed: tuple[str, ...]) -> None:
@@ -95,8 +95,8 @@ def test_allowed_references_pass(ref: str, allowed: tuple[str, ...]) -> None:
             "an endswith on the host would pass this",
         ),
         (
-            "ghcr.io/trustedoss-evil/app",
-            ("ghcr.io/trustedoss",),
+            "ghcr.io/bomlens-evil/app",
+            ("ghcr.io/bomlens",),
             "a path prefix must end on a segment boundary",
         ),
         (
@@ -170,16 +170,16 @@ def test_every_other_registry_is_keyed_by_its_own_host(host: str) -> None:
 def test_a_path_scoped_entry_still_admits_its_host() -> None:
     """The regression this predicate exists for. A credential has only a host,
     and asking the reference-level predicate with a synthetic path appended
-    made `ghcr.io/trustedoss` reject a credential for `ghcr.io` while happily
-    allowing scans of `ghcr.io/trustedoss/app`."""
-    allowed = ("ghcr.io/trustedoss",)
+    made `ghcr.io/bomlens` reject a credential for `ghcr.io` while happily
+    allowing scans of `ghcr.io/bomlens/app`."""
+    allowed = ("ghcr.io/bomlens",)
     assert is_registry_host_allowed("ghcr.io", allowed) is True
     # The two predicates must agree that this host is usable.
-    assert is_registry_allowed("ghcr.io/trustedoss/app", allowed) is True
+    assert is_registry_allowed("ghcr.io/bomlens/app", allowed) is True
 
 
 def test_the_host_predicate_still_refuses_a_host_that_is_not_listed() -> None:
-    assert is_registry_host_allowed("evil.com", ("ghcr.io/trustedoss",)) is False
+    assert is_registry_host_allowed("evil.com", ("ghcr.io/bomlens",)) is False
 
 
 def test_the_host_predicate_does_not_match_on_a_prefix() -> None:

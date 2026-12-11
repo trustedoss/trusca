@@ -47,7 +47,7 @@ npx --no-install openapi-generator-cli generate \
   -g python \
   -o "$OUT" \
   --package-name trusca_client \
-  --additional-properties="packageVersion=${VERSION},packageUrl=https://github.com/trustedoss/trusca"
+  --additional-properties="packageVersion=${VERSION},packageUrl=https://github.com/bomlens/bomlens-portal"
 
 echo "==> replacing the generator's boilerplate README + pyproject metadata"
 cp "$HERE/README.md.template" "$OUT/README.md"

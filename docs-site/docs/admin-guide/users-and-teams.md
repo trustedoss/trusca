@@ -192,7 +192,7 @@ them is not true, leave it at `0`.
 1. The authenticated-read p95 is over your target.
 2. The connection pool is already sized to this deployment (`DB_POOL_SIZE`,
    `DB_MAX_OVERFLOW`); see the connection budget guidance in
-   [`.env.example`](https://github.com/trustedoss/trusca/blob/main/.env.example).
+   [`.env.example`](https://github.com/bomlens/bomlens-portal/blob/main/.env.example).
 3. Your organisation has accepted the revocation-delay ceiling above as
    policy, not as an accident.
 
@@ -392,7 +392,7 @@ A slug already used by one of the parent's other direct children is refused with
 
 ### The permission cascade
 
-Whether a group's contents are visible beyond its own direct-membership list is controlled by `GROUP_CASCADE_ENABLED`, on by default; the setting itself, including how to turn it off, is documented in [`.env.example`](https://github.com/trustedoss/trusca/blob/main/.env.example). What turning it on changes, day to day:
+Whether a group's contents are visible beyond its own direct-membership list is controlled by `GROUP_CASCADE_ENABLED`, on by default; the setting itself, including how to turn it off, is documented in [`.env.example`](https://github.com/bomlens/bomlens-portal/blob/main/.env.example). What turning it on changes, day to day:
 
 <!-- docs-uat: id=groups-cascade-nearest-wins kind=manual tier=manual -->
 - **Nearest membership wins.** A user's effective role at a group is the role of their nearest direct membership, walking up from that group toward the root. A `developer` who also holds `team_admin` two levels up still gets `developer` at the group closer to them: a demotion at a child always overrides a promotion at a parent, never the other way round.

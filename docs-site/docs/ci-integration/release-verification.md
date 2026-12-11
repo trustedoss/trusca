@@ -30,7 +30,7 @@ This covers **container images**. The SBOM that TRUSCA generates for *your* proj
 Tags can be repointed. A digest cannot, so resolve the tag once and use the digest everywhere after that.
 
 ```bash
-IMAGE=ghcr.io/trustedoss/trusca-backend
+IMAGE=ghcr.io/bomlens/bomlens-portal-backend
 VERSION=0.26.0   # the release you are verifying
 
 DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" \
@@ -45,7 +45,7 @@ Pull by that digest, and put the digest into your compose file or Helm values ra
 `gh attestation verify` fetches the signed provenance for the digest and checks it against the repository you expect.
 
 ```bash
-gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo trustedoss/trusca
+gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo bomlens/bomlens-portal
 ```
 
 A successful run reports the verified predicate and the workflow that produced the image. If the digest was not built by that repository's release workflow, the command exits non-zero.
@@ -54,8 +54,8 @@ To be stricter, pin the workflow as well, so an attestation produced by some oth
 
 ```bash
 gh attestation verify "oci://${IMAGE}@${DIGEST}" \
-  --repo trustedoss/trusca \
-  --signer-workflow trustedoss/trusca/.github/workflows/release.yml
+  --repo bomlens/bomlens-portal \
+  --signer-workflow bomlens/bomlens-portal/.github/workflows/release.yml
 ```
 
 ### Releases built before the repository moved {#releases-before-the-move}
@@ -111,7 +111,7 @@ The attestations in §3 travel inside the image index, so they work anywhere the
 Because the release pushes the attestation to the registry alongside the image, an internal mirror that copied the image referrers can serve it:
 
 ```bash
-gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo trustedoss/trusca --bundle-from-oci
+gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo bomlens/bomlens-portal --bundle-from-oci
 ```
 
 If the host cannot reach Sigstore either, export the trust material on a connected machine and carry both files across:
@@ -119,13 +119,13 @@ If the host cannot reach Sigstore either, export the trust material on a connect
 ```bash
 # On a connected machine
 gh attestation trusted-root > trusted_root.jsonl
-gh attestation download "oci://${IMAGE}@${DIGEST}" --repo trustedoss/trusca
+gh attestation download "oci://${IMAGE}@${DIGEST}" --repo bomlens/bomlens-portal
 
 # On the air-gapped host, against the files you carried over
 gh attestation verify "oci://${IMAGE}@${DIGEST}" \
   --bundle sha256:<digest>.jsonl \
   --custom-trusted-root trusted_root.jsonl \
-  --repo trustedoss/trusca
+  --repo bomlens/bomlens-portal
 ```
 
 The simplest option remains verifying on a connected machine and mirroring the **digest** internally. A digest carries the guarantee with it.
@@ -148,8 +148,8 @@ allowed-signers file, which says **which** key counts, so clone the repo rather
 than working from a tarball:
 
 ```bash
-git clone https://github.com/trustedoss/trusca.git
-cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git
+cd bomlens-portal
 git config gpg.ssh.allowedSignersFile .github/allowed_signers
 git verify-tag v0.26.0
 ```

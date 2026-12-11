@@ -8,14 +8,14 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v0.26.0-0f766e.svg)](CHANGELOG.md)
-[![Docs](https://img.shields.io/badge/docs-trustedoss.github.io-0f172a.svg)](https://trustedoss.github.io/trusca/)
+[![Docs](https://img.shields.io/badge/docs-bomlens.github.io-0f172a.svg)](https://bomlens.github.io/bomlens-portal/)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13060/badge)](https://www.bestpractices.dev/projects/13060)
 
 > Open-source enterprise SCA portal — manage CVEs, license compliance, and SBOMs in one self-hosted UI.
 
 **TRUSCA** (short for Trusted SCA) is an Apache-2.0 licensed, self-hosted alternative to commercial Software Composition Analysis (SCA) products. It unifies vulnerability tracking (CVE), license compliance, and Software Bill of Materials (SBOM) management for engineering and legal teams.
 
-> **🔭 Demo:** **[trustedoss.github.io/trusca/demo](https://trustedoss.github.io/trusca/demo/)** is a read-only tour of the web app that runs in your browser, with no account or password: continue as an administrator or a developer and browse projects, scans, CVEs, licenses, and SBOMs from a seeded instance and three open source projects. Nothing reaches a server, so creating, editing, and scanning are not available. See [Read-only demo](https://trustedoss.github.io/trusca/docs/installation/live-demo).
+> **🔭 Demo:** **[bomlens.github.io/bomlens-portal/demo](https://bomlens.github.io/bomlens-portal/demo/)** is a read-only tour of the web app that runs in your browser, with no account or password: continue as an administrator or a developer and browse projects, scans, CVEs, licenses, and SBOMs from a seeded instance and three open source projects. Nothing reaches a server, so creating, editing, and scanning are not available. See [Read-only demo](https://bomlens.github.io/bomlens-portal/docs/installation/live-demo).
 
 ---
 
@@ -46,7 +46,7 @@ TRUSCA has its own scan pipeline (build-prep, cdxgen, scancode, Trivy). Under Do
 ## Feature highlights
 
 - Component detection across 30+ language ecosystems (cdxgen, CycloneDX generator), with direct vs. transitive dependency-graph depth
-- Dynamic per-environment scanning (opt-in, on-prem) — `SCAN_EXECUTOR=local_docker` launches a per-environment cdxgen sidecar for toolchains the worker does not carry; closes the Android gap (no SDK in the worker → 0 components) by routing to the Android SDK image. See the [admin guide](https://trustedoss.github.io/trusca/docs/admin-guide/dynamic-scan-executor)
+- Dynamic per-environment scanning (opt-in, on-prem): `SCAN_EXECUTOR=local_docker` launches a per-environment cdxgen sidecar for toolchains the worker does not carry; closes the Android gap (no SDK in the worker → 0 components) by routing to the Android SDK image. See the [admin guide](https://bomlens.github.io/bomlens-portal/docs/admin-guide/dynamic-scan-executor)
 - License classification with allowed / conditional / forbidden tiers, scored against a fixed classification catalog (dynamic per-team policy editing is on the [roadmap](ROADMAP.md))
 - Vulnerability detection via Trivy's unified DB (NVD + OSV + GitHub Advisory + EPSS + KEV) with weekly DB refresh, automatic re-detection of new CVEs, 7-state VEX triage, EPSS prioritization (column / sort / filter / policy-gate threshold), and per-finding `fixed_version`
 - Container image scanning for OS-package CVEs (Trivy)
@@ -81,8 +81,8 @@ TRUSCA has its own scan pipeline (build-prep, cdxgen, scancode, Trivy). Under Do
 ## Quick start (development)
 
 ```bash
-git clone https://github.com/trustedoss/trusca.git
-cd trusca
+git clone https://github.com/bomlens/bomlens-portal.git
+cd bomlens-portal
 cp .env.example .env
 
 docker-compose -f docker-compose.dev.yml up
@@ -93,10 +93,10 @@ After roughly 30 seconds the dev containers (`postgres`, `redis`, `backend`, `ce
 
 ### Other ways to run it
 
-- **Production (Docker Compose)** — use the bundled `docker-compose.yml` (Traefik + Let's Encrypt). See the [installation guide](https://trustedoss.github.io/trusca/docs/installation/docker-compose).
-- **Production (Kubernetes / Helm)** — the production-grade chart (`charts/trustedoss`) ships bundled-or-external PostgreSQL & Redis, an Ingress with cert-manager TLS, and a migration Job. See the [Helm / Kubernetes guide](https://trustedoss.github.io/trusca/docs/installation/helm).
-- **Read-only demo**: browse the [static demo](https://trustedoss.github.io/trusca/demo/) in your browser, or run your own read-only instance with `DEMO_READ_ONLY=true`. See [Read-only demo](https://trustedoss.github.io/trusca/docs/installation/live-demo).
-- **API reference** — the hosted OpenAPI reference is at [`/reference/api`](https://trustedoss.github.io/trusca/reference/api).
+- **Production (Docker Compose)**: use the bundled `docker-compose.yml` (Traefik + Let's Encrypt). See the [installation guide](https://bomlens.github.io/bomlens-portal/docs/installation/docker-compose).
+- **Production (Kubernetes / Helm)**: the production-grade chart (`charts/trustedoss`) ships bundled-or-external PostgreSQL & Redis, an Ingress with cert-manager TLS, and a migration Job. See the [Helm / Kubernetes guide](https://bomlens.github.io/bomlens-portal/docs/installation/helm).
+- **Read-only demo**: browse the [static demo](https://bomlens.github.io/bomlens-portal/demo/) in your browser, or run your own read-only instance with `DEMO_READ_ONLY=true`. See [Read-only demo](https://bomlens.github.io/bomlens-portal/docs/installation/live-demo).
+- **API reference**: the hosted OpenAPI reference is at [`/reference/api`](https://bomlens.github.io/bomlens-portal/reference/api).
 
 ## Repository layout
 
@@ -114,7 +114,7 @@ trusca/
 
 ## Documentation
 
-- **[Documentation site](https://trustedoss.github.io/trusca/)** — install, scan, operate, and integrate (English + Korean)
+- **[Documentation site](https://bomlens.github.io/bomlens-portal/)**: install, scan, operate, and integrate (English + Korean)
 - [`ROADMAP.md`](ROADMAP.md) — public roadmap
 - [`CHANGELOG.md`](CHANGELOG.md) — release history
 
@@ -131,7 +131,7 @@ Contributions are welcome — code, documentation, translations, bug reports, an
 
 ## SCA self-scan
 
-[![SCA self-scan](https://github.com/trustedoss/trusca/actions/workflows/sca-self.yml/badge.svg)](https://github.com/trustedoss/trusca/actions/workflows/sca-self.yml)
+[![SCA self-scan](https://github.com/bomlens/bomlens-portal/actions/workflows/sca-self.yml/badge.svg)](https://github.com/bomlens/bomlens-portal/actions/workflows/sca-self.yml)
 
 The portal dog-foods its own toolchain. A nightly GitHub Actions workflow ([`.github/workflows/sca-self.yml`](.github/workflows/sca-self.yml)) generates a CycloneDX SBOM with cdxgen, runs Trivy against it, and auto-opens / closes a labelled GitHub issue when Critical CVEs appear in our dependency tree.
 

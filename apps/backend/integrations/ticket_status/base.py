@@ -18,7 +18,7 @@ from typing import Protocol
 #: read this deployment makes, not a second unexplained user agent.
 USER_AGENT = (
     "TrustedOSS-Portal/0.1 "
-    "(+https://github.com/trustedoss/trusca; ticket-status)"
+    "(+https://github.com/bomlens/bomlens-portal; ticket-status)"
 )
 
 DEFAULT_TIMEOUT_SECONDS = 15.0

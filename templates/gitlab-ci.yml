@@ -7,7 +7,7 @@
 # Usage:
 #
 #   include:
-#     - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/<release-tag>/templates/gitlab-ci.yml'
+#     - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/<release-tag>/templates/gitlab-ci.yml'
 #
 #   trustedoss-sca:
 #     extends: .trustedoss-sca

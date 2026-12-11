@@ -21,7 +21,7 @@ call.
 Six images, not the issue's approximate "four": #400's Direction section says
 "packages the four images", but docker-compose.yml (measured, not assumed)
 pulls six distinct image references - traefik, postgres, redis,
-trusca-backend, trusca-backend-worker, trusca-frontend. An air-gapped
+bomlens-portal-backend, bomlens-portal-backend-worker, bomlens-portal-frontend. An air-gapped
 `docker-compose up` needs all six or it stalls on whichever one is missing,
 so test_bundle_references_all_six_compose_images pins the actual count.
 """
@@ -41,9 +41,9 @@ _COMPOSE_IMAGE_NAMES = (
     "traefik",
     "postgres",
     "redis",
-    "trusca-backend",
-    "trusca-backend-worker",
-    "trusca-frontend",
+    "bomlens-portal-backend",
+    "bomlens-portal-backend-worker",
+    "bomlens-portal-frontend",
 )
 
 
@@ -311,7 +311,7 @@ def test_bundle_has_no_latest_tag() -> None:
 
 def test_bundle_pins_the_three_third_party_images_by_exact_tag() -> None:
     """traefik / postgres / redis are not templated through
-    IMAGE_REGISTRY/IMAGE_TAG like the trusca-* images -- they must carry the
+    IMAGE_REGISTRY/IMAGE_TAG like the bomlens-portal-* images -- they must carry the
     exact tag docker-compose.yml pins, or the bundle could silently drift
     from what the compose file actually pulls."""
     source = _bundle_source()
@@ -323,11 +323,11 @@ def test_bundle_pins_the_three_third_party_images_by_exact_tag() -> None:
 def test_bundle_reads_image_tag_and_registry_at_runtime_not_hardcoded() -> None:
     """CLAUDE.md core rule #11 -- IMAGE_TAG / IMAGE_REGISTRY must be read
     from the environment / .env at run time, never baked into the script as
-    a fixed literal for the trusca-* images."""
+    a fixed literal for the bomlens-portal-* images."""
     source = _bundle_source()
-    assert "${IMAGE_REGISTRY}/trusca-backend:${IMAGE_TAG}" in source
-    assert "${IMAGE_REGISTRY}/trusca-backend-worker:${IMAGE_TAG}" in source
-    assert "${IMAGE_REGISTRY}/trusca-frontend:${IMAGE_TAG}" in source
+    assert "${IMAGE_REGISTRY}/bomlens-portal-backend:${IMAGE_TAG}" in source
+    assert "${IMAGE_REGISTRY}/bomlens-portal-backend-worker:${IMAGE_TAG}" in source
+    assert "${IMAGE_REGISTRY}/bomlens-portal-frontend:${IMAGE_TAG}" in source
 
 
 def test_bundle_downloads_trivy_db_and_java_db() -> None:

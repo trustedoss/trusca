@@ -14,7 +14,7 @@ The TRUSCA team takes the security of our software and our users seriously. This
 
 The fastest, most reliable channel is GitHub's built-in private vulnerability reporting:
 
-→ **[Report a vulnerability](https://github.com/trustedoss/trusca/security/advisories/new)**
+→ **[Report a vulnerability](https://github.com/bomlens/bomlens-portal/security/advisories/new)**
 
 This creates a private security advisory visible only to you and the maintainers. Use this channel whenever possible.
 
@@ -97,7 +97,7 @@ This policy covers vulnerabilities in:
 - Bundled integrations and Celery tasks (`apps/backend/integrations/`, `apps/backend/tasks/`)
 - Official Docker images, Docker Compose configurations, and Helm chart
 - Official install / upgrade / backup / restore scripts (`scripts/`)
-- The static demo (`https://trustedoss.github.io/trusca/demo/`): data in its published bundle that should not be public, or a way to make it act against a visitor
+- The static demo (`https://bomlens.github.io/bomlens-portal/demo/`): data in its published bundle that should not be public, or a way to make it act against a visitor
 - The official GitHub Action / GitLab CI template / Jenkinsfile examples
 
 ### Out of scope
@@ -120,7 +120,7 @@ If you operate a TRUSCA deployment, we recommend reviewing:
 - Setting `DISK_HARD_LIMIT_PCT` so scans abort before disk exhaustion.
 - Subscribing to release notifications on the GitHub repo so you are alerted when patches ship.
 
-A dedicated [hardening guide](https://trustedoss.github.io/trusca/docs/admin-guide/hardening) covers the settings above in depth, alongside the [admin guide](https://trustedoss.github.io/trusca/docs/admin-guide/oncall-runbook) and the [environment variable reference](https://trustedoss.github.io/trusca/docs/reference/env-variables).
+A dedicated [hardening guide](https://bomlens.github.io/bomlens-portal/docs/admin-guide/hardening) covers the settings above in depth, alongside the [admin guide](https://bomlens.github.io/bomlens-portal/docs/admin-guide/oncall-runbook) and the [environment variable reference](https://bomlens.github.io/bomlens-portal/docs/reference/env-variables).
 
 ---
 
@@ -136,9 +136,9 @@ Release tags are not GPG-signed and container images are not cosign-signed today
 
 | Topic | Channel |
 |---|---|
-| **Vulnerability report** | [GitHub Private Vulnerability Reporting](https://github.com/trustedoss/trusca/security/advisories/new) |
-| Security policy questions | [GitHub Issues](https://github.com/trustedoss/trusca/issues) (the policy itself is public; only reports are private) |
+| **Vulnerability report** | [GitHub Private Vulnerability Reporting](https://github.com/bomlens/bomlens-portal/security/advisories/new) |
+| Security policy questions | [GitHub Issues](https://github.com/bomlens/bomlens-portal/issues) (the policy itself is public; only reports are private) |
 | Conduct concerns | A private report to the maintainers, see [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) |
-| Everything else | [GitHub Issues](https://github.com/trustedoss/trusca/issues) |
+| Everything else | [GitHub Issues](https://github.com/bomlens/bomlens-portal/issues) |
 
 Thank you for helping keep TRUSCA and its users safe.

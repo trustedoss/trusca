@@ -160,11 +160,11 @@ def is_registry_allowed(image_ref: str, allowed: tuple[str, ...]) -> bool:
     every deployment has today, and this control is opt-in.
 
     An entry is either a bare host (``ghcr.io``), which matches any repository
-    on that host, or ``host/prefix`` (``ghcr.io/trustedoss``), which
+    on that host, or ``host/prefix`` (``ghcr.io/bomlens``), which
     additionally requires the repository path to start with that prefix on a
-    path-segment boundary. ``ghcr.io/trustedoss`` therefore matches
-    ``ghcr.io/trustedoss/app`` and ``ghcr.io/trustedoss`` itself, but not
-    ``ghcr.io/trustedoss-evil/app``.
+    path-segment boundary. ``ghcr.io/bomlens`` therefore matches
+    ``ghcr.io/bomlens/app`` and ``ghcr.io/bomlens`` itself, but not
+    ``ghcr.io/bomlens-evil/app``.
     """
     if not allowed:
         return True
@@ -192,8 +192,8 @@ def is_registry_host_allowed(host: str, allowed: tuple[str, ...]) -> bool:
     A weaker question than :func:`is_registry_allowed`, and deliberately so.
     That one judges a full reference; this one judges a bare host, which is all
     a stored credential has. Asking the reference predicate with a synthetic
-    repository path appended gets this wrong: an entry of ``ghcr.io/trustedoss``
-    admits ``ghcr.io/trustedoss/app`` but no synthetic path would match it, so
+    repository path appended gets this wrong: an entry of ``ghcr.io/bomlens``
+    admits ``ghcr.io/bomlens/app`` but no synthetic path would match it, so
     a credential for the very host being pulled looks excluded.
 
     That mattered in both directions. Saving such a credential was rejected on

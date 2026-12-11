@@ -178,7 +178,7 @@ echo "::warning::TRUSCA gate=${GATE}"
 
 The build stays green; the gate verdict is recorded in the console log only.
 
-The full [`templates/Jenkinsfile.example`](https://github.com/trustedoss/trusca/blob/main/templates/Jenkinsfile.example) has a setting for this, `TRUSTEDOSS_FAIL_ON_GATE`. Only `false`, in any letter case, is advisory, and the log then says the build continues with a failed gate. A verdict other than `pass` or `fail` always fails the build.
+The full [`templates/Jenkinsfile.example`](https://github.com/bomlens/bomlens-portal/blob/main/templates/Jenkinsfile.example) has a setting for this, `TRUSTEDOSS_FAIL_ON_GATE`. Only `false`, in any letter case, is advisory, and the log then says the build continues with a failed gate. A verdict other than `pass` or `fail` always fails the build.
 
 ### Post the SBOM as a build artifact
 

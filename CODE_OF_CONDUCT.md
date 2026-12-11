@@ -30,7 +30,7 @@ This Code of Conduct applies in all project-managed spaces — GitHub repositori
 
 ## Reporting
 
-Report a conduct concern privately through GitHub's [private vulnerability reporting](https://github.com/trustedoss/trusca/security/advisories/new) form, which is the only private channel to the maintainers we operate. Write `Conduct report` in the title. The form is built for security reports, but it is a private draft advisory visible only to you and the maintainers, which is the property a conduct report needs. We do not run a conduct mailbox.
+Report a conduct concern privately through GitHub's [private vulnerability reporting](https://github.com/bomlens/bomlens-portal/security/advisories/new) form, which is the only private channel to the maintainers we operate. Write `Conduct report` in the title. The form is built for security reports, but it is a private draft advisory visible only to you and the maintainers, which is the property a conduct report needs. We do not run a conduct mailbox.
 
 If the concern involves a maintainer, say so in the report; that maintainer is recused from handling it.
 

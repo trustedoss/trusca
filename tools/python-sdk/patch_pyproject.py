@@ -31,8 +31,8 @@ REPLACEMENTS = [
     ),
     (
         'Repository = "https://github.com/GIT_USER_ID/GIT_REPO_ID"',
-        'Repository = "https://github.com/trustedoss/trusca"\n'
-        'Documentation = "https://trustedoss.github.io/trusca/docs/reference/api-overview"',
+        'Repository = "https://github.com/bomlens/bomlens-portal"\n'
+        'Documentation = "https://bomlens.github.io/bomlens-portal/docs/reference/api-overview"',
     ),
 ]
 

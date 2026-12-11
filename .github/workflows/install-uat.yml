@@ -13,7 +13,7 @@ name: Install UAT (fresh Ubuntu)
 #
 # IMPORTANT — compose file swap (install-uat job):
 # install.sh hardcodes `-f docker-compose.yml`, which in production targets
-# the published `ghcr.io/trustedoss/backend:<tag>` image set. The `install-uat`
+# the published `ghcr.io/bomlens/bomlens-portal-backend:<tag>` image set. The `install-uat`
 # job below validates install.sh's WRAPPER logic (env generation, $DC
 # selection, healthcheck loop, alembic invocation, super_admin bootstrap) —
 # not Traefik / Let's Encrypt — so it copies `docker-compose.dev.yml` over
@@ -23,7 +23,7 @@ name: Install UAT (fresh Ubuntu)
 #
 # The separate `published-image-pull` job (post-GA roadmap §2 P0 ⑤) verifies
 # the REAL distribution path: that the production `docker-compose.yml` resolves
-# `ghcr.io/trustedoss/...:${IMAGE_TAG}` and pulls multi-arch images. Because a
+# `ghcr.io/bomlens/...:${IMAGE_TAG}` and pulls multi-arch images. Because a
 # given commit may predate a published tag, that job pulls a published
 # IMAGE_TAG rather than the repo ref. The tag is resolved at run time from the
 # latest GitHub release (see the `resolve-image-tag` job) and overridable on
@@ -394,7 +394,7 @@ jobs:
 
   # ===========================================================================
   # Post-GA roadmap §2 P0 ⑤ — verify the REAL distribution path: that the
-  # production docker-compose.yml resolves ghcr.io/trustedoss/...:${IMAGE_TAG}
+  # production docker-compose.yml resolves ghcr.io/bomlens/...:${IMAGE_TAG}
   # and that those multi-arch images actually pull off the registry. This is
   # the install path external users hit; install.sh's wrapper logic is covered
   # by the install-uat job above with dev (locally-built) images.
@@ -442,14 +442,14 @@ jobs:
           DATABASE_URL: postgresql+asyncpg://trustedoss:trustedoss@postgres:5432/trustedoss
         run: |
           set -euo pipefail
-          # IMAGE_REGISTRY defaults to ghcr.io/trustedoss inside the compose file.
+          # IMAGE_REGISTRY defaults to ghcr.io/bomlens inside the compose file.
           echo "Resolving production compose for IMAGE_TAG=${IMAGE_TAG}"
-          docker-compose -f docker-compose.yml config | grep -E "image: ghcr.io/trustedoss/trusca-(backend|backend-worker|frontend):"
+          docker-compose -f docker-compose.yml config | grep -E "image: ghcr.io/bomlens/bomlens-portal-(backend|backend-worker|frontend):"
           # Pull only the three first-party published images (postgres/redis/
           # traefik are upstream and always available). --include-deps off via
           # explicit service list. S3 split the single `worker` service into
           # `worker-scan` + `worker-default` (both use the SAME
-          # trusca-backend-worker image, so this is still three distinct
+          # bomlens-portal-backend-worker image, so this is still three distinct
           # first-party IMAGES, just four SERVICES).
           docker-compose -f docker-compose.yml pull backend worker-scan worker-default worker-security-check frontend
           echo "all three first-party images pulled for amd64"
@@ -502,7 +502,7 @@ jobs:
       # Published image set, resolved through the production docker-compose.yml
       # exactly as an operator would. Override IMAGE_TAG on dispatch if needed.
       IMAGE_TAG: ${{ needs.resolve-image-tag.outputs.tag }}
-      IMAGE_REGISTRY: ghcr.io/trustedoss
+      IMAGE_REGISTRY: ghcr.io/bomlens
       # APP_ENV=dev is set HERE, deliberately. `.env.example` no longer pins it
       # (pinning overrode the production compose file's own `${APP_ENV:-prod}`
       # once copied to .env, which is how prod stacks came up in dev mode), so

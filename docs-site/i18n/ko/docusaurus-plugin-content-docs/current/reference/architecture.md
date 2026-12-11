@@ -23,11 +23,11 @@ sidebar_position: 1
 | `traefik` | `traefik:v3.2.1` | 엣지 프록시. Let's Encrypt HTTP-01로 TLS 종료. HTTP→HTTPS 리다이렉트. |
 | `postgres` | `postgres:17.2-alpine` | 주 저장소. 모든 영구 상태. |
 | `redis` | `redis:7.4-alpine` | Celery 브로커 + 결과 백엔드. WebSocket pub/sub. |
-| `backend` | `trustedoss/trusca-backend:<tag>` | FastAPI + uvicorn(4 workers). Traefik이 `/api`, `/health`로 라우팅. |
-| `worker-scan` | `trustedoss/trusca-backend-worker:<tag>` | 스캔을 실행하는 Celery worker(`trustedoss.scan`과 `trustedoss.default` 큐). `cdxgen`, scancode, Trivy, JRE가 번들되어 있습니다(JRE는 `cdxgen`의 Maven / Gradle SBOM 열거용). `/var/lib/trivy`의 로컬 **Trivy DB**를 읽습니다. |
-| `worker-default` | `trustedoss/trusca-backend-worker:<tag>` | 나머지 백그라운드 작업을 실행하는 Celery worker(`trustedoss.default` 큐). 알림, 백업, 보존 정리, 카탈로그와 Trivy DB 갱신을 맡습니다. Trivy DB 볼륨을 `worker-scan`과 함께 씁니다. |
-| `beat` | `trustedoss/trusca-backend-worker:<tag>` | Celery Beat 스케줄러. Trivy DB refresh(주간), 취약점 재매칭(refresh 후), 백업(매일). |
-| `frontend` | `trustedoss/trusca-frontend:<tag>` | Vite 빌드를 nginx로 서비스. Traefik이 `/`로 라우팅. |
+| `backend` | `bomlens/bomlens-portal-backend:<tag>` | FastAPI + uvicorn(4 workers). Traefik이 `/api`, `/health`로 라우팅. |
+| `worker-scan` | `bomlens/bomlens-portal-backend-worker:<tag>` | 스캔을 실행하는 Celery worker(`trustedoss.scan`과 `trustedoss.default` 큐). `cdxgen`, scancode, Trivy, JRE가 번들되어 있습니다(JRE는 `cdxgen`의 Maven / Gradle SBOM 열거용). `/var/lib/trivy`의 로컬 **Trivy DB**를 읽습니다. |
+| `worker-default` | `bomlens/bomlens-portal-backend-worker:<tag>` | 나머지 백그라운드 작업을 실행하는 Celery worker(`trustedoss.default` 큐). 알림, 백업, 보존 정리, 카탈로그와 Trivy DB 갱신을 맡습니다. Trivy DB 볼륨을 `worker-scan`과 함께 씁니다. |
+| `beat` | `bomlens/bomlens-portal-backend-worker:<tag>` | Celery Beat 스케줄러. Trivy DB refresh(주간), 취약점 재매칭(refresh 후), 백업(매일). |
+| `frontend` | `bomlens/bomlens-portal-frontend:<tag>` | Vite 빌드를 nginx로 서비스. Traefik이 `/`로 라우팅. |
 
 이미지 태그는 핀되어 있습니다(CLAUDE.md 규칙 #9 — `:latest` 절대 금지).
 

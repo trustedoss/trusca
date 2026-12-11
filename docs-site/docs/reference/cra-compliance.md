@@ -66,7 +66,7 @@ only part of it.
   within 24 hours. That workflow is yours.
 - **It does not publish security advisories** or run your coordinated
   vulnerability disclosure (CVD) process. TRUSCA's own disclosure channel is in
-  [`SECURITY.md`](https://github.com/trustedoss/trusca/blob/main/SECURITY.md);
+  [`SECURITY.md`](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md);
   your product needs its own.
 - **It does not distribute updates.** Secure, timely, free-of-charge delivery of
   security patches to your users is your product's responsibility.

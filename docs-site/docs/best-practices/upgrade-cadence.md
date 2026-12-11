@@ -32,7 +32,7 @@ The Trivy DB (a bundle of NVD, OSV, GHSA, EPSS, and KEV) downloads on first boot
 
 ## Read the release notes first {#release-notes}
 
-Never run `scripts/upgrade.sh` blind. Each release ships notes that call out behaviour changes, new admin screens, and any manual migration steps. A recent example: [v0.14.0](../release-notes/v0.14.0.md) changed scan *results* on purpose (runtime-scope SBOM filtering, default on) — an operator who skipped the notes would see the component count drop and think something broke. Browse the **Release notes** section in the sidebar, or the [GitHub releases](https://github.com/trustedoss/trusca/releases) for the full changelog.
+Never run `scripts/upgrade.sh` blind. Each release ships notes that call out behaviour changes, new admin screens, and any manual migration steps. A recent example: [v0.14.0](../release-notes/v0.14.0.md) changed scan *results* on purpose (runtime-scope SBOM filtering, default on). An operator who skipped the notes would see the component count drop and think something broke. Browse the **Release notes** section in the sidebar, or the [GitHub releases](https://github.com/bomlens/bomlens-portal/releases) for the full changelog.
 
 Read, in order: the headline (does it change results or just fix bugs?), the upgrade / migration steps, and any new environment variables you need to set before or after the pull.
 

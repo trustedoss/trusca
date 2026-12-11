@@ -71,35 +71,53 @@ check("a release tag is checked", isVersionAgnosticRef("v0.10.0"), false);
 
 check(
   "raw URL with a path after the ref",
-  found("  - remote: 'https://raw.githubusercontent.com/trustedoss/trusca/v0.10.0/templates/gitlab-ci.yml'"),
+  found("  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.10.0/templates/gitlab-ci.yml'"),
   ["v0.10.0"],
 );
 // The regression that shipped: the pattern required a slash after the ref, so
 // a bare assignment at end of line was invisible to the whole check.
 check(
   "raw URL with the ref at end of line",
-  found("BASE=https://raw.githubusercontent.com/trustedoss/trusca/v0.10.0"),
+  found("BASE=https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.10.0"),
   ["v0.10.0"],
 );
 check(
   "blob URL on main is left alone",
-  found("[SECURITY.md](https://github.com/trustedoss/trusca/blob/main/SECURITY.md)"),
+  found("[SECURITY.md](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md)"),
   [],
 );
 check(
   "composite action ref",
-  found("        uses: trustedoss/trusca/actions/scan@v0.10.0"),
+  found("        uses: bomlens/bomlens-portal/actions/scan@v0.10.0"),
   ["v0.10.0"],
 );
 check(
   "composite action pinned to a full SHA",
-  found("- uses: trustedoss/trusca/actions/scan@176bc3f0632bf0cf209c443da308e3d863dfde44  # v0.22.4"),
+  found("- uses: bomlens/bomlens-portal/actions/scan@176bc3f0632bf0cf209c443da308e3d863dfde44  # v0.22.4"),
   [],
 );
 check("git checkout of a tag", found("git checkout v0.10.0"), ["v0.10.0"]);
 check(
   "the current release is not a finding",
-  found("uses: trustedoss/trusca/actions/scan@v0.22.4\ngit checkout v0.22.4"),
+  found("uses: bomlens/bomlens-portal/actions/scan@v0.22.4\ngit checkout v0.22.4"),
+  [],
+);
+
+// The repository moved from trustedoss/trusca. GitHub redirects the old name,
+// so a reference still written against it runs and can go stale like any other.
+check(
+  "an action ref under the old repository name is still checked",
+  found("        uses: trustedoss/trusca/actions/scan@v0.10.0"),
+  ["v0.10.0"],
+);
+check(
+  "a raw URL under the old repository name is still checked",
+  found("BASE=https://raw.githubusercontent.com/trustedoss/trusca/v0.10.0"),
+  ["v0.10.0"],
+);
+check(
+  "a repository of a similar name is not ours",
+  found("        uses: bomlens/bomlens-portal-fork/actions/scan@v0.10.0"),
   [],
 );
 
@@ -131,40 +149,45 @@ const missing = (text) => missingPathFindings(text, exists).map((f) => f.found);
 // left the public tree, each passing the tag check because `main` is a valid ref.
 check(
   "a link to a removed file is reported",
-  missing("[ADR-0001](https://github.com/trustedoss/trusca/blob/main/docs/decisions/0001-replace-dt-with-trivy.md)"),
+  missing("[ADR-0001](https://github.com/bomlens/bomlens-portal/blob/main/docs/decisions/0001-replace-dt-with-trivy.md)"),
   ["docs/decisions/0001-replace-dt-with-trivy.md"],
 );
 check(
   "a link to a tracked file is silent",
-  missing("[SECURITY.md](https://github.com/trustedoss/trusca/blob/main/SECURITY.md)."),
+  missing("[SECURITY.md](https://github.com/bomlens/bomlens-portal/blob/main/SECURITY.md)."),
   [],
 );
 check(
   "a tree link to a directory holding tracked files is silent",
-  missing("see https://github.com/trustedoss/trusca/tree/main/charts/trustedoss/"),
+  missing("see https://github.com/bomlens/bomlens-portal/tree/main/charts/trustedoss/"),
   [],
 );
 check(
   "a raw link and an anchor are both handled",
   missing(
-    "curl https://raw.githubusercontent.com/trustedoss/trusca/main/scripts/gone.sh\n" +
-      "[x](https://github.com/trustedoss/trusca/blob/main/docs-site/docs/intro.md#audience)",
+    "curl https://raw.githubusercontent.com/bomlens/bomlens-portal/main/scripts/gone.sh\n" +
+      "[x](https://github.com/bomlens/bomlens-portal/blob/main/docs-site/docs/intro.md#audience)",
   ),
   ["scripts/gone.sh"],
 );
 check(
+  "a main link under the old repository name is still path-checked",
+  missing("[ADR](https://github.com/trustedoss/trusca/blob/main/docs/gone.md)"),
+  ["docs/gone.md"],
+);
+check(
   "an untracked file does not count as present",
-  missing("[rules](https://github.com/trustedoss/trusca/blob/main/CLAUDE.md)"),
+  missing("[rules](https://github.com/bomlens/bomlens-portal/blob/main/CLAUDE.md)"),
   ["CLAUDE.md"],
 );
 check(
   "a placeholder path is prose, not a link",
-  missing("https://github.com/trustedoss/trusca/blob/main/<path-to-file>"),
+  missing("https://github.com/bomlens/bomlens-portal/blob/main/<path-to-file>"),
   [],
 );
 check(
   "a tag ref is the tag check's business, not this one's",
-  missing("https://github.com/trustedoss/trusca/blob/v0.10.0/docs/gone.md"),
+  missing("https://github.com/bomlens/bomlens-portal/blob/v0.10.0/docs/gone.md"),
   [],
 );
 

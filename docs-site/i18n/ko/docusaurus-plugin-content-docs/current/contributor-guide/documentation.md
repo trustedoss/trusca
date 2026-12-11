@@ -94,7 +94,7 @@ admin-guide 아래에 있습니다.
 한국어 미러가 있습니다. 같은 PR에서 함께 바꾸세요 — EN 원본보다 뒤처진 KO
 페이지는 드리프트입니다. 한국어 페이지는 추가로 번역투 린터(`node
 tools/ko-style/lint.mjs --changed --fail-on S2`)를 통과해야 합니다.
-[ko-style README](https://github.com/trustedoss/trusca/blob/main/tools/ko-style/README.md)
+[ko-style README](https://github.com/bomlens/bomlens-portal/blob/main/tools/ko-style/README.md)
 참고.
 
 ## 함께 보기

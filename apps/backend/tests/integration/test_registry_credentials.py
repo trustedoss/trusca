@@ -240,7 +240,7 @@ async def test_a_narrow_path_scoped_allow_list_still_accepts_its_host(
     predicate with a synthetic path appended made this deployment shape reject
     the credential for the very registry its scans were allowed to pull from.
     """
-    monkeypatch.setenv("CONTAINER_SCAN_ALLOWED_REGISTRIES", "ghcr.io/trustedoss")
+    monkeypatch.setenv("CONTAINER_SCAN_ALLOWED_REGISTRIES", "ghcr.io/bomlens")
     org, admin = await _seed_org_and_admin(client)
 
     put = await client.put(
@@ -261,7 +261,7 @@ async def test_a_host_outside_a_path_scoped_allow_list_is_still_rejected(
     client, monkeypatch
 ) -> None:
     """The loosening above must not turn the allow-list off."""
-    monkeypatch.setenv("CONTAINER_SCAN_ALLOWED_REGISTRIES", "ghcr.io/trustedoss")
+    monkeypatch.setenv("CONTAINER_SCAN_ALLOWED_REGISTRIES", "ghcr.io/bomlens")
     org, admin = await _seed_org_and_admin(client)
 
     put = await client.put(
