@@ -1742,10 +1742,22 @@ jobs:
         working-directory: apps/backend
         run: |
           set -euo pipefail
-          nohup celery -A tasks.celery_app worker --loglevel=info --pool=solo \
-            -Q trustedoss.scan,trustedoss.default,trustedoss.security_check \
+          # A worker that can reach the Docker API refuses scan tasks, and the
+          # runner has a socket. Hide it in the worker's own mount namespace so
+          # the worker really has no Docker access, then drop back to this user.
+          cat > "$RUNNER_TEMP/worker.sh" <<'SH'
+          set -eu
+          mount --bind /dev/null /run/docker.sock
+          exec setpriv --reuid="$RUN_UID" --regid="$RUN_GID" --init-groups \
+            env PATH="$RUN_PATH" LD_LIBRARY_PATH="$RUN_LD_LIBRARY_PATH" HOME="$RUN_HOME" \
+            celery -A tasks.celery_app worker --loglevel=info --pool=solo \
+              --pidfile="$RUNNER_TEMP/celery.pid" \
+              -Q trustedoss.scan,trustedoss.default,trustedoss.security_check
+          SH
+          RUN_UID="$(id -u)" RUN_GID="$(id -g)" RUN_PATH="$PATH" \
+            RUN_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" RUN_HOME="$HOME" \
+            nohup sudo -E unshare --mount sh "$RUNNER_TEMP/worker.sh" \
             > "$RUNNER_TEMP/worker.log" 2>&1 &
-          worker=$!
           nohup uvicorn main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend-write.log" 2>&1 &
           backend=$!
           for _ in $(seq 1 60); do
@@ -1757,6 +1769,7 @@ jobs:
             --summary "$RUNNER_TEMP/demo-data-summary.md"
           cat "$RUNNER_TEMP/demo-data-summary.md" >> "$GITHUB_STEP_SUMMARY"
           # Nothing may write while the read-only backend is captured.
+          worker="$(cat "$RUNNER_TEMP/celery.pid")"
           kill "$backend" "$worker"
           while kill -0 "$backend" 2>/dev/null || kill -0 "$worker" 2>/dev/null; do sleep 1; done
 
