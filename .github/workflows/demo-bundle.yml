@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 TRUSCA contributors
+name: Static demo bundle
+
+# Builds the static demo for a ref and, when the ref is a published release,
+# attaches it to that release and asks docs.yml to redeploy the site with it.
+#
+# release.yml calls this after the release is revealed, so a failure here
+# never holds a release back; the release run just shows this job red. Re-run
+# it by hand for the same tag:
+#
+#   gh workflow run demo-bundle.yml --ref vX.Y.Z -f ref=vX.Y.Z
+#
+# The re-run is dispatched on the tag itself (`--ref vX.Y.Z`), so that this
+# workflow's definition is the one in the release.
+#
+# Anything else (a run on a branch, a draft release's tag) builds the run's
+# commit as a workflow artifact for inspection only, with data under demo/data/preview/.
+# Which refs may be attached is decided by scripts/ci/static_demo_site.py
+# (`target`): a vX.Y.Z tag that exists, whose release is published, and that
+# this run itself runs on (github.ref is refs/tags/<tag>, whether release.yml
+# called it on the tag push or it was dispatched on the tag). A run on any
+# other ref could carry a changed workflow, so it never attaches. The build
+# checks out the run's own commit, and for an attach the package step refuses
+# unless that is the commit the tag resolves to (through an annotated tag), so
+# a branch named like the tag cannot be built in its place. The `ref` input
+# only names the release; to build another ref for inspection, dispatch on it.
+#
+# The attach job signs the archive's build provenance
+# (actions/attest-build-provenance). docs.yml unpacks a bundle only after
+# `gh attestation verify` finds it was signed by this workflow, from
+# refs/tags/<tag>. The signer recorded for a reusable workflow is the
+# workflow that runs the attest step, not the top-level caller, so it is
+# demo-bundle.yml both when release.yml calls it and when it is dispatched.
+#
+# docs.yml is started with `gh workflow run`. A push or a release event made
+# with this run's GITHUB_TOKEN would start nothing, but workflow_dispatch is
+# the exception GitHub makes for that token, so the dispatch needs only
+# `actions: write` on the job that sends it.
+#
+# Actions are pinned to commit SHAs because this publishes a release asset
+# (test_release_actions_pinned.py).
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Release tag (vX.Y.Z) to attach the bundle to; the run's own commit is built."
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Release tag (vX.Y.Z) to rebuild and attach. Dispatch on that tag (--ref); the run's own commit is built."
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  target:
+    name: target
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      attach: ${{ steps.target.outputs.attach }}
+      data_tag: ${{ steps.target.outputs.data_tag }}
+      commit: ${{ steps.target.outputs.commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
+      - name: Decide whether this ref gets the bundle attached
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 scripts/ci/static_demo_site.py target \
+            --ref "$REF" --repo "$REPOSITORY" --run-ref "$GITHUB_REF"
+
+  build:
+    name: build
+    needs: target
+    permissions:
+      contents: read
+    uses: ./.github/workflows/static-demo-build.yml
+    with:
+      commit: ${{ needs.target.outputs.commit }}
+      data_tag: ${{ needs.target.outputs.data_tag }}
+
+  attach:
+    name: attach to the release
+    needs: [target, build]
+    # Only a published release's tag, from a run on that tag; `target` says
+    # why when it is not. The ref test repeats `target`'s in the workflow.
+    if: >-
+      needs.target.outputs.attach == 'true'
+      && startsWith(needs.target.outputs.data_tag, 'v')
+      && github.ref == format('refs/tags/{0}', needs.target.outputs.data_tag)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    # Two runs for one tag (a re-run while the release's own run is still
+    # going) attach one after the other rather than at once.
+    concurrency:
+      group: static-demo-attach-${{ needs.target.outputs.data_tag }}
+      cancel-in-progress: false
+    # contents:write uploads the asset, actions:write dispatches docs.yml,
+    # id-token and attestations sign the provenance.
+    permissions:
+      contents: write
+      actions: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download the built bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: static-demo-site
+          path: ${{ runner.temp }}/static-demo-site
+
+      - name: Check the bundle's checksum
+        env:
+          TAG: ${{ needs.target.outputs.data_tag }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/static-demo-site"
+          sha256sum -c "trusca-static-demo-${TAG}.tar.gz.sha256"
+
+      - name: Sign the bundle's build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/static-demo-site/trusca-static-demo-${{ needs.target.outputs.data_tag }}.tar.gz
+
+      # The old .sha256 goes first, so a docs deploy that runs mid-upload sees
+      # an archive without its checksum and skips it, never a new archive
+      # beside the old checksum or the reverse.
+      - name: Attach the bundle to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.target.outputs.data_tag }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/static-demo-site"
+          name="trusca-static-demo-${TAG}.tar.gz"
+          if gh release view "$TAG" -R "$REPOSITORY" --json assets --jq '.assets[].name' \
+              | grep -qxF "$name.sha256"; then
+            gh release delete-asset "$TAG" "$name.sha256" -y -R "$REPOSITORY"
+          fi
+          gh release upload "$TAG" "$name" --clobber -R "$REPOSITORY"
+          gh release upload "$TAG" "$name.sha256" --clobber -R "$REPOSITORY"
+          echo "- Attached \`$name\` to \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Redeploy the documentation site with it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          gh workflow run docs.yml --ref "${DEFAULT_BRANCH:-main}" -R "$REPOSITORY"
+          echo "- Asked docs.yml to redeploy from \`${DEFAULT_BRANCH:-main}\`" >> "$GITHUB_STEP_SUMMARY"

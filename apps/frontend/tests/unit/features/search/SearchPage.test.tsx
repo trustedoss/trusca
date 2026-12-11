@@ -125,6 +125,18 @@ afterEach(() => {
 });
 
 describe("SearchPage", () => {
+  // axe aria-valid-attr-value: each tab must name an element that exists.
+  it("points every kind tab at the result list it switches", async () => {
+    renderPage();
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.length).toBeGreaterThan(1);
+    for (const tab of tabs) {
+      const target = tab.getAttribute("aria-controls");
+      expect(target).toBeTruthy();
+      expect(document.getElementById(target!)).not.toBeNull();
+    }
+  });
+
   it("asks the server for the kind and term the URL names", async () => {
     mockedFetch.mockResolvedValue(emptyPage({ query: "lodash" }));
     renderPage();

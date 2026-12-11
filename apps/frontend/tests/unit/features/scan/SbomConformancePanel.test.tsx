@@ -115,6 +115,24 @@ describe("SbomConformancePanel", () => {
     ]);
   });
 
+  // axe aria-required-children: a row's parts are cells.
+  it("gives every check row cells", () => {
+    render(
+      <SbomConformancePanel
+        conformance={conformance({
+          checks: [check({ id: "timestamp", status: "pass" }), check({ id: "purl", status: "warn" })],
+        })}
+      />,
+    );
+    const rows = within(screen.getByTestId("conformance-checks-table")).getAllByRole("row");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const parts = [...row.children];
+      expect(parts.length).toBeGreaterThan(0);
+      expect(parts.every((part) => part.getAttribute("role") === "cell")).toBe(true);
+    }
+  });
+
   it("falls back to the backend label for an unknown check id", () => {
     render(
       <SbomConformancePanel

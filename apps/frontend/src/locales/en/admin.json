@@ -564,7 +564,8 @@
         "title": "No erasures are waiting",
         "description": "Approved requests appear here until an operator carries them out."
       },
-      "parties": "Requested by {{requester}}, approved by {{approver}}"
+      "parties": "Requested by {{requester}}, approved by {{approver}}",
+      "static_demo": "The static demo leaves this queue out. It lists people waiting for their data to be erased, so no copy of it is published. On your own installation this panel lists approved requests that still need the operator command."
     }
   }
 }

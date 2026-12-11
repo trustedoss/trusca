@@ -31,6 +31,11 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 WORKFLOWS = (
     ".github/workflows/release.yml",
     ".github/workflows/deploy-hetzner.yml",
+    # A release calls these two: the static demo is built, attached to the
+    # release and published with the documentation site.
+    ".github/workflows/demo-bundle.yml",
+    ".github/workflows/static-demo-build.yml",
+    ".github/workflows/docs.yml",
 )
 
 # `uses:` values, ignoring local composite actions (`./.github/actions/...`),

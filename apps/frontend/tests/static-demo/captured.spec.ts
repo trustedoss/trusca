@@ -1,63 +1,29 @@
 /**
- * The static demo build on a captured bundle: every screen a visitor can
- * reach by the sidebar or a project tab loads without asking for a response
- * the capture did not store.
+ * The static demo build on a captured bundle, walked the way it is
+ * published: every route in the app's route table and every project tab, as
+ * each role, with no console error, no error boundary and no accessibility
+ * violation on any of them.
  *
  * Runs when STATIC_DEMO_BUNDLE names a bundle written by
- * apps/backend/scripts/demo_capture (CI's static-demo-capture job). The
- * adapter logs a console error for every request it has no file for; this
- * walk counts them. The ids it visits come from the bundle itself.
+ * apps/backend/scripts/demo_capture (the static demo build workflow). The
+ * adapter logs a console error for every request it has no file for, so a
+ * missing capture fails here as a console error. The routes come from
+ * src/router.tsx (routes.ts) and the ids they need from the bundle itself.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 
 import { canonicalRequestKey, requestKeyHash } from "../../src/lib/demoStatic/key";
-import { STATIC_DEMO_BASE_PATH, STATIC_DEMO_BUNDLE } from "./paths";
+import { STATIC_DEMO_BASE_PATH, STATIC_DEMO_BUNDLE, STATIC_DEMO_DATA_BASE } from "./paths";
+import { appRoutes, routesToWalk, type RouteIds } from "./routes";
 
-/**
- * Requests the capture may never store (FORBIDDEN in
- * apps/backend/scripts/demo_capture/plan.py) that a screen still makes. The
- * system health page asks for the anonymisation queue.
- */
-const ALLOWED_GAPS = [/^GET \/v1\/user-anonymisation\//];
+/** WCAG 2.1 A and AA, the standard tests/a11y/a11y.spec.ts holds the app to. */
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
-const PROJECT_TABS = [
-  "overview",
-  "releases",
-  "components",
-  "vulnerabilities",
-  "source",
-  "compliance",
-  "devsecops",
-  "reports",
-  "settings",
-];
-
-const SHARED_ROUTES = [
-  "/",
-  "/components",
-  "/projects",
-  "/groups",
-  "/scans",
-  "/approvals",
-  "/policies",
-  "/integrations",
-  "/notifications",
-  "/profile",
-  "/about",
-];
-
-const ADMIN_ROUTES = [
-  "/admin/users",
-  "/admin/teams",
-  "/admin/scans",
-  "/admin/disk",
-  "/admin/audit",
-  "/admin/health",
-  "/admin/backup",
-];
+type Role = "explore" | "dev";
 
 interface Item {
   id: string;
@@ -65,45 +31,46 @@ interface Item {
 }
 
 /** The stored JSON body for `GET path` in `role`'s folder. */
-async function stored(role: string, path: string): Promise<{ items: Item[] }> {
+async function stored(role: Role, path: string): Promise<{ items: Item[] }> {
   const name = await requestKeyHash(canonicalRequestKey("GET", path));
   const file = JSON.parse(readFileSync(join(STATIC_DEMO_BUNDLE, role, `${name}.json`), "utf8"));
   expect(file.status, `${role} ${path}`).toBe(200);
   return file.body;
 }
 
-async function walk(page: Page, role: "explore" | "dev") {
+async function idsFor(role: Role): Promise<{ ids: RouteIds; projects: Item[] }> {
   const projects = (await stored(role, "/v1/projects?page=1&size=100")).items;
   const scans = (await stored(role, "/v1/scans?page=1&size=20")).items;
   const groups = (await stored(role, "/v1/groups?page=1&page_size=50")).items;
-  expect(projects.length, "projects in the bundle").toBeGreaterThan(0);
-
-  const routes = [...SHARED_ROUTES, ...(role === "explore" ? ADMIN_ROUTES : [])];
-  if (groups[0]) routes.push(`/groups/${groups[0].id}`);
-  if (scans[0]) routes.push(`/scans/${scans[0].id}`);
+  const ids: RouteIds = {
+    projects: projects.map((p) => p.id),
+    group: groups[0]?.id,
+    scan: scans[0]?.id,
+  };
   for (const project of projects) {
-    for (const tab of PROJECT_TABS) routes.push(`/projects/${project.id}?tab=${tab}`);
-  }
-
-  let route = "sign-in";
-  const gaps: string[] = [];
-  const pageErrors: string[] = [];
-  let bundleFiles = 0;
-  page.on("console", (message) => {
-    const match = message.text().match(/no stored response for (.*)$/);
-    if (match && !ALLOWED_GAPS.some((gap) => gap.test(match[1]))) {
-      gaps.push(`${route}: ${match[1]}`);
+    if (!ids.finding) {
+      const findings = await stored(role, `/v1/projects/${project.id}/vulnerabilities?static_demo_list=full`);
+      if (findings.items[0]) ids.finding = { project: project.id, id: findings.items[0].id };
     }
-  });
-  page.on("pageerror", (err) => pageErrors.push(`${route}: ${err.message}`));
-  page.on("response", (response) => {
-    if (response.url().includes("/data/captured/") && response.status() === 200) bundleFiles += 1;
-  });
-  // A hash route change is not a page load, so the load states return at
-  // once. Wait instead until no bundle file has been in flight for a while.
+    if (!ids.component) {
+      const components = await stored(role, `/v1/projects/${project.id}/components?static_demo_list=full`);
+      if (components.items[0]) ids.component = { project: project.id, id: components.items[0].id };
+    }
+  }
+  return { ids, projects };
+}
+
+/**
+ * Wait until no bundle file has been in flight for a while (a hash route
+ * change is not a page load, so the load states return at once), then until
+ * every finite animation has finished: axe folds a fading ancestor's opacity
+ * into the colours it measures.
+ */
+function settler(page: Page) {
   let inFlight = 0;
   let lastChange = Date.now();
-  const isBundle = (url: string) => url.includes("/data/captured/");
+  let bundleFiles = 0;
+  const isBundle = (url: string) => url.includes(`${STATIC_DEMO_DATA_BASE}/`);
   page.on("request", (request) => {
     if (isBundle(request.url())) {
       inFlight += 1;
@@ -118,20 +85,56 @@ async function walk(page: Page, role: "explore" | "dev") {
   };
   page.on("requestfinished", done);
   page.on("requestfailed", done);
-  const settle = () =>
-    expect
-      .poll(() => inFlight === 0 && Date.now() - lastChange > 750, { timeout: 30_000 })
-      .toBe(true);
+  page.on("response", (response) => {
+    if (isBundle(response.url()) && response.status() === 200) bundleFiles += 1;
+  });
+  return {
+    files: () => bundleFiles,
+    settle: async () => {
+      await expect
+        .poll(() => inFlight === 0 && Date.now() - lastChange > 750, { timeout: 30_000 })
+        .toBe(true);
+      await page.waitForFunction(() =>
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .every((a) => a.playState === "finished" || a.playState === "idle"),
+      );
+    },
+  };
+}
+
+async function walk(page: Page, role: Role) {
+  const { ids, projects } = await idsFor(role);
+  expect(projects.length, "projects in the bundle").toBeGreaterThan(0);
+  const { templates, tabs } = appRoutes();
+  const { paths, missing } = routesToWalk(templates, tabs, ids);
+  expect(missing, "routes the bundle has no ids for").toEqual([]);
+
+  let route = "sign-in";
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  const violations: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(`${route}: ${message.text()}`);
+  });
+  page.on("pageerror", (err) => pageErrors.push(`${route}: ${err.message}`));
+  const { files, settle } = settler(page);
 
   await page.goto(STATIC_DEMO_BASE_PATH);
   await page.getByTestId(`static-demo-role-${role}`).click();
   await expect(page.getByTestId("dashboard-page")).toBeVisible();
 
-  for (const path of routes) {
+  for (const path of paths) {
     route = path;
     await page.goto(`${STATIC_DEMO_BASE_PATH}#${path}`);
     await settle();
-    await expect(page.getByText(/something went wrong/i), path).toHaveCount(0);
+    await expect(page.getByTestId("error-boundary-fallback"), path).toHaveCount(0);
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    for (const violation of results.violations) {
+      const where = violation.nodes.map((node) => node.target.join(" ")).join(", ");
+      violations.push(`${path}: ${violation.id} (${violation.nodes.length}) ${where}`);
+    }
   }
 
   await page.goto(`${STATIC_DEMO_BASE_PATH}#/projects`);
@@ -139,22 +142,30 @@ async function walk(page: Page, role: "explore" | "dev") {
     await expect(page.getByText(project.name ?? project.id, { exact: true }).first()).toBeVisible();
   }
 
-  expect(gaps, "requests the bundle has no answer for").toEqual([]);
+  expect(consoleErrors, "console errors").toEqual([]);
   expect(pageErrors, "uncaught errors").toEqual([]);
-  // A walk that read nothing from the bundle would also see no gaps.
-  expect(bundleFiles).toBeGreaterThan(routes.length);
+  expect(violations, "accessibility violations").toEqual([]);
+  // A walk that read nothing from the bundle would also see no errors.
+  expect(files()).toBeGreaterThan(paths.length);
 }
 
 test.describe("static demo on the captured bundle", () => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_200_000);
 
-  test("every screen the administrator reaches is in the bundle", async ({ page }) => {
+  test("every screen the administrator reaches works", async ({ page }) => {
     await walk(page, "explore");
     await page.goto(`${STATIC_DEMO_BASE_PATH}#/admin/users`);
     await expect(page.getByText("explore@demo.trustedoss.dev").first()).toBeVisible();
+    // The anonymisation queue is never captured; the panel says so instead
+    // of failing.
+    await page.goto(`${STATIC_DEMO_BASE_PATH}#/admin/health`);
+    await expect(page.getByTestId("anonymisation-backlog-panel")).toHaveAttribute(
+      "data-status",
+      "static-demo",
+    );
   });
 
-  test("every screen the developer reaches is in the bundle", async ({ page }) => {
+  test("every screen the developer reaches works", async ({ page }) => {
     await walk(page, "dev");
     await expect(page.getByTestId("nav-admin-users")).toHaveCount(0);
   });

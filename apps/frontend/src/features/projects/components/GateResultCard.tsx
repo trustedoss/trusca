@@ -250,12 +250,14 @@ export function GateResultCard({ projectId, scanId }: GateResultCardProps) {
                 /* A zero nobody computed. Rendering it as a metric would make
                    an unexamined scan look like a clean one, so it says which
                    it is instead. */
-                <div
-                  className="text-xs text-muted-foreground"
-                  data-testid="gate-malicious-unassessed"
+                <GateNote
+                  term={t("overview.gate_card.malicious_packages", {
+                    defaultValue: "Known-malicious packages",
+                  })}
+                  testid="gate-malicious-unassessed"
                 >
                   {t("overview.gate_card.malicious_unassessed")}
-                </div>
+                </GateNote>
               ) : null}
               {data.epss_threshold != null &&
               data.epss_outcome !== "no_data" &&
@@ -275,28 +277,34 @@ export function GateResultCard({ projectId, scanId }: GateResultCardProps) {
                 /* A threshold is set and nothing on this scan carries a score,
                    so the axis judged nothing. Rendering "EPSS ≥ 0.5 · 0" here
                    would say the opposite of what happened. */
-                <div
-                  className="text-xs text-muted-foreground"
-                  data-testid="gate-epss-no-data"
+                <GateNote
+                  term={t("overview.gate_card.epss_findings", {
+                    defaultValue: "EPSS ≥ {{threshold}}",
+                    threshold: data.epss_threshold,
+                  })}
+                  testid="gate-epss-no-data"
                 >
                   {t("overview.gate_card.epss_no_data", {
                     defaultValue:
                       "EPSS ≥ {{threshold}} was not evaluated: no finding on this scan has an EPSS score.",
                     threshold: data.epss_threshold,
                   })}
-                </div>
+                </GateNote>
               ) : null}
               {data.epss_threshold != null &&
               data.epss_outcome === "partial" ? (
-                <div
-                  className="text-xs text-muted-foreground"
-                  data-testid="gate-epss-partial"
+                <GateNote
+                  term={t("overview.gate_card.epss_findings", {
+                    defaultValue: "EPSS ≥ {{threshold}}",
+                    threshold: data.epss_threshold,
+                  })}
+                  testid="gate-epss-partial"
                 >
                   {t("overview.gate_card.epss_partial", {
                     defaultValue:
                       "Some findings on this scan have no EPSS score, so this count is not complete.",
                   })}
-                </div>
+                </GateNote>
               ) : null}
               {data.kev_gate_enabled && data.kev_outcome !== "no_data" ? (
                 <GateMetric
@@ -312,26 +320,30 @@ export function GateResultCard({ projectId, scanId }: GateResultCardProps) {
                 /* Same reasoning as the EPSS branch above: the catalog never
                    synced, so a "0" here would report an all-clear for
                    something nobody checked. */
-                <div
-                  className="text-xs text-muted-foreground"
-                  data-testid="gate-kev-no-data"
+                <GateNote
+                  term={t("overview.gate_card.kev_findings", {
+                    defaultValue: "Known-exploited (KEV)",
+                  })}
+                  testid="gate-kev-no-data"
                 >
                   {t("overview.gate_card.kev_no_data", {
                     defaultValue:
                       "Known-exploited was not evaluated: the KEV catalog has never synced on this portal.",
                   })}
-                </div>
+                </GateNote>
               ) : null}
               {data.kev_gate_enabled && data.kev_outcome === "partial" ? (
-                <div
-                  className="text-xs text-muted-foreground"
-                  data-testid="gate-kev-partial"
+                <GateNote
+                  term={t("overview.gate_card.kev_findings", {
+                    defaultValue: "Known-exploited (KEV)",
+                  })}
+                  testid="gate-kev-partial"
                 >
                   {t("overview.gate_card.kev_partial", {
                     defaultValue:
                       "Some findings were discovered since the last KEV sync, so this count is not complete.",
                   })}
-                </div>
+                </GateNote>
               ) : null}
               {data.eol_gate_enabled && data.eol_outcome !== "no_data" ? (
                 <GateMetric
@@ -344,39 +356,43 @@ export function GateResultCard({ projectId, scanId }: GateResultCardProps) {
                 />
               ) : null}
               {data.eol_gate_enabled && data.eol_outcome === "no_data" ? (
-                <div
-                  className="text-xs text-muted-foreground"
-                  data-testid="gate-eol-no-data"
+                <GateNote
+                  term={t("overview.gate_card.eol_findings", {
+                    defaultValue: "Past end of life",
+                  })}
+                  testid="gate-eol-no-data"
                 >
                   {t("overview.gate_card.eol_no_data", {
                     defaultValue:
                       "End of life was not evaluated: no component on this scan has been checked against the lifecycle catalog.",
                   })}
-                </div>
+                </GateNote>
               ) : null}
               {data.eol_gate_enabled && data.eol_outcome === "partial" ? (
-                <div
-                  className="text-xs text-muted-foreground"
-                  data-testid="gate-eol-partial"
+                <GateNote
+                  term={t("overview.gate_card.eol_findings", {
+                    defaultValue: "Past end of life",
+                  })}
+                  testid="gate-eol-partial"
                 >
                   {t("overview.gate_card.eol_partial", {
                     defaultValue:
                       "Some components are not covered by the lifecycle catalog, so this count is not complete.",
                   })}
-                </div>
+                </GateNote>
               ) : null}
               {data.incomplete_scan_gate_enabled &&
               (data.incomplete_scan_outcome === "incomplete" ||
                 data.incomplete_scan_outcome === "unknown") ? (
-                <div
-                  className="text-xs text-muted-foreground"
-                  data-testid="gate-incomplete-scan"
-                  data-outcome={data.incomplete_scan_outcome}
+                <GateNote
+                  term={t("overview.gate_card.incomplete_scan_term")}
+                  testid="gate-incomplete-scan"
+                  outcome={data.incomplete_scan_outcome}
                 >
                   {t(
                     `overview.gate_card.incomplete_scan_${data.incomplete_scan_outcome}`,
                   )}
-                </div>
+                </GateNote>
               ) : null}
             </dl>
           </>
@@ -489,6 +505,34 @@ interface GateMetricProps {
   value: number;
   emphasize: boolean;
   testid: string;
+}
+
+/**
+ * A line in the metrics list that explains instead of counting. It is still a
+ * term and its description, so the list stays a valid `<dl>`; the term is for
+ * screen readers, since the sentence already names the axis on screen.
+ */
+function GateNote({
+  term,
+  testid,
+  outcome,
+  children,
+}: {
+  term: string;
+  testid: string;
+  outcome?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="text-xs text-muted-foreground"
+      data-testid={testid}
+      data-outcome={outcome}
+    >
+      <dt className="sr-only">{term}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
 }
 
 function GateMetric({ label, value, emphasize, testid }: GateMetricProps) {

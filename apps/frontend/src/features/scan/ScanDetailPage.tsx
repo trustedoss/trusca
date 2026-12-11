@@ -453,7 +453,9 @@ export function ScanDetailPage() {
               <div
                 ref={scrollRef}
                 onScroll={handleScroll}
-                className="flex-1 overflow-y-auto rounded-md border bg-muted/30 font-mono text-xs leading-snug"
+                className="flex-1 overflow-y-auto rounded-md border bg-muted/30 font-mono text-xs leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                // Focusable so a keyboard can scroll the log.
+                tabIndex={0}
                 data-testid="scan-detail-page-log"
                 data-pinned-bottom={pinnedToBottom ? "true" : "false"}
                 role="log"

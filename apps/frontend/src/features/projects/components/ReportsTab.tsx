@@ -70,6 +70,7 @@ import { SbomTab } from "@/features/projects/components/SbomTab";
 import { ProblemError } from "@/lib/problem";
 import RelativeTime from "@/components/RelativeTime";
 import { problemMessage } from "@/lib/problemMessage";
+import { isStaticDemo } from "@/lib/staticDemo";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
@@ -547,6 +548,10 @@ function VulnPdfCard({ projectId }: { projectId: string }) {
   const vulnXlsx = useVulnReportXlsx(projectId);
   const titleKey = "reports.cards.vuln-pdf.title" as const;
   const descKey = "reports.cards.vuln-pdf.description" as const;
+  // The static demo's bundle has no PDF (the capture's leak check cannot read
+  // one), so the button would only fail. It stays visible, disabled, with the
+  // reason next to it; the Excel report is in the bundle and stays live.
+  const pdfAvailable = !isStaticDemo();
   return (
     <Card data-testid="reports-card-vuln-pdf">
       <CardHeader className="space-y-1 p-4">
@@ -564,7 +569,8 @@ function VulnPdfCard({ projectId }: { projectId: string }) {
               // so the click doesn't bubble up as an unhandled promise.
               vulnReport.download().catch(() => {});
             }}
-            disabled={vulnReport.isLoading}
+            disabled={vulnReport.isLoading || !pdfAvailable}
+            aria-describedby={pdfAvailable ? undefined : "reports-card-vuln-pdf-static-demo"}
             data-testid="reports-card-vuln-pdf-download"
           >
             {vulnReport.isLoading
@@ -594,6 +600,15 @@ function VulnPdfCard({ projectId }: { projectId: string }) {
                 })}
           </Button>
         </div>
+        {pdfAvailable ? null : (
+          <p
+            id="reports-card-vuln-pdf-static-demo"
+            className="mt-2 text-xs text-muted-foreground"
+            data-testid="reports-card-vuln-pdf-static-demo"
+          >
+            {t("reports.cards.vuln-pdf.static_demo")}
+          </p>
+        )}
         {vulnReport.error || vulnXlsx.error ? (
           <p
             className="mt-2 text-xs text-destructive"

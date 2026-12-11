@@ -297,7 +297,7 @@ function CheckRow({ check }: { check: SbomConformanceCheck }) {
       data-required={check.required ? "true" : "false"}
       role="row"
     >
-      <div className="flex min-w-0 flex-col gap-0.5 sm:w-48 sm:shrink-0">
+      <div role="cell" className="flex min-w-0 flex-col gap-0.5 sm:w-48 sm:shrink-0">
         <span className="text-sm font-medium">{label}</span>
         <span className="text-xs font-semibold text-muted-foreground">
           {check.required
@@ -306,11 +306,11 @@ function CheckRow({ check }: { check: SbomConformanceCheck }) {
         </span>
       </div>
 
-      <div className="sm:shrink-0">
+      <div role="cell" className="sm:shrink-0">
         <CheckStatusBadge status={check.status} />
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div role="cell" className="min-w-0 flex-1">
         {check.detail ? (
           <p className="text-xs text-muted-foreground">{check.detail}</p>
         ) : null}
@@ -577,16 +577,16 @@ function G7CheckRow({ check }: { check: SbomConformanceCheck }) {
       data-source={check.source ?? undefined}
       role="row"
     >
-      <div className="flex min-w-0 flex-col gap-0.5 sm:w-64 sm:shrink-0">
+      <div role="cell" className="flex min-w-0 flex-col gap-0.5 sm:w-64 sm:shrink-0">
         <span className="text-sm font-medium">{check.label}</span>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+      <div role="cell" className="flex shrink-0 flex-wrap items-center gap-1.5">
         <CheckStatusBadge status={check.status} />
         <G7SourceBadge source={check.source} />
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div role="cell" className="min-w-0 flex-1">
         {check.detail ? (
           <p className="text-xs text-muted-foreground">{check.detail}</p>
         ) : null}
@@ -933,13 +933,13 @@ function CrosswalkFrameworkRow({
               data-status={element.status}
               role="row"
             >
-              <span className="min-w-0 text-sm font-medium sm:w-64 sm:shrink-0">
+              <span role="cell" className="min-w-0 text-sm font-medium sm:w-64 sm:shrink-0">
                 {element.label}
               </span>
-              <div className="sm:shrink-0">
+              <div role="cell" className="sm:shrink-0">
                 <CheckStatusBadge status={element.status} />
               </div>
-              <div className="min-w-0 flex-1">
+              <div role="cell" className="min-w-0 flex-1">
                 {element.detail ? (
                   <p className="text-xs text-muted-foreground">
                     {element.detail}

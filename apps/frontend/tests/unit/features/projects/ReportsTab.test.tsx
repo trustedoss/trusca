@@ -436,4 +436,38 @@ describe("ReportsTab", () => {
     );
     expect(err).not.toHaveTextContent("database unavailable");
   });
+
+  it("keeps the PDF button live and unexplained outside the static demo", async () => {
+    mockedFetch.mockResolvedValueOnce(response([]));
+    renderTab();
+
+    const button = await screen.findByTestId("reports-card-vuln-pdf-download");
+    expect(button).toBeEnabled();
+    expect(screen.queryByTestId("reports-card-vuln-pdf-static-demo")).toBeNull();
+  });
+
+  describe("in the static demo", () => {
+    beforeEach(() => {
+      vi.stubEnv("VITE_DEMO_DATA_BASE", "/demo-data");
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("disables the PDF button, says why, and leaves Excel live", async () => {
+      mockedFetch.mockResolvedValueOnce(response([]));
+      renderTab();
+
+      const pdf = await screen.findByTestId("reports-card-vuln-pdf-download");
+      expect(pdf).toBeDisabled();
+      const note = screen.getByTestId("reports-card-vuln-pdf-static-demo");
+      expect(note).toHaveTextContent("The static demo does not include PDF reports.");
+      expect(pdf).toHaveAttribute("aria-describedby", note.id);
+      expect(screen.getByTestId("reports-card-vuln-xlsx-download")).toBeEnabled();
+
+      await userEvent.click(pdf);
+      expect(mockedVulnPdf).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("reports-card-vuln-pdf-error")).toBeNull();
+    });
+  });
 });
