@@ -135,7 +135,7 @@ Columns:
 
 - **CVE** — the CVE-YYYY-NNNN identifier (plain text; click-through to NVD is on the roadmap).
 - **Severity** — color-coded badge.
-- **CVSS** — numeric CVSS v3 score from the upstream feed.
+- **CVSS**: numeric CVSS v3 base score from the scanner's ratings: NVD's when NVD has rated the CVE, otherwise the rating from the source the severity came from, otherwise the first other rating source by name. CVEs rated only in CVSS v2 or v4.0 show a dash.
 - **EPSS** — the EPSS probability rendered as a percentage (for example `97.3%`). CVEs without an EPSS value show `—`. See [EPSS — exploitation probability](#epss--exploitation-probability).
 - **KEV** — a badge shown when the CVE is listed in the CISA KEV (Known Exploited Vulnerabilities) catalog, together with the catalog's remediation due date. See [KEV — known exploited vulnerabilities](#kev).
 - **Title** — short summary from the advisory.
@@ -156,7 +156,7 @@ The toolbar also carries a **Group by** control that swaps the flat findings tab
 
 Click any row to open:
 
-- **Summary** — title, description, CWE, CVSS vector, and the **EPSS score and percentile** when the Trivy DB supplies them (otherwise `—`). See [EPSS — exploitation probability](#epss--exploitation-probability). A finding whose CVE is in the CISA KEV catalog also shows the **KEV badge** and the remediation due date here — see [KEV — known exploited vulnerabilities](#kev). The summary also carries the **SLA chip** (due date plus the Overdue / Due soon / On track state) and a **First detected** row — the start of the SLA clock; see [Remediation SLA and aging](#sla).
+- **Summary**: title, description, CWE, CVSS vector, and the **EPSS score and percentile** when the daily EPSS sync has scored the CVE (otherwise a dash). See [EPSS: exploitation probability](#epss--exploitation-probability). A finding whose CVE is in the CISA KEV catalog also shows the **KEV badge** and the remediation due date here; see [KEV: known exploited vulnerabilities](#kev). The summary also carries the **SLA chip** (due date plus the Overdue / Due soon / On track state) and a **First detected** row, the start of the SLA clock; see [Remediation SLA and aging](#sla).
 - **References** — vendor advisories, fix commits, exploit databases.
 - **Why this match**: which advisory feed reported this package as affected: GitHub Security Advisory for language ecosystems, the distribution's own tracker (Alpine Secdb, Debian Security Tracker, Rocky Linux updateinfo) for OS packages. This is who is making the claim, which is what a developer disputing a finding is arguing with. The link opens that feed's advisory listing, not this CVE; the per-advisory links are under **References** above. Some scans report no feed at all, and the section says so rather than sitting empty.
 - **Affected**: the project's component and the version it has, plus the **fixed version**, the version that remediates this CVE *for this component*, when the scan pipeline could determine one. See [Fixed version](#fixed-version--the-version-that-remediates-the-cve). The affected component also carries its **dependency depth**: whether it is a **direct** dependency you declared (depth `1`) or a **transitive** one pulled in by another package (depth `2+`). A CVE in a direct dependency is usually yours to fix by bumping the declared version; a CVE in a transitive dependency is fixed by upgrading the direct parent that requires it. See [Direct vs. transitive (dependency depth)](./components-and-licenses.md#dependency-depth).
@@ -208,7 +208,7 @@ The portal surfaces the [EPSS (Exploit Prediction Scoring System)](https://www.f
 The two are complementary. It is common to find a CVE with CVSS `9.8` (Critical) and an EPSS of `0.01` — severe on paper, but with a low predicted chance of being attacked. Sorting and filtering by EPSS lets you concentrate on the small set of findings that are *actually* dangerous and cut the noise.
 
 :::caution EPSS is best-effort
-EPSS data is sourced from the Trivy DB and is present **only for CVEs Trivy supplies an EPSS value for**. Findings without an EPSS value show `—` in the UI and `null` in the API — treat a missing EPSS as "unknown", not "low". EPSS never replaces CVSS or your VEX triage; it is one more signal.
+EPSS data comes from FIRST's daily feed, not from the scanner, and the sync that fetches it (`EPSS_REFRESH_ENABLED`) is **off by default**; see [Data sources](../reference/data-sources.md). It is present **only for CVEs the feed has scored**. Findings without an EPSS value show a dash in the UI and `null` in the API. Treat a missing EPSS as "unknown", not "low". EPSS never replaces CVSS or your VEX triage; it is one more signal.
 :::
 
 ### How the portal displays EPSS

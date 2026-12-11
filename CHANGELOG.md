@@ -14,6 +14,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   demo, and no longer list its sign-in accounts. The read-only demo guide now
   covers both the static demo and running a read-only instance yourself.
 
+### Fixed
+
+- Vulnerability CVSS scores and vectors are now stored from the scanner's CVSS v3
+  ratings, so the CVSS column, `sort=cvss`, exports and reports show them; rows
+  stored earlier fill in on the next scan or rematch.
+
 ## [0.26.0] - 2026-12-11
 
 ### Upgrade notes
