@@ -7,6 +7,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- The README, the documentation site and the bug report form link to the static
+  demo at <https://trustedoss.github.io/trusca/demo/> instead of the hosted live
+  demo, and no longer list its sign-in accounts. The read-only demo guide now
+  covers both the static demo and running a read-only instance yourself.
+
 ## [0.26.0] - 2026-12-11
 
 ### Upgrade notes

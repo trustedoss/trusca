@@ -31,9 +31,9 @@
     "message": "API 레퍼런스",
     "description": "Navbar item with label API reference"
   },
-  "item.label.Live demo": {
-    "message": "라이브 데모",
-    "description": "Navbar item with label Live demo"
+  "item.label.Demo": {
+    "message": "데모",
+    "description": "Navbar item with label Demo"
   },
   "item.label.GitHub": {
     "message": "GitHub",

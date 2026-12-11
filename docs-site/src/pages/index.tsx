@@ -37,9 +37,9 @@ function HomepageHero(): ReactNode {
           </Link>
           <Link
             className="button button--secondary button--lg"
-            href="https://trusca-demo.duckdns.org"
+            href="https://trustedoss.github.io/trusca/demo/"
           >
-            <Translate id="homepage.hero.cta.demo">Live demo</Translate>
+            <Translate id="homepage.hero.cta.demo">Try the demo</Translate>
           </Link>
           <Link
             className="button button--outline button--secondary button--lg"

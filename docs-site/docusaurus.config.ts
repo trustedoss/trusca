@@ -139,8 +139,8 @@ const config: Config = {
           position: "left",
         },
         {
-          href: "https://trusca-demo.duckdns.org",
-          label: "Live demo",
+          href: "https://trustedoss.github.io/trusca/demo/",
+          label: "Demo",
           position: "right",
         },
         { type: "localeDropdown", position: "right" },

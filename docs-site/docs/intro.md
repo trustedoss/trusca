@@ -28,7 +28,8 @@ before it:
    or the [Helm chart](./installation/helm.md).
 
 Evaluating rather than installing? Click through the read-only
-[live demo](./installation/live-demo.md), no install required.
+[static demo](https://trustedoss.github.io/trusca/demo/) in your browser, with no install or account
+([what it covers](./installation/live-demo.md#try-the-static-demo)).
 
 ## What it does
 
@@ -51,8 +52,8 @@ Evaluating rather than installing? Click through the read-only
 - **Not a vulnerability database.** It consumes feeds (NVD, OSV, GHSA, EPSS,
   KEV) via Trivy but does not curate them.
 - **Not a hosted service by default.** Ships as `docker-compose` or a Helm
-  chart you run yourself. A read-only [live demo](./installation/live-demo.md)
-  is available.
+  chart you run yourself. A read-only [static demo](https://trustedoss.github.io/trusca/demo/) runs in
+  your browser.
 
 ## Project
 
