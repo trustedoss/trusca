@@ -384,11 +384,12 @@ CAPTURES: tuple[Capture, ...] = (
     Capture("/v1/scans/{scan_id}/provenance", both(), source="project_scan"),
     Capture(
         "/v1/scans/{scan_id}/log",
-        both(404),
+        {"explore": frozenset({200, 404}), "dev": frozenset({200, 404})},
         source="project_scan",
         note=(
-            "Seeded scans never ran, and an uploaded SBOM's scan keeps no log; "
-            "only a source or container scan writes one."
+            "Seeded scans never ran and have no log (404); a scan that ran, an "
+            "uploaded SBOM's included, keeps its scan.log until the workspace "
+            "cleaner removes it (200)."
         ),
     ),
     # Drawers and detail pages opened from the lists above.

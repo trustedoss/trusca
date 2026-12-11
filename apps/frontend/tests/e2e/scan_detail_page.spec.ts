@@ -11,9 +11,11 @@
  *   4. The Download log button fires a browser download whose suggested
  *      filename matches `scan-<id>.log` (the backend Content-Disposition).
  *
- * Pre-requisites mirror `scan_flow.spec.ts` — docker-compose dev up with the
- * worker in mock-backend mode so the seeded scan publishes progress + log
- * frames in seconds.
+ * Pre-requisites mirror `scan_flow.spec.ts`: docker-compose dev up with the
+ * worker in mock-backend mode. The mock scanners write no log lines, and the
+ * seeded project's git URL does not exist, so the scan fails at the fetch
+ * stage within a second. Its log then holds the failure reason, which the
+ * worker writes on every terminal failure; that is the file downloaded here.
  *
  * Tagged `@scan-detail-page` so CI can run this scenario file independently
  * of the broader `@scan-flow` suite while they evolve in parallel.
@@ -92,9 +94,8 @@ test.describe("@scan-detail-page dedicated /scans/:scanId surface", () => {
     await expect(page.getByTestId("scan-detail-page-download")).toBeVisible();
 
     // --- The download button is gated (disabled while queued + no log
-    // lines have arrived). With the mock backend the scan publishes log
-    // frames in seconds; wait for the button to become enabled before
-    // clicking. `expect(...).toBeEnabled` auto-retries — locale-agnostic.
+    // lines have arrived); wait for it to become enabled before clicking.
+    // `expect(...).toBeEnabled` auto-retries and is locale-agnostic.
     await expect(
       page.getByTestId("scan-detail-page-download"),
     ).toBeEnabled({ timeout: 30_000 });
@@ -105,7 +106,12 @@ test.describe("@scan-detail-page dedicated /scans/:scanId surface", () => {
     expect(scanIdMatch, "URL should be /scans/<id>").not.toBeNull();
     const scanId = scanIdMatch![1];
 
-    const { filename } = await portal.downloadScanLog();
+    const { filename, body } = await portal.downloadScanLog();
     expect(filename).toBe(`scan-${scanId}.log`);
+    // The body is the persisted scan.log (`<ts> [<stage>/<stream>] <line>`),
+    // not some other response saved under the expected name. The request
+    // once went to a path the dev server answered with its index.html, and
+    // this scenario passed on that HTML for months.
+    expect(body).toMatch(/^\S+ \[[\w-]+\/(stdout|stderr)\] /);
   });
 });

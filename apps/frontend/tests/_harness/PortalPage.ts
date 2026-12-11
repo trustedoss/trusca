@@ -2649,10 +2649,12 @@ export class PortalPage {
    * the raw `scan.log` text so the spec can assert on its content.
    *
    * The button itself is gated (disabled while status=queued AND no log
-   * lines yet); callers should wait for at least one log frame to arrive
-   * (or for the persisted status to move past queued) before calling this
-   * verb. Otherwise the click silently no-ops and `waitForEvent('download')`
-   * times out.
+   * lines yet); callers should wait for it to become enabled first.
+   * Otherwise the click silently no-ops and `waitForEvent('download')` times
+   * out. The same timeout is what a 404 from `GET /v1/scans/{id}/log` looks
+   * like (the page shows a toast instead of downloading): the scan must have
+   * written at least one log line, and a scan that ended keeps its
+   * `scan.log` until the workspace cleaner reclaims it.
    *
    * Locale-agnostic — anchors on `data-testid="scan-detail-page-download"`.
    */

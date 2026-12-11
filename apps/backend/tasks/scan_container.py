@@ -25,7 +25,6 @@ the same row checks and registry allow-list as here, then
 from __future__ import annotations
 
 import re
-import shutil
 import time
 import uuid
 from datetime import UTC, datetime
@@ -73,9 +72,15 @@ from services.vulnerability_matching import (
     _purl_from_identifier,
     _upsert_vulnerability_from_trivy,
 )
-from tasks._progress import make_line_callback, publish_progress
+from tasks._progress import (
+    make_line_callback,
+    mark_log_restart,
+    publish_progress,
+    remove_scan_workspace,
+    reset_log_counter,
+)
 from tasks._registry_auth import registry_auth_dir, sweep_stale_auth_dirs
-from tasks._scan_pipeline import claim_success, mark_failed
+from tasks._scan_pipeline import claim_success, mark_failed, publish_failure_log_line
 from tasks.celery_app import celery_app
 from tasks.scan_source import _extract_spdx_ids, _get_or_create_license
 
@@ -136,6 +141,10 @@ def _run_container_task(self: Any, scan_id: str, *, engine: str) -> None:
         log.error("scan_container_invalid_scan_id", scan_id=scan_id)
         return
 
+    # Drop any per-scan log-line budget and log handle left from a previous
+    # run on this scan id (acks_late redelivery), as the source task does.
+    reset_log_counter(scan_uuid)
+
     workspace = Path(workspace_root()) / str(scan_uuid)
 
     try:
@@ -195,6 +204,7 @@ def _run_container_task(self: Any, scan_id: str, *, engine: str) -> None:
 
             _reset_for_rerun(session, scan)
             _mark_running(session, scan)
+            mark_log_restart(scan_uuid)
 
         # M1/M2 (concurrency-scaling plan) load-test mode: see
         # tasks.scan_source._run_load_test_delay for the full rationale. Gated
@@ -238,7 +248,7 @@ def _run_container_task(self: Any, scan_id: str, *, engine: str) -> None:
         log.exception("scan_container_unhandled_error")
         _record_terminal_failure(scan_uuid, f"unexpected error: {exc}")
     finally:
-        shutil.rmtree(workspace, ignore_errors=True)
+        remove_scan_workspace(scan_uuid, workspace)
         structlog.contextvars.unbind_contextvars("scan_id", "task_id", "task_kind")
 
 
@@ -395,10 +405,10 @@ def _mark_running(session: Session, scan: Scan) -> None:
     session.commit()
 
 
-def _mark_failed(session: Session, scan: Scan, message: str) -> None:
+def _mark_failed(session: Session, scan: Scan, message: str) -> bool:
     """The shared failure writer: a scan that already ended (cancelled while
     the engine ran, say) keeps its ending (security review on #522, N-L4)."""
-    mark_failed(session, scan, message)
+    return mark_failed(session, scan, message)
 
 
 def _record_terminal_failure(scan_uuid: uuid.UUID, message: str) -> None:
@@ -406,7 +416,8 @@ def _record_terminal_failure(scan_uuid: uuid.UUID, message: str) -> None:
         scan = session.get(Scan, scan_uuid)
         if scan is None:
             return
-        _mark_failed(session, scan, message)
+        if _mark_failed(session, scan, message):
+            publish_failure_log_line(scan, message)
 
 
 def _mark_succeeded(scan_uuid: uuid.UUID) -> None:

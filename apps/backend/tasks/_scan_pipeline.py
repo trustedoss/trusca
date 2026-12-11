@@ -53,7 +53,7 @@ from core.db import sync_session_scope
 from models import Membership, Project, Scan, User
 from services import scan_outcome
 from services.security_check_self_scan import record_self_scan_run
-from tasks._progress import publish_progress
+from tasks._progress import publish_log, publish_progress
 from tasks.scan_retention import (
     supersede_prior_ref_scans,
     supersede_prior_release_scans,
@@ -146,7 +146,8 @@ def _notify_schedule_completion(session: Session, scan: Scan, *, kind: str) -> N
 _FAILABLE_STATUSES = ("queued", "running")
 
 
-def mark_failed(session: Session, scan: Scan, message: str) -> None:
+def mark_failed(session: Session, scan: Scan, message: str) -> bool:
+    """Flip ``scan`` to ``failed``; ``False`` when it had already ended."""
     completed_at = datetime.now(UTC)
     closed = scan_outcome.close_stage_timings(scan.scan_metadata, now=completed_at)
     # Conditional UPDATE, not a read-then-write: the cancel commits from the
@@ -165,13 +166,32 @@ def mark_failed(session: Session, scan: Scan, message: str) -> None:
     session.commit()
     if not changed:
         log.info("scan_failure_not_recorded_over_terminal_state", scan_id=str(scan.id))
-        return
+        return False
     session.refresh(scan)
     _notify_schedule_completion(session, scan, kind="scan_failed")
     # Snapshot the percent under the row (defaults to 0 when None — protects
     # against an early-failure path where progress was never initialised).
     last_percent = scan.progress_percent or 0
     publish_progress(scan.id, step="failed", percent=last_percent)
+    return True
+
+
+def publish_failure_log_line(scan: Scan, message: str) -> None:
+    """Write the failure reason onto the scan log.
+
+    A scan that fails before any tool runs (a refused or failed fetch, say)
+    otherwise has an empty log: the log panel waits for output that never
+    comes and the log download has nothing to serve. The line is tagged with
+    the stage the scan was in and goes to stderr, like a tool's error output.
+    A multi-line message (git's stderr, say) becomes one log line per line so
+    the file keeps its one-entry-per-line format. The lines skip the per-scan
+    line cap: a tool that used up the budget must not hide why the scan
+    failed. They are still truncated and scrubbed.
+    """
+    stage = scan.current_step or "failed"
+    for line in message.splitlines() or [message]:
+        if line.strip():
+            publish_log(scan.id, stage=stage, stream="stderr", line=line, bypass_budget=True)
 
 
 def record_terminal_failure(scan_uuid: uuid.UUID, message: str) -> None:
@@ -179,7 +199,8 @@ def record_terminal_failure(scan_uuid: uuid.UUID, message: str) -> None:
         scan = session.get(Scan, scan_uuid)
         if scan is None:
             return
-        mark_failed(session, scan, message)
+        if mark_failed(session, scan, message):
+            publish_failure_log_line(scan, message)
 
 
 def claim_success(session: Session, scan: Scan) -> bool:

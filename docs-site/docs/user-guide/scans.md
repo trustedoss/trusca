@@ -410,6 +410,12 @@ Once a scan is queued the **scan progress drawer** opens with three panels stack
 
 Re-opening the drawer for an already-completed scan replays the persisted stage transitions and final log frame from the database (the spinner does **not** keep spinning on a `succeeded` row — the stage's terminal state is shown). Live frames stream over the WebSocket below.
 
+### Downloading the scan log {#scan-log-download}
+
+The **Download log** button on the scan page (`/scans/<scan-id>`) and `GET /v1/scans/<scan-id>/log` return the scan's tool output as plain text, one entry per line in the form `<timestamp> [<stage>/<stream>] <text>`. A failed scan also records its failure reason there, on `stderr`. When a worker interruption made the scan run again, a `--- attempt restarted ---` line separates the attempts.
+
+The log is kept on the workspace volume for a limited time after the scan ends. The workspace cleaner runs every 30 minutes and deletes a finished scan's directory, log included, once it is older than `WORKSPACE_ORPHAN_MAX_AGE_SECONDS` (default `900`). With the defaults, a finished scan's log can be downloaded for at least 15 minutes and at most about 45 minutes after the scan ends. After that, or when `SCAN_LOG_PERSIST_ENABLED=false`, the download answers `404`. Save the log right away if you need it. The stage results and the failure message stay on the scan itself.
+
 ### WebSocket progress feed
 
 The UI subscribes to `ws(s)://<host>/ws/scans/{scan_id}` for live stage and percentage updates. The connection auto-reconnects with exponential backoff if the network drops. Reconnect re-emits the latest stage so the UI converges quickly.
