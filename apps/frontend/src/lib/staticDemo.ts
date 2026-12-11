@@ -28,7 +28,7 @@ export type StaticDemoRole = (typeof STATIC_DEMO_ROLES)[number];
 export const STATIC_DEMO_ROLE_STORAGE_KEY = "bomlens-portal-static-demo:role";
 
 /** What the integration screens print instead of the (absent) API origin. */
-export const STATIC_DEMO_API_EXAMPLE_BASE = "https://trusca.example.com";
+export const STATIC_DEMO_API_EXAMPLE_BASE = "https://bomlens-portal.example.com";
 
 /** True in a build made with `VITE_DEMO_DATA_BASE`. */
 export function isStaticDemo(): boolean {

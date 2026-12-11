@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "TRUSCA",
+    "name": "BomLens Portal",
     "tagline": "Open-source SCA platform: CVEs, licenses, and SBOMs in one place"
   },
   "language": {
@@ -98,7 +98,7 @@
       "viewing_as": "Viewing as {{role}}",
       "switch_to": "View as {{role}}",
       "switch_failed": "Could not switch roles. Reload the page and try again.",
-      "install_link": "Install TRUSCA",
+      "install_link": "Install BomLens Portal",
       "role": {
         "explore": "Administrator",
         "dev": "Developer"
@@ -130,7 +130,7 @@
     "boundary_reload": "Reload page",
     "boundary_description": "This part of the page could not be shown. Reload the page, or use the navigation to go somewhere else.",
     "boundary_chunk_title": "This page could not be loaded",
-    "boundary_chunk_description": "TRUSCA may have been updated since this tab was opened. Reload the page to get the latest version.",
+    "boundary_chunk_description": "BomLens Portal may have been updated since this tab was opened. Reload the page to get the latest version.",
     "boundary_details": "Technical details",
     "unauthorized": "Your session has ended. Sign in again to continue.",
     "forbidden": "You do not have permission to do this. Ask a team admin if you need access.",

@@ -32,7 +32,7 @@
     "completed": "처리 완료",
     "failed": "처리 실패"
   },
-  "source": { "self_scan": "TRUSCA 스캔" },
+  "source": { "self_scan": "BomLens Portal 스캔" },
   "maturity": {
     "title": "DevSecOps 성숙도",
     "level_1": "수준 1 없음",
@@ -189,7 +189,7 @@
     "not_designated_key": "지정하지 않은 키",
     "designation_invalid": "지정이 더는 유효하지 않음",
     "pull_request_trigger": "PR 실행",
-    "self_scan": "TRUSCA 자체 스캔",
+    "self_scan": "BomLens Portal 자체 스캔",
     "processing_failed": "처리 실패",
     "tool_execution_failed": "도구가 실행 실패를 보고",
     "truncated": "결과 일부만 저장",

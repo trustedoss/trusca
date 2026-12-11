@@ -282,7 +282,7 @@ describe("status view", () => {
     tab("developer");
     await screen.findByTestId("devsecops-gates");
     const sca = screen.getByTestId("devsecops-gate-sca");
-    expect(sca).toHaveTextContent("TRUSCA scan");
+    expect(sca).toHaveTextContent("BomLens Portal scan");
     expect(sca).not.toHaveTextContent("Grype");
     expect(screen.getByTestId("devsecops-gate-sast")).toHaveTextContent(
       "Semgrep 1.90.0",

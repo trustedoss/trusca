@@ -157,7 +157,7 @@ describe("ErrorBoundary", () => {
         screen.getByText("This page could not be loaded"),
       ).toBeInTheDocument();
       expect(screen.getByTestId("error-boundary-description")).toHaveTextContent(
-        "TRUSCA may have been updated since this tab was opened.",
+        "BomLens Portal may have been updated since this tab was opened.",
       );
       expect(screen.getByTestId("error-boundary-description")).not.toHaveTextContent(
         "dynamically imported",

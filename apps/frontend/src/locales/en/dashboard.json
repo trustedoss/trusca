@@ -112,7 +112,7 @@
     "step": {
       "project": {
         "label": "Register a project",
-        "hint": "Point TRUSCA at a repository. A name and a Git URL are enough.",
+        "hint": "Point BomLens Portal at a repository. A name and a Git URL are enough.",
         "done": "Registered.",
         "cta": "New project"
       },

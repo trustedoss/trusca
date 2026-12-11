@@ -168,7 +168,7 @@
       "security_counts": "치명 {{critical}} · 높음 {{high}}",
       "license_counts": "금지 {{forbidden}} · 조건부 {{conditional}}",
       "empty_sbom_unsupported_title": "이 스캔은 컴포넌트를 찾지 못했습니다",
-      "empty_sbom_unsupported_body": "스캔은 성공했지만 결과가 비어 있고, 소스에도 인식할 수 있는 의존성 매니페스트가 없었습니다. 이 화면의 모든 수치가 0인 것은 그 때문이며 의존성이 없다는 뜻이 아닙니다. 결과를 정상으로 보기 전에 TRUSCA가 이 프로젝트의 빌드 시스템을 지원하는지 확인하세요.",
+      "empty_sbom_unsupported_body": "스캔은 성공했지만 결과가 비어 있고, 소스에도 인식할 수 있는 의존성 매니페스트가 없었습니다. 이 화면의 모든 수치가 0인 것은 그 때문이며 의존성이 없다는 뜻이 아닙니다. 결과를 정상으로 보기 전에 BomLens Portal이 이 프로젝트의 빌드 시스템을 지원하는지 확인하세요.",
       "empty_sbom_manifests_title": "이 스캔은 컴포넌트를 찾지 못했지만 소스에는 의존성이 선언되어 있습니다",
       "empty_sbom_manifests_body": "소스에 의존성 매니페스트가 있는데도 스캔이 성공하면서 아무것도 만들지 못했습니다. 프로젝트가 비어 있는 것이 아니라 스캔 도중 문제가 생겼다는 뜻입니다. 스캔 로그에서 어느 단계가 비었는지 확인한 뒤 다시 실행하세요."
     },
@@ -260,7 +260,7 @@
       "incomplete_scan_incomplete": "이 스캔은 완전하지 않습니다. 컴포넌트나 의존성이 빠졌을 수 있어 위의 수치가 실제 위험보다 작을 수 있습니다.",
       "incomplete_scan_unknown": "이 스캔은 스스로 완전성을 보증하지 못합니다. 위의 수치가 실제보다 작을 수 있습니다.",
       "empty_scan_empty_with_manifests": "소스에 의존성이 선언돼 있는데 컴포넌트를 하나도 찾지 못했습니다. 여기 수치가 모두 0인 것은 그 때문이므로, 이 판정을 이상 없다는 뜻으로 보면 안 됩니다. 스캔 로그를 확인하세요.",
-      "empty_scan_empty_no_manifests": "TRUSCA가 읽는 의존성 매니페스트가 소스에 없어 컴포넌트를 찾지 못했습니다. 이 판정을 이상 없다는 뜻으로 보기 전에 이 빌드 시스템을 지원하는지 확인하세요.",
+      "empty_scan_empty_no_manifests": "BomLens Portal이 읽는 의존성 매니페스트가 소스에 없어 컴포넌트를 찾지 못했습니다. 이 판정을 이상 없다는 뜻으로 보기 전에 이 빌드 시스템을 지원하는지 확인하세요.",
       "critical_cves": "치명 CVE",
       "epss_findings": "EPSS ≥ {{threshold}}",
       "epss_no_data": "EPSS ≥ {{threshold}} 조건은 평가되지 않았습니다. 이 스캔의 어떤 항목에도 EPSS 점수가 없습니다.",
@@ -1491,7 +1491,7 @@
         "description": "심각도·라이선스 분포와 CVE 목록이 담긴 리스크 보고서.",
         "action": "취약점 탭으로 이동",
         "error": "취약점 보고서를 내려받지 못했습니다.",
-        "static_demo": "정적 데모에는 PDF 보고서가 없습니다. Excel 보고서는 내려받을 수 있고, 직접 설치한 TRUSCA에서는 둘 다 만들 수 있습니다."
+        "static_demo": "정적 데모에는 PDF 보고서가 없습니다. Excel 보고서는 내려받을 수 있고, 직접 설치한 BomLens Portal에서는 둘 다 만들 수 있습니다."
       },
       "vex": {
         "title": "VEX",
