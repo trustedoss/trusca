@@ -68,6 +68,8 @@ from services.registry_credential_service import credentials_for_image
 from services.vulnerability_matching import (
     FindingReconciler,
     _build_purl,
+    _CvssUpdate,
+    _flush_cvss_updates,
     _purl_from_identifier,
     _upsert_vulnerability_from_trivy,
 )
@@ -488,6 +490,7 @@ def _persist_trivy_report(
     # the summary line so an operator can alarm on a field rather than grep for
     # the per-CVE warning.
     catalog_races = 0
+    pending_cvss: dict[str, _CvssUpdate] = {}
     for result in results:
         if not isinstance(result, dict):
             reconciler.withhold_deletions("malformed_result_block")
@@ -570,7 +573,11 @@ def _persist_trivy_report(
             # ``curl`` appear in nearly every image and in source scans too,
             # and both paths feed this one catalog.
             vuln_row, raced = _upsert_vulnerability_from_trivy(
-                session, external_id=cve_id, vuln=vuln, scan_uuid=scan_uuid
+                session,
+                external_id=cve_id,
+                vuln=vuln,
+                scan_uuid=scan_uuid,
+                pending_cvss=pending_cvss,
             )
             if raced:
                 catalog_races += 1
@@ -598,6 +605,9 @@ def _persist_trivy_report(
                 analysis_response=guarded_finding,
                 fixed_version=None,
             )
+
+    # Existing catalog rows' CVSS, in external_id order (see the helper).
+    _flush_cvss_updates(session, pending_cvss)
 
     inventory = _persist_package_inventory(
         session, scan_uuid=scan_uuid, results=results, seen_components=seen_components

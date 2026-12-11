@@ -105,7 +105,7 @@ Dependency-Track 급 도구와 비교해 Trivy DB는 finding별로 다음 신호
 |---|---|---|
 | **CVE ID** | NVD / OSV / GHSA | 행 식별자, 헤더 chip. |
 | **Severity** (`critical` / `high` / `medium` / `low`) | NVD CVSS v3 (우선) → GHSA → OSV | 행 배지, 분포 카드, severity 필터. |
-| **CVSS v3 벡터** | NVD | Finding drawer → Summary. |
+| **CVSS v3 점수 / 벡터** | NVD → 심각도 출처 → 나머지 평가 출처 이름순(v2·v4.0 평가는 쓰지 않음) | CVSS 열과 `sort=cvss`, Finding drawer → Summary, 내보내기·보고서. |
 | **설명 / 제목** | NVD / GHSA | Finding drawer → Summary. |
 | **CWE** | NVD | Finding drawer → Summary. |
 | **수정 버전** | GHSA → OSV (`fixed` 범위) | Finding drawer → Affected component → "Fixed in". |

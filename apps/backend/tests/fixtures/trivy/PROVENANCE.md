@@ -59,6 +59,15 @@ Whether that is a property of this ecosystem or of this particular document is
 not established. It is recorded here because it is the only observed case where
 the field is absent, and anything reading `DataSource` has to handle it.
 
+### `hugo-gobinary-sbom-report.json`
+
+The demo's hugo CycloneDX SBOM (`apps/backend/scripts/demo_capture/data/sbom/hugo.cdx.json`)
+scanned with `trivy sbom --format json`, recorded 2026-12-11 with Trivy
+0.76.1. Fifty vulnerabilities in one `gobinary` Result. `CVSS` is rated by up
+to four vendors per finding (`nvd`, `ghsa`, `redhat`, `bitnami`); one
+advisory (`GHSA-w67g-5rqw-f597`) is rated only in CVSS v4.0 and one finding
+carries no `CVSS` at all. No finding carries `EPSS`.
+
 ## Source scans (dependency manifests)
 
 Recorded 2026-09-05 with Trivy 0.71.2, `trivy fs --scanners vuln`, against

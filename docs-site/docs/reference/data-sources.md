@@ -107,7 +107,7 @@ Compared to a Dependency-Track-class tool, the Trivy DB exposes the following pe
 |---|---|---|
 | **CVE ID** | NVD / OSV / GHSA | Row identifier, header chip. |
 | **Severity** (`critical` / `high` / `medium` / `low`) | NVD CVSS v3 (preferred) → GHSA → OSV | Row badge, distribution card, severity filter. |
-| **CVSS v3 vector** | NVD | Finding drawer → Summary. |
+| **CVSS v3 score / vector** | NVD → the severity source → other rating sources by name (v2 and v4.0 ratings are not used) | CVSS column and `sort=cvss`; finding drawer → Summary; exports and reports. |
 | **Description / title** | NVD / GHSA | Finding drawer → Summary. |
 | **CWE** | NVD | Finding drawer → Summary. |
 | **Fixed version** | GHSA → OSV (`fixed` range) | Finding drawer → Affected component → "Fixed in". |

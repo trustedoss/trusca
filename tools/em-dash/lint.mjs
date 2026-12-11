@@ -106,6 +106,7 @@ const SKIP_PREFIXES = [
   "apps/backend/tests/fixtures/trivy/centos7-",
   "apps/backend/tests/fixtures/trivy/db-metadata-",
   "apps/backend/tests/fixtures/trivy/debian-",
+  "apps/backend/tests/fixtures/trivy/hugo-",
   "apps/backend/tests/fixtures/trivy/npm-",
   "apps/backend/tests/fixtures/trivy/pip-",
   "apps/backend/tests/fixtures/trivy/rocky-",
