@@ -1629,7 +1629,7 @@ jobs:
   static-demo-capture:
     name: static-demo-capture
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:17.2-alpine
@@ -1686,6 +1686,46 @@ jobs:
             echo "$name=$value" >> "$GITHUB_ENV"
           done
 
+      # The data step's scans and uploads write here. Both paths are also
+      # searched for in the bundle (--secret-env below). The worker reads the
+      # Trivy database fetched by the next steps and never updates it itself.
+      - name: Point the worker at this run's folders
+        run: |
+          set -euo pipefail
+          {
+            echo "WORKSPACE_HOST_PATH=$RUNNER_TEMP/workspace"
+            echo "SECURITY_CHECK_STORAGE_PATH=$RUNNER_TEMP/security-checks"
+            echo "TRIVY_CACHE_DIR=$RUNNER_TEMP/trivy-cache"
+            echo "TRIVY_DB_BOOTSTRAP_ON_START=false"
+            echo "LICENSE_FETCH_ENABLED=false"
+          } >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/workspace" "$RUNNER_TEMP/security-checks"
+
+      # The same pinned Trivy as the worker image and sca-self.yml; keep the
+      # three in step when bumping.
+      - name: Install Trivy (pinned deb, checksum-verified)
+        env:
+          TRIVY_VERSION: "0.72.0"
+          TRIVY_SHA256_AMD64: 9bf8aba92f524b74f8e83d53b298a7dfc6b4d60aca779217e7817e5433c73eeb
+        run: |
+          set -euo pipefail
+          url="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.deb"
+          curl -fsSL -o "$RUNNER_TEMP/trivy.deb" "$url"
+          echo "${TRIVY_SHA256_AMD64}  $RUNNER_TEMP/trivy.deb" | sha256sum -c -
+          sudo dpkg -i "$RUNNER_TEMP/trivy.deb"
+          trivy --version
+
+      - name: Cache the Trivy database
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: static-demo-trivy-db-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            static-demo-trivy-db-${{ runner.os }}-
+
+      - name: Fetch the Trivy database
+        run: trivy image --download-db-only --cache-dir "$TRIVY_CACHE_DIR"
+
       - name: Migrate and seed the demo dataset
         working-directory: apps/backend
         run: |
@@ -1693,11 +1733,54 @@ jobs:
           alembic upgrade head
           python scripts/seed_demo.py --demo-only
 
+      # Real scan data (scripts/demo_capture/data/README.md): SBOMs and SARIF
+      # documents kept in the repository, uploaded through the API while the
+      # backend still writes, and processed by a worker on all three queues
+      # the uploads use. Both are stopped, and waited for, before the
+      # read-only backend starts on the same port.
+      - name: Add the real scan data
+        working-directory: apps/backend
+        run: |
+          set -euo pipefail
+          # A worker that can reach the Docker API refuses scan tasks, and the
+          # runner has a socket. Hide it in the worker's own mount namespace so
+          # the worker really has no Docker access, then drop back to this user.
+          cat > "$RUNNER_TEMP/worker.sh" <<'SH'
+          set -eu
+          mount --bind /dev/null /run/docker.sock
+          exec setpriv --reuid="$RUN_UID" --regid="$RUN_GID" --init-groups \
+            env PATH="$RUN_PATH" LD_LIBRARY_PATH="$RUN_LD_LIBRARY_PATH" HOME="$RUN_HOME" \
+            celery -A tasks.celery_app worker --loglevel=info --pool=solo \
+              --pidfile="$RUNNER_TEMP/celery.pid" \
+              -Q trustedoss.scan,trustedoss.default,trustedoss.security_check
+          SH
+          RUN_UID="$(id -u)" RUN_GID="$(id -g)" RUN_PATH="$PATH" \
+            RUN_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" RUN_HOME="$HOME" \
+            nohup sudo -E unshare --mount sh "$RUNNER_TEMP/worker.sh" \
+            > "$RUNNER_TEMP/worker.log" 2>&1 &
+          nohup uvicorn main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend-write.log" 2>&1 &
+          backend=$!
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health; then break; fi
+            sleep 2
+          done
+          python -m scripts.demo_capture.enrich \
+            --base-url http://127.0.0.1:8000 \
+            --summary "$RUNNER_TEMP/demo-data-summary.md"
+          cat "$RUNNER_TEMP/demo-data-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          # Nothing may write while the read-only backend is captured.
+          worker="$(cat "$RUNNER_TEMP/celery.pid")"
+          kill "$backend" "$worker"
+          while kill -0 "$backend" 2>/dev/null || kill -0 "$worker" 2>/dev/null; do sleep 1; done
+
       - name: Start the backend in read-only demo mode
         working-directory: apps/backend
         env:
           DEMO_READ_ONLY: "true"
           DEMO_ALLOW_SANDBOX_SCANS: "false"
+          # The capture sends thousands of requests as two users; the per-user
+          # limit would answer some of them 429.
+          RATELIMIT_DISABLED: "1"
         run: |
           set -euo pipefail
           nohup uvicorn main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend.log" 2>&1 &
@@ -1718,6 +1801,8 @@ jobs:
             --secret-env SECRET_KEY \
             --secret-env API_KEY_HMAC_SECRET \
             --secret-env DATABASE_URL \
+            --secret-env WORKSPACE_HOST_PATH \
+            --secret-env SECURITY_CHECK_STORAGE_PATH \
             --mask-tokens \
             --samples-out "$RUNNER_TEMP/demo-samples" \
             --summary "$RUNNER_TEMP/demo-summary.md"
@@ -1762,9 +1847,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Backend log on failure
+      - name: Backend and worker logs on failure
         if: failure()
-        run: cat "$RUNNER_TEMP/backend.log" || true
+        run: |
+          for log in backend-write backend worker; do
+            echo "::group::$log"
+            cat "$RUNNER_TEMP/$log.log" || true
+            echo "::endgroup::"
+          done
 
   # -------------------------------------------------------------------------
   # 7) E2E — Playwright against a real docker-compose dev stack with the

@@ -53,11 +53,13 @@ from scripts.demo_capture.lists import (
     load_registry,
     write_samples,
 )
-from scripts.demo_capture.plan import CAPTURES, ROLES, SAMPLES, SANDBOX_PROJECT_SLUG
-
-# The seeded accounts' shared password when DEMO_SUPER_ADMIN_PASSWORD is not
-# set (scripts/seed_demo.py, _DEV_DEMO_PASSWORD_DEFAULT).
-_SEED_DEFAULT_PASSWORD = "DemoTest2026!"  # noqa: S105 - public demo fixture credential
+from scripts.demo_capture.plan import (
+    CAPTURES,
+    ROLES,
+    SAMPLES,
+    SANDBOX_PROJECT_SLUG,
+    SEED_DEFAULT_PASSWORD,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
@@ -231,7 +233,7 @@ def _check_written(
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
-    password = os.getenv("DEMO_SUPER_ADMIN_PASSWORD") or _SEED_DEFAULT_PASSWORD
+    password = os.getenv("DEMO_SUPER_ADMIN_PASSWORD") or SEED_DEFAULT_PASSWORD
     try:
         with httpx.Client(base_url=args.base_url, timeout=60.0) as client:
             summary = run(

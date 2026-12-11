@@ -25,10 +25,15 @@ static app, which is how a gap here shows up.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
+from models.security_check_vocab import CHECK_TYPE_VALUES
+from scripts.demo_capture.datasets import DATA_PROJECT_SLUGS
+from scripts.demo_capture.leak_check import has_foreign_email
 from services.demo_scope import DEMO_ORG_SLUG
 from services.scan_service import DEMO_SANDBOX_PROJECT_SLUG
 
@@ -54,6 +59,16 @@ SEED_PROJECT_SLUGS = frozenset(
     {"portal-web", "portal-mobile", "portal-api", "scan-pipeline", "vuln-feed"}
 )
 
+# The projects the bundle shows: the seed's and the ones the capture job adds
+# with real scan data before it captures (``datasets``). The capture checks
+# for exactly these, so the second set is what the data step created, not
+# whatever else the database holds.
+CAPTURED_PROJECT_SLUGS = SEED_PROJECT_SLUGS | DATA_PROJECT_SLUGS
+
+# The seeded accounts' shared password when DEMO_SUPER_ADMIN_PASSWORD is not
+# set (scripts/seed_demo.py, _DEV_DEMO_PASSWORD_DEFAULT).
+SEED_DEFAULT_PASSWORD = "DemoTest2026!"  # noqa: S105 - public demo fixture credential
+
 # The upload sandbox only makes sense on a live server. Owned by the write
 # guard, which matches the sandbox by this slug.
 SANDBOX_PROJECT_SLUG = DEMO_SANDBOX_PROJECT_SLUG
@@ -66,10 +81,12 @@ class Source:
     ``request`` may use placeholders bound by ``parent``. Each item of the
     list at ``items`` (dotted for a list inside each item, as in
     ``items.obligations``) becomes one binding: the parent's binding plus
-    ``fields`` (placeholder name -> item key). A source may come back empty
-    for a role only if ``may_be_empty`` says so; otherwise an empty list
-    fails the capture, so a broken id source cannot leave a screen out
-    without anyone noticing.
+    ``fields`` (placeholder name -> item key). ``where`` keeps only the items
+    whose fields have the given values, for paths the server answers
+    differently by the kind of item. A source may come back empty for a role
+    only if ``may_be_empty`` says so; otherwise an empty list fails the
+    capture, so a broken id source cannot leave a screen out without anyone
+    noticing.
     """
 
     request: str
@@ -77,6 +94,7 @@ class Source:
     fields: Mapping[str, str]
     parent: str | None = None
     may_be_empty: bool = False
+    where: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -88,7 +106,7 @@ class Capture:
     answers differently per id, and the note says why. ``queries`` are query
     templates (``""`` for none) and may use placeholders from the source too.
     ``blank`` lists JSON keys whose string values are emptied before writing
-    (``blank_keys``).
+    (``blank_keys``), in addition to ``ALWAYS_BLANK``.
     """
 
     path: str
@@ -97,6 +115,11 @@ class Capture:
     queries: tuple[str, ...] = ("",)
     blank: tuple[str, ...] = ()
     note: str = ""
+
+    @property
+    def blanked(self) -> tuple[str, ...]:
+        """Every key this capture empties."""
+        return self.blank + ALWAYS_BLANK
 
 
 @dataclass(frozen=True)
@@ -112,6 +135,16 @@ class Sample:
 
     query: str
     min_items: int = 1
+
+
+# Keys emptied in every answer. A scan of an uploaded SBOM keeps the upload's
+# place on the worker's disk in its metadata (``sbom_path``); the screens do
+# not show it.
+ALWAYS_BLANK: tuple[str, ...] = ("sbom_path",)
+
+# The six security checks. The posture view reads each one's recent runs and
+# the CI view its baseline designations.
+CHECK_TYPES: tuple[str, ...] = CHECK_TYPE_VALUES
 
 
 def both(status: int = 200) -> dict[str, int]:
@@ -142,6 +175,28 @@ SOURCES: Mapping[str, Source] = {
         items="items",
         fields={"scan_id": "id"},
     ),
+    # Uploaded SBOMs (the data step's scans) get a conformance verdict; the
+    # seed's scans are source scans and do not.
+    "project_sbom_scan": Source(
+        parent="project",
+        request="/v1/projects/{project_id}/scans?page=1&size=100",
+        items="items",
+        fields={"scan_id": "id"},
+        where={"kind": "sbom"},
+    ),
+    "project_source_scan": Source(
+        parent="project",
+        request="/v1/projects/{project_id}/scans?page=1&size=100",
+        items="items",
+        fields={"scan_id": "id"},
+        where={"kind": "source"},
+    ),
+    "project_security_run": Source(
+        parent="project",
+        request="/v1/projects/{project_id}/security-checks/runs?limit=100",
+        items="items",
+        fields={"run_id": "run_id"},
+    ),
     "project_component": Source(
         parent="project",
         request=f"/v1/projects/{{project_id}}/components?{_PROJECT_COMPONENTS}",
@@ -149,7 +204,7 @@ SOURCES: Mapping[str, Source] = {
         # `id` is the component version the drawer and detail route use;
         # `component_id` the package the organisation verdict is keyed on.
         fields={"component_id": "id", "package_id": "component_id"},
-        # Only two of the seeded projects carry components.
+        # The seed gives components to two of its projects only.
         may_be_empty=True,
     ),
     "project_vulnerability": Source(
@@ -289,11 +344,35 @@ CAPTURES: tuple[Capture, ...] = (
     ),
     Capture("/v1/projects/{project_id}/security-checks", both(), source="project"),
     Capture(
+        "/v1/projects/{project_id}/security-checks/runs",
+        both(),
+        source="project",
+        queries=(*(f"check_type={c}&limit=5" for c in CHECK_TYPES), "limit=20"),
+    ),
+    Capture(
+        "/v1/projects/{project_id}/security-checks/runs/{run_id}/rules",
+        both(),
+        source="project_security_run",
+        queries=("page=1&page_size=10",),
+    ),
+    *(
+        Capture(
+            f"/v1/projects/{{project_id}}/security-checks/{check}/baseline-keys",
+            both(),
+            source="project",
+            queries=("page=1&page_size=20",),
+        )
+        for check in CHECK_TYPES
+    ),
+    Capture(
         "/v1/projects/{project_id}/source-tree",
         both(404),
         source="project",
         queries=("size=500",),
-        note="The seeded scans kept no source files; the tab shows its empty state.",
+        note=(
+            "Neither the seeded scans nor the uploaded SBOMs keep source files; "
+            "the tab shows its empty state."
+        ),
     ),
     Capture(
         "/v1/projects/{project_id}/scans",
@@ -307,7 +386,10 @@ CAPTURES: tuple[Capture, ...] = (
         "/v1/scans/{scan_id}/log",
         both(404),
         source="project_scan",
-        note="Seeded scans never ran, so they have no log; real scans (PR 4) will.",
+        note=(
+            "Seeded scans never ran, and an uploaded SBOM's scan keeps no log; "
+            "only a source or container scan writes one."
+        ),
     ),
     # Drawers and detail pages opened from the lists above.
     Capture("/v1/components/{component_id}", both(), source="project_component"),
@@ -344,9 +426,14 @@ CAPTURES: tuple[Capture, ...] = (
     ),
     Capture(
         "/v1/projects/{project_id}/scans/{scan_id}/conformance",
+        both(),
+        source="project_sbom_scan",
+    ),
+    Capture(
+        "/v1/projects/{project_id}/scans/{scan_id}/conformance",
         both(404),
-        source="project_scan",
-        note="Only an uploaded SBOM gets a conformance verdict; the seeded scans are not.",
+        source="project_source_scan",
+        note="Only an uploaded SBOM gets a conformance verdict; the seed's scans are source scans.",
     ),
     Capture("/v1/gate-policies/effective/{project_id}", both(), source="project"),
     # Downloads on the Reports tab, in their default form (latest scan, no
@@ -367,7 +454,10 @@ CAPTURES: tuple[Capture, ...] = (
             f"/v1/projects/{{project_id}}/sbom/{segment}",
             both(404),
             source="project",
-            note="The seeded scans are not signed; the screen shows that as not applicable.",
+            note=(
+                "No scan in the capture is signed (no signing key is set); "
+                "the screen shows that as not applicable."
+            ),
         )
         for segment in (
             "signature-bundle",
@@ -487,8 +577,8 @@ EXCLUDED: Mapping[str, str] = {
     "/v1/search/results": "Typed search; answers depend on the visitor's text (later PR).",
     "/v1/external-packages": "Package lookup by a typed name; asks outside registries.",
     "/v1/external-advisories/{advisory_id}": "Advisory lookup by a typed id; asks outside feeds.",
-    "/v1/projects/{project_id}/diff": "Compares two chosen scans; each seeded project has one.",
-    "/v1/projects/{project_id}/source-file": "The seeded scans kept no source tree to open.",
+    "/v1/projects/{project_id}/diff": "Compares two chosen scans; each project has one.",
+    "/v1/projects/{project_id}/source-file": "No scan in the capture kept a source tree to open.",
     "/v1/projects/{project_id}/vulnerability-report.pdf": (
         "The PDF draws its text as font glyph ids, so the leak check cannot read it."
     ),
@@ -503,19 +593,12 @@ EXCLUDED: Mapping[str, str] = {
         "Filtered CSV export; filters are a later PR."
     ),
     "/v1/inventory/components/export.csv": "Filtered CSV export; filters are a later PR.",
-    "/v1/projects/{project_id}/security-checks/runs": (
-        "The seed records no security check runs; real ones arrive with the data PR."
-    ),
-    "/v1/projects/{project_id}/security-checks/runs/{run_id}/rules": (
-        "The seed records no security check runs; real ones arrive with the data PR."
-    ),
     "/v1/projects/{project_id}/security-checks/upload-keys": (
         "Upload keys belong to the CI set-up view, which the read-only demo does not offer."
     ),
-    "/v1/projects/{project_id}/security-checks/{check_type}/baseline-keys": (
-        "The seed records no security check runs; real ones arrive with the data PR."
+    "/v1/api-keys/{api_key_id}/upload-rejections": (
+        "Neither the seed nor the data step issues API keys; the uploads sign in."
     ),
-    "/v1/api-keys/{api_key_id}/upload-rejections": "The seed issues no API keys.",
 }
 
 # Never captured, whatever the plan says. Matched against the path template
@@ -552,6 +635,93 @@ def blank_keys(body: object, keys: tuple[str, ...]) -> object:
     return body
 
 
+# The hosts whose advisory links the bundle keeps: vulnerability databases,
+# code and package hosts, and the security trackers of open distributions.
+# Trivy's references also link to vendors' own advisory pages; the public
+# demo does not show vendors' names, so any host not listed here is dropped.
+# A host matches itself and its subdomains.
+REFERENCE_HOSTS = frozenset(
+    {
+        "nvd.nist.gov",
+        "cve.org",
+        "cve.mitre.org",
+        "cwe.mitre.org",
+        "cisa.gov",
+        "kb.cert.org",
+        "osv.dev",
+        "go.dev",
+        "googlesource.com",
+        "rustsec.org",
+        "pypi.org",
+        "www.npmjs.com",
+        "openwall.com",
+        "seclists.org",
+        "lists.apache.org",
+        "python.org",
+        "owasp.org",
+        "debian.org",
+        "ubuntu.com",
+        "gentoo.org",
+        "suse.com",
+        "opensuse.org",
+        "almalinux.org",
+        "rockylinux.org",
+        "redhat.com",
+        "linux.oracle.com",
+    }
+)
+
+
+# On github.com, only links to an advisory or to the change that fixed it.
+# Other repository links (proofs of concept, write-ups, gists) are named
+# after whoever published them, vendors included.
+GITHUB_REFERENCE_PATH = re.compile(
+    r"^/(?:advisories/|[^/]+/[^/]+/(?:security/advisories|commit|pull|issues|releases)/)"
+)
+
+
+def _listed_host(url: str) -> bool:
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if host == "github.com":
+        return GITHUB_REFERENCE_PATH.match(parts.path) is not None
+    return any(host == known or host.endswith(f".{known}") for known in REFERENCE_HOSTS)
+
+
+def _kept_reference(item: object) -> bool:
+    url = item.get("url") if isinstance(item, dict) else item
+    if not isinstance(url, str) or not _listed_host(url):
+        return False
+    return not has_foreign_email(json.dumps(item))
+
+
+def clean_references(body: object) -> object:
+    """*body* with each ``references`` list cut down to the links it may show.
+
+    A link stays when its host is in ``REFERENCE_HOSTS`` and it holds no
+    e-mail address. Advisories link to mailing list archives whose URLs hold
+    the list's address (``.../package-announce@lists.example.org/...``); the
+    leak check refuses any address outside the demo domain, as it should, so
+    those links are left out rather than published. Each advisory has several
+    links, so the rest still say where it comes from.
+    """
+    if isinstance(body, dict):
+        for name, value in body.items():
+            if name == "references" and isinstance(value, list):
+                body[name] = [item for item in value if _kept_reference(item)]
+            else:
+                clean_references(value)
+    elif isinstance(body, list):
+        for item in body:
+            clean_references(item)
+    return body
+
+
+def clean_body(body: object, blank: tuple[str, ...]) -> object:
+    """*body* as the bundle stores it: *blank* keys emptied, references cut down."""
+    return clean_references(blank_keys(body, blank))
+
+
 def _sorts(keys: tuple[str, ...], *, extra: str = "", min_items: int = 1) -> tuple[Sample, ...]:
     """One sample per sort key and direction."""
     prefix = f"{extra}&" if extra else ""
@@ -566,7 +736,7 @@ def _sorts(keys: tuple[str, ...], *, extra: str = "", min_items: int = 1) -> tup
 # browser's list engine must reproduce (``scripts.demo_capture.lists``). They
 # cover every sort key in both directions, each filter the screens offer,
 # paging past the first row, mixed-case names (the text order) and empty
-# results. ``min_items=0`` marks a sample the demo seed has no rows for; it
+# results. ``min_items=0`` marks a sample the demo data has no rows for; it
 # still checks the envelope and summary fields of an empty answer.
 SAMPLES: Mapping[str, tuple[Sample, ...]] = {
     "project-vulnerabilities": (
@@ -592,6 +762,7 @@ SAMPLES: Mapping[str, tuple[Sample, ...]] = {
         Sample("limit=100&offset=0&status=fixed", 0),
         Sample("limit=100&offset=0&search=LODASH"),
         Sample("limit=100&offset=0&search=cve-2024-9900"),
+        Sample("limit=100&offset=0&search=DJANGO"),
         Sample("limit=100&offset=0&search=%25", 0),
         Sample("limit=100&offset=0&license_category=unknown"),
         Sample("limit=100&offset=0&license_category=forbidden&license_category=allowed"),
@@ -611,14 +782,14 @@ SAMPLES: Mapping[str, tuple[Sample, ...]] = {
         Sample("limit=100&offset=0&search=PKG%3ANPM"),
         Sample("limit=100&offset=0&search=1.0.0", 0),
         Sample("limit=100&offset=0&severity=critical&severity=low"),
-        Sample("limit=100&offset=0&severity=none", 0),
+        Sample("limit=100&offset=0&severity=none"),
         Sample("limit=100&offset=0&license_category=allowed"),
         Sample("limit=100&offset=0&direct=true"),
-        Sample("limit=100&offset=0&direct=false", 0),
+        Sample("limit=100&offset=0&direct=false"),
         Sample("limit=100&offset=0&dependency_scope=unspecified"),
-        Sample("limit=100&offset=0&dependency_scope=required", 0),
-        Sample("limit=100&offset=0&eol=true", 0),
-        Sample("limit=100&offset=0&outdated=true", 0),
+        Sample("limit=100&offset=0&dependency_scope=required"),
+        Sample("limit=100&offset=0&eol=true"),
+        Sample("limit=100&offset=0&outdated=true"),
         Sample("limit=100&offset=0&malicious=true", 0),
         Sample("limit=100&malicious=false&offset=0"),
         Sample("limit=100&offset=0&severity=bogus", 0),
@@ -629,9 +800,9 @@ SAMPLES: Mapping[str, tuple[Sample, ...]] = {
             extra="limit=100&offset=0",
         ),
         Sample("has_obligations=true&limit=100&offset=0&order=desc&sort=category"),
-        Sample("has_obligations=false&limit=100&offset=0&order=desc&sort=category", 0),
+        Sample("has_obligations=false&limit=100&offset=0&order=desc&sort=category"),
         Sample("category=allowed&limit=100&offset=0"),
-        Sample("category=forbidden&category=conditional&limit=100&offset=0", 0),
+        Sample("category=forbidden&category=conditional&limit=100&offset=0"),
         Sample("category=bogus&limit=100&offset=0", 0),
         Sample("limit=100&offset=0&search=mit"),
         Sample("limit=100&offset=0&search=LICENSE"),
@@ -644,13 +815,14 @@ SAMPLES: Mapping[str, tuple[Sample, ...]] = {
         Sample("limit=50&offset=0&q=a"),
         Sample("limit=50&offset=0&q=%20PYYAML%20"),
         Sample("limit=50&offset=0&q=pkg%3Apypi"),
+        Sample("limit=50&offset=0&q=golang.org%2Fx"),
         Sample("limit=50&offset=0&package_type=npm"),
         Sample("limit=50&offset=0&package_type=maven&package_type=golang"),
         Sample("limit=50&offset=0&package_type=NPM", 0),
         Sample("limit=50&offset=0&severity=high"),
         Sample("limit=50&offset=0&license_category=allowed"),
-        Sample("eol=true&limit=50&offset=0", 0),
-        Sample("limit=50&offset=0&outdated=true", 0),
+        Sample("eol=true&limit=50&offset=0"),
+        Sample("limit=50&offset=0&outdated=true"),
     ),
     "projects": (
         Sample("page=1&size=100"),
@@ -658,7 +830,7 @@ SAMPLES: Mapping[str, tuple[Sample, ...]] = {
         Sample("page=1&size=20&q=PORTAL"),
         Sample("page=1&size=20&q=api"),
         Sample("page=1&size=20&q=%20", 1),
-        Sample("page=1&size=100&distribution_model=unset", 0),
+        Sample("page=1&size=100&distribution_model=unset"),
         Sample("page=1&size=100&distribution_model=saas", 0),
         Sample("page=1&size=100&business_unit=nope", 0),
         Sample("include_archived=true&size=100"),
@@ -709,18 +881,19 @@ SAMPLES: Mapping[str, tuple[Sample, ...]] = {
         Sample("page=1&page_size=50&search=zz", 0),
     ),
     "admin-audit": (
-        # The capture's own sign-ins are the only audit rows.
+        # The data step's writes and the capture's own sign-ins.
         Sample("page=1&page_size=50"),
-        Sample("page=1&page_size=25&target_table=projects", 0),
+        Sample("page=1&page_size=25&target_table=projects"),
+        Sample("action=create&action_match=exact&page=1&page_size=50"),
         Sample("action=project.create&action_match=exact&page=1&page_size=50", 0),
-        Sample("from=2000-01-01T00:00&page=1&page_size=50&to=2100-01-01T00:00", 0),
+        Sample("from=2000-01-01T00:00&page=1&page_size=50&to=2100-01-01T00:00"),
     ),
     "admin-scans": (
         Sample("page=1&page_size=50", 1),
         Sample("page=1&page_size=50&status=running", 0),
         Sample("page=1&page_size=50&status=succeeded"),
         Sample("kind=source&page=1&page_size=50"),
-        Sample("kind=sbom&page=1&page_size=50", 0),
+        Sample("kind=sbom&page=1&page_size=50"),
         Sample("page=1&page_size=50&project=PORTAL"),
         Sample("page=2&page_size=2"),
     ),

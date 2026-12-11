@@ -138,7 +138,7 @@ def server(monkeypatch: pytest.MonkeyPatch) -> FakeServer:
     # (test_demo_capture_lists.py); this fake server has no list endpoints.
     monkeypatch.setattr(cli, "LISTS", ())
     monkeypatch.setattr(cli, "SAMPLES", {})
-    monkeypatch.setattr(capture, "SEED_PROJECT_SLUGS", frozenset({"web"}))
+    monkeypatch.setattr(capture, "CAPTURED_PROJECT_SLUGS", frozenset({"web"}))
     monkeypatch.setattr(capture, "SEED_GROUP_SLUGS", frozenset({"team"}))
     monkeypatch.setenv("FAKE_SECRET", "fake-signing-secret-abcdef")
     monkeypatch.setenv("FAKE_DB_URL", "postgresql://u:fake-db-password-xyz@db:5432/x")
@@ -218,7 +218,9 @@ def test_the_upload_sandbox_is_not_requested(server: FakeServer, tmp_path: Path)
         _run(server, tmp_path / "bundle")
     assert not any("/v1/projects/p2" in r for r in server.requested)
     # The list itself still names it, and that is refused.
-    assert any("names slugs the seed did not create" in p for p in exc.value.problems)
+    assert any(
+        "names slugs neither the seed nor the data step created" in p for p in exc.value.problems
+    )
     assert any("/v1/projects?page=1&size=100 lists" in p for p in exc.value.problems)
 
 
@@ -238,7 +240,30 @@ def test_a_slug_outside_the_seed_is_refused(server: FakeServer, tmp_path: Path) 
     )
     with pytest.raises(CaptureError) as exc:
         _run(server, tmp_path / "bundle")
-    assert "explore: GET /v1/projects/p1 names slugs the seed did not create" in exc.value.problems
+    assert (
+        "explore: GET /v1/projects/p1 names slugs neither the seed nor the data step created"
+        in exc.value.problems
+    )
+
+
+def test_a_data_project_that_was_not_added_is_refused(
+    server: FakeServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The data step did not run: the list holds the seed's project only.
+    monkeypatch.setattr(capture, "CAPTURED_PROJECT_SLUGS", frozenset({"web", "real-app"}))
+    with pytest.raises(CaptureError) as exc:
+        _run(server, tmp_path / "bundle")
+    assert exc.value.problems == [
+        "explore: /v1/projects?page=1&size=100 lists ['web'], expected ['real-app', 'web']"
+    ]
+
+
+def test_a_data_project_is_part_of_the_bundle(
+    server: FakeServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(capture, "CAPTURED_PROJECT_SLUGS", frozenset({"web", "real-app"}))
+    server.projects.append({"id": "p1", "slug": "real-app"})
+    _run(server, tmp_path / "bundle")
 
 
 def test_a_refused_bundle_is_deleted_and_the_value_not_printed(
@@ -451,6 +476,76 @@ def test_an_item_without_its_id_is_a_problem(server: FakeServer) -> None:
     bindings, problems = _bindings(server, "project")
     assert bindings == [{"project_id": "p1"}]
     assert problems == ["explore: id source project item has no id"]
+
+
+SBOM_ONLY = Source(
+    request="/v1/projects?page=1&size=100",
+    items="items",
+    fields={"scan_id": "id"},
+    where={"kind": "sbom"},
+)
+
+
+def test_a_source_keeps_the_items_its_where_names(
+    server: FakeServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server.projects = [
+        {"id": "s1", "kind": "sbom"},
+        {"id": "s2", "kind": "source"},
+        {"id": "s3"},
+    ]
+    monkeypatch.setitem(SOURCES, "sbom_only", SBOM_ONLY)
+    bindings, problems = _bindings(server, "sbom_only")
+    assert (bindings, problems) == ([{"scan_id": "s1"}], [])
+
+
+def test_a_source_whose_where_keeps_nothing_is_a_problem(
+    server: FakeServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server.projects = [{"id": "s2", "kind": "source"}]
+    monkeypatch.setitem(SOURCES, "sbom_only", SBOM_ONLY)
+    _, problems = _bindings(server, "sbom_only")
+    assert problems == ["explore: id source sbom_only returned nothing"]
+
+
+def test_every_answer_loses_the_upload_path_and_unlisted_links(server: FakeServer) -> None:
+    server.extra["/v1/projects/p1"] = lambda user: httpx.Response(
+        200,
+        json={
+            "id": "p1",
+            "metadata": {"sbom_path": "/srv/workspace/sbom-ingest/p1/s1.cdx.json"},
+            "references": [
+                {"url": "https://nvd.nist.gov/vuln/detail/CVE-2024-1"},
+                # A listed host, but the archive URL holds the list's address.
+                {"url": "https://lists.debian.org/list/announce@lists.debian.org/m/1"},
+                "https://security-tracker.debian.org/tracker/CVE-2024-1",
+                "https://advisory.example.com/CVE-2024-1",
+                "https://notgithub.com/advisories/GHSA-1",
+                "https://github.com/advisories/GHSA-1",
+                "https://github.com/owner/repo/commit/0123abc",
+                "https://github.com/someone/proof-of-concept/tree/main/CVE-2024-1",
+                "https://gist.github.com/someone/0123",
+                "mailto:explore@demo.trustedoss.dev",
+                {"title": "no link"},
+            ],
+        },
+    )
+    problems: list[str] = []
+    with _client(server) as client:
+        session = RoleSession(client, "explore", "tok-explore-0123456789")
+        result = capture_role(session, PLAN[2:3], problems)
+    assert problems == []
+    (stored,) = result.files.values()
+    assert stored["body"] == {
+        "id": "p1",
+        "metadata": {"sbom_path": ""},
+        "references": [
+            {"url": "https://nvd.nist.gov/vuln/detail/CVE-2024-1"},
+            "https://security-tracker.debian.org/tracker/CVE-2024-1",
+            "https://github.com/advisories/GHSA-1",
+            "https://github.com/owner/repo/commit/0123abc",
+        ],
+    }
 
 
 def test_a_forbidden_path_is_never_requested(server: FakeServer) -> None:
