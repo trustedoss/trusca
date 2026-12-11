@@ -104,7 +104,7 @@ describe("routes to walk", () => {
 
 describe("paths", () => {
   it("puts the demo under the documentation site", () => {
-    expect(STATIC_DEMO_BASE_PATH).toBe("/trusca/demo/");
+    expect(STATIC_DEMO_BASE_PATH).toBe("/bomlens-portal/demo/");
   });
 
   it("reads one baseUrl and refuses what it cannot use", () => {

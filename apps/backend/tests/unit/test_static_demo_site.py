@@ -490,7 +490,13 @@ def test_install_refuses_a_bundle_built_for_another_site(tmp_path: Path, build: 
 
 
 @pytest.mark.parametrize(
-    "base_path", ["/bomlens-portal/", "/bomlens-portal/docs/", "/bomlens-portal/demo/x/", "/bomlens-portal/demo"]
+    "base_path",
+    [
+        "/bomlens-portal/",
+        "/bomlens-portal/docs/",
+        "/bomlens-portal/demo/x/",
+        "/bomlens-portal/demo",
+    ],
 )
 def test_install_unpacks_only_into_the_demo_folder(
     tmp_path: Path, build: Path, base_path: str
