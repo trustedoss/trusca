@@ -251,6 +251,23 @@ def close_log_file(scan_id: uuid.UUID | str) -> None:
 SCAN_LOG_FILENAME = "scan.log"
 
 
+ATTEMPT_RESTARTED_LINE = "--- attempt restarted ---"
+
+
+def mark_log_restart(scan_id: uuid.UUID | str) -> None:
+    """Separate a re-run's lines from an earlier attempt's in ``scan.log``.
+
+    A scan Celery redelivers (``acks_late`` after a worker died) reuses its
+    scan id, so the new attempt appends to the log the first attempt left.
+    When such a log already exists, one separator line goes in before the new
+    attempt's output. A first run writes nothing.
+    """
+    path = _log_file_path_for(str(scan_id))
+    if path.is_symlink() or not path.is_file():
+        return
+    publish_log(scan_id, stage="pipeline", stream="stdout", line=ATTEMPT_RESTARTED_LINE)
+
+
 def remove_scan_workspace(scan_id: uuid.UUID | str, workspace: Path) -> None:
     """Close the scan's log handle and empty its workspace, keeping ``scan.log``.
 
@@ -266,6 +283,17 @@ def remove_scan_workspace(scan_id: uuid.UUID | str, workspace: Path) -> None:
     it replaces.
     """
     close_log_file(scan_id)
+    if workspace.is_symlink():
+        # Never walk into whatever a symlinked workspace points at.
+        try:
+            workspace.unlink()
+        except OSError as exc:
+            log.warning(
+                "scan_workspace_entry_remove_failed",
+                scan_id=str(scan_id),
+                error=str(exc),
+            )
+        return
     try:
         entries = list(workspace.iterdir())
     except OSError:
@@ -468,6 +496,27 @@ def _truncate_line(line: str, limit: int) -> str:
     return line[:keep] + _TRUNC_SUFFIX
 
 
+def _bound_and_scrub(line: str, limit: int) -> str:
+    """Scrub ``line`` and bound it at ``limit`` chars.
+
+    The line is cut to twice the limit first, so an adversarial multi-MB line
+    cannot make the scrubber's regexes expensive, then scrubbed, then cut to
+    the limit. Scrubbing before the final cut means a credential that
+    straddles the limit is still recognised whole and redacted; cutting first
+    would leave its head (``https://user:pa``) unredacted on the line.
+    """
+    if limit <= 0:
+        return ""
+    head = line[: 2 * limit]
+    scrubbed = _scrub_secrets(head)
+    if len(head) < len(line) and len(scrubbed) <= limit:
+        # Cut before scrubbing, and the redaction shrank it under the limit:
+        # still mark the line as truncated.
+        keep = max(0, limit - len(_TRUNC_SUFFIX))
+        return scrubbed[:keep] + _TRUNC_SUFFIX
+    return _truncate_line(scrubbed, limit)
+
+
 # ---------------------------------------------------------------------------
 # Credential scrubbing (MEDIUM, security review follow-up on ea75d1f)
 # ---------------------------------------------------------------------------
@@ -485,8 +534,9 @@ def _truncate_line(line: str, limit: int) -> str:
 #   - Verbose HTTP logs in any tool can emit ``Authorization: Bearer <token>``.
 #   - Any tool stderr can contain ``https://user:password@host/...`` URLs.
 #
-# We run a scrubber on every line AFTER truncation (so the regex cannot be
-# DoS'd by an unbounded input) but BEFORE both Redis publish AND disk write.
+# We run a scrubber on every line after a coarse cut to twice the line limit
+# (so the regex cannot be DoS'd by an unbounded input) and before the final
+# cut, the Redis publish and the disk write (``_bound_and_scrub``).
 #
 # The scrubber itself (patterns + ``scrub_secrets``) now lives in
 # ``integrations._secret_scrub``: ``integrations/cdxgen.py`` needs the exact
@@ -508,6 +558,7 @@ def publish_log(
     stage: str,
     stream: str,
     line: str,
+    bypass_budget: bool = False,
 ) -> None:
     """Publish a single tool log line to ``scan:<scan_id>:progress``.
 
@@ -526,6 +577,10 @@ def publish_log(
             to ``"stdout"`` (defensive — never block a publish over a typo).
         line:    The raw line text. Truncated to ``SCAN_LOG_LINE_MAX_LEN``
             chars and bounded per-scan by ``SCAN_LOG_MAX_LINES_PER_SCAN``.
+        bypass_budget: Skip the per-scan line cap (and do not count against
+            it). Only for the scan's own failure reason, which must reach the
+            log even when a tool used up the budget. Truncation and scrubbing
+            still apply.
 
     The per-scan publish cap is enforced inside this helper, BEFORE
     serialization, so an over-cap line never touches Redis. The cap is shared
@@ -541,16 +596,15 @@ def publish_log(
         # hits Redis OR the on-disk scan.log. The disk write and the WS frame
         # share the same budget so the downloaded log matches what the user
         # saw on the wire — neither can leak past the cap.
-        if not _bump_log_counter(scan_id_str, limit=scan_limit):
+        if not bypass_budget and not _bump_log_counter(scan_id_str, limit=scan_limit):
             return
 
         safe_stream = stream if stream in _VALID_STREAMS else "stdout"
         safe_stage = str(stage)
-        # Order matters: truncate FIRST (bounds the regex input — adversarial
-        # multi-MB single lines cannot DoS the scrubber), then scrub. The
-        # scrubbed line is what reaches BOTH Redis (live WS) AND the on-disk
-        # ``scan.log`` (durable, downloadable via GET /scans/{id}/log).
-        safe_line = _scrub_secrets(_truncate_line(str(line), line_limit))
+        # The scrubbed, bounded line is what reaches BOTH Redis (live WS) AND
+        # the on-disk ``scan.log`` (durable, downloadable via GET
+        # /scans/{id}/log). See _bound_and_scrub for the order.
+        safe_line = _bound_and_scrub(str(line), line_limit)
         ts = _now_iso()
 
         # Persist to disk FIRST. The WS publish is the live view (a missed

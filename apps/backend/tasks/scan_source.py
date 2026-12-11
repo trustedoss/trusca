@@ -171,6 +171,7 @@ from tasks._progress import (
     make_line_callback as _make_line_callback,
 )
 from tasks._progress import (
+    mark_log_restart,
     remove_scan_workspace,
     reset_log_counter,
 )
@@ -306,6 +307,7 @@ def _run_source_task(self: Any, scan_id: str, *, engine: str) -> None:
 
             _reset_scan_for_rerun(session, scan)
             _mark_running(session, scan)
+            mark_log_restart(scan_uuid)
             project_git_url = project.git_url
             # feat/zip-upload: snapshot the scan_metadata blob while the row is
             # session-attached. After the `with` block the ORM attribute is

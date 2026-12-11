@@ -74,8 +74,10 @@ from services.vulnerability_matching import (
 )
 from tasks._progress import (
     make_line_callback,
+    mark_log_restart,
     publish_progress,
     remove_scan_workspace,
+    reset_log_counter,
 )
 from tasks._registry_auth import registry_auth_dir, sweep_stale_auth_dirs
 from tasks._scan_pipeline import claim_success, mark_failed, publish_failure_log_line
@@ -139,6 +141,10 @@ def _run_container_task(self: Any, scan_id: str, *, engine: str) -> None:
         log.error("scan_container_invalid_scan_id", scan_id=scan_id)
         return
 
+    # Drop any per-scan log-line budget and log handle left from a previous
+    # run on this scan id (acks_late redelivery), as the source task does.
+    reset_log_counter(scan_uuid)
+
     workspace = Path(workspace_root()) / str(scan_uuid)
 
     try:
@@ -198,6 +204,7 @@ def _run_container_task(self: Any, scan_id: str, *, engine: str) -> None:
 
             _reset_for_rerun(session, scan)
             _mark_running(session, scan)
+            mark_log_restart(scan_uuid)
 
         # M1/M2 (concurrency-scaling plan) load-test mode: see
         # tasks.scan_source._run_load_test_delay for the full rationale. Gated

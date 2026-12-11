@@ -335,6 +335,32 @@ async def test_404_envelope_is_byte_identical_across_miss_paths(
     )
 
 
+async def test_symlinked_scan_log_is_refused_with_the_same_404(
+    client: AsyncClient, isolated_workspace: Path
+) -> None:
+    """A ``scan.log`` that is a symlink is refused, even into the root.
+
+    The target here is another scan's log inside the workspace root, so the
+    path-escape check does not fire and ``is_file()`` follows the link: only
+    the symlink check stands between the caller and the other file. The
+    refusal uses the same 404 body as every other miss path.
+    """
+    _, user, project = await _seed(client, role="developer")
+    scan_id = await _seed_scan(client, project_id=project.id)
+    other_id = uuid.uuid4()
+    target = _write_log_file(isolated_workspace, other_id, b"another scan's log\n")
+    link_dir = isolated_workspace / str(scan_id)
+    link_dir.mkdir()
+    (link_dir / "scan.log").symlink_to(target)
+    headers = _bearer_for(user)
+
+    refused = await client.get(f"/v1/scans/{scan_id}/log", headers=headers)
+    missing = await client.get(f"/v1/scans/{uuid.uuid4()}/log", headers=headers)
+
+    assert refused.status_code == 404, refused.text
+    assert refused.content == missing.content
+
+
 # ---------------------------------------------------------------------------
 # 422 — path traversal defense (defense-in-depth)
 # ---------------------------------------------------------------------------

@@ -399,6 +399,12 @@ printf 'header = "Authorization: Bearer %s"\n' "${TRUSTEDOSS_API_KEY}" |
 
 이미 완료된 스캔에 대해 드로어를 다시 열면 DB에서 지속된 단계 전이와 최종 로그 프레임을 재생합니다(`succeeded` 행에서 스피너가 계속 도는 일은 **없습니다** — 단계의 종단 상태가 표시됩니다). 실시간 프레임은 아래의 WebSocket으로 전달됩니다.
 
+### 스캔 로그 내려받기 {#scan-log-download}
+
+스캔 화면(`/scans/<scan-id>`)의 **Download log** 버튼과 `GET /v1/scans/<scan-id>/log`는 스캔 도구의 출력을 일반 텍스트로 돌려줍니다. 한 줄에 한 항목씩 `<timestamp> [<stage>/<stream>] <text>` 형식으로 기록됩니다. 실패한 스캔은 실패 사유도 `stderr`로 이 로그에 남깁니다. 워커가 중단되어 스캔이 다시 실행된 경우에는 `--- attempt restarted ---` 줄로 앞뒤 실행을 구분합니다.
+
+로그는 스캔이 끝난 뒤 일정 시간만 작업 볼륨에 남습니다. 작업 디렉터리 정리 작업은 30분마다 실행되며, 끝난 스캔의 디렉터리가 `WORKSPACE_ORPHAN_MAX_AGE_SECONDS`(기본값 `900`)보다 오래되면 로그까지 함께 지웁니다. 기본값에서는 스캔이 끝난 뒤 최소 15분, 최대 약 45분 동안 로그를 내려받을 수 있습니다. 그 뒤에는, 또는 `SCAN_LOG_PERSIST_ENABLED=false`이면, 내려받기 요청이 `404`를 돌려줍니다. 로그가 필요하면 바로 저장해 두세요. 단계별 결과와 실패 메시지는 스캔 정보에 그대로 남습니다.
+
 ### WebSocket 진행 피드
 
 UI는 단계·진행률 실시간 갱신을 위해 `ws(s)://<host>/ws/scans/{scan_id}`를 구독합니다. 네트워크가 끊어지면 지수 백오프로 자동 재연결합니다. 재연결 시 최신 단계를 다시 발행해 UI가 빠르게 동기화됩니다.

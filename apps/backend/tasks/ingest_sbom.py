@@ -70,6 +70,7 @@ from services.sbom_convert import UnsupportedSbomFormat, to_cyclonedx
 from services.vulnerability_matching import persist_trivy_findings
 from tasks._progress import (
     make_line_callback,
+    mark_log_restart,
     remove_scan_workspace,
     reset_log_counter,
 )
@@ -174,6 +175,7 @@ def ingest_sbom_task(self: Any, scan_id: str) -> None:
 
             _reset_scan_for_rerun(session, scan)
             _mark_running(session, scan)
+            mark_log_restart(scan_uuid)
             project_id = project.id
             # Snapshot the metadata blob while the row is session-attached; after
             # the `with` block the ORM attribute is expired and touching it would

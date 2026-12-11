@@ -184,12 +184,14 @@ def publish_failure_log_line(scan: Scan, message: str) -> None:
     comes and the log download has nothing to serve. The line is tagged with
     the stage the scan was in and goes to stderr, like a tool's error output.
     A multi-line message (git's stderr, say) becomes one log line per line so
-    the file keeps its one-entry-per-line format.
+    the file keeps its one-entry-per-line format. The lines skip the per-scan
+    line cap: a tool that used up the budget must not hide why the scan
+    failed. They are still truncated and scrubbed.
     """
     stage = scan.current_step or "failed"
     for line in message.splitlines() or [message]:
         if line.strip():
-            publish_log(scan.id, stage=stage, stream="stderr", line=line)
+            publish_log(scan.id, stage=stage, stream="stderr", line=line, bypass_budget=True)
 
 
 def record_terminal_failure(scan_uuid: uuid.UUID, message: str) -> None:

@@ -298,3 +298,187 @@ def test_multi_line_failure_reason_becomes_one_log_entry_per_line(
     assert lines[1].endswith(
         "[fetch/stderr] fatal: could not read Username for 'https://github.com'"
     )
+
+
+def test_remove_scan_workspace_unlinks_a_symlinked_workspace_without_entering_it(
+    progress: Any, tmp_path: Path
+) -> None:
+    scan_id = uuid.uuid4()
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "sub").mkdir(parents=True)
+    (elsewhere / "data.txt").write_text("keep")
+    (elsewhere / "sub" / "more.txt").write_text("keep")
+    workspace = tmp_path / str(scan_id)
+    workspace.symlink_to(elsewhere, target_is_directory=True)
+
+    progress.remove_scan_workspace(scan_id, workspace)
+
+    assert not workspace.is_symlink() and not workspace.exists()
+    assert (elsewhere / "data.txt").read_text() == "keep"
+    assert (elsewhere / "sub" / "more.txt").read_text() == "keep"
+
+
+# ---------------------------------------------------------------------------
+# Re-runs on the same scan id
+# ---------------------------------------------------------------------------
+
+
+def test_mark_log_restart_writes_a_separator_only_when_a_log_exists(
+    progress: Any, tmp_path: Path
+) -> None:
+    first_run = uuid.uuid4()
+    progress.mark_log_restart(first_run)
+    assert not (tmp_path / str(first_run)).exists()
+
+    rerun = uuid.uuid4()
+    progress.publish_log(rerun, stage="cdxgen", stream="stdout", line="attempt one")
+    progress.mark_log_restart(rerun)
+
+    lines = (tmp_path / str(rerun) / "scan.log").read_text().splitlines()
+    assert lines[0].endswith("[cdxgen/stdout] attempt one")
+    assert lines[1].endswith(f"[pipeline/stdout] {progress.ATTEMPT_RESTARTED_LINE}")
+
+
+@pytest.mark.parametrize(("module_name", "task_attr", "reset_hook", "recorder"), _TASKS)
+def test_rerun_separates_attempts_and_gets_a_fresh_line_budget(
+    progress: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    module_name: str,
+    task_attr: str,
+    reset_hook: str,
+    recorder: str,
+) -> None:
+    """A redelivered task appends to the earlier attempt's log.
+
+    The earlier attempt used up the whole line budget in this worker process,
+    so the new attempt's lines only reach the log when the task resets the
+    budget at entry.
+    """
+    monkeypatch.setenv("SCAN_LOG_MAX_LINES_PER_SCAN", "2")
+    mod = importlib.import_module(module_name)
+    monkeypatch.setattr(mod, "workspace_root", lambda: str(tmp_path))
+    scan_uuid = uuid.uuid4()
+    workspace = tmp_path / str(scan_uuid)
+    progress.publish_log(scan_uuid, stage="cdxgen", stream="stdout", line="first attempt 1")
+    progress.publish_log(scan_uuid, stage="cdxgen", stream="stdout", line="first attempt 2")
+
+    class _FakeScan:
+        status = "running"
+        project_id = uuid.uuid4()
+        scan_metadata = {"image_ref": "alpine:3.19"}
+        id = scan_uuid
+        ref = None
+
+    class _FakeProject:
+        id = _FakeScan.project_id
+        git_url = None
+
+    @contextmanager
+    def fake_scope() -> Any:
+        class _S:
+            def get(self, model: Any, _ident: Any) -> Any:
+                return _FakeScan() if model.__name__ == "Scan" else _FakeProject()
+
+            def execute(self, *_a: Any, **_k: Any) -> Any:
+                return None
+
+            def commit(self) -> None:
+                pass
+
+        yield _S()
+
+    monkeypatch.setattr(mod, "sync_session_scope", fake_scope)
+    monkeypatch.setattr(mod, reset_hook, lambda *_a: None)
+    monkeypatch.setattr(mod, "_mark_running", lambda *_a: None)
+
+    def pipeline(**_kwargs: Any) -> None:
+        progress.publish_log(scan_uuid, stage="trivy", stream="stdout", line="second attempt")
+        raise RuntimeError("stage crashed")
+
+    monkeypatch.setattr(mod, "_run_pipeline", pipeline)
+    monkeypatch.setattr(mod, recorder, lambda *_a: None)
+
+    getattr(mod, task_attr).run(str(scan_uuid))
+
+    lines = (workspace / "scan.log").read_text().splitlines()
+    assert [line.split(" ", 1)[1] for line in lines] == [
+        "[cdxgen/stdout] first attempt 1",
+        "[cdxgen/stdout] first attempt 2",
+        f"[pipeline/stdout] {progress.ATTEMPT_RESTARTED_LINE}",
+        "[trivy/stdout] second attempt",
+    ]
+
+
+# ---------------------------------------------------------------------------
+# The failure line and the line cap
+# ---------------------------------------------------------------------------
+
+
+def test_failure_reason_reaches_the_log_after_tools_used_up_the_line_cap(
+    progress: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from tasks import _scan_pipeline
+
+    monkeypatch.setenv("SCAN_LOG_MAX_LINES_PER_SCAN", "1")
+    scan_uuid = uuid.uuid4()
+    progress.publish_log(scan_uuid, stage="cdxgen", stream="stdout", line="only line allowed")
+    progress.publish_log(scan_uuid, stage="cdxgen", stream="stdout", line="dropped at the cap")
+
+    class _FakeScan:
+        id = scan_uuid
+        current_step = "cdxgen"
+
+    monkeypatch.setattr(_scan_pipeline, "sync_session_scope", _fake_failure_scope(_FakeScan()))
+    monkeypatch.setattr(_scan_pipeline, "mark_failed", lambda *_a: True)
+
+    _scan_pipeline.record_terminal_failure(
+        scan_uuid, "cdxgen exited 1 cloning https://user:hunter2secret@example.com/x.git"
+    )
+
+    lines = (tmp_path / str(scan_uuid) / "scan.log").read_text().splitlines()
+    assert [line.split(" ", 1)[1] for line in lines] == [
+        "[cdxgen/stdout] only line allowed",
+        "[cdxgen/stderr] cdxgen exited 1 cloning https://***@example.com/x.git",
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Scrub before the final cut
+# ---------------------------------------------------------------------------
+
+
+def test_credential_straddling_the_line_limit_is_redacted_not_cut_in_half(
+    progress: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("SCAN_LOG_LINE_MAX_LEN", "60")
+    scan_uuid = uuid.uuid4()
+    # The password starts before the 60-char limit and ends after it.
+    line = "x" * 30 + " https://user:supersecretpassword@example.com/repo.git"
+    assert line.index("supersecret") < 60 < line.index("@")
+
+    progress.publish_log(scan_uuid, stage="fetch", stream="stderr", line=line)
+
+    written = (tmp_path / str(scan_uuid) / "scan.log").read_text().splitlines()[0]
+    logged = written.split("[fetch/stderr] ", 1)[1]
+    assert "supe" not in logged
+    assert "https://***@" in logged
+    assert len(logged) <= 60
+    assert logged.endswith(progress._TRUNC_SUFFIX)
+
+
+def test_a_line_cut_before_scrubbing_is_still_marked_truncated(
+    progress: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Past twice the limit the line is cut before the scrub; if redaction
+    then shrinks it under the limit, it still carries the truncation mark."""
+    monkeypatch.setenv("SCAN_LOG_LINE_MAX_LEN", "60")
+    scan_uuid = uuid.uuid4()
+    line = "token=" + "a" * 200
+
+    progress.publish_log(scan_uuid, stage="cdxgen", stream="stdout", line=line)
+
+    written = (tmp_path / str(scan_uuid) / "scan.log").read_text().splitlines()[0]
+    logged = written.split("[cdxgen/stdout] ", 1)[1]
+    assert "aaaa" not in logged
+    assert logged.endswith(progress._TRUNC_SUFFIX)

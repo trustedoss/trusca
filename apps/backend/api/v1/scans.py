@@ -19,6 +19,7 @@ necessarily knowing the parent project up front.
 
 from __future__ import annotations
 
+import os
 import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -343,7 +344,10 @@ async def _stream_log_file(path: Path) -> AsyncIterator[bytes]:
         a small async generator that yields cooperatively after each chunk
         the blocking read is negligible vs the network send.
     """
-    with open(path, "rb") as fh:
+    # O_NOFOLLOW: a symlink swapped in after the endpoint's check is refused
+    # at open time instead of followed.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as fh:
         while True:
             chunk = fh.read(_LOG_DOWNLOAD_CHUNK_BYTES)
             if not chunk:
@@ -415,7 +419,18 @@ async def download_scan_log_endpoint(
     # that race window (MEDIUM #2).
     root_str = workspace_root()
     root = Path(root_str).resolve()
-    log_path = (Path(root_str) / str(scan_id) / "scan.log").resolve()
+    unresolved_log_path = Path(root_str) / str(scan_id) / "scan.log"
+    log_path = unresolved_log_path.resolve()
+
+    # The worker only ever writes a regular file here. A symlink in its place
+    # (planted through the shared workspace volume) is refused even when it
+    # points inside the root, so this endpoint never serves another scan's
+    # log or any other file through it.
+    if unresolved_log_path.is_symlink():
+        log.warning("scan_log_symlink_refused", scan_id=str(scan_id))
+        return _scan_log_not_found_response(
+            request, scan_id_for_log=scan_id, reason="symlink_refused"
+        )
 
     if not log_path.is_relative_to(root):
         log.warning(
