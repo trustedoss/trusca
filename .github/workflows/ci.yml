@@ -1778,6 +1778,9 @@ jobs:
         env:
           DEMO_READ_ONLY: "true"
           DEMO_ALLOW_SANDBOX_SCANS: "false"
+          # The capture sends thousands of requests as two users; the per-user
+          # limit would answer some of them 429.
+          RATELIMIT_DISABLED: "1"
         run: |
           set -euo pipefail
           nohup uvicorn main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend.log" 2>&1 &
