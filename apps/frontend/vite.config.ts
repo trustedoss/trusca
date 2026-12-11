@@ -7,7 +7,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   // Public path the build is served from. `/` for every normal deploy; the
   // static demo sets it (with VITE_DEMO_DATA_BASE) to the sub-path it is
-  // published under, e.g. `/trusca/demo/`.
+  // published under, e.g. `/bomlens-portal/demo/`.
   base: process.env.VITE_BASE_PATH || "/",
   plugins: [react()],
   resolve: {

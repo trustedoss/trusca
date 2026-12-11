@@ -1,4 +1,4 @@
-# .trivyignore — TrustedOSS Portal worker image
+# .trivyignore — BomLens Portal worker image
 #
 # Policy:
 #   Each entry MUST include the CVE ID, the bundled artifact + Trivy

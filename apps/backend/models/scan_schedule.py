@@ -15,7 +15,7 @@ without deleting anything, which is why ``is_active`` and ``cadence`` are both
 independently nullable rather than the row's mere existence being the signal.
 
 The columns describe a fixed local time, not a cron expression: this is the
-first schedule TRUSCA ships, one clock reading a day (``daily``) or a week
+first schedule BomLens Portal ships, one clock reading a day (``daily``) or a week
 (``weekly``) is the whole requirement, and a cron parser is a dependency this
 does not need yet. ``timezone`` is the IANA name the hour and weekday are read
 against, so "09:00 Monday" means the same wall-clock moment in Seoul that it

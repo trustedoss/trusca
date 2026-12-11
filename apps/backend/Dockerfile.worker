@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# TrustedOSS Portal — Celery worker image.
+# BomLens Portal — Celery worker image.
 #
 # This image carries the heavy SCA toolchain (cdxgen / scancode / Trivy + JDK
 # + Node + per-ecosystem lockfile resolvers) that backend API containers do

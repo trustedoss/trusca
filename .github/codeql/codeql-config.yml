@@ -1,4 +1,4 @@
-name: TrustedOSS Portal CodeQL config
+name: BomLens Portal CodeQL config
 
 # Paths CodeQL should NOT scan. This file is applied via the advanced CodeQL
 # workflow (.github/workflows/codeql.yml) through the `init` action's

@@ -86,10 +86,10 @@ async def test_about_returns_identity_and_documents(client: AsyncClient) -> None
 
     assert response.status_code == 200
     body = response.json()
-    assert body["product"] == "TRUSCA"
+    assert body["product"] == "BomLens Portal"
     assert body["license_spdx_id"] == "Apache-2.0"
     assert body["copyright"] == "Copyright 2026 BomLens Portal contributors"
-    assert body["source_url"] == "https://github.com/trustedoss/trusca"
+    assert body["source_url"] == "https://github.com/bomlens/bomlens-portal"
     assert body["version"]
 
     ids = [doc["id"] for doc in body["documents"]]

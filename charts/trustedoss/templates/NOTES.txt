@@ -1,4 +1,4 @@
-TrustedOSS Portal ({{ .Chart.Name }}-{{ .Chart.Version }}, app {{ .Chart.AppVersion }}) installed.
+BomLens Portal ({{ .Chart.Name }}-{{ .Chart.Version }}, app {{ .Chart.AppVersion }}) installed.
 
 {{- /*
 S3 (concurrency-scaling-plan-2026-08-22.md §3.2/§4): the single "worker"

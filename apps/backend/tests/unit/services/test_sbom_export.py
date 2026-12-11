@@ -1350,7 +1350,7 @@ async def test_annotation_strips_xml_illegal_control_chars(
 # Round-trip against the 2026 SBOM minimum elements.
 #
 # This is the gate that makes the export-metadata work answerable. Nothing else
-# in the suite compares what TRUSCA EXPORTS against what TRUSCA MEASURES: the
+# in the suite compares what BomLens Portal EXPORTS against what BomLens Portal MEASURES: the
 # baseline lives in services/cisa_conformance.py and the exporter in
 # services/sbom_export.py, and neither imports the other, so an export that
 # quietly stopped satisfying an element would break no test.
@@ -1382,7 +1382,7 @@ _EXPORT_BASELINE = {
     # Empty by construction here: the fixture project has no components, so it
     # declares no dependencies either. A populated export does satisfy this.
     "cisa-component-dependency-relationship": "warn",
-    # Structurally out of reach for this check: TRUSCA signs detached, so an
+    # Structurally out of reach for this check: BomLens Portal signs detached, so an
     # enveloped signature is never present. The guidance file carries the note
     # that tells a reader so.
     "cisa-sbom-author-signature": "warn",

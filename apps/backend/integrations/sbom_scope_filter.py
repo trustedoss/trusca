@@ -21,7 +21,7 @@ BomLens ``build-prep.sh`` (#331/#335/#337/#341):
     ``optional``, so those are dropped too; ``SCAN_SCOPE_FILTER_MAVEN_ENABLED=false``
     is the escape hatch.
   * **Node** — deliberate divergence from BomLens (which re-resolves the
-    production set via ``npm install --omit=dev``): TRUSCA's prep stage
+    production set via ``npm install --omit=dev``): BomLens Portal's prep stage
     already guarantees a ``package-lock.json`` (``_prepare_npm``) and
     :mod:`integrations.npm_lockfile` already classifies every installed
     package as ``required``/``dev``/``optional``/``peer``. We drop a

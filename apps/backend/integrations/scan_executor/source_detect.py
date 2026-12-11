@@ -6,7 +6,7 @@ A faithful Python port of BomLens' ``docker/lib/source-detect.sh`` (SK Telecom,
 Apache-2.0). The shell version is the single source of truth that both the CLI
 and the web UI use so a source scan resolves transitive dependencies the same
 way on either path; we mirror its detection precedence and image map exactly so
-TRUSCA routes a given tree to the same per-environment cdxgen image.
+BomLens Portal routes a given tree to the same per-environment cdxgen image.
 
 Increment 2 only *records* the detected environment (logging + scan_metadata).
 No routing branch is wired yet — the LocalDockerExecutor (increment 3) is the

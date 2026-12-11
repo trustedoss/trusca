@@ -1,4 +1,4 @@
-"""BomLens result completeness in TRUSCA's own records (integrations.bomlens.records).
+"""BomLens result completeness in BomLens Portal's own records (integrations.bomlens.records).
 
 The persist path that writes these records is exercised against a real
 database in ``tests/integration/scan/test_bomlens_result.py``. This file pins
@@ -307,10 +307,10 @@ def test_a_clean_run_did_not_declare_anything_it_missed() -> None:
         (3, None, False, so.COMPONENTS_FOUND),
         # Components win over any empty finding.
         (3, None, True, so.COMPONENTS_FOUND),
-        # The engine's finding decides when TRUSCA could not look.
+        # The engine's finding decides when BomLens Portal could not look.
         (0, None, True, so.EMPTY_WITH_MANIFESTS),
         (0, {"count": 0}, True, so.EMPTY_WITH_MANIFESTS),
-        # Otherwise TRUSCA's own inventory, as in process.
+        # Otherwise BomLens Portal's own inventory, as in process.
         (0, {"count": 2}, False, so.EMPTY_WITH_MANIFESTS),
         (0, None, False, so.EMPTY_NO_MANIFESTS),
     ],

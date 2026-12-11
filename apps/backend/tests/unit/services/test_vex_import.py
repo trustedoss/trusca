@@ -159,7 +159,7 @@ def _openvex_doc(statements: list[dict]) -> dict:
     return {
         "@context": "https://openvex.dev/ns/v0.2.0",
         "@id": "https://trustedoss.io/vex/p/abc",
-        "author": "TrustedOSS Portal",
+        "author": "BomLens Portal",
         "timestamp": "2025-01-02T03:04:05.000Z",
         "version": 1,
         "statements": statements,
@@ -174,7 +174,7 @@ def _cyclonedx_doc(vulns: list[dict]) -> dict:
         "version": 1,
         "metadata": {
             "timestamp": "2025-01-02T03:04:05.000Z",
-            "tools": [{"name": "TrustedOSS Portal"}],
+            "tools": [{"name": "BomLens Portal"}],
         },
         "vulnerabilities": vulns,
     }
@@ -200,7 +200,7 @@ def test_detect_openvex() -> None:
     assert st.target == "not_affected"
     assert st.justification == "not reachable"
     assert origin["id"] == "https://trustedoss.io/vex/p/abc"
-    assert origin["author"] == "TrustedOSS Portal"
+    assert origin["author"] == "BomLens Portal"
 
 
 def test_detect_cyclonedx() -> None:

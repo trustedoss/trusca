@@ -9,11 +9,11 @@ it writes the scan through the same paths the in-process pipeline uses:
 ``persist_trivy_findings`` for vulnerabilities. Nothing here re-implements
 either. Running the image is a later unit; its executor calls
 :func:`apply_bomlens_result` once the run has ended and then continues with the
-stages TRUSCA keeps for itself (signing, approvals, preservation, finalize).
+stages BomLens Portal keeps for itself (signing, approvals, preservation, finalize).
 
 Order matters, and follows the in-process pipeline:
 
-1. The manifest is read and validated first. A manifest TRUSCA cannot trust
+1. The manifest is read and validated first. A manifest BomLens Portal cannot trust
    (missing, malformed, a contract major other than 1, a file that does not
    match its recorded digest) writes nothing at all.
 2. The run's stage records go to ``scan_metadata`` next, in their own
@@ -95,7 +95,7 @@ OS_CONTEXT_BOM_REF: Final = "bomlens-os-context"
 #: pipeline never persisted either.
 _NON_PACKAGE_TYPES: Final = ("file", "operating-system")
 
-#: BomLens writes a component's missing version as this; TRUSCA's persist path
+#: BomLens writes a component's missing version as this; BomLens Portal's persist path
 #: has its own default for a missing version, which is what it should get.
 _UNKNOWN_VERSION: Final = "UNKNOWN"
 
@@ -142,10 +142,10 @@ def engine_record(result: EngineResult) -> dict[str, Any]:
     """The run's provenance, as kept in ``scan_metadata[ENGINE_METADATA_KEY]``.
 
     Every step is listed with its status and reason, including the ones that
-    map to no TRUSCA stage, so nothing the engine reported is lost in the
+    map to no BomLens Portal stage, so nothing the engine reported is lost in the
     translation. ``detail`` is left out: it carries tool messages (network
     addresses, file names) that do not belong in a row users can read. The
-    detail of a step that became a TRUSCA stage degradation is the exception,
+    detail of a step that became a BomLens Portal stage degradation is the exception,
     kept with that outcome once cut and scrubbed
     (``integrations.bomlens.stages.step_detail``), because without it a
     degraded ``generate`` does not say why. ``scan-security`` is never one, so
@@ -351,7 +351,7 @@ def trivy_report_problem(report: dict[str, Any], *, sbom_has_components: bool) -
 
 
 def _keep_verified(artifact_dir: Path, verified: VerifiedOutput) -> Path:
-    """Write the bytes that were checked to a file TRUSCA owns, and return it.
+    """Write the bytes that were checked to a file BomLens Portal owns, and return it.
 
     The artifact row then points at exactly what was hashed and parsed, never
     at the engine's folder, where a file could change after it was read.
@@ -439,7 +439,7 @@ def _record_result_completeness(
 
     On the caller's session, so the records commit with the components they
     describe. The persist path may have written its own ``license_enrichment``
-    a moment ago (TRUSCA's registry lookups for what is still unlicensed);
+    a moment ago (BomLens Portal's registry lookups for what is still unlicensed);
     the engine's is merged into it rather than replacing it.
     """
     scan = session.get(Scan, scan_uuid)

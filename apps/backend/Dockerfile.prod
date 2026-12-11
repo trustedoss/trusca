@@ -1,4 +1,4 @@
-# TrustedOSS Portal — backend (production image).
+# BomLens Portal — backend (production image).
 #
 # Goals vs. the dev Dockerfile:
 #   - Multi-stage so the runtime image doesn't carry build-essential / gcc.

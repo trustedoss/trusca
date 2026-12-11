@@ -15,7 +15,7 @@ Feed: ``https://epss.empiricalsecurity.com/epss_scores-current.csv.gz``
 EPSS is stewarded by the EPSS Special Interest Group at FIRST
 (https://www.first.org/epss); the scores are generated and published by
 Empirical Security. FIRST asks that attribution be given where possible when
-EPSS data is used in a product; TRUSCA carries it in
+EPSS data is used in a product; BomLens Portal carries it in
 ``THIRD_PARTY_NOTICES.md``, in the data-sources reference page, and here. The
 citation FIRST supplies is:
 
@@ -23,8 +23,8 @@ citation FIRST supplies is:
     Idris Adjerid (2021), Exploit Prediction Scoring System,
     Digital Threats Research and Practice, 2(3)
 
-TRUSCA claims no ownership of this data, and neither FIRST nor Empirical
-Security endorses TRUSCA. Nothing is redistributed: each installation fetches
+BomLens Portal claims no ownership of this data, and neither FIRST nor Empirical
+Security endorses BomLens Portal. Nothing is redistributed: each installation fetches
 the CSV itself into its own database, and the file is not vendored into the
 source tree, the images, or any release artefact.
 

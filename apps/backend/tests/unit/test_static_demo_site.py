@@ -175,8 +175,8 @@ def test_base_url_reader_matches_the_frontend_one() -> None:
     [
         "url: 'x'",
         'baseUrl: "/a/",\n  baseUrl: "/b/",',
-        'baseUrl: "trusca/",',
-        'baseUrl: "/trusca",',
+        'baseUrl: "bomlens-portal/",',
+        'baseUrl: "/bomlens-portal",',
     ],
 )
 def test_base_url_refuses_what_it_cannot_use(config: str) -> None:

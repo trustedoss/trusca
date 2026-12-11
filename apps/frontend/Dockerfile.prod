@@ -1,4 +1,4 @@
-# TrustedOSS Portal — frontend (production image).
+# BomLens Portal — frontend (production image).
 #
 # Multi-stage build:
 #   1. `build`   — node:20.18.1-alpine, runs `npm ci && npm run build` to

@@ -2,10 +2,10 @@
 # Copyright 2026 BomLens Portal contributors
 """Vendored data files must not carry the upstream product name or its paths.
 
-TRUSCA vendors several data files from the sibling project BomLens. Some of
-their strings are served straight to TRUSCA users — the regulatory crosswalk's
-disclaimer is rendered on the conformance panel — and one of them shipped
-reading "BomLens does not certify...", so a TRUSCA user was shown a legal
+BomLens Portal vendors several data files from the sibling project BomLens. Some of
+their strings are served straight to BomLens Portal users (the regulatory crosswalk's
+disclaimer is rendered on the conformance panel), and one of them shipped
+reading "BomLens does not certify...", so a BomLens Portal user was shown a legal
 notice in another product's name.
 
 The guard is deliberately shaped the way it is:
@@ -22,8 +22,8 @@ The guard is deliberately shaped the way it is:
 Attribution is NOT what this guard removes. Crediting upstream is an
 Apache-2.0 §4(d) obligation and lives in THIRD_PARTY_NOTICES.md and in module
 docstrings — neither of which is served to users. What must not appear is
-upstream's name in strings TRUSCA presents as its own, or upstream's internal
-file paths in documentation of TRUSCA's own layout.
+upstream's name in strings BomLens Portal presents as its own, or upstream's internal
+file paths in documentation of BomLens Portal's own layout.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ import pytest
 
 _SERVICES = Path(__file__).resolve().parents[3] / "services"
 
-# Upstream property names TRUSCA matches on. These are upstream's wire format,
+# Upstream property names BomLens Portal matches on. These are upstream's wire format,
 # not branding: a SBOM produced by BomLens carries `bomlens:generationContext`,
 # and services/g7_conformance.py matches that name EXACTLY. Renaming it here
 # would silently stop recognising those documents.
@@ -58,8 +58,8 @@ _UPSTREAM_PROPERTY = re.compile(r"bomlens:[A-Za-z][A-Za-z0-9_]*")
 # lives in THIRD_PARTY_NOTICES.md under "vendored verbatim".
 _VERBATIM_CONTRACT = frozenset({"eol/eol_purl_map.json"})
 
-# Upstream's own file names. Naming one inside a TRUSCA data file describes
-# TRUSCA's layout wrongly; the equivalent statement belongs in the attribution
+# Upstream's own file names. Naming one inside a BomLens Portal data file describes
+# BomLens Portal's layout wrongly; the equivalent statement belongs in the attribution
 # file, which is not walked here.
 _UPSTREAM_PATHS = re.compile(
     r"docker/lib/|docker/build-|validate-sbom\.sh|enrich-[a-z-]+\.sh"
@@ -116,7 +116,7 @@ def test_no_upstream_product_name(path: Path) -> None:
             offenders.append(f"{json_path}: {text[:120]}")
 
     assert not offenders, (
-        f"{path.name} names the upstream product in strings TRUSCA serves as "
+        f"{path.name} names the upstream product in strings BomLens Portal serves as "
         f"its own. Rewrite them; attribution belongs in THIRD_PARTY_NOTICES.md, "
         f"not in the payload:\n" + "\n".join(offenders)
     )
@@ -156,7 +156,7 @@ def test_no_upstream_file_paths(path: Path) -> None:
     ]
 
     assert not offenders, (
-        f"{path.name} documents TRUSCA's layout using upstream's paths:\n"
+        f"{path.name} documents BomLens Portal's layout using upstream's paths:\n"
         + "\n".join(offenders)
     )
 

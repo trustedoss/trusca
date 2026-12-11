@@ -27,7 +27,7 @@ settings mount roles. The vocabulary test compares the reader's enums to it.
 
 ## How each plan was captured
 
-The flags are the ones TRUSCA's own runner gave a PLAN container, which the
+The flags are the ones BomLens Portal's own runner gave a PLAN container, which the
 `bomlens-runner` package that replaced it gives as well:
 
 ```sh
@@ -103,10 +103,10 @@ plans differed in more than the image fields and the contract version:
   `gradle-init-script-kts`, `gradle-init`). The `1.13.2` reader refused every
   such plan, for the unknown roles and for the cache under `/tmp`.
 - Stage 1's `env_passthrough` adds `BOMLENS_INCLUDE_DEV_DEPENDENCIES`, which
-  is not on TRUSCA's allow list.
+  is not on BomLens Portal's allow list.
 - Stage 2's `env` adds `CYCLONEDX_SPEC_VERSION=1.6`, and its
   `env_passthrough` adds `NVD_API_KEY` and stage 1's settings. Stage 2 runs
-  with TRUSCA's own environment, so neither reaches the container.
+  with BomLens Portal's own environment, so neither reaches the container.
 - `env_from_caller` (stage 1, `BOMLENS_GUARD_ID`) and `env_from_stage1`
   (stage 2, now also `BOMLENS_STAGE1_REUSED`) describe what the caller sets;
   the reader ignores them.

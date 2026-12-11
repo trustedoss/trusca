@@ -1,4 +1,4 @@
-# TrustedOSS Portal - daily demo dataset reset for a read-only demo host.
+# BomLens Portal - daily demo dataset reset for a read-only demo host.
 #
 # Runs scripts.reset_demo INSIDE the backend container, so it bypasses the
 # HTTP DEMO_READ_ONLY guard entirely (reset_demo talks to Postgres directly).

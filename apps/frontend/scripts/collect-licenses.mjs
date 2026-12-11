@@ -161,7 +161,7 @@ export function collect(lock, { root = FRONTEND_ROOT, fsApi = fs } = {}) {
 
 export function render(entries) {
   const header =
-    "Third-party software in the TRUSCA frontend bundle\n" +
+    "Third-party software in the BomLens Portal frontend bundle\n" +
     `${entries.length} packages from the production dependency tree, with their licences.\n\n`;
   return header + entries.map(formatEntry).join("\n");
 }

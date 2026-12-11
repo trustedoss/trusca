@@ -1,4 +1,4 @@
-# TrustedOSS Portal — Locust load tests
+# BomLens Portal Locust load tests
 
 Manual load-test harness. **Not** part of CI: Locust is resource-intensive and even the smallest (capacity) stage below needs a beefy host or a staging environment that does not share runners with PR builds.
 

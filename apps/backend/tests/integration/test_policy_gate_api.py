@@ -591,7 +591,7 @@ async def test_post_pr_comment_posted_writes_audit_row(client, monkeypatch) -> N
             status="posted",
             comment_id=987654,
             comment_url="https://github.com/trustedoss/portal/pull/42#issuecomment-987654",
-            body_preview="TRUSCA gate summary",
+            body_preview="BomLens Portal gate summary",
         )
 
     monkeypatch.setattr(pg, "post_pr_comment", _fake_post)

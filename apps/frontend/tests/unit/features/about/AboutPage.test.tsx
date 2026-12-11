@@ -44,14 +44,14 @@ function doc(overrides: Partial<NoticeDocument> = {}): NoticeDocument {
     id: overrides.id ?? "license",
     title: overrides.title ?? "Apache License, Version 2.0",
     filename: overrides.filename ?? "LICENSE",
-    description: overrides.description ?? "The license TRUSCA is under.",
+    description: overrides.description ?? "The license BomLens Portal is under.",
     size_bytes: overrides.size_bytes === undefined ? 11291 : overrides.size_bytes,
   };
 }
 
 function about(overrides: Partial<About> = {}): About {
   return {
-    product: "TRUSCA",
+    product: "BomLens Portal",
     version: "2.3.0-dev",
     commit: "a0d2bab",
     built_at: "2026-09-06T02:11:00Z",
@@ -59,7 +59,7 @@ function about(overrides: Partial<About> = {}): About {
     license_name: "Apache License, Version 2.0",
     license_url: "https://www.apache.org/licenses/LICENSE-2.0",
     copyright: "Copyright 2026 BomLens Portal contributors",
-    source_url: "https://github.com/trustedoss/trusca",
+    source_url: "https://github.com/bomlens/bomlens-portal",
     documents: overrides.documents ?? [
       doc(),
       doc({ id: "notice", title: "Notice", filename: "NOTICE", size_bytes: 631 }),
@@ -97,7 +97,7 @@ describe("AboutPage", () => {
   it("renders the deployment's identity", async () => {
     renderPage();
 
-    expect(await screen.findByTestId("about-product")).toHaveTextContent("TRUSCA");
+    expect(await screen.findByTestId("about-product")).toHaveTextContent("BomLens Portal");
     expect(screen.getByTestId("about-version")).toHaveTextContent("2.3.0-dev");
     expect(screen.getByTestId("about-commit")).toHaveTextContent("a0d2bab");
     // formatAbsoluteTime renders in the reader's locale/zone, so this asserts
@@ -112,7 +112,7 @@ describe("AboutPage", () => {
     );
     expect(screen.getByTestId("about-source-link")).toHaveAttribute(
       "href",
-      "https://github.com/trustedoss/trusca",
+      "https://github.com/bomlens/bomlens-portal",
     );
   });
 

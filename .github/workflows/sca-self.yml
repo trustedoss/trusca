@@ -1,6 +1,6 @@
 name: SCA self-scan
 
-# Phase 8 PR #25 — Dog-food SCA on the TrustedOSS Portal repo itself.
+# Phase 8 PR #25: dog-food SCA on the BomLens Portal repo itself.
 #
 # Runs nightly at 07:00 UTC and on-demand. Generates a CycloneDX SBOM
 # with cdxgen (the same tool the portal ships to end users), feeds it
@@ -192,7 +192,7 @@ jobs:
           The nightly SCA self-scan (\`.github/workflows/sca-self.yml\`,
           run [\`${GITHUB_RUN_ID}\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}))
           detected **${CRITICAL_COUNT}** Critical-severity vulnerabilities in the
-          dependency tree of \`trusca\` itself.
+          dependency tree of \`bomlens-portal\` itself.
 
           ## Findings
 
@@ -221,7 +221,7 @@ jobs:
           # was lost while the job only showed red.
           gh label create "$ISSUE_LABEL" --force \
             --color B60205 \
-            --description "Auto-managed alert for critical findings in TRUSCA's own dependencies"
+            --description "Auto-managed alert for critical findings in BomLens Portal's own dependencies"
 
           # Search for an existing open issue with our label. `gh` returns
           # JSON; we pick the first match. The label-based lookup is

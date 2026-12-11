@@ -211,7 +211,7 @@ def test_a_clean_run_persists_components_findings_and_its_records(
         "sbom_cyclonedx": recorded["sbom.cyclonedx"],
         "trivy_sbom_report": recorded["vulnerabilities.trivy"],
     }
-    # The rows point at TRUSCA's copy of the verified bytes, outside the
+    # The rows point at BomLens Portal's copy of the verified bytes, outside the
     # engine's folder, and the copy is byte-identical to what was checked.
     for kind, path in _artifact_files(sync_session, scan_id).items():
         assert folder.resolve() not in path.resolve().parents, kind
@@ -652,7 +652,7 @@ def test_a_source_that_declared_dependencies_and_yielded_none(
     tmp_path: Path, sync_session: Session
 ) -> None:
     """Lock-less Poetry project with only a ranged pin: BomLens says generate
-    degraded (no_components), and TRUSCA records it under that reason and
+    degraded (no_components), and BomLens Portal records it under that reason and
     reads the empty result as empty_with_manifests even with no inventory."""
     from tasks.bomlens_result import apply_bomlens_result, bomlens_component_outcome
 

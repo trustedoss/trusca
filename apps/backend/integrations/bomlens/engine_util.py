@@ -5,7 +5,7 @@
 Pure functions with no container in them: the mirror prefix, the image
 reference, a proxy that names the worker itself, the age limit of the Trivy
 database and the cleaned last lines of a container's output. They were part of
-TRUSCA's own runner and are kept as they were written, with their tests.
+BomLens Portal's own runner and are kept as they were written, with their tests.
 """
 
 from __future__ import annotations
@@ -173,7 +173,7 @@ _IMAGE_REF_RE: Final = re.compile(
 _IMAGE_REF_MAX_CHARS: Final = 512
 
 
-#: The syft source scheme TRUSCA hands every image reference with.
+#: The syft source scheme BomLens Portal hands every image reference with.
 REGISTRY_SCHEME: Final = "registry:"
 
 

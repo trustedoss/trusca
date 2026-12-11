@@ -9,7 +9,7 @@
       "components": [
         {
           "type": "application",
-          "name": "trusca-test-fixture",
+          "name": "bomlens-portal-test-fixture",
           "version": "1.0.0"
         }
       ]

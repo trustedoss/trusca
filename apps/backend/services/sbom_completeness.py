@@ -17,7 +17,7 @@ verdict can be based on is what the scan recorded about itself, so:
 * A scan that predates the stage record (no ``stage_timings``) is ``unknown``,
   because an absent ``stage_outcomes`` then means "not recorded", not "nothing
   degraded".
-* A document TRUSCA did not generate (an ingested SBOM) is ``unknown``.
+* A document BomLens Portal did not generate (an ingested SBOM) is ``unknown``.
 * A stage that can lose dependency information and reported a failure makes the
   set ``incomplete``. Stages that can only add (the scope filter) or that do not
   touch the inventory (signing, licenses) are not counted.

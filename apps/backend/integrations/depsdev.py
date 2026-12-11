@@ -281,12 +281,12 @@ def _safe_link(url: object) -> str | None:
     """``url`` if it uses one of :data:`_SAFE_LINK_SCHEMES`, else ``None``.
 
     deps.dev's ``links`` array is registry metadata the package's own
-    author controls, not something TRUSCA validated --
+    author controls, not something BomLens Portal validated --
     ``ExternalPackageLookupPage`` renders it straight into an anchor
     ``href``. A ``javascript:`` (or other script-executing) scheme there
     would be the first fully author-controlled URL this app has ever
     rendered as a link: every other href in the app comes from a value a
-    TRUSCA user typed, not a third party's registry entry.
+    BomLens Portal user typed, not a third party's registry entry.
     """
     if not isinstance(url, str):
         return None

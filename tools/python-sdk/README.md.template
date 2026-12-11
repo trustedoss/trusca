@@ -1,6 +1,6 @@
 # bomlens_portal_client
 
-Official Python client for the [TRUSCA](https://github.com/bomlens/bomlens-portal) REST API, generated from the project's published OpenAPI spec with [OpenAPI Generator](https://openapi-generator.tech/).
+Official Python client for the [BomLens Portal](https://github.com/bomlens/bomlens-portal) REST API, generated from the project's published OpenAPI spec with [OpenAPI Generator](https://openapi-generator.tech/).
 
 ## Install
 
@@ -76,7 +76,7 @@ FastAPI derives each operation id from its Python function's own name, so `trigg
 
 ## Regenerating this SDK
 
-This package is not committed to the `trusca` repository (see `tools/python-sdk/generate.sh`'s own comment for why). To build it yourself, from a checkout of the version you want:
+This package is not committed to the `bomlens-portal` repository (see `tools/python-sdk/generate.sh`'s own comment for why). To build it yourself, from a checkout of the version you want:
 
 ```bash
 bash tools/python-sdk/generate.sh 2.2.0
@@ -86,4 +86,4 @@ Requires Node (for the generator) and a JVM (the generator itself runs on one â€
 
 ## License
 
-Apache-2.0, same as [TRUSCA](https://github.com/bomlens/bomlens-portal) itself.
+Apache-2.0, same as [BomLens Portal](https://github.com/bomlens/bomlens-portal) itself.

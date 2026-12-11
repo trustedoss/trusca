@@ -4,8 +4,8 @@
 
 The package runs the engine's execution plan, stage 1 and stage 2 or the image
 scan in containers and removes them again. This module is the only place that
-imports it. It builds the package's policy from TRUSCA's settings, keeps the
-checks the package does more loosely than TRUSCA did, and turns its outcomes
+imports it. It builds the package's policy from BomLens Portal's settings, keeps the
+checks the package does more loosely than BomLens Portal did, and turns its outcomes
 and errors into the ones the scan tasks already handle.
 
 What stays here, on purpose:
@@ -13,7 +13,7 @@ What stays here, on purpose:
 * the mirror prefix check (:func:`stage1_image_prefix`): the package admits a
   prefix that is only a registry host, which would allow every image in it;
 * the refusal of a run whose stage 1 could not start: the package carries on
-  with stage 2 then (a reduced scan), TRUSCA fails the scan, as before;
+  with stage 2 then (a reduced scan), BomLens Portal fails the scan, as before;
 * the refusal of a missing Trivy database, and of the compose networks of the
   database and the Docker API as an egress network;
 * the last lines the result container printed, cleaned of credentials and
@@ -97,7 +97,7 @@ log = structlog.get_logger("integrations.bomlens.engine")
 
 #: Docker networks that are the compose files' own (database, Docker API), on
 #: top of the ones the package refuses (``host``, ``none``, ``bridge``,
-#: ``default``). An engine container on either would reach TRUSCA's database.
+#: ``default``). An engine container on either would reach BomLens Portal's database.
 REFUSED_NETWORKS: Final = ("trustedoss", "trustedoss-docker-api")
 
 #: The label that scopes engine containers to this installation
@@ -220,7 +220,9 @@ def _worker_env(
 def _resolve_secret(ref: SecretRef) -> str:
     """Answer a :class:`SecretRef` from the worker's environment."""
     if ref.name != _WORKER_SECRETS:
-        raise BomLensEngineError("an engine setting refers to a secret store TRUSCA does not have")
+        raise BomLensEngineError(
+            "an engine setting refers to a secret store BomLens Portal does not have"
+        )
     value = os.environ.get(ref.key)
     if value is None:
         raise BomLensEngineError("an engine setting refers to a variable the worker does not have")
@@ -341,7 +343,7 @@ def _volumes(
 def build_policy(
     *, deep_license: bool, include_non_shipped: bool
 ) -> tuple[RunnerPolicy, DockerOptions | KubernetesOptions]:
-    """The package's policy and backend options from TRUSCA's settings, read per call."""
+    """The package's policy and backend options from BomLens Portal's settings, read per call."""
     prefix = stage1_image_prefix(bomlens_stage1_image_prefix())
     getuid, getgid = getattr(os, "getuid", None), getattr(os, "getgid", None)
     if getuid is None or getgid is None:
@@ -505,7 +507,7 @@ def _fresh_verified_dir(scan_dir: Path) -> Path:
 
 
 def _failure(exc: PackageError, output: _Output) -> Exception:
-    """The TRUSCA error for a package error."""
+    """The BomLens Portal error for a package error."""
     if isinstance(exc, ScanCancelled):
         return EngineScanCancelled("the scan was cancelled")
     if isinstance(exc, PackageWroteNoResult):
@@ -609,7 +611,7 @@ class _RecordingBackend:
     def run(self, spec: Any, on_line: Callable[[str], None], cancelled: Callable[[], bool]) -> Any:
         if spec.network == "egress" and self._named and not self._egress_network:
             # Refused before the container exists, as the stage that needs the
-            # package registries must not be put on a network TRUSCA did not choose.
+            # package registries must not be put on a network BomLens Portal did not choose.
             raise BomLensEngineError(
                 "this stage needs the package registries and SCAN_BOMLENS_NETWORK is not set"
             )
@@ -705,7 +707,7 @@ def _check_stage1(stages: dict[str, _Stage]) -> None:
 
     The package then runs stage 2 on what is left, which is a reduced scan.
     A container that cannot start is also what a changed mount or a missing
-    network looks like, so TRUSCA fails the scan instead.
+    network looks like, so BomLens Portal fails the scan instead.
     """
     stage = stages.get("stage1")
     if stage is not None and stage.start_error:

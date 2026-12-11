@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from core.product_identity import PRODUCT_NAME, PRODUCT_URL
 from services import about_service
 from services.about_service import (
     NOTICE_DOCUMENTS,
@@ -115,7 +116,7 @@ def test_candidates_still_reach_the_repo_root_in_a_checkout(tmp_path: Path) -> N
     ``/System/Volumes/Data/home/...``, which would make this assert about the
     host rather than about the walk.
     """
-    repo_root = tmp_path / "work" / "trusca"
+    repo_root = tmp_path / "work" / "bomlens-portal"
     module = repo_root / "apps" / "backend" / "services" / "about_service.py"
 
     candidates = notice_dir_candidates(module)
@@ -264,12 +265,18 @@ def test_product_identity_matches_the_repository_notices() -> None:
     identity = product_identity()
     base = notice_dir()
     assert base is not None
+    notice = (base / "NOTICE").read_text(encoding="utf-8")
 
-    assert identity["product"] == "TRUSCA"
+    assert identity["product"] == PRODUCT_NAME == "BomLens Portal"
+    assert identity["source_url"] == PRODUCT_URL == "https://github.com/bomlens/bomlens-portal"
     assert identity["license_spdx_id"] == "Apache-2.0"
-    assert identity["copyright"] in (base / "NOTICE").read_text(encoding="utf-8")
+    assert identity["copyright"] in notice
     assert identity["copyright"] in (base / "LICENSE").read_text(encoding="utf-8")
-    assert identity["source_url"] in (base / "NOTICE").read_text(encoding="utf-8")
+    # NOTICE takes the new name and address in the copyright-notice change.
+    # Until that lands it names only the old address, which redirects here.
+    if "BomLens Portal" in notice:
+        assert identity["product"] in notice
+        assert identity["source_url"] in notice
     assert identity["version"]
     # O11: unset in this test environment, so both read "unknown" rather than
     # being absent from the dict entirely (a KeyError here would mean the

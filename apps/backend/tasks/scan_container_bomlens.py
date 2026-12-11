@@ -7,7 +7,7 @@ either engine, then hands an engine scan here. One container does the scan:
 the BomLens image in ``MODE=IMAGE`` reads the image from its registry (syft),
 reads the Debian packages' licences (Trivy) and matches the SBOM against the
 worker's Trivy database (``integrations.bomlens.engine.run_image``).
-TRUSCA then persists the result through the same adapter a BomLens source scan
+BomLens Portal then persists the result through the same adapter a BomLens source scan
 uses (``tasks.bomlens_result.apply_bomlens_result``): components, declared
 licences, dependency edges, vulnerabilities, the image OS, stage outcomes, and
 the rule that a vulnerability scan that did not end ``ok`` fails the scan.

@@ -25,7 +25,7 @@ one.
 Two axes, not four
 ------------------
 Upstream also judges model file security (``bomlens:hf:scan:*``) and dataset tag
-signals, both read from properties that BomLens's own collectors stamp. TRUSCA
+signals, both read from properties that BomLens's own collectors stamp. BomLens Portal
 does not produce those properties, so an axis built on them would be empty for
 every SBOM its users actually upload. The registry keeps their data so the axes
 can be added later without re-vendoring.

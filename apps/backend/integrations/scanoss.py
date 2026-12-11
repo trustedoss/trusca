@@ -19,7 +19,7 @@ hashes) to the external API at ``SCANOSS_API_URL`` (``https://api.osskb.org`` by
 default). It does NOT upload the source itself, and it does NOT upload the SBOM —
 only the hash fingerprints leave the worker. Even so, fingerprints are derived
 from the code, so this is EXTERNAL EGRESS and is therefore OFF BY DEFAULT.
-TRUSCA is an on-prem persistent portal (unlike BomLens, a local CLI), so we do
+BomLens Portal is an on-prem persistent portal (unlike BomLens, a local CLI), so we do
 not mirror BomLens's default-ON behaviour: an operator must consciously opt in,
 and can point ``SCANOSS_API_URL`` at a self-hosted SCANOSS server to keep
 fingerprints on-premises. When disabled, this adapter runs NO subprocess and

@@ -13,7 +13,7 @@
  *
  * Vendored from BomLens (SK Telecom, Apache-2.0) —
  * `sbom-tools/docker/web/frontend/src/lib/conformance.ts` — and adapted to
- * TRUSCA's `SbomConformanceCheck` type (optional `cluster`/`source` fields
+ * BomLens Portal's `SbomConformanceCheck` type (optional `cluster`/`source` fields
  * that the 9 core format checks omit). Semantics are unchanged: the cluster
  * order mirrors the backend's `services/g7_registry.json` cluster id order
  * (pinned by `tests/unit/contracts/catalogMirrors.test.ts`).

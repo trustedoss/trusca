@@ -598,7 +598,7 @@ def test_verified_copies_live_outside_every_engine_mount(
 def test_the_engine_s_empty_finding_decides_the_component_outcome(
     monkeypatch: pytest.MonkeyPatch, _engine_env: Path, sync_session: Session
 ) -> None:
-    """The captured run declared dependencies and resolved none. TRUSCA's own
+    """The captured run declared dependencies and resolved none. BomLens Portal's own
     inventory is not given here, so only the engine's finding can make the
     outcome say "manifests but no components"."""
     docker = (

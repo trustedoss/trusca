@@ -2,7 +2,7 @@
 
 The persist path is exercised against a real database in
 ``tests/integration/scan/test_bomlens_result.py``. This file pins the rules on
-their own and the places the contract's vocabulary meets TRUSCA's.
+their own and the places the contract's vocabulary meets BomLens Portal's.
 """
 
 from __future__ import annotations
@@ -119,8 +119,8 @@ def test_the_newest_captures_come_from_the_pinned_images() -> None:
 def test_a_real_go_run_records_the_go_vulndb_step_and_leaves_the_stage_outcomes_empty() -> None:
     """BomLens v1.15.1 dated the Go vulnerability database from the export, so
     a Go source scan is ``succeeded`` and ``go-vulndb`` is ``ok``. Until then
-    every Go scan was recorded as degraded. ``go-vulndb`` has no TRUSCA stage,
-    and its output (role ``vulnerabilities.other``) is not one TRUSCA reads."""
+    every Go scan was recorded as degraded. ``go-vulndb`` has no BomLens Portal stage,
+    and its output (role ``vulnerabilities.other``) is not one BomLens Portal reads."""
     result = contract.parse_manifest(_manifest("source-go-vulndb"))
     step = result.step("go-vulndb")
     assert step is not None
@@ -201,7 +201,7 @@ def test_a_trivy_database_past_its_age_fails_the_vulnerability_scan() -> None:
 
 def test_every_contract_reason_but_no_input_is_a_portal_stage_reason() -> None:
     """A step with nothing to read did not degrade; every other reason is one
-    TRUSCA can record and label."""
+    BomLens Portal can record and label."""
     assert set(so.STAGE_REASONS) == set(contract.STEP_REASONS) - {"no_input"}
 
 

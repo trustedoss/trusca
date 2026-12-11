@@ -284,7 +284,7 @@ def enclosing(windows: dict[str, Window]) -> dict[str, str]:
     """``{stage: the largest other stage whose window contains it}``.
 
     The BomLens engine reports some stages from its own step times, inside the
-    window TRUSCA recorded around the container that ran them (and one engine
+    window BomLens Portal recorded around the container that ran them (and one engine
     window can hold another). Such a stage is shown, but its time is not added
     to the rest; the largest container names the stage whose time is.
     """
@@ -492,10 +492,10 @@ def timing_section(rows: list[Row], log: dict[str, list[Container]]) -> list[str
         "Seconds per stage from each scan row's `stage_timings`, and the share "
         "of the scan's start-to-end time. A stage marked `(in X)` ran inside "
         "stage X's window: BomLens reports it from its own step times, within "
-        "the window TRUSCA recorded around the engine container, so it is not "
+        "the window BomLens Portal recorded around the engine container, so it is not "
         "added to the other stages. `other` is scan time no stage covers. "
         "On the BomLens side `prep`, `cdxgen` and `scancode` are the windows "
-        "TRUSCA records around the plan, stage 1 and stage 2 containers, image "
+        "BomLens Portal records around the plan, stage 1 and stage 2 containers, image "
         "checks and pulls included; `scancode` also covers storing the result.",
         "",
         "The container table comes from the engine worker's log. The seconds "

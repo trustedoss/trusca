@@ -1,4 +1,4 @@
-# Semgrep ignore list — TrustedOSS Portal
+# Semgrep ignore list — BomLens Portal
 #
 # Each entry must be either a glob pattern (one per line) or a comment.
 # We use this for non-product material that semgrep happens to scan but

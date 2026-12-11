@@ -301,10 +301,10 @@
       # portal's GATE_INCOMPLETE_SCAN_ENABLED decision, already in `gate`.
       case "$outcome" in
         empty_with_manifests)
-          echo "WARNING: TRUSCA found no components although the source declares dependencies (empty_with_manifests). Every count is 0 for that reason, so gate=$gate is not a clean result. Check the scan log."
+          echo "WARNING: BomLens Portal found no components although the source declares dependencies (empty_with_manifests). Every count is 0 for that reason, so gate=$gate is not a clean result. Check the scan log."
           ;;
         empty_no_manifests)
-          echo "WARNING: TRUSCA found no components and no dependency manifest it reads (empty_no_manifests). Check that TRUSCA supports this build system before treating gate=$gate as a pass."
+          echo "WARNING: BomLens Portal found no components and no dependency manifest it reads (empty_no_manifests). Check that BomLens Portal supports this build system before treating gate=$gate as a pass."
           ;;
       esac
       # The steps below share this shell and read these variables.
@@ -465,7 +465,7 @@
     - |
       # An older runner ignores GIT_STRATEGY: empty and checks the repository out.
       if [ -e .git ]; then
-        echo "WARNING: TRUSCA upload skipped: the job has a checkout (needs GitLab Runner 17.3 or later)"
+        echo "WARNING: BomLens Portal upload skipped: the job has a checkout (needs GitLab Runner 17.3 or later)"
         exit 0
       fi
       case "${CI_PIPELINE_SOURCE:-}" in
@@ -486,7 +486,7 @@
       # not on its command line.
       (
         set +ex
-        warn() { echo "WARNING: TRUSCA upload: $*"; }
+        warn() { echo "WARNING: BomLens Portal upload: $*"; }
         dir="${TRUSTEDOSS_SARIF_DIR:-trustedoss-sarif}"
         key="${TRUSTEDOSS_API_KEY:-}"
         baseline=false
@@ -499,7 +499,7 @@
           fi
         fi
         if [ -z "${TRUSTEDOSS_API_URL:-}" ] || [ -z "${TRUSTEDOSS_PROJECT_ID:-}" ] || [ -z "$key" ]; then
-          echo "TRUSCA upload skipped: set TRUSTEDOSS_API_URL, TRUSTEDOSS_PROJECT_ID and an API key"
+          echo "BomLens Portal upload skipped: set TRUSTEDOSS_API_URL, TRUSTEDOSS_PROJECT_ID and an API key"
           exit 0
         fi
         case "$key" in
@@ -551,7 +551,7 @@
                 delay="$(grep -i '^retry-after:' "$work/headers" | tail -n 1 | tr -cd '0-9')"
                 delay="${delay:-10}"
                 if [ "$attempt" -le 3 ] && [ $(($(date +%s) + delay)) -lt "$deadline" ]; then
-                  echo "TRUSCA upload: $check got HTTP $status, retrying in ${delay}s"
+                  echo "BomLens Portal upload: $check got HTTP $status, retrying in ${delay}s"
                   sleep "$delay"
                   continue
                 fi
@@ -561,7 +561,7 @@
           done
           case "$status" in
             200 | 202)
-              echo "TRUSCA upload: $check accepted (HTTP $status) $(cat "$work/answer")"
+              echo "BomLens Portal upload: $check accepted (HTTP $status) $(cat "$work/answer")"
               if [ "$baseline" = true ] && grep -q '"baseline_designated": *false' "$work/answer"; then
                 warn "this key is not a baseline upload key for $check"
               fi

@@ -4,7 +4,7 @@
 # not on its command line.
 (
   set +ex
-  warn() { echo "WARNING: TRUSCA upload: $*"; }
+  warn() { echo "WARNING: BomLens Portal upload: $*"; }
   dir="${TRUSTEDOSS_SARIF_DIR:-trustedoss-sarif}"
   key="${TRUSTEDOSS_API_KEY:-}"
   baseline=false
@@ -17,7 +17,7 @@
     fi
   fi
   if [ -z "${TRUSTEDOSS_API_URL:-}" ] || [ -z "${TRUSTEDOSS_PROJECT_ID:-}" ] || [ -z "$key" ]; then
-    echo "TRUSCA upload skipped: set TRUSTEDOSS_API_URL, TRUSTEDOSS_PROJECT_ID and an API key"
+    echo "BomLens Portal upload skipped: set TRUSTEDOSS_API_URL, TRUSTEDOSS_PROJECT_ID and an API key"
     exit 0
   fi
   case "$key" in
@@ -69,7 +69,7 @@
           delay="$(grep -i '^retry-after:' "$work/headers" | tail -n 1 | tr -cd '0-9')"
           delay="${delay:-10}"
           if [ "$attempt" -le 3 ] && [ $(($(date +%s) + delay)) -lt "$deadline" ]; then
-            echo "TRUSCA upload: $check got HTTP $status, retrying in ${delay}s"
+            echo "BomLens Portal upload: $check got HTTP $status, retrying in ${delay}s"
             sleep "$delay"
             continue
           fi
@@ -79,7 +79,7 @@
     done
     case "$status" in
       200 | 202)
-        echo "TRUSCA upload: $check accepted (HTTP $status) $(cat "$work/answer")"
+        echo "BomLens Portal upload: $check accepted (HTTP $status) $(cat "$work/answer")"
         if [ "$baseline" = true ] && grep -q '"baseline_designated": *false' "$work/answer"; then
           warn "this key is not a baseline upload key for $check"
         fi

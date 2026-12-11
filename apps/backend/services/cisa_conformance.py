@@ -23,7 +23,7 @@ WHAT IS MEASURED is every component: the target component (``metadata.component`
 describes its data fields over both, and measuring only the second lets an
 unnamed, unidentified root pass without mention.
 
-WHAT COUNTS AS IDENTIFYING a component is wider here than under TRUSCA's own
+WHAT COUNTS AS IDENTIFYING a component is wider here than under BomLens Portal's own
 submission criteria (``sbom_conformance``): a PURL, a CPE, a SWHID, or an
 intrinsic identifier such as a hash. A firmware file entry carrying only a hash
 is identified under this baseline while the submission criteria still ask for a
@@ -58,7 +58,7 @@ _KNOWN_HASH_ALG = re.compile(
     re.IGNORECASE,
 )
 
-#: Property-name suffixes, matched without their namespace on purpose. TRUSCA
+#: Property-name suffixes, matched without their namespace on purpose. BomLens Portal
 #: writes ``trusca:*`` on the SBOMs it exports; a document produced by the
 #: sibling upstream tool carries ``bomlens:*``. Both state the same fact, and a
 #: baseline that only recognised our own spelling would score a supplier's
@@ -138,7 +138,7 @@ def _p_sbom_author(doc: dict[str, Any]) -> bool:
 def _p_sbom_author_signature(doc: dict[str, Any]) -> bool:
     """jq: ``(.signature // null) != null``
 
-    An enveloped signature only. TRUSCA signs detached (cosign, a file beside
+    An enveloped signature only. BomLens Portal signs detached (cosign, a file beside
     the SBOM), which this element cannot see — the guidance file carries the
     review note that says so, so a reader does not take "not present" to mean
     the supplier did not sign.

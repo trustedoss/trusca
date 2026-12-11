@@ -3,7 +3,7 @@
 /**
  * Dependency-graph adapters — BomLens parity Phase H-1.
  *
- * The TRUSCA backend already resolves the dependency graph server-side and
+ * The BomLens Portal backend already resolves the dependency graph server-side and
  * ships a flat `{ nodes, edges }` payload (see `useDependencyGraph`). These
  * pure helpers turn that payload into the two shapes the views need:
  *
@@ -12,7 +12,7 @@
  *   - `buildDependencyTree` → a collapsible direct → transitive hierarchy for
  *     the tree fallback (large / truncated graphs and no-edge SBOMs).
  *
- * Ported from `sbom-tools .../lib/sbomGraph.ts` but rewired to the TRUSCA
+ * Ported from `sbom-tools .../lib/sbomGraph.ts` but rewired to the BomLens Portal
  * contract: the input is already normalized (uuids, resolved severity), so the
  * adapter only has to build adjacency, pick roots, guard cycles, and surface
  * orphans. Everything here is a pure function — no DOM, no Cytoscape import —

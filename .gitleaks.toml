@@ -1,4 +1,4 @@
-# gitleaks configuration for trusca.
+# gitleaks configuration for bomlens-portal.
 #
 # Extends the upstream default ruleset and adds an allowlist for known
 # non-secrets that the generic high-entropy rules flag: synthetic fixtures
@@ -12,7 +12,7 @@
 # Only provably non-secret values (test fixtures, CI dummies, placeholders)
 # belong in this allowlist.
 
-title = "trusca gitleaks config"
+title = "bomlens-portal gitleaks config"
 
 [extend]
 useDefault = true

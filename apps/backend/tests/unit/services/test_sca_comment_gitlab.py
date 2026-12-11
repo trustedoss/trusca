@@ -62,7 +62,7 @@ def _note(note_id: int, body: str) -> dict[str, Any]:
         "author": {
             "id": 7,
             "username": "trustedoss-bot",
-            "name": "TRUSCA",
+            "name": "BomLens Portal",
             "state": "active",
             "avatar_url": "https://gitlab.example.com/uploads/-/system/user/avatar/7/a.png",
             "web_url": "https://gitlab.example.com/trustedoss-bot",

@@ -87,7 +87,7 @@ function themeColors() {
     text: hsl("--foreground"),
     edge: hsl("--border"),
     bg: hsl("--card"),
-    // Direct-dependency accent — TRUSCA primary token (warm near-black).
+    // Direct-dependency accent: BomLens Portal primary token (warm near-black).
     direct: hsl("--primary"),
     risk,
   };

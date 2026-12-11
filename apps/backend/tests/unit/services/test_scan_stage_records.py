@@ -131,7 +131,7 @@ def test_the_screen_never_gets_control_or_format_characters() -> None:
 
 
 def test_both_engines_name_the_empty_generation_with_one_word() -> None:
-    """The in-process pipeline writes TRUSCA's word, the BomLens adapter reads the
+    """The in-process pipeline writes BomLens Portal's word, the BomLens adapter reads the
     engine's; they must be the same word or one engine's empty scans go unlabelled."""
     from integrations.bomlens import contract, records
 

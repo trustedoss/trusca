@@ -10,7 +10,7 @@ reads that folder:
 * :mod:`integrations.bomlens.contract` parses and validates the manifest and
   resolves output files by role, checked against the sizes and digests the
   manifest recorded.
-* :mod:`integrations.bomlens.stages` maps BomLens steps onto TRUSCA's stage
+* :mod:`integrations.bomlens.stages` maps BomLens steps onto BomLens Portal's stage
   vocabulary (``services.scan_outcome``).
 * :mod:`integrations.bomlens.engine` runs the engine's containers through the
   ``bomlens-runner`` package, which reads the execution plan ``MODE=PLAN``
@@ -19,7 +19,7 @@ reads that folder:
   imports the package. :mod:`integrations.bomlens.engine_util` holds the
   checks and text helpers it uses.
 
-Persisting the result through TRUSCA's existing write paths is
+Persisting the result through BomLens Portal's existing write paths is
 ``tasks.bomlens_result.apply_bomlens_result``; the source pipeline's BomLens
 branch is ``tasks.scan_source_bomlens``.
 """

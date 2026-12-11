@@ -1,6 +1,6 @@
 """The npm lockfile reader trusts nothing about the file it is handed.
 
-With the BomLens engine, stage 1 has the source tree writable before TRUSCA
+With the BomLens engine, stage 1 has the source tree writable before BomLens Portal
 reads ``package-lock.json`` from it for scope enrichment (security review on
 #522, L5). A planted link, a FIFO or an oversized file must not be read.
 """

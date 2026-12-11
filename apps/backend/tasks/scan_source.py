@@ -375,7 +375,7 @@ def _run_source_task(self: Any, scan_id: str, *, engine: str) -> None:
         # too, terminal like TrivyFailed above. The message may end with the
         # engine container's last output lines, credentials removed on a best
         # effort only (integrations.bomlens.contract.BomLensError): not a value
-        # to send outside TRUSCA as it is.
+        # to send outside BomLens Portal as it is.
         log.error("scan_source_engine_failed", engine="bomlens", error=str(exc)[:300])
         _record_terminal_failure(scan_uuid, f"scan engine: {exc}")
     except SoftTimeLimitExceeded:
@@ -471,7 +471,7 @@ def _run_pipeline(
     manifest_inventory = _record_input_manifests(scan_uuid, project_root)
 
     # The BomLens engine task: the BomLens image produces the SBOM and the
-    # vulnerability report from here on, and TRUSCA persists, signs and
+    # vulnerability report from here on, and BomLens Portal persists, signs and
     # finishes the scan (tasks.scan_source_bomlens). Nothing before this point
     # runs code from the scanned tree. Imported here because that module
     # imports this one.

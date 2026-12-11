@@ -248,7 +248,7 @@ async def test_purl_uses_deps_dev_canonical_name_not_caller_input() -> None:
 
 async def test_javascript_scheme_link_is_dropped() -> None:
     """deps.dev's ``links`` are registry metadata the package author
-    controls, not something TRUSCA validated. ExternalPackageLookupPage
+    controls, not something BomLens Portal validated. ExternalPackageLookupPage
     renders these straight into an anchor href, so a non-http(s)-family
     scheme must never reach the response."""
     versions = json.dumps(

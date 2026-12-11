@@ -188,7 +188,7 @@ describe("ReportsTab", () => {
     // fragment directly (`#sbom`) would replace the route; built by the
     // router, the section anchor rides after the route instead.
     mockedFetch.mockReturnValue(new Promise(() => {}));
-    window.history.replaceState(null, "", "/trusca/demo/#/projects/proj-1?tab=reports");
+    window.history.replaceState(null, "", "/bomlens-portal/demo/#/projects/proj-1?tab=reports");
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
