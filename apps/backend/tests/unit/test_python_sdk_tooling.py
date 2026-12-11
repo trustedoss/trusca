@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The Python SDK packaging steps that run at release time.
 
 The SDK itself is generated in the release workflow, which needs a JVM and the

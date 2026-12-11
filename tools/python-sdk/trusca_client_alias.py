@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Deprecated alias: ``trusca_client`` is now ``bomlens_portal_client``.
 
 The SDK package was renamed in 0.27.0. This module is copied into the

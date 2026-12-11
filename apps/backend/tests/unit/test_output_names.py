@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The product name in what the product produces (renamed in 0.27.0).
 
 Each test runs the writer that emits the name, rather than reading the
