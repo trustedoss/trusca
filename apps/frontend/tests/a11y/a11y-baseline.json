@@ -1,18 +1,10 @@
 {
-  "about": {
-    "scrollable-region-focusable": 1
-  },
-  "about-dark": {
-    "scrollable-region-focusable": 1
-  },
+  "about": {},
+  "about-dark": {},
   "admin-audit": {},
   "admin-audit-dark": {},
-  "admin-scans": {
-    "aria-required-children": 1
-  },
-  "admin-scans-dark": {
-    "aria-required-children": 1
-  },
+  "admin-scans": {},
+  "admin-scans-dark": {},
   "admin-teams": {},
   "admin-teams-dark": {},
   "admin-users": {},
@@ -57,10 +49,6 @@
   "projects-list-dark": {},
   "scans": {},
   "scans-dark": {},
-  "search": {
-    "aria-valid-attr-value": 1
-  },
-  "search-dark": {
-    "aria-valid-attr-value": 1
-  }
+  "search": {},
+  "search-dark": {}
 }
