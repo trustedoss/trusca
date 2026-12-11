@@ -135,7 +135,7 @@ Columns:
 
 - **CVE** — the CVE-YYYY-NNNN identifier (plain text; click-through to NVD is on the roadmap).
 - **Severity** — color-coded badge.
-- **CVSS**: numeric CVSS v3 base score from the scanner's ratings: NVD's when NVD has rated the CVE, otherwise the rating from the source the severity came from, otherwise the first other rating source by name. CVEs rated only in CVSS v2 or v4.0 show a dash.
+- **CVSS**: numeric CVSS v3 base score from the scanner's ratings: NVD's when NVD has rated the CVE, otherwise the rating from the source the severity came from, otherwise the first other rating source by name. CVEs rated only in CVSS v2 or v4.0 show a dash. The score is shared by every project with the CVE: the first scan that rates it sets it, and later scans only fill it while it is empty.
 - **EPSS** — the EPSS probability rendered as a percentage (for example `97.3%`). CVEs without an EPSS value show `—`. See [EPSS — exploitation probability](#epss--exploitation-probability).
 - **KEV** — a badge shown when the CVE is listed in the CISA KEV (Known Exploited Vulnerabilities) catalog, together with the catalog's remediation due date. See [KEV — known exploited vulnerabilities](#kev).
 - **Title** — short summary from the advisory.

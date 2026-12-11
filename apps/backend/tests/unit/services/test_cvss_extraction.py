@@ -13,12 +13,11 @@ import copy
 import json
 from decimal import Decimal
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from services.vulnerability_matching import _apply_cvss, _extract_cvss
+from services.vulnerability_matching import _extract_cvss
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "trivy"
 
@@ -67,6 +66,10 @@ def test_name_order_when_neither_nvd_nor_severity_vendor_rated_it() -> None:
         {"V3Vector": "AV:N/AC:L/Au:N/C:P/I:N/A:N"},  # a v2 vector
         {"V3Vector": "CVSS:3.1/" + "A" * 200},
         {"V3Vector": None},
+        {"V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\x00"},
+        {"V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:<b>"},
+        {"V3Vector": "CVSS:3.2/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"},
+        {"V3Vector": "CVSS:3.1"},
     ],
 )
 def test_unusable_nvd_pair_falls_through_to_the_next_vendor(bad: dict[str, Any]) -> None:
@@ -97,16 +100,18 @@ def test_score_is_rounded_half_up_to_the_column_scale() -> None:
     assert _extract_cvss(vuln)[0] == Decimal("7.3")  # type: ignore[index]
 
 
-def test_apply_keeps_a_stored_pair_when_the_payload_has_none() -> None:
-    row = SimpleNamespace(cvss_score=Decimal("5.0"), cvss_vector="CVSS:3.1/x")
-    vuln = _axios()
-    vuln.pop("CVSS")
-    _apply_cvss(row, vuln)
-    assert (row.cvss_score, row.cvss_vector) == (Decimal("5.0"), "CVSS:3.1/x")
-
-
-def test_apply_replaces_both_halves_together() -> None:
-    row = SimpleNamespace(cvss_score=Decimal("5.0"), cvss_vector="CVSS:3.1/x")
-    vuln = _axios()
-    _apply_cvss(row, vuln)
-    assert (row.cvss_score, row.cvss_vector) == (Decimal("9.9"), vuln["CVSS"]["nvd"]["V3Vector"])
+def test_every_recorded_v3_vector_passes_the_format_check() -> None:
+    """The format check must not reject real ratings: every V3 vector in the
+    recordings here is accepted."""
+    seen = 0
+    for path in sorted(FIXTURES.glob("*-report.json")):
+        report = json.loads(path.read_text())
+        for result in report.get("Results") or []:
+            for vuln in result.get("Vulnerabilities") or []:
+                for vendor, rating in (vuln.get("CVSS") or {}).items():
+                    if "V3Vector" not in rating:
+                        continue
+                    seen += 1
+                    one = {"CVSS": {vendor: rating}}
+                    assert _extract_cvss(one) is not None, (path.name, rating)
+    assert seen > 600

@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import create_engine, event, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from models import (
@@ -144,7 +144,7 @@ def _entries(report: dict[str, Any]) -> list[dict[str, Any]]:
     return [v for r in report["Results"] for v in (r.get("Vulnerabilities") or [])]
 
 
-def _seed_scan() -> uuid.UUID:
+def _seed_scan(kind: str = "source", status: str = "succeeded") -> uuid.UUID:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
     from core.config import database_url
@@ -160,8 +160,8 @@ def _seed_scan() -> uuid.UUID:
             project = await make_project(s, team=team)
             scan = Scan(
                 project_id=project.id,
-                kind="source",
-                status="succeeded",
+                kind=kind,
+                status=status,
                 progress_percent=100,
                 requested_by_user_id=user.id,
                 scan_metadata={},
@@ -329,18 +329,183 @@ def test_payload_without_cvss_does_not_clear_a_stored_pair(
     assert _stored(factory, ids) == before
 
 
-def test_rescored_cve_takes_the_new_pair(factory: sessionmaker[Session], seeded: Seeded) -> None:
-    """A later Trivy DB that rescored a CVE replaces the stored pair."""
+_OTHER_VECTOR = "CVSS:3.1/AV:L/AC:H/PR:H/UI:R/S:U/C:N/I:N/A:L"
+
+
+def _other_vendor_report(report: dict[str, Any]) -> dict[str, Any]:
+    """The same CVEs as another team's scan would see them: a different
+    vendor is the severity source and its rating differs from the stored
+    one. Built per entry so every row that has a stored pair is offered a
+    different one."""
+    other = copy.deepcopy(report)
+    for vuln in _entries(other):
+        vuln["SeveritySource"] = "other-vendor"
+        vuln["CVSS"] = {"other-vendor": {"V3Score": 1.1, "V3Vector": _OTHER_VECTOR}}
+    return other
+
+
+def _filled_where_empty(
+    first: dict[str, tuple[Any, Any]], later: dict[str, tuple[Any, Any]]
+) -> dict[str, tuple[Any, Any]]:
+    return {vid: pair if pair[0] is not None else later[vid] for vid, pair in first.items()}
+
+
+def _seed_other_project_scan(factory: sessionmaker[Session], scan_a: uuid.UUID) -> uuid.UUID:
+    """A second project's scan over the same component versions."""
+    scan_b = _seed_scan()
+    with factory() as session:
+        for sc in session.execute(
+            select(ScanComponent).where(ScanComponent.scan_id == scan_a)
+        ).scalars():
+            session.add(
+                ScanComponent(
+                    scan_id=scan_b,
+                    component_version_id=sc.component_version_id,
+                    direct=True,
+                    raw_data={},
+                )
+            )
+        session.commit()
+    return scan_b
+
+
+def test_rescored_payload_does_not_replace_a_trivy_pair(
+    factory: sessionmaker[Session], seeded: Seeded
+) -> None:
+    """A Trivy-sourced row keeps its pair; only an empty one is filled."""
+    scan_id, report, _, case = seeded
+    _persist(factory, scan_id, report)
+    expected = _expected_all(report)
+
+    other = _other_vendor_report(report)
+    _persist(factory, scan_id, other)
+
+    stored = _stored(factory, list(expected))
+    assert stored == _filled_where_empty(expected, _expected_all(other))
+    kept = {vid: stored[vid] for vid, want in expected.items() if want[0] is not None}
+    assert len(kept) == case["filled"]
+    assert all(kept[vid] == expected[vid] for vid in kept)
+
+
+def test_catalog_pair_is_stable_across_teams_scanning_the_same_cves(
+    factory: sessionmaker[Session], seeded: Seeded
+) -> None:
+    """Project A scans, project B scans the same CVEs with a different vendor
+    rating, A rescans: the stored pair is the one A's first scan set."""
+    scan_a, report, _, case = seeded
+    expected = _expected_all(report)
+    other = _other_vendor_report(report)
+    # Non-vacuous: B's payload really offers a different pair on every row A filled.
+    offered = _expected_all(other)
+    assert all(offered[vid] != want for vid, want in expected.items() if want[0] is not None)
+
+    _persist(factory, scan_a, report)
+    scan_b = _seed_other_project_scan(factory, scan_a)
+    assert _persist(factory, scan_b, other) == case["findings"]
+    after_b = _stored(factory, list(expected))
+    _persist(factory, scan_a, report)
+    after_a = _stored(factory, list(expected))
+
+    # Rows A left empty (no usable V3 rating) take B's pair; the rest keep A's.
+    want = _filled_where_empty(expected, offered)
+    assert after_b == want
+    assert after_a == want
+    assert {vid: after_a[vid] for vid in expected if expected[vid][0] is not None} == {
+        vid: pair for vid, pair in expected.items() if pair[0] is not None
+    }
+
+
+def test_stale_row_takes_the_payload_pair(factory: sessionmaker[Session], seeded: Seeded) -> None:
+    """A pre-Trivy row (``source`` not ``trivy``) is replaced, the same way
+    the stale-refresh path replaces its severity and summary."""
     scan_id, report, _, _ = seeded
     _persist(factory, scan_id, report)
+    expected = _expected_all(report)
+    targets = [vid for vid, want in expected.items() if want[0] is not None]
+    with factory() as session:
+        session.execute(
+            update(Vulnerability)
+            .where(Vulnerability.external_id.in_(targets))
+            .values(source="NVD", cvss_score=Decimal("1.1"), cvss_vector=_OTHER_VECTOR)
+        )
+        session.commit()
 
-    target = next(vid for vid, want in _expected_all(report).items() if want[0] is not None)
-    assert _stored(factory, [target])[target][0] != Decimal("9.8")
-    new_vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
-    rescored = copy.deepcopy(report)
-    for vuln in _entries(rescored):
-        if vuln["VulnerabilityID"] == target:
-            vuln["CVSS"] = {"nvd": {"V3Score": 9.8, "V3Vector": new_vector}}
-    _persist(factory, scan_id, rescored)
+    _persist(factory, scan_id, report)
 
-    assert _stored(factory, [target])[target] == (Decimal("9.8"), new_vector)
+    assert _stored(factory, list(expected)) == expected
+
+
+def test_existing_rows_are_updated_in_external_id_order(
+    factory: sessionmaker[Session], seeded: Seeded
+) -> None:
+    """Existing catalog rows are written after the loop, sorted by
+    ``external_id``, so concurrent scans take row locks in one order."""
+    scan_id, report, _, case = seeded
+    _persist(factory, scan_id, report)
+    expected = _expected_all(report)
+    with factory() as session:
+        session.execute(
+            update(Vulnerability)
+            .where(Vulnerability.external_id.in_(list(expected)))
+            .values(cvss_score=None, cvss_vector=None)
+        )
+        session.commit()
+
+    report_order = [vid for vid in dict.fromkeys(v["VulnerabilityID"] for v in _entries(report))]
+    with_pair = [vid for vid in report_order if expected[vid][0] is not None]
+    assert with_pair != sorted(with_pair)  # the report order is not already sorted
+
+    written: list[str] = []
+
+    def _capture(
+        conn: Any, cursor: Any, statement: str, params: Any, context: Any, many: bool
+    ) -> None:
+        if (
+            statement.lstrip().upper().startswith("UPDATE VULNERABILITIES")
+            and "cvss_score" in statement
+        ):
+            for row in params if many else [params]:
+                written.append(row["b_external_id"])
+
+    with factory() as session:
+        engine = session.get_bind()
+        event.listen(engine, "before_cursor_execute", _capture)
+        try:
+            persist_trivy_findings(session, scan_uuid=scan_id, trivy_report=report)
+            session.commit()
+        finally:
+            event.remove(engine, "before_cursor_execute", _capture)
+
+    assert written == sorted(with_pair)
+    assert len(written) == case["filled"]
+    assert _stored(factory, list(expected)) == expected
+
+
+def test_container_path_fills_existing_rows(factory: sessionmaker[Session]) -> None:
+    """The container persist stages and flushes the same way (its own call
+    site of the shared upsert)."""
+    from tasks.scan_container import _persist_trivy_report
+
+    suffix = uuid.uuid4().hex[:8]
+    report: dict[str, Any] = json.loads((FIXTURES / "alpine-3.19-image-report.json").read_text())
+    for vuln in _entries(report):
+        vuln["VulnerabilityID"] = f"{vuln['VulnerabilityID']}-{suffix}"
+    expected = _expected_all(report)
+    assert sum(1 for s, _ in expected.values() if s is not None) == 3
+
+    with factory() as session:
+        _persist_trivy_report(session, scan_uuid=_seed_scan("container", "queued"), report=report)
+        session.commit()
+    assert _stored(factory, list(expected)) == expected
+
+    with factory() as session:
+        session.execute(
+            update(Vulnerability)
+            .where(Vulnerability.external_id.in_(list(expected)))
+            .values(cvss_score=None, cvss_vector=None)
+        )
+        session.commit()
+    with factory() as session:
+        _persist_trivy_report(session, scan_uuid=_seed_scan("container", "queued"), report=report)
+        session.commit()
+    assert _stored(factory, list(expected)) == expected
