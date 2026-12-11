@@ -18,6 +18,21 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   reset systemd units moved to `deploy/systemd/`. The weekly DAST baseline now
   scans a production compose stack it starts on the runner from the latest
   release images instead of a hosted target.
+- Operational names drop the old project name. Prometheus series are now
+  `bomlens_portal_*` (was `trusca_*`); update dashboards and alert rules, or use
+  the renamed `bomlens-portal-alerts.rules.yml`. Engine and scan sidecar
+  containers are labelled `bomlens_portal.*`, the audit scrub setting is
+  `bomlens_portal.audit_scrub` (migration 0103), and service accounts move to
+  `svc.bomlens-portal.internal` (migration 0104). The private registry directory
+  is mounted at `/etc/bomlens-portal/registry`, and the default SLSA builder id
+  and build type are under `https://github.com/bomlens/bomlens-portal/`.
+
+### Deprecated
+
+- `TRUSCA_INSTANCE_ID` is read when `BOMLENS_PORTAL_INSTANCE_ID` is unset, with a
+  warning, for this release only. The same holds for the `/etc/trusca/registry`
+  path in `MVN_ARGS`, `NPM_CONFIG_USERCONFIG` and `PIP_CONFIG_FILE`, and the
+  reaper still removes engine containers labelled `trusca.instance`.
 
 ### Fixed
 

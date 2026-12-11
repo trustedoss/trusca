@@ -199,7 +199,7 @@ def test_a_trivy_database_past_its_age_fails_the_vulnerability_scan() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_every_contract_reason_but_no_input_is_a_trusca_stage_reason() -> None:
+def test_every_contract_reason_but_no_input_is_a_portal_stage_reason() -> None:
     """A step with nothing to read did not degrade; every other reason is one
     TRUSCA can record and label."""
     assert set(so.STAGE_REASONS) == set(contract.STEP_REASONS) - {"no_input"}
@@ -670,7 +670,7 @@ def test_an_oversized_detail_is_cut_before_the_credential_patterns_run(
     assert seen == [stages._DETAIL_READ_MAX]
 
 
-def test_steps_trusca_does_its_own_way_never_become_stages() -> None:
+def test_steps_the_portal_does_its_own_way_never_become_stages() -> None:
     result = _with_steps(
         _step("enrich-eol", "degraded", "unavailable"),
         _step("enrich-malicious", "degraded", "unavailable"),

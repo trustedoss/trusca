@@ -129,12 +129,12 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/static-demo-site"
-          sha256sum -c "trusca-static-demo-${TAG}.tar.gz.sha256"
+          sha256sum -c "bomlens-portal-static-demo-${TAG}.tar.gz.sha256"
 
       - name: Sign the bundle's build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/static-demo-site/trusca-static-demo-${{ needs.target.outputs.data_tag }}.tar.gz
+          subject-path: ${{ runner.temp }}/static-demo-site/bomlens-portal-static-demo-${{ needs.target.outputs.data_tag }}.tar.gz
 
       # The old .sha256 goes first, so a docs deploy that runs mid-upload sees
       # an archive without its checksum and skips it, never a new archive
@@ -147,7 +147,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/static-demo-site"
-          name="trusca-static-demo-${TAG}.tar.gz"
+          name="bomlens-portal-static-demo-${TAG}.tar.gz"
           if gh release view "$TAG" -R "$REPOSITORY" --json assets --jq '.assets[].name' \
               | grep -qxF "$name.sha256"; then
             gh release delete-asset "$TAG" "$name.sha256" -y -R "$REPOSITORY"

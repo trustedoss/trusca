@@ -158,7 +158,7 @@ git clone https://github.com/bomlens/bomlens-portal.git && cd bomlens-portal
 helm install trustedoss ./charts/trustedoss \
   --namespace trustedoss --create-namespace \
   -f ../values.engine.yaml \
-  --set fullnameOverride=trusca \
+  --set fullnameOverride=bomlens-portal \
   --set env.secret.secretKey="$(openssl rand -hex 32)" \
   --set env.secret.apiKeyHmacSecret="$(openssl rand -hex 32)" \
   --set env.secret.githubAppEncryptionKey="$(openssl rand -base64 32 | tr '+/' '-_')" \
@@ -191,7 +191,7 @@ For anything beyond a trial, use external managed datastores (below).
 :::
 
 :::note Resource names
-The chart is still named `trustedoss`, so without `fullnameOverride` every object is named `<release>-trustedoss-<component>` (for example `trusca-trustedoss-backend`). Setting `fullnameOverride=trusca` gives `trusca-backend`, `trusca-worker-scan` and so on. Choose it at first install and keep it on every upgrade: changing it later renames the objects, and Deployment selectors are immutable, so an upgrade would fail.
+The chart is still named `trustedoss`, so without `fullnameOverride` every object is named `<release>-trustedoss-<component>` (for example `portal-trustedoss-backend` for a release named `portal`). Setting `fullnameOverride=bomlens-portal` gives `bomlens-portal-backend`, `bomlens-portal-worker-scan` and so on. Choose it at first install and keep it on every upgrade: changing it later renames the objects, and Deployment selectors are immutable, so an upgrade would fail. Guides before 0.27.0 suggested `fullnameOverride=trusca`; an installation made that way keeps `trusca`, and the commands on this page then use `trusca-backend` and `trusca-migrate`.
 :::
 
 ## Create the first administrator {#first-admin}
@@ -199,13 +199,13 @@ The chart is still named `trustedoss`, so without `fullnameOverride` every objec
 A new install has no user to sign in with. Once the backend pods are `Ready`,
 create the first super admin. The password goes through standard input, so it
 does not appear in the pod's process arguments or in your shell history. The
-command assumes `fullnameOverride=trusca` and bash.
+command assumes `fullnameOverride=bomlens-portal` and bash.
 
 <!-- docs-uat: id=helm-create-super-admin kind=shell ctx=host tier=manual waiver=needs-live-cluster -->
 ```bash
 read -r -p 'Admin email: ' ADMIN_EMAIL
 read -r -s -p 'Admin password (12 characters or more): ' ADMIN_PASSWORD; echo
-printf '%s' "$ADMIN_PASSWORD" | kubectl -n trustedoss exec -i deploy/trusca-backend -- \
+printf '%s' "$ADMIN_PASSWORD" | kubectl -n trustedoss exec -i deploy/bomlens-portal-backend -- \
   sh -c 'ADMIN_PASSWORD="$(cat)" ADMIN_EMAIL="$1" python -m scripts.create_super_admin' sh "$ADMIN_EMAIL"
 unset ADMIN_PASSWORD
 ```
@@ -220,7 +220,7 @@ over the in-cluster bundles. Provide a values file:
 
 ```yaml
 # values.prod.yaml
-fullnameOverride: trusca
+fullnameOverride: bomlens-portal
 postgres:
   bundled: false
 redis:
@@ -760,7 +760,7 @@ closes.
 3. The readiness probe passes from inside the cluster:
 
    ```bash
-   kubectl -n trustedoss exec deploy/trusca-backend -- \
+   kubectl -n trustedoss exec deploy/bomlens-portal-backend -- \
      curl -fsS http://localhost:8000/health/ready
    # → {"status":"ready","redis":"ok"}
    ```
@@ -778,7 +778,7 @@ closes.
   schema is at HEAD. Check the migration Job logs:
 
   ```bash
-  kubectl -n trustedoss logs job/trusca-migrate
+  kubectl -n trustedoss logs job/bomlens-portal-migrate
   ```
 
   A failed Job usually means the owner DSN (`DATABASE_URL_OWNER`) lacks DDL

@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session
 
+from integrations.bomlens import engine
 from integrations.bomlens.engine import EngineContainer
 from models import Scan
 from tasks import bomlens_engine_reaper
@@ -33,7 +34,7 @@ def _migrate_once() -> None:
 
 @pytest.fixture(autouse=True)
 def _instance(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("TRUSCA_INSTANCE_ID", "this-one")
+    monkeypatch.setenv("BOMLENS_PORTAL_INSTANCE_ID", "this-one")
 
 
 def _set_status(session: Session, scan_id: uuid.UUID, status: str) -> None:
@@ -97,7 +98,70 @@ def test_the_listing_is_narrowed_to_this_installation() -> None:
     backend = FakeBackend()
 
     assert reap_engine_containers(backend) == {"seen": 0, "removed": 0}
-    assert backend.listed_labels == [{"trusca.instance": "this-one"}]
+    assert backend.listed_labels == [{"bomlens_portal.instance": "this-one"}]
+
+
+def test_containers_of_the_release_before_the_rename_are_reaped_in_their_own_scope(
+    sync_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """0.26 labelled engine containers ``trusca.instance``. After the upgrade the
+    reaper builds one backend per label (on Docker the backend's own options are
+    its scope) and lists each with its own label, so a container the stopped
+    0.26 worker left behind is still removed."""
+    cancelled = _seed_running_source_scan()
+    _set_status(sync_session, cancelled, "cancelled")
+    soon = int(time.time()) + 600
+    built: dict[str, FakeBackend] = {}
+
+    def backend_for(label: str = "bomlens_portal.instance") -> FakeBackend:
+        built[label] = FakeBackend()
+        if label == "trusca.instance":
+            built[label].engine_list = [_c("left-by-0.26", cancelled.hex, soon)]
+        else:
+            built[label].engine_list = [_c("current", cancelled.hex, soon)]
+        return built[label]
+
+    monkeypatch.setattr(engine, "engine_backend", backend_for)
+
+    assert reap_engine_containers() == {"seen": 2, "removed": 2}
+    assert set(built) == {"bomlens_portal.instance", "trusca.instance"}
+    assert built["bomlens_portal.instance"].listed_labels == [
+        {"bomlens_portal.instance": "this-one"}
+    ]
+    assert built["trusca.instance"].listed_labels == [{"trusca.instance": "this-one"}]
+    assert built["bomlens_portal.instance"].removed_engine == ["current"]
+    assert built["trusca.instance"].removed_engine == ["left-by-0.26"]
+
+
+def test_a_container_in_both_scopes_is_handled_once(sync_session: Session) -> None:
+    cancelled = _seed_running_source_scan()
+    _set_status(sync_session, cancelled, "cancelled")
+    both = [_c("both", cancelled.hex, int(time.time()) + 600)]
+    current, legacy = FakeBackend(), FakeBackend()
+    current.engine_list = list(both)
+    legacy.engine_list = list(both)
+
+    assert reap_engine_containers(current, legacy_backend=legacy) == {"seen": 1, "removed": 1}
+    assert legacy.listed_labels == [{"trusca.instance": "this-one"}]
+    assert legacy.removed_engine == []
+
+
+def test_a_legacy_listing_failure_does_not_stop_the_current_scope(
+    sync_session: Session,
+) -> None:
+    class Broken(FakeBackend):
+        def list_engine_containers(self, labels: Any = None) -> list[Any]:
+            raise RuntimeError("cannot list")
+
+    cancelled = _seed_running_source_scan()
+    _set_status(sync_session, cancelled, "cancelled")
+    current = FakeBackend()
+    current.engine_list = [_c("current", cancelled.hex, int(time.time()) + 600)]
+
+    assert reap_engine_containers(current, legacy_backend=Broken()) == {
+        "seen": 1,
+        "removed": 1,
+    }
 
 
 def test_a_listing_failure_removes_nothing() -> None:

@@ -36,7 +36,10 @@ CONTRACT = (
     BACKEND_ROOT.parent.parent / "tests" / "contracts" / "metrics-series.json"
 )
 
-QUEUE_BACKLOG_SERIES = {"trusca_broker_queue_backlog", "trusca_scan_queue_wait_seconds"}
+QUEUE_BACKLOG_SERIES = {
+    "bomlens_portal_broker_queue_backlog",
+    "bomlens_portal_scan_queue_wait_seconds",
+}
 
 pytestmark = pytest.mark.integration
 
@@ -215,7 +218,7 @@ async def test_build_info_carries_the_build_args_and_a_matching_timestamp(
 
     assert response.status_code == 200, response.text
     info_match = re.search(
-        r'^trusca_build_info\{built_at="([^"]*)",commit="([^"]*)",version="([^"]*)"\} 1$',
+        r'^bomlens_portal_build_info\{built_at="([^"]*)",commit="([^"]*)",version="([^"]*)"\} 1$',
         response.text,
         flags=re.MULTILINE,
     )
@@ -225,7 +228,7 @@ async def test_build_info_carries_the_build_args_and_a_matching_timestamp(
     assert info_match.group(3) == "2.3.0-rc1"
 
     time_match = re.search(
-        r"^trusca_build_time_seconds (\S+)$", response.text, flags=re.MULTILINE
+        r"^bomlens_portal_build_time_seconds (\S+)$", response.text, flags=re.MULTILINE
     )
     assert time_match, response.text
     from datetime import UTC, datetime
@@ -249,7 +252,7 @@ async def test_build_info_reports_unknown_and_zero_when_no_build_args_were_set(
     assert 'commit="unknown"' in response.text
     assert 'built_at="unknown"' in response.text
     time_match = re.search(
-        r"^trusca_build_time_seconds (\S+)$", response.text, flags=re.MULTILINE
+        r"^bomlens_portal_build_time_seconds (\S+)$", response.text, flags=re.MULTILINE
     )
     assert time_match, response.text
     assert float(time_match.group(1)) == 0.0
@@ -418,7 +421,9 @@ async def test_the_broker_backlog_value_reflects_a_real_redis_list(
             response = await client.get("/metrics")
             assert response.status_code == 200, response.text
             match = re.search(
-                r"^trusca_broker_queue_backlog\{queue=\"" + re.escape(queue) + r"\"\} (\S+)$",
+                r"^bomlens_portal_broker_queue_backlog\{queue=\""
+                + re.escape(queue)
+                + r"\"\} (\S+)$",
                 response.text,
                 flags=re.MULTILINE,
             )
@@ -454,7 +459,9 @@ async def test_the_broker_backlog_series_covers_the_scan_queue_too(
             response = await client.get("/metrics")
             assert response.status_code == 200, response.text
             match = re.search(
-                r"^trusca_broker_queue_backlog\{queue=\"" + re.escape(_SCAN_QUEUE) + r"\"\} (\S+)$",
+                r"^bomlens_portal_broker_queue_backlog\{queue=\""
+                + re.escape(_SCAN_QUEUE)
+                + r"\"\} (\S+)$",
                 response.text,
                 flags=re.MULTILINE,
             )
@@ -485,7 +492,7 @@ async def test_the_scan_wait_value_reflects_the_oldest_queued_scan(
 
     assert response.status_code == 200, response.text
     match = re.search(
-        r"^trusca_scan_queue_wait_seconds (\S+)$", response.text, flags=re.MULTILINE
+        r"^bomlens_portal_scan_queue_wait_seconds (\S+)$", response.text, flags=re.MULTILINE
     )
     assert match, response.text
     # >= 120s minus a few seconds of scheduling slack, never negative, never

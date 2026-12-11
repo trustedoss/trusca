@@ -207,7 +207,7 @@ def grype_vulnerability_id(rule_id: str, namespace: str, name: str) -> str:
     return rule_id
 
 
-def trusca_package_fingerprint(
+def portal_package_fingerprint(
     check_type: str, purl_with_version: str, vulnerability_id: str
 ) -> str | None:
     """Fingerprint of a TRUSCA matching result, comparable with a grype upload."""
@@ -245,5 +245,5 @@ __all__ = [
     "snippet_sha256",
     "tool_fingerprint",
     "trivy_package_ref",
-    "trusca_package_fingerprint",
+    "portal_package_fingerprint",
 ]

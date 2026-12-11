@@ -12,18 +12,18 @@
 # to, and which scenarios have NO rule here because no metric covers them
 # yet.
 groups:
-  - name: trusca-vulnerability-database
+  - name: bomlens-portal-vulnerability-database
     rules:
       - alert: TrustedOSSVulnDbStale
-        # trusca_vuln_db_last_update_timestamp_seconds is 0 when nothing has
+        # bomlens_portal_vuln_db_last_update_timestamp_seconds is 0 when nothing has
         # ever been downloaded, which makes (time() - 0) enormous and trips
         # this same expression - no separate "never downloaded" case needed.
         # 2x the configured refresh interval matches the on-call runbook's
         # Scenario 1 wording ("last refresh > 14 days") at this app's default
         # weekly (168h) cadence: 168 * 2 = 336h = 14 days.
         expr: |
-          (time() - trusca_vuln_db_last_update_timestamp_seconds)
-            > (trusca_vuln_db_refresh_interval_hours * 3600 * 2)
+          (time() - bomlens_portal_vuln_db_last_update_timestamp_seconds)
+            > (bomlens_portal_vuln_db_refresh_interval_hours * 3600 * 2)
         for: 1h
         labels:
           severity: critical
@@ -34,7 +34,7 @@ groups:
             see oncall-runbook.md Scenario 1.
           runbook_scenario: "1"
 
-  - name: trusca-background-tasks
+  - name: bomlens-portal-background-tasks
     rules:
       - alert: TrustedOSSTaskRunRecorderStalled
         # No universal threshold ships with this metric (see
@@ -43,7 +43,7 @@ groups:
         # local fact. 1800s (30 minutes, 6x this app's own busiest built-in
         # beat cadence) is a starting point - retune to your busiest ENABLED
         # schedule, not this repository's busiest possible one.
-        expr: (time() - trusca_task_runs_last_recorded_timestamp_seconds) > 1800
+        expr: (time() - bomlens_portal_task_runs_last_recorded_timestamp_seconds) > 1800
         for: 15m
         labels:
           severity: warning
@@ -59,7 +59,7 @@ groups:
         # expression only asks "zero successes in the trailing 24h window",
         # and Prometheus's own `for:` re-evaluates that on every tick and
         # only fires once it has held continuously for 3 days.
-        expr: trusca_task_runs_24h{task="trustedoss.backup.run", outcome="success"} == 0
+        expr: bomlens_portal_task_runs_24h{task="trustedoss.backup.run", outcome="success"} == 0
         for: 3d
         labels:
           severity: critical
@@ -68,14 +68,14 @@ groups:
           description: "See oncall-runbook.md Scenario 2."
           runbook_scenario: "2"
 
-  - name: trusca-disk
+  - name: bomlens-portal-disk
     rules:
       - alert: TrustedOSSWorkspaceDiskCritical
         # Matches DISK_HARD_LIMIT_PCT's own default (95%) - the app itself
         # already refuses new scans at this threshold, so a page here is
         # "the thing the app is already doing has kicked in", not a
         # separately-chosen number.
-        expr: trusca_workspace_disk_used_ratio > 0.95
+        expr: bomlens_portal_workspace_disk_used_ratio > 0.95
         for: 10m
         labels:
           severity: critical
@@ -95,10 +95,10 @@ groups:
   # Prometheus/Alertmanager instead of (or in addition to) that webhook, and
   # keep the thresholds/`for:` below in sync with whatever you actually set
   # QUEUE_BACKLOG_ALERT_*_THRESHOLD / _SUSTAIN_SECONDS to.
-  - name: trusca-queue-backlog
+  - name: bomlens-portal-queue-backlog
     rules:
       - alert: TrustedOSSScanQueueBacklogHigh
-        expr: trusca_broker_queue_backlog{queue="trustedoss.scan"} > 10
+        expr: bomlens_portal_broker_queue_backlog{queue="trustedoss.scan"} > 10
         for: 10m
         labels:
           severity: warning
@@ -108,7 +108,7 @@ groups:
           runbook_scenario: "5"
 
       - alert: TrustedOSSDefaultQueueBacklogHigh
-        expr: trusca_broker_queue_backlog{queue="trustedoss.default"} > 100
+        expr: bomlens_portal_broker_queue_backlog{queue="trustedoss.default"} > 100
         for: 10m
         labels:
           severity: warning

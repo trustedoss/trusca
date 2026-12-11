@@ -108,14 +108,14 @@ SCAN_ANDROID_IMAGE_TAG=v1.0.0                            # semver 또는 sha256:
 <!-- docs-uat: id=dynamic-scan-executor-verify-routing kind=manual tier=manual -->
 1. Android 프로젝트에 소스 스캔을 트리거합니다. 워커 로그에 실행기가 in-process cdxgen 서브프로세스가 아니라 사이드카로 라우팅되는 것이 보입니다(SBOM 단계 시작 시 해석된 이미지 태그와 `local_docker` 전략이 로그에 남습니다).
 <!-- docs-uat: id=dynamic-scan-executor-verify-sidecar kind=manual tier=manual -->
-2. 스캔이 실행되는 동안 `docker ps --filter label=trusca.role=scan-sidecar`가 사이드카를 정확히 하나 표시합니다. `docker inspect <id>`로 들여다보면 `CapDrop: [ALL]`, 유일한 마운트인 named 워크스페이스 볼륨, `scan-egress` 네트워크가 확인됩니다.
+2. 스캔이 실행되는 동안 `docker ps --filter label=bomlens_portal.role=scan-sidecar`가 사이드카를 정확히 하나 표시합니다. `docker inspect <id>`로 들여다보면 `CapDrop: [ALL]`, 유일한 마운트인 named 워크스페이스 볼륨, `scan-egress` 네트워크가 확인됩니다.
 <!-- docs-uat: id=dynamic-scan-executor-verify-sbom kind=manual tier=manual -->
 3. 스캔이 비어 있지 않은 컴포넌트 수와 함께 `succeeded`에 도달하고, 완료 후 사이드카가 `docker ps`에서 사라집니다.
 
 ## 한계 {#limitations}
 
 :::warning hard kill 후 고아 사이드카
-정상 종료 시 실행기는 자신의 사이드카를 제거합니다. 워커가 hard `SIGKILL`로 종료되면 사이드카가 고아로 남을 수 있습니다. 고아는 `trusca.role=scan-sidecar` 라벨로 식별해 수동으로 제거하십시오. 자동 reaper는 후속 증분입니다.
+정상 종료 시 실행기는 자신의 사이드카를 제거합니다. 워커가 hard `SIGKILL`로 종료되면 사이드카가 고아로 남을 수 있습니다. 고아는 `bomlens_portal.role=scan-sidecar` 라벨(0.27.0 이전에 시작된 사이드카는 `trusca.role=scan-sidecar`)로 식별해 수동으로 제거하십시오. 자동 reaper는 후속 증분입니다.
 :::
 
 - **멀티 테넌트 SaaS는 범위 밖입니다.**이 모델은 단일 테넌트가 통제하는 호스트 경계를 신뢰합니다. SaaS 경로는 대신 스캔마다 gVisor 샌드박스를 적용한 Kubernetes Job을 사용합니다 — 이 실행기가 아니라 별도의 후속 증분입니다.
@@ -241,7 +241,7 @@ done
 `SCAN_ENGINE=bomlens`일 때 큐에 들어간 소스 스캔과 `SCAN_CONTAINER_ENGINE=bomlens`일 때 큐에 들어간 컨테이너 스캔은 `trustedoss.engine`으로 가며, 이 큐는 `worker-engine`만 처리합니다. 엔진 워커가 없으면 스캔이 대기 상태로 남고, 대기 중인 스캔이 있는 프로젝트는 새 스캔을 시작하지 않으므로 엔진 워커를 실행하거나 대기 중인 스캔을 취소할 때까지 그 프로젝트의 스캔이 멈춥니다. compose에서는 엔진 워커가 스택과 함께 시작됩니다. 엔진 워커를 내려 둔 스택에서는 두 설정 중 하나라도 `bomlens`로 바꾸기 전에 먼저 시작하고, 내리기 전에 둘 다 `inprocess`로 되돌리십시오.
 :::
 
-여러 TRUSCA 설치본이 Docker 데몬 하나를 함께 쓰면 설치본마다 다른 `TRUSCA_INSTANCE_ID`를 지정하십시오. 엔진 컨테이너에 이 값이 레이블로 붙고, 각 설치본의 정리 작업은 자기 컨테이너만 제거합니다.
+여러 TRUSCA 설치본이 Docker 데몬 하나를 함께 쓰면 설치본마다 다른 `BOMLENS_PORTAL_INSTANCE_ID`를 지정하십시오. 엔진 컨테이너에 이 값이 `bomlens_portal.instance` 레이블로 붙고, 각 설치본의 정리 작업은 자기 컨테이너만 제거합니다. 0.27.0 이전에는 변수가 `TRUSCA_INSTANCE_ID`, 레이블이 `trusca.instance`였습니다. 새 변수가 비어 있으면 옛 변수를 읽고 사용 중단 경고를 기록하며, 정리 작업은 한 릴리스 동안 옛 레이블이 붙은 이 설치본의 컨테이너도 제거합니다.
 
 `SCANCODE_ENABLED`를 켠 설치에서는 2단계가 scancode를 포함한 BomLens 공개 변형 이미지(`bomlens-deep-license`)를 쓰므로 자체 소스 라이선스 탐지도 그대로 실행됩니다.
 
@@ -392,10 +392,11 @@ SCAN_CONTAINER_ENGINE=inprocess
 docker-compose up -d    # API, beat, 워커가 두 설정을 다시 읽음
 
 # 엔진 워커가 작업을 마친 뒤: 남은 엔진 컨테이너 제거(워커가 멈출 때 처리 중이던
-# 스캔의 컨테이너가 남을 수 있음). <instance>는 TRUSCA_INSTANCE_ID이며,
-# 지정하지 않았다면 default
+# 스캔의 컨테이너가 남을 수 있음). <instance>는 BOMLENS_PORTAL_INSTANCE_ID이며,
+# 지정하지 않았다면 default. 0.27.0 이전에 시작된 컨테이너는 trusca.instance로
+# 한 번 더 실행
 docker ps -aq --filter label=app.kubernetes.io/part-of=bomlens-engine \
-  --filter label=trusca.instance=<instance> | xargs -r docker rm -f
+  --filter label=bomlens_portal.instance=<instance> | xargs -r docker rm -f
 
 docker-compose stop worker-engine docker-socket-proxy
 docker-compose rm -f worker-engine docker-socket-proxy
@@ -414,7 +415,7 @@ docker-compose rm -f worker-engine docker-socket-proxy
 ### 이번 미리 보기에 없는 것 {#engine-not-yet}
 
 - 의존성이 바뀌지 않은 경우 이전 스캔의 SBOM을 재사용하는 기능. BomLens 스캔은 항상 엔진을 실행합니다.
-- 1단계의 사설 패키지 레지스트리 인증 정보(기존 파이프라인이 읽는 `/etc/trusca/registry` 파일)와 SCANOSS 단계.
+- 1단계의 사설 패키지 레지스트리 인증 정보(기존 파이프라인이 읽는 `/etc/bomlens-portal/registry` 파일)와 SCANOSS 단계.
 - 이미지 스캔의 사설 컨테이너 레지스트리. 인증 정보가 저장된 레지스트리의 이미지는 거부합니다([엔진으로 실행하는 컨테이너 이미지 스캔](#engine-container-scans) 참고).
 - 컨테이너 생성 요청을 검사하는 프록시, 엔진 컨테이너를 별도 런타임으로 격리하는 기능.
 

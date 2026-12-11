@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS runs (
     suite TEXT NOT NULL,
     started_at TEXT NOT NULL,
     finished_at TEXT,
-    trusca_commit TEXT,
+    portal_commit TEXT,
     host TEXT,
     portal_url TEXT,
     target_count INTEGER NOT NULL DEFAULT 0,
@@ -108,8 +108,21 @@ def connect(db_path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
+    _rename_legacy_columns(conn)
     conn.commit()
     return conn
+
+
+def _rename_legacy_columns(conn: sqlite3.Connection) -> None:
+    """Bring a warehouse written before 0.27.0 to the current column names.
+
+    ``runs.portal_commit`` was ``trusca_commit``. ``CREATE TABLE IF NOT EXISTS``
+    leaves an existing table as it was, so the column is renamed in place, once:
+    a warehouse that already has the new name is left alone.
+    """
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(runs)")}
+    if "trusca_commit" in columns and "portal_commit" not in columns:
+        conn.execute("ALTER TABLE runs RENAME COLUMN trusca_commit TO portal_commit")
 
 
 def record_run(
@@ -118,7 +131,7 @@ def record_run(
     suite: str,
     started_at: str,
     finished_at: str,
-    trusca_commit: str | None,
+    portal_commit: str | None,
     host: str | None,
     portal_url: str | None,
     target_count: int,
@@ -128,11 +141,11 @@ def record_run(
         cur.execute(
             """
             INSERT INTO runs
-                (suite, started_at, finished_at, trusca_commit, host,
+                (suite, started_at, finished_at, portal_commit, host,
                  portal_url, target_count, notes)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (suite, started_at, finished_at, trusca_commit, host, portal_url,
+            (suite, started_at, finished_at, portal_commit, host, portal_url,
              target_count, notes),
         )
         conn.commit()

@@ -78,10 +78,10 @@ def image_scan() -> None:
 
 
 def reaper_sees_no_leftover() -> None:
-    from core.config import trusca_instance_id
+    from core.config import portal_instance_id
 
     backend = engine.engine_backend()
-    left = backend.list_engine_containers({"trusca.instance": trusca_instance_id()})
+    left = backend.list_engine_containers({"bomlens_portal.instance": portal_instance_id()})
     print("engine Jobs left after the runs:", [c.name for c in left])
     assert not [c for c in left if c.running], "a Job is still running after its scan ended"
 

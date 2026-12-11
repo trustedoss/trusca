@@ -145,13 +145,18 @@ def test_the_sweep_removes_what_a_sigkill_left_behind(
     monkeypatch.setattr("tasks._registry_auth._temp_root", lambda: tmp_path)
     monkeypatch.setenv("SCAN_HARD_TIME_LIMIT_SECONDS", "3900")
 
-    stale = tmp_path / "trusca-registry-auth-old"
+    stale = tmp_path / "bomlens-portal-registry-auth-old"
     stale.mkdir()
     (stale / "config.json").write_text("{}")
     old = 1_000_000.0
     os.utime(stale, (old, old))
+    # Left by a worker of the release before 0.27.0, under the old prefix.
+    stale_legacy = tmp_path / "trusca-registry-auth-old"
+    stale_legacy.mkdir()
+    (stale_legacy / "config.json").write_text("{}")
+    os.utime(stale_legacy, (old, old))
 
-    fresh = tmp_path / "trusca-registry-auth-live"
+    fresh = tmp_path / "bomlens-portal-registry-auth-live"
     fresh.mkdir()
 
     unrelated = tmp_path / "something-else"
@@ -160,8 +165,9 @@ def test_the_sweep_removes_what_a_sigkill_left_behind(
 
     removed = sweep_stale_auth_dirs()
 
-    assert removed == 1
+    assert removed == 2
     assert not stale.exists()
+    assert not stale_legacy.exists()
     # A directory younger than the hard time limit may belong to a scan that is
     # still running; removing it would break a live pull.
     assert fresh.exists()
@@ -218,7 +224,7 @@ def test_the_sweep_leaves_a_live_scan_alone_when_the_limit_is_lowered(
     # has to come down too for the lowered value to be the one in force.
     monkeypatch.setenv("SCAN_SOFT_TIME_LIMIT_SECONDS", "600")
 
-    live = tmp_path / "trusca-registry-auth-live"
+    live = tmp_path / "bomlens-portal-registry-auth-live"
     live.mkdir()
     started = 10_000_000.0
     os.utime(live, (started, started))
@@ -239,3 +245,14 @@ def test_the_sweep_leaves_a_live_scan_alone_when_the_limit_is_lowered(
     # Far enough past the limit that no task can still hold it.
     assert sweep_stale_auth_dirs(now=started + 1800 + 3600 + 100) == 1
     assert not live.exists()
+
+
+def test_a_new_credential_directory_takes_the_current_prefix(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The old prefix is only ever swept, never written."""
+    monkeypatch.setattr("tasks._registry_auth._temp_root", lambda: tmp_path)
+
+    with registry_auth_dir(CREDS, scan_id=uuid.uuid4()) as path:
+        assert path is not None
+        assert path.name.startswith("bomlens-portal-registry-auth-")

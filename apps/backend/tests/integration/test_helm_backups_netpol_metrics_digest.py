@@ -570,13 +570,13 @@ def test_metrics_token_reaches_the_backend_and_the_servicemonitor_from_one_secre
         "--set",
         "metrics.serviceMonitor.enabled=true",
         "--set",
-        "metrics.token.existingSecret=trusca-metrics",
+        "metrics.token.existingSecret=bomlens-portal-metrics",
         "--set",
         "metrics.token.key=token",
     )
     backend = _find(docs, "Deployment", f"{_FULLNAME}-backend")
     ref = _env(backend)["METRICS_TOKEN"]["valueFrom"]["secretKeyRef"]
-    assert ref == {"name": "trusca-metrics", "key": "token"}
+    assert ref == {"name": "bomlens-portal-metrics", "key": "token"}
     monitor = _find(docs, "ServiceMonitor", f"{_FULLNAME}-backend")
     (endpoint,) = monitor["spec"]["endpoints"]
     assert endpoint["authorization"]["type"] == "Bearer"

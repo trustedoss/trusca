@@ -61,13 +61,13 @@ silence.
 python3 report.py summary
 
 # every recorded value for one series, in order
-python3 report.py history --metric trusca_scan_queue_wait_seconds
+python3 report.py history --metric bomlens_portal_scan_queue_wait_seconds
 
 # scrapes that came back without a body (off, wrong token, network error)
 python3 report.py failures
 
 # one series' full history as CSV, for a spreadsheet or a chart
-python3 report.py csv --metric trusca_workspace_disk_used_ratio --out disk.csv
+python3 report.py csv --metric bomlens_portal_workspace_disk_used_ratio --out disk.csv
 ```
 
 ## Design notes

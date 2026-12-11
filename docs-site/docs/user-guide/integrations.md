@@ -85,7 +85,7 @@ A few things a service account deliberately cannot do:
 - **Be made a deployment administrator.** Refused by the database, not only by the code that creates them: the key such an account could then issue would outlive every session involved in making it.
 - **Be added to or removed from a team on the team-members screen.** Its reach is set where it was created. Removing its membership there would leave it holding live keys with no way left to stop them.
 
-The address a service account carries (`<name>@svc.trusca.internal`) is synthetic and undeliverable. It exists because the audit log prints an address, and a recognisable one is better than a blank.
+The address a service account carries (`<name>@svc.bomlens-portal.internal`) is synthetic and undeliverable. It exists because the audit log prints an address, and a recognisable one is better than a blank.
 
 The portal opens a **one-time reveal modal** with the full key:
 

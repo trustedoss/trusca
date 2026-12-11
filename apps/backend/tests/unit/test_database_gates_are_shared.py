@@ -280,8 +280,8 @@ def test_ci_sets_the_flag_on_the_job_that_runs_the_database_tests() -> None:
     assert runners, "no job in ci.yml appears to run pytest"
     for name in runners:
         env = jobs[name].get("env") or {}
-        assert str(env.get("TRUSCA_TESTS_REQUIRE_DB", "")).strip() in {"1", "true"}, (
+        assert str(env.get("BOMLENS_PORTAL_TESTS_REQUIRE_DB", "")).strip() in {"1", "true"}, (
             f"job {name!r} runs the database tests without "
-            "TRUSCA_TESTS_REQUIRE_DB, so a broken migration would let them "
+            "BOMLENS_PORTAL_TESTS_REQUIRE_DB, so a broken migration would let them "
             "skip and the job would pass"
         )

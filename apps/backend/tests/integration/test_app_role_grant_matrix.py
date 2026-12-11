@@ -147,7 +147,7 @@ def role_grant_matrix() -> Iterator[dict[str, list[str]]]:
     """
     url = _require_database_url()
     owner = _parse_owner_dsn(url)
-    tmp_db = f"trusca_b1_grant_matrix_{secrets.token_hex(4)}"
+    tmp_db = f"bomlens_portal_b1_grant_matrix_{secrets.token_hex(4)}"
 
     # AUTOCOMMIT: CREATE DATABASE / CREATE ROLE / DROP DATABASE cannot run
     # inside a multi-statement transaction block.

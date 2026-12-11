@@ -24,7 +24,7 @@ from bomlens_runner import errors as package_errors
 from core.config import (
     BOMLENS_DEEP_LICENSE_IMAGE_DEFAULT,
     BOMLENS_IMAGE_DEFAULT,
-    trusca_instance_id,
+    portal_instance_id,
 )
 from integrations.bomlens import engine
 from integrations.bomlens.contract import BomLensError
@@ -138,7 +138,7 @@ def test_the_policy_carries_the_settings_and_the_pinned_images() -> None:
     assert options.volume_strategy == "named"
     assert options.workspace == "trustedoss_workspace"
     assert options.trivy_db == "trustedoss_trivy"
-    assert options.instance_labels.get("trusca.instance")
+    assert options.instance_labels.get("bomlens_portal.instance")
     assert policy.uid is not None and policy.gid is not None
 
 
@@ -584,9 +584,9 @@ def _kubernetes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     trivy = tmp_path / "trivy"
     (trivy / "db").mkdir(parents=True)
     monkeypatch.setenv("SCAN_ENGINE_BACKEND", "kubernetes")
-    monkeypatch.setenv("SCAN_ENGINE_K8S_NAMESPACE", "trusca")
-    monkeypatch.setenv("SCAN_ENGINE_K8S_WORKSPACE_CLAIM", "trusca-workspace")
-    monkeypatch.setenv("SCAN_ENGINE_K8S_TRIVY_CLAIM", "trusca-trivy")
+    monkeypatch.setenv("SCAN_ENGINE_K8S_NAMESPACE", "bomlens-portal")
+    monkeypatch.setenv("SCAN_ENGINE_K8S_WORKSPACE_CLAIM", "bomlens-portal-workspace")
+    monkeypatch.setenv("SCAN_ENGINE_K8S_TRIVY_CLAIM", "bomlens-portal-trivy")
     monkeypatch.setenv("WORKSPACE_HOST_PATH", str(tmp_path))
     monkeypatch.setenv("TRIVY_CACHE_DIR", str(trivy))
     monkeypatch.delenv("SCAN_ENGINE_K8S_SECRET_NAME", raising=False)
@@ -613,22 +613,25 @@ def test_the_kubernetes_options_come_from_the_settings(
 ) -> None:
     from bomlens_runner.kubernetes import KubernetesOptions
 
-    monkeypatch.setenv("SCAN_ENGINE_K8S_SERVICE_ACCOUNT", "trusca-engine")
+    monkeypatch.setenv("SCAN_ENGINE_K8S_SERVICE_ACCOUNT", "bomlens-portal-engine")
     monkeypatch.setenv("SCAN_ENGINE_K8S_IMAGE_PULL_SECRETS", "regcred, other")
     monkeypatch.setenv("SCAN_ENGINE_K8S_NODE_SELECTOR", "pool=scan,disk=ssd,junk")
     monkeypatch.setenv("SCAN_ENGINE_K8S_PRIORITY_CLASS", "low")
     monkeypatch.setenv("SCAN_ENGINE_K8S_FS_GROUP", "2000")
     policy, options = engine.build_policy(deep_license=False, include_non_shipped=False)
     assert isinstance(options, KubernetesOptions)
-    assert options.namespace == "trusca"
-    assert (options.workspace_claim, options.trivy_db_claim) == ("trusca-workspace", "trusca-trivy")
-    assert options.service_account == "trusca-engine"
+    assert options.namespace == "bomlens-portal"
+    assert (options.workspace_claim, options.trivy_db_claim) == (
+        "bomlens-portal-workspace",
+        "bomlens-portal-trivy",
+    )
+    assert options.service_account == "bomlens-portal-engine"
     assert options.image_pull_secrets == ("regcred", "other")
     assert dict(options.node_selector) == {"pool": "scan", "disk": "ssd"}
     assert options.priority_class == "low"
     assert options.fs_group == 2000
     # The Jobs carry the instance as a label; the Docker backend takes it by option.
-    assert policy.labels == {"trusca.instance": trusca_instance_id()}
+    assert policy.labels == {"bomlens_portal.instance": portal_instance_id()}
 
 
 def test_the_pods_write_the_workspace_as_the_workers_group_by_default(
@@ -680,12 +683,12 @@ def test_a_proxy_with_a_login_needs_the_secret_the_pods_read_it_from(
         engine.build_policy(deep_license=False, include_non_shipped=False)
     assert "pw" not in str(caught.value)
 
-    monkeypatch.setenv("SCAN_ENGINE_K8S_SECRET_NAME", "trusca-engine-env")
+    monkeypatch.setenv("SCAN_ENGINE_K8S_SECRET_NAME", "bomlens-portal-engine-env")
     policy, _ = engine.build_policy(deep_license=False, include_non_shipped=False)
     for env in (policy.stage1_env, policy.image_env):
         ref = env["HTTPS_PROXY"]
         assert isinstance(ref, SecretRef)
-        assert (ref.name, ref.key) == ("trusca-engine-env", "HTTPS_PROXY")
+        assert (ref.name, ref.key) == ("bomlens-portal-engine-env", "HTTPS_PROXY")
 
 
 def test_a_plain_proxy_needs_no_secret_on_kubernetes(
@@ -726,13 +729,13 @@ def test_the_job_the_package_builds_carries_what_the_settings_ask_for(
     monkeypatch: pytest.MonkeyPatch, _kubernetes: Path
 ) -> None:
     monkeypatch.setenv("HTTPS_PROXY", "http://user:pw@proxy.example:3128")
-    monkeypatch.setenv("SCAN_ENGINE_K8S_SECRET_NAME", "trusca-engine-env")
-    monkeypatch.setenv("SCAN_ENGINE_K8S_SERVICE_ACCOUNT", "trusca-engine")
+    monkeypatch.setenv("SCAN_ENGINE_K8S_SECRET_NAME", "bomlens-portal-engine-env")
+    monkeypatch.setenv("SCAN_ENGINE_K8S_SERVICE_ACCOUNT", "bomlens-portal-engine")
     monkeypatch.setenv("SCAN_ENGINE_K8S_FS_GROUP", "2000")
     policy, options = engine.build_policy(deep_license=False, include_non_shipped=False)
     job = _job(policy, options)
     pod = job["spec"]["template"]["spec"]
-    assert pod["serviceAccountName"] == "trusca-engine"
+    assert pod["serviceAccountName"] == "bomlens-portal-engine"
     assert pod["securityContext"]["fsGroup"] == 2000
     # No token for the Pod: only the worker that creates Jobs has one.
     assert pod["automountServiceAccountToken"] is False
@@ -741,13 +744,13 @@ def test_the_job_the_package_builds_carries_what_the_settings_ask_for(
         for v in pod["volumes"]
         if "persistentVolumeClaim" in v
     }
-    assert claims == {"workspace": "trusca-workspace"}
+    assert claims == {"workspace": "bomlens-portal-workspace"}
     labels = job["metadata"]["labels"]
-    assert labels["trusca.instance"] == trusca_instance_id()
+    assert labels["bomlens_portal.instance"] == portal_instance_id()
     assert labels["bomlens.engine/network"] == "egress"
     env = {e["name"]: e for e in pod["containers"][0]["env"]}
     assert env["HTTPS_PROXY"]["valueFrom"]["secretKeyRef"] == {
-        "name": "trusca-engine-env",
+        "name": "bomlens-portal-engine-env",
         "key": "HTTPS_PROXY",
     }
     assert "pw" not in repr(job)

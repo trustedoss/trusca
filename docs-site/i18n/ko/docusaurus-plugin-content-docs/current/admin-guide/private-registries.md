@@ -32,10 +32,17 @@ sidebar_position: 7.5
 | `.netrc` | 범용 HTTP/Git 기본 인증. 예를 들어 `cdxgen`의 Go 분석기가 호출하는 `git`/`go list`가 접근하는 사설 Go 모듈 VCS 호스트 |
 
 네 개를 다 둘 필요는 없습니다. cdxgen은 나머지가 없어도 개의치 않습니다. 워커는 이
-디렉터리를 읽기 전용으로 `/etc/trusca/registry`라는 고정 경로에 마운트합니다.
+디렉터리를 읽기 전용으로 `/etc/bomlens-portal/registry`라는 고정 경로에 마운트합니다.
 경로를 설정 가능하게 두지 않고 고정한 이유는 임의 파일 읽기로 이어지지 않게
 하기 위해서입니다. 프로젝트나 스캔 요청의 어떤 값도 이 경로에 무엇이 마운트되는지
 정하지 못하고, 오직 운영자의 배포 설정만 정합니다.
+
+0.27.0 이전에는 이 경로가 `/etc/trusca/registry`였습니다. 한 릴리스 동안 compose
+파일은 같은 디렉터리를 두 경로에 모두 마운트하므로, 옛 경로를 가리키는
+`MVN_ARGS`, `NPM_CONFIG_USERCONFIG`, `PIP_CONFIG_FILE` 값도 계속 동작합니다.
+워커는 그런 값마다 `registry_config_path_deprecated`를 기록합니다. 다음 릴리스에서
+옛 마운트가 빠지기 전에 값을 `/etc/bomlens-portal/registry`로 바꾸십시오. Helm에서는
+마운트를 직접 작성하므로 values에 적은 경로가 그대로 적용됩니다.
 
 ## 파일 내용 예시
 
@@ -137,12 +144,12 @@ worker:
           secretName: trustedoss-registry-config
     extraVolumeMounts:
       - name: registry-config
-        mountPath: /etc/trusca/registry
+        mountPath: /etc/bomlens-portal/registry
         readOnly: true
     extraEnv:
-      MVN_ARGS: "--settings /etc/trusca/registry/settings.xml"
-      NPM_CONFIG_USERCONFIG: /etc/trusca/registry/.npmrc
-      PIP_CONFIG_FILE: /etc/trusca/registry/pip.conf
+      MVN_ARGS: "--settings /etc/bomlens-portal/registry/settings.xml"
+      NPM_CONFIG_USERCONFIG: /etc/bomlens-portal/registry/.npmrc
+      PIP_CONFIG_FILE: /etc/bomlens-portal/registry/pip.conf
 ```
 
 `worker.scan.*`은 스캔 파이프라인 워커에만 적용됩니다.
@@ -151,7 +158,7 @@ worker:
 않는 파드가 레지스트리 자격증명을 읽을 이유는 없습니다.
 
 `.netrc`는 같은 Secret을 `subPath`를 지정해 한 번 더 마운트해서
-`/etc/trusca/registry`가 아니라 `$HOME/.netrc`(이 이미지의 `HOME`은
+`/etc/bomlens-portal/registry`가 아니라 `$HOME/.netrc`(이 이미지의 `HOME`은
 `/home/trustedoss`)에 오도록 합니다.
 
 ```yaml
@@ -165,22 +172,22 @@ worker:
 ## 도구가 그 파일을 보게 하기
 
 디렉터리를 마운트하는 것만으로는 아무것도 바뀌지 않습니다.
-`/etc/trusca/registry`를 저절로 읽는 도구는 없습니다. `settings.xml`,
+`/etc/bomlens-portal/registry`를 저절로 읽는 도구는 없습니다. `settings.xml`,
 `.npmrc`, `pip.conf`는 각각 해당 도구에게 어디를 볼지 알려 주는 변수가 따로
 필요합니다.
 
 | 변수 | 읽는 주체 | 효과 |
 |---|---|---|
-| `MVN_ARGS` | cdxgen 자체의 Maven 호출 | `mvn` 명령줄에 붙는 추가 인자입니다. `--settings /etc/trusca/registry/settings.xml`로 설정하세요. |
+| `MVN_ARGS` | cdxgen 자체의 Maven 호출 | `mvn` 명령줄에 붙는 추가 인자입니다. `--settings /etc/bomlens-portal/registry/settings.xml`로 설정하세요. |
 | `NPM_CONFIG_USERCONFIG` | npm(표준 npm 환경변수) | 대체 `.npmrc` 경로. |
 | `PIP_CONFIG_FILE` | pip(표준 pip 환경변수) | 대체 `pip.conf` 경로. |
 
 필요한 만큼 `.env`에 추가합니다.
 
 ```bash
-MVN_ARGS=--settings /etc/trusca/registry/settings.xml
-NPM_CONFIG_USERCONFIG=/etc/trusca/registry/.npmrc
-PIP_CONFIG_FILE=/etc/trusca/registry/pip.conf
+MVN_ARGS=--settings /etc/bomlens-portal/registry/settings.xml
+NPM_CONFIG_USERCONFIG=/etc/bomlens-portal/registry/.npmrc
+PIP_CONFIG_FILE=/etc/bomlens-portal/registry/pip.conf
 ```
 
 **`MAVEN_SETTINGS`라는 환경변수는 존재하지 않고, 설정해도 아무 효과가 없습니다.**
@@ -212,7 +219,7 @@ pip가 각자 문서화한, 대체 설정 파일 경로를 가리키는 환경�
   하나에 고정합니다. `<server>`만 두지 말고 이 형태를 쓰세요.
 - **프로젝트나 팀별이 아니라 워커 하나에 자격증명 하나입니다.** 조직별로 나뉘고
   pull 대상 이미지와 매칭하는 컨테이너 이미지 레지스트리 자격증명(ER3)과 달리,
-  `/etc/trusca/registry` 아래 것은 그 스캔 파이프라인 워커가 실행하는 모든 소스
+  `/etc/bomlens-portal/registry` 아래 것은 그 스캔 파이프라인 워커가 실행하는 모든 소스
   스캔에 똑같이 보입니다. 팀마다 다른 사설 레지스트리 자격증명이 필요하다면
   현재는 워커 전체가 하나를 공유합니다. 프로젝트 단위 범위 지정은 구현되어 있지
   않습니다.

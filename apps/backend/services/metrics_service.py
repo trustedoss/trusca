@@ -22,7 +22,7 @@ dependency. It is four lines of string formatting for gauges, and the
 alternative is a package on the request path of an endpoint that exists to be
 scraped by something outside the deployment.
 
-Two series (``trusca_broker_queue_backlog``, ``trusca_scan_queue_wait_seconds``)
+Two series (``bomlens_portal_broker_queue_backlog``, ``bomlens_portal_scan_queue_wait_seconds``)
 carry their own switch, ``queue_backlog_metrics_enabled()`` (core.config),
 off by default and separate from the endpoint's own on/off. The other series
 here cost one Postgres query each, which a request to this endpoint already
@@ -344,10 +344,10 @@ def _vuln_db_freshness() -> tuple[float, float]:
 def _build_time_seconds() -> float:
     """``TRUSTEDOSS_BUILT_AT`` as Unix seconds, or ``0.0`` when unset/unparseable.
 
-    O11: the label on ``trusca_build_info`` carries the human-readable ISO
+    O11: the label on ``bomlens_portal_build_info`` carries the human-readable ISO
     string; this is the same value as a number, published separately so a
     collector can compute "image age" (``time() - this``) without parsing a
-    label, the convention ``trusca_vuln_db_last_update_timestamp_seconds``
+    label, the convention ``bomlens_portal_vuln_db_last_update_timestamp_seconds``
     below already uses for the same reason. Zero rather than omitting the
     series: a missing series draws nothing on a dashboard and reads as
     nothing being wrong, and "no build timestamp at all" is a state worth
@@ -426,19 +426,19 @@ async def render_metrics(session: AsyncSession) -> str:
 
     document = [
         _block(
-            "trusca_projects_total",
+            "bomlens_portal_projects_total",
             "Projects that exist, archived ones included.",
             "gauge",
             [({}, projects)],
         ),
         _block(
-            "trusca_scans_total",
+            "bomlens_portal_scans_total",
             "Scans by status. The queued and running counts are the ones an operator watches.",
             "gauge",
             [({"status": status}, count) for status, count in scans_by_status.items()],
         ),
         _block(
-            "trusca_vulnerability_findings_open",
+            "bomlens_portal_vulnerability_findings_open",
             "Open vulnerability findings by severity, across every project.",
             "gauge",
             [
@@ -447,25 +447,25 @@ async def render_metrics(session: AsyncSession) -> str:
             ],
         ),
         _block(
-            "trusca_component_approvals_pending",
+            "bomlens_portal_component_approvals_pending",
             "Component approvals waiting on somebody.",
             "gauge",
             [({}, approvals_pending)],
         ),
         _block(
-            "trusca_users_active",
+            "bomlens_portal_users_active",
             "Accounts that can sign in. Service accounts are counted separately.",
             "gauge",
             [({}, active_users)],
         ),
         _block(
-            "trusca_service_accounts_active",
+            "bomlens_portal_service_accounts_active",
             "Automation identities that can still authenticate.",
             "gauge",
             [({}, active_service_accounts)],
         ),
         _block(
-            "trusca_workspace_disk_used_ratio",
+            "bomlens_portal_workspace_disk_used_ratio",
             "Workspace volume in use, 0 to 1. The scan guard refuses above its own threshold.",
             "gauge",
             [({}, await _workspace_used_ratio(session))],
@@ -474,7 +474,7 @@ async def render_metrics(session: AsyncSession) -> str:
         # build_info idiom, constant value 1, information carried entirely in
         # the labels (a gauge cannot carry a string as its value).
         _block(
-            "trusca_build_info",
+            "bomlens_portal_build_info",
             "Which image is running. Always 1; the version/commit/built_at "
             "labels are the payload.",
             "gauge",
@@ -490,9 +490,9 @@ async def render_metrics(session: AsyncSession) -> str:
             ],
         ),
         _block(
-            "trusca_build_time_seconds",
+            "bomlens_portal_build_time_seconds",
             "Unix time the running image was built; 0 when unknown. "
-            "Published separately from trusca_build_info's built_at label so "
+            "Published separately from bomlens_portal_build_info's built_at label so "
             "a collector can derive image age without parsing a label.",
             "gauge",
             [({}, _build_time_seconds())],
@@ -505,7 +505,7 @@ async def render_metrics(session: AsyncSession) -> str:
     outcomes = await _task_run_outcomes(session)
     document.append(
         _block(
-            "trusca_task_runs_24h",
+            "bomlens_portal_task_runs_24h",
             "Background task runs in the last 24h by task and outcome. "
             "outcome=running counts runs that started and never reported an end.",
             "gauge",
@@ -520,7 +520,7 @@ async def render_metrics(session: AsyncSession) -> str:
     for _, suffix in _DURATION_QUANTILES:
         document.append(
             _block(
-                f"trusca_task_run_duration_seconds_{suffix}_24h",
+                f"bomlens_portal_task_run_duration_seconds_{suffix}_24h",
                 f"Task duration in seconds, {suffix} over runs that finished "
                 f"in the last 24h.",
                 "gauge",
@@ -537,7 +537,7 @@ async def render_metrics(session: AsyncSession) -> str:
     )
     document.append(
         _block(
-            "trusca_vuln_db_last_update_timestamp_seconds",
+            "bomlens_portal_vuln_db_last_update_timestamp_seconds",
             "Unix time the vulnerability database was last updated upstream; "
             "0 when none has been downloaded. Scans keep succeeding against a "
             "stale database, so nothing else reports this.",
@@ -547,7 +547,7 @@ async def render_metrics(session: AsyncSession) -> str:
     )
     document.append(
         _block(
-            "trusca_vuln_db_refresh_interval_hours",
+            "bomlens_portal_vuln_db_refresh_interval_hours",
             "Configured hours between refresh attempts. Published so a "
             "collector can derive staleness from this deployment's own "
             "cadence rather than a threshold baked in here.",
@@ -557,7 +557,7 @@ async def render_metrics(session: AsyncSession) -> str:
     )
     document.append(
         _block(
-            "trusca_task_runs_last_recorded_timestamp_seconds",
+            "bomlens_portal_task_runs_last_recorded_timestamp_seconds",
             "Unix time of the newest task-run row; 0 when the table is empty. "
             "Watches the recorder itself, which fails silently by design.",
             "gauge",
@@ -572,7 +572,7 @@ async def render_metrics(session: AsyncSession) -> str:
     finished = await _scans_finished(session)
     document.append(
         _block(
-            "trusca_scans_finished_24h",
+            "bomlens_portal_scans_finished_24h",
             "Scans that reached a terminal status in the last 24h, by status. "
             "The denominator for the scan stage series.",
             "gauge",
@@ -582,7 +582,7 @@ async def render_metrics(session: AsyncSession) -> str:
     degraded = await _scan_stages_degraded(session)
     document.append(
         _block(
-            "trusca_scan_stages_degraded_24h",
+            "bomlens_portal_scan_stages_degraded_24h",
             "Scans finished in the last 24h on which an optional stage degraded, by "
             "stage and reason. A pair appears once a scan in the window records it; "
             "unknown counts values outside this release's vocabulary.",
@@ -596,7 +596,7 @@ async def render_metrics(session: AsyncSession) -> str:
     scancode = await _scancode_skipped(session)
     document.append(
         _block(
-            "trusca_scan_scancode_skipped_24h",
+            "bomlens_portal_scan_scancode_skipped_24h",
             "Scans finished in the last 24h on which license detection in the "
             "project's own files (scancode) did not run, by reason. Turned off on "
             "purpose is not counted.",
@@ -607,7 +607,7 @@ async def render_metrics(session: AsyncSession) -> str:
     lookups = await _license_lookups_skipped(session)
     document.append(
         _block(
-            "trusca_scan_license_lookups_skipped_24h",
+            "bomlens_portal_scan_license_lookups_skipped_24h",
             "License lookups not made by scans finished in the last 24h, summed, by "
             "reason. Those components stay license-unknown.",
             "gauge",
@@ -623,7 +623,7 @@ async def render_metrics(session: AsyncSession) -> str:
         backlogs = await asyncio.to_thread(_broker_queue_backlogs)
         document.append(
             _block(
-                "trusca_broker_queue_backlog",
+                "bomlens_portal_broker_queue_backlog",
                 "Messages waiting in the Celery broker queue, not yet delivered to a worker.",
                 "gauge",
                 [
@@ -634,7 +634,7 @@ async def render_metrics(session: AsyncSession) -> str:
         )
         document.append(
             _block(
-                "trusca_scan_queue_wait_seconds",
+                "bomlens_portal_scan_queue_wait_seconds",
                 "Age in seconds of the oldest scan still queued; 0 when nothing is queued.",
                 "gauge",
                 [({}, await _oldest_queued_scan_wait_seconds(session))],

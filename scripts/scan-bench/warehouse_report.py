@@ -22,7 +22,7 @@ DEFAULT_WAREHOUSE_DB = Path(__file__).resolve().parent / "warehouse.db"
 
 def cmd_history(conn, args: argparse.Namespace) -> int:
     rows = conn.execute(
-        "SELECT id, started_at, target_count, trusca_commit, host FROM runs "
+        "SELECT id, started_at, target_count, portal_commit, host FROM runs "
         "WHERE suite = ? ORDER BY id DESC LIMIT ?",
         (args.suite, args.limit),
     ).fetchall()
@@ -32,7 +32,7 @@ def cmd_history(conn, args: argparse.Namespace) -> int:
     print(f"{'run':>4}  {'started_at':<26}  {'targets':>7}  {'succeeded':>9}  {'commit':<10}  host")
     for row in rows:
         summary = warehouse.run_summary(conn, row["id"])
-        commit = (row["trusca_commit"] or "")[:10]
+        commit = (row["portal_commit"] or "")[:10]
         print(
             f"{row['id']:>4}  {row['started_at']:<26}  {summary['total']:>7}  "
             f"{summary['succeeded']:>9}  {commit:<10}  {row['host'] or ''}"

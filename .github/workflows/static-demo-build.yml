@@ -20,7 +20,7 @@ name: Static demo build
 # build walks every route and project tab as both roles and fails on a console
 # error (a request with no stored file is one), an error boundary or an axe
 # violation. The walked build is packed as
-# `trusca-static-demo-<data_tag>.tar.gz` (scripts/ci/static_demo_site.py) and
+# `bomlens-portal-static-demo-<data_tag>.tar.gz` (scripts/ci/static_demo_site.py) and
 # uploaded as a workflow artifact. Attaching it to a release is the caller's
 # business; this workflow only reads.
 #

@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      NS: trusca
+      NS: bomlens-portal
       RELEASE: t
       # The chart an existing install came from. Dispatch with another tag to
       # try the upgrade from a different release.
@@ -69,10 +69,10 @@ jobs:
           kubectl wait --for=condition=Ready nodes --all --timeout=300s
 
       - name: Build the worker image
-        run: docker build -f apps/backend/Dockerfile.worker -t trusca-worker:ci apps/backend
+        run: docker build -f apps/backend/Dockerfile.worker -t bomlens-portal-worker:ci apps/backend
 
       - name: Load the worker image into the cluster
-        run: kind load docker-image trusca-worker:ci --name engine
+        run: kind load docker-image bomlens-portal-worker:ci --name engine
 
       - name: Namespace at Pod Security baseline
         run: |
@@ -85,7 +85,7 @@ jobs:
           git worktree add /tmp/previous "$PREVIOUS_REF"
           cat > /tmp/base.yaml <<VALUES
           image:
-            workerRepository: trusca-worker
+            workerRepository: bomlens-portal-worker
             tag: ci
             pullPolicy: Never
           env:
@@ -191,7 +191,7 @@ jobs:
               fsGroup: 1000
             containers:
               - name: trivy
-                image: trusca-worker:ci
+                image: bomlens-portal-worker:ci
                 imagePullPolicy: Never
                 command: ["trivy", "image", "--download-db-only", "--cache-dir", "/var/lib/trivy"]
                 volumeMounts:

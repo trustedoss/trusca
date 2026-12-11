@@ -326,7 +326,7 @@ arm64 image has no `7z`.
 ### LGPL corresponding source (worker image)
 
 The source for the LGPL object code listed above is inside the worker image, on
-both architectures, in `/usr/share/trusca/sources/`:
+both architectures, in `/usr/share/bomlens-portal/sources/`:
 
 | File | Covers | Upstream |
 |---|---|---|

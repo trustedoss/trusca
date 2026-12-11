@@ -27,7 +27,9 @@
         root.setAttribute("data-light-theme", "light");
         root.setAttribute("data-dark-theme", "dark");
         try {
-          var stored = window.localStorage.getItem("trusca-theme");
+          var stored = window.localStorage.getItem("bomlens-portal-theme");
+          /* The key before 0.27.0; src/lib/theme.ts moves it on first read. */
+          if (stored === null) stored = window.localStorage.getItem("trusca-theme");
           var dark =
             stored === "dark" ||
             (stored !== "light" &&

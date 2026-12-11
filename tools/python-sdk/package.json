@@ -1,5 +1,5 @@
 {
-  "name": "trusca-python-sdk-tooling",
+  "name": "bomlens-portal-python-sdk-tooling",
   "private": true,
   "description": "Build-time tool: generates the Python client SDK from the committed OpenAPI spec (C5). Not shipped, not a runtime dependency of the product.",
   "devDependencies": {

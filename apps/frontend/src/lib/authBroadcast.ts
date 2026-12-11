@@ -18,8 +18,8 @@ import { useAuthStore } from "@/stores/authStore";
  * localStorage `storage` event otherwise. Both deliver only to other tabs.
  */
 
-export const AUTH_CHANNEL_NAME = "trusca-auth";
-export const AUTH_STORAGE_KEY = "trusca-auth-event";
+export const AUTH_CHANNEL_NAME = "bomlens-portal-auth";
+export const AUTH_STORAGE_KEY = "bomlens-portal-auth-event";
 
 export type AuthMessage =
   | { type: "signed-out" }

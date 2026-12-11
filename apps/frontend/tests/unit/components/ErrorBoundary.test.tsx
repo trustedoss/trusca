@@ -144,7 +144,7 @@ describe("ErrorBoundary", () => {
 
     it("shows the translated update message when a reload already happened", () => {
       window.sessionStorage.setItem(
-        "trusca:chunk-reload-at",
+        "bomlens-portal:chunk-reload-at",
         String(Date.now()),
       );
       render(
@@ -201,7 +201,7 @@ describe("ErrorBoundary", () => {
       // Safari words a module that threw while evaluating the same way as a
       // missing chunk. The first costs a reload; the repeat is a real crash.
       window.sessionStorage.setItem(
-        "trusca:chunk-reload-at",
+        "bomlens-portal:chunk-reload-at",
         String(Date.now()),
       );
       function SafariBoom(): JSX.Element {

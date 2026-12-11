@@ -350,7 +350,7 @@ message still sitting in `worker.queues.default` in a cluster upgrading late.
    over from a pre-S3 release.
 2. Confirm `worker.queues.default`'s backlog from before the upgrade has
    drained. `LLEN trustedoss.default` on the broker (or, if
-   `QUEUE_BACKLOG_METRICS_ENABLED=true`, the `trusca_broker_queue_backlog`
+   `QUEUE_BACKLOG_METRICS_ENABLED=true`, the `bomlens_portal_broker_queue_backlog`
    metric with `queue="trustedoss.default"`, M2) should be back to its
    steady-state depth, not still working through a pre-upgrade spike.
 3. `helm upgrade <release> . --set worker.subscriptions.scan={trustedoss.scan}`.

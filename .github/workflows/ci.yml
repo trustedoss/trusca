@@ -851,7 +851,7 @@ jobs:
       # the unit leg with 989, and what turned either leg red was a handful of
       # modules that had no gate at all rather than the gates working.
       # tests/_db_required.py holds the rule.
-      TRUSCA_TESTS_REQUIRE_DB: "1"
+      BOMLENS_PORTAL_TESTS_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -1071,7 +1071,7 @@ jobs:
       REDIS_URL: redis://localhost:6379/0
       SECRET_KEY: ci-fixture-secret-key-for-workflow-runs
       # See test-unit-shards.
-      TRUSCA_TESTS_REQUIRE_DB: "1"
+      BOMLENS_PORTAL_TESTS_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
 

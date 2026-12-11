@@ -122,8 +122,8 @@ if str(BACKEND_ROOT) not in sys.path:
 # core.config.scan_load_test_delay_seconds()'s "dev only, no exceptions".
 _ALLOWED_ENVS = frozenset({"dev"})
 
-LOAD_TEST_ORG_SLUG = "trusca-load-test"
-LOAD_TEST_ORG_NAME = "TRUSCA Load Test"
+LOAD_TEST_ORG_SLUG = "bomlens-portal-load-test"
+LOAD_TEST_ORG_NAME = "BomLens Portal Load Test"
 LOAD_TEST_TEAM_SLUG = "loadtest-team"
 LOAD_TEST_TEAM_NAME = "Load Test"
 

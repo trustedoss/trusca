@@ -63,7 +63,7 @@ import {
  * the string a build check looks for: present in a static build, absent from
  * a normal one.
  */
-export const STATIC_DEMO_ADAPTER_MARKER = "trusca-static-demo-adapter-v1";
+export const STATIC_DEMO_ADAPTER_MARKER = "bomlens-portal-static-demo-adapter-v1";
 
 /** One stored response. Exactly one of the three body fields is used. */
 export interface StoredResponse {
@@ -229,7 +229,7 @@ function toAxiosResult(
 ): AxiosResponse {
   const headers = new AxiosHeaders({
     ...(stored.headers ?? {}),
-    "x-trusca-demo-source": STATIC_DEMO_ADAPTER_MARKER,
+    "x-bomlens-portal-demo-source": STATIC_DEMO_ADAPTER_MARKER,
   });
   const response: AxiosResponse = {
     data: bodyFor(stored, config.responseType),

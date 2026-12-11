@@ -14,7 +14,7 @@ they can be tested; the workflows only call these commands.
 ``package``
     Checks the folder the static demo walk ran on (the walk writes
     ``static-demo.json`` into it) and packs it as
-    ``trusca-static-demo-<tag>.tar.gz`` with a ``.sha256`` beside it.
+    ``bomlens-portal-static-demo-<tag>.tar.gz`` with a ``.sha256`` beside it.
 
 ``target``
     Says whether a ref may have the bundle attached: only a ``vX.Y.Z`` tag
@@ -55,7 +55,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-ASSET_PREFIX = "trusca-static-demo-"
+ASSET_PREFIX = "bomlens-portal-static-demo-"
 SITE_MANIFEST = "static-demo.json"
 DATA_MANIFEST = "manifest.json"
 PREVIEW_TAG = "preview"

@@ -273,7 +273,7 @@ x-backend-env: &backend-env
   # #400 - private package-registry auth for source-scan dependency
   # resolution (Maven / npm / pip). Empty by default: a public registry
   # needs none of this. Each variable only has an effect once BOTH (a) the
-  # matching config file exists under the /etc/trusca/registry mount (see
+  # matching config file exists under the /etc/bomlens-portal/registry mount (see
   # worker-scan's volumes below, driven by REGISTRY_CONFIG_HOST_PATH) and
   # (b) integrations/_subprocess_env.py's cdxgen allowlist forwards the
   # variable name into the cdxgen subprocess env - setting it here alone
@@ -411,8 +411,12 @@ x-backend-env: &backend-env
   SCAN_TRIVY_CACHE_VOLUME: ${SCAN_TRIVY_CACHE_VOLUME:-}
   # Labels this installation's engine containers; the engine-container reaper
   # only touches its own. Set a unique value when several installations share
-  # one Docker daemon.
-  TRUSCA_INSTANCE_ID: ${TRUSCA_INSTANCE_ID:-default}
+  # one Docker daemon. Empty here, not "default": the code reads empty as
+  # "default" itself, and an empty value is what lets it fall back to
+  # TRUSCA_INSTANCE_ID, the name before 0.27.0, so an .env that still uses
+  # the old name keeps working (with a deprecation warning).
+  BOMLENS_PORTAL_INSTANCE_ID: ${BOMLENS_PORTAL_INSTANCE_ID:-}
+  TRUSCA_INSTANCE_ID: ${TRUSCA_INSTANCE_ID:-}
   # Celery remote control (revoke, inspect). On for every worker but
   # worker-engine, which overrides it below.
   CELERY_WORKER_REMOTE_CONTROL: ${CELERY_WORKER_REMOTE_CONTROL:-true}
@@ -561,7 +565,7 @@ x-backend-env: &backend-env
   # the running container. Defaults match core/config.py exactly, so an
   # unset .env changes nothing for an existing deployment.
   COSIGN_PUBLIC_KEY_PATH: ${COSIGN_PUBLIC_KEY_PATH:-}
-  SLSA_BUILDER_ID: ${SLSA_BUILDER_ID:-https://github.com/trustedoss/trusca/worker}
+  SLSA_BUILDER_ID: ${SLSA_BUILDER_ID:-https://github.com/bomlens/bomlens-portal/worker}
   TICKET_WEBHOOK_EVENTS: ${TICKET_WEBHOOK_EVENTS:-}
   TICKET_WEBHOOK_TOKEN: ${TICKET_WEBHOOK_TOKEN:-}
   TICKET_WEBHOOK_URL: ${TICKET_WEBHOOK_URL:-}
@@ -980,13 +984,18 @@ services:
       # mount above. settings.xml / .npmrc / pip.conf only take effect once
       # you ALSO set MVN_ARGS / NPM_CONFIG_USERCONFIG / PIP_CONFIG_FILE above
       # to point at the file under this mount - nothing reads
-      # /etc/trusca/registry on its own. Scan-only, same reasoning as the
+      # /etc/bomlens-portal/registry on its own. Scan-only, same reasoning as the
       # cosign mount: worker-default never runs cdxgen.
+      - ${REGISTRY_CONFIG_HOST_PATH:-./secrets/registry}:/etc/bomlens-portal/registry:ro
+      # The same directory at the path releases before 0.27.0 used, so an .env
+      # whose MVN_ARGS / NPM_CONFIG_USERCONFIG / PIP_CONFIG_FILE still name
+      # /etc/trusca/registry keeps working for one release (the worker logs a
+      # deprecation warning for each). Removed in the release after 0.27.0.
       - ${REGISTRY_CONFIG_HOST_PATH:-./secrets/registry}:/etc/trusca/registry:ro
       # .netrc is the one file above with no pointer variable - every tool
       # that honours it (git, go, curl-based fetchers) reads $HOME/.netrc
       # unconditionally, and this image's HOME is /home/trustedoss, not
-      # /etc/trusca/registry. Uncomment ONLY if you created
+      # /etc/bomlens-portal/registry. Uncomment ONLY if you created
       # <REGISTRY_CONFIG_HOST_PATH>/.netrc: a bind mount whose host source is
       # missing gets silently auto-created as an empty DIRECTORY at the
       # container path (a well-known Docker bind-mount gotcha), which would

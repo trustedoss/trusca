@@ -168,7 +168,7 @@ if [[ -n "$OFFLINE_BUNDLE" ]]; then
     || fail "bundle contains an unsafe member path (see above) - refusing to extract it"
   ok "bundle member paths are all contained"
 
-  OFFLINE_EXTRACT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/trusca-offline-install.XXXXXX")"
+  OFFLINE_EXTRACT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/bomlens-portal-offline-install.XXXXXX")"
   # Scratch extraction space, not the bundle itself - clean it up on exit
   # (success OR failure) so a re-run does not accumulate temp directories.
   trap '[[ -n "$OFFLINE_EXTRACT_DIR" ]] && rm -rf "$OFFLINE_EXTRACT_DIR"' EXIT

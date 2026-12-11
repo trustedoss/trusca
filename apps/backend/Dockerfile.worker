@@ -985,7 +985,7 @@ ENV EXTRACTCODE_LIBARCHIVE_PATH=/usr/local/lib/scancode-libarchive.so \
 # patches it applies, and the AES patch it applies with -p4. All three hashes
 # are the ones that formula pins. The README copied below records this.
 #
-# Everything lands under TRUSCA_SOURCES_DIR on both arches, so the image
+# Everything lands under BOMLENS_PORTAL_SOURCES_DIR on both arches, so the image
 # layout does not depend on the arch, and THIRD_PARTY_NOTICES.md §2 names
 # each file; tests/unit/test_license_distribution.py keeps the two in sync.
 # Hashes are pinned here rather than fetched, the same as the cosign block
@@ -997,7 +997,7 @@ ENV EXTRACTCODE_LIBARCHIVE_PATH=/usr/local/lib/scancode-libarchive.so \
 # below 7), a 7z that reports another version, or an amd64 image with no 7z
 # at all (meaning the wheel layout changed and the notice needs a second
 # look).
-ENV TRUSCA_SOURCES_DIR=/usr/share/trusca/sources \
+ENV BOMLENS_PORTAL_SOURCES_DIR=/usr/share/bomlens-portal/sources \
     P7ZIP_VERSION=16.02 \
     P7ZIP_SOURCE_SHA256=5eb20ac0e2944f6cb9c2d51dd6c4518941c185347d4089ea89087ffdd6e2341f \
     P7ZIP_DEBIAN_SHA256=fab0be1764efdbde1804072f1daa833de4e11ea65f718ad141a592404162643c \
@@ -1008,20 +1008,20 @@ RUN set -eux; \
         curl -fsSL --retry 5 --retry-all-errors -o "$3" "$1"; \
         echo "$2  $3" | sha256sum -c -; \
     }; \
-    mkdir -p "${TRUSCA_SOURCES_DIR}/p7zip-${P7ZIP_VERSION}" \
-             "${TRUSCA_SOURCES_DIR}/intbitset-${SCANCODE_INTBITSET_VERSION}"; \
+    mkdir -p "${BOMLENS_PORTAL_SOURCES_DIR}/p7zip-${P7ZIP_VERSION}" \
+             "${BOMLENS_PORTAL_SOURCES_DIR}/intbitset-${SCANCODE_INTBITSET_VERSION}"; \
     fetch "https://downloads.sourceforge.net/project/p7zip/p7zip/${P7ZIP_VERSION}/p7zip_${P7ZIP_VERSION}_src_all.tar.bz2" \
         "${P7ZIP_SOURCE_SHA256}" \
-        "${TRUSCA_SOURCES_DIR}/p7zip-${P7ZIP_VERSION}/p7zip_${P7ZIP_VERSION}_src_all.tar.bz2"; \
+        "${BOMLENS_PORTAL_SOURCES_DIR}/p7zip-${P7ZIP_VERSION}/p7zip_${P7ZIP_VERSION}_src_all.tar.bz2"; \
     fetch "https://snapshot.debian.org/archive/debian/20180601T000000Z/pool/main/p/p7zip/p7zip_16.02%2Bdfsg-6.debian.tar.xz" \
         "${P7ZIP_DEBIAN_SHA256}" \
-        "${TRUSCA_SOURCES_DIR}/p7zip-${P7ZIP_VERSION}/p7zip_16.02+dfsg-6.debian.tar.xz"; \
+        "${BOMLENS_PORTAL_SOURCES_DIR}/p7zip-${P7ZIP_VERSION}/p7zip_16.02+dfsg-6.debian.tar.xz"; \
     fetch "https://github.com/aonez/Keka/files/2940620/15-Enhanced-encryption-strength.patch.zip" \
         "${P7ZIP_AES_PATCH_SHA256}" \
-        "${TRUSCA_SOURCES_DIR}/p7zip-${P7ZIP_VERSION}/15-Enhanced-encryption-strength.patch.zip"; \
+        "${BOMLENS_PORTAL_SOURCES_DIR}/p7zip-${P7ZIP_VERSION}/15-Enhanced-encryption-strength.patch.zip"; \
     fetch "https://files.pythonhosted.org/packages/source/i/intbitset/intbitset-${SCANCODE_INTBITSET_VERSION}.tar.gz" \
         "${INTBITSET_SOURCE_SHA256}" \
-        "${TRUSCA_SOURCES_DIR}/intbitset-${SCANCODE_INTBITSET_VERSION}/intbitset-${SCANCODE_INTBITSET_VERSION}.tar.gz"; \
+        "${BOMLENS_PORTAL_SOURCES_DIR}/intbitset-${SCANCODE_INTBITSET_VERSION}/intbitset-${SCANCODE_INTBITSET_VERSION}.tar.gz"; \
     py="${SCANCODE_VENV}/bin/python"; \
     test "$("$py" -c 'from importlib.metadata import version; print(version("intbitset"))')" = "${SCANCODE_INTBITSET_VERSION}"; \
     test "$("$py" -c 'from importlib.metadata import version; print(version("chardet"))')" = "${SCANCODE_CHARDET_VERSION}"; \
@@ -1038,8 +1038,8 @@ RUN set -eux; \
                echo "${sevenzip_info}" | head -n 5 >&2; exit 1 ;; \
         esac; \
     fi; \
-    ls -lR "${TRUSCA_SOURCES_DIR}"
-COPY <<'EOF' /usr/share/trusca/sources/p7zip-16.02/README
+    ls -lR "${BOMLENS_PORTAL_SOURCES_DIR}"
+COPY <<'EOF' /usr/share/bomlens-portal/sources/p7zip-16.02/README
 p7zip 16.02: the 7z and 7z.so files in the extractcode-7z package
 (/opt/scancode-venv/lib/python3.12/site-packages/extractcode_7z/bin/),
 linux/amd64 image only.

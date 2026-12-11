@@ -48,7 +48,7 @@ PagerDuty: `TrustedOSSVulnDbStale`(예시 규칙, [알림](./alerting.md) 참고
 # 0. METRICS_ENABLED라면 이게 실제로 알림을 울린 값입니다. worker를 보러 가기 전에
 #    먼저 확인합니다.
 curl -fsS "https://<your-host>/metrics" \
-  | grep -E 'trusca_vuln_db_(last_update_timestamp_seconds|refresh_interval_hours)'
+  | grep -E 'bomlens_portal_vuln_db_(last_update_timestamp_seconds|refresh_interval_hours)'
 # 1. DB가 디스크에 있는가?
 docker-compose -f docker-compose.yml exec worker-scan \
   ls -lh /var/lib/trivy/db/
@@ -103,7 +103,7 @@ PagerDuty: `TrustedOSSAutoBackupNotSucceeding`(예시 규칙, [알림](./alertin
 ```bash
 # 0. METRICS_ENABLED라면 이게 실제로 알림을 울린 값입니다.
 curl -fsS "https://<your-host>/metrics" \
-  | grep -A2 '^trusca_task_runs_24h{outcome="success",task="trustedoss.backup.run"'
+  | grep -A2 '^bomlens_portal_task_runs_24h{outcome="success",task="trustedoss.backup.run"'
 # 1. Celery Beat 스케줄 하트비트
 docker-compose logs --tail=500 beat | grep daily-auto-backup
 # 2. 워커 로그에서 백업 태스크 실행
@@ -190,7 +190,7 @@ PagerDuty: `TrustedOSSWorkspaceDiskCritical`(예시 규칙, [알림](./alerting.
 <!-- docs-uat: id=oncall-disk-check kind=shell ctx=host tier=nightly waiver=runbook-diagnostic-host-df -->
 ```bash
 # 0. METRICS_ENABLED라면 이게 알림을 울린 값 중 workspace 마운트 쪽입니다.
-curl -fsS "https://<your-host>/metrics" | grep trusca_workspace_disk_used_ratio
+curl -fsS "https://<your-host>/metrics" | grep bomlens_portal_workspace_disk_used_ratio
 # 1. 호스트 전체
 df -h /opt/trustedoss
 docker system df
@@ -238,7 +238,7 @@ docker-compose exec postgres psql -U trustedoss -d trustedoss \
 <!-- docs-uat: id=oncall-queue-backlog-check kind=shell ctx=host tier=nightly waiver=runbook-diagnostic-prod-compose-worker -->
 ```bash
 # 1. 현재 적체량과 가장 오래 기다린 스캔의 대기 시간(METRICS_ENABLED도 필요)
-curl -fsS "https://<your-host>/metrics" | grep -E 'trusca_broker_queue_backlog|trusca_scan_queue_wait_seconds'
+curl -fsS "https://<your-host>/metrics" | grep -E 'bomlens_portal_broker_queue_backlog|bomlens_portal_scan_queue_wait_seconds'
 # 2. worker-scan 레플리카가 실제로 떠서 소비하고 있는가?
 docker-compose -f docker-compose.yml ps worker-scan
 docker-compose -f docker-compose.yml exec worker-scan celery -A apps.backend.tasks.celery_app inspect active

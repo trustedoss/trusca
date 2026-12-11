@@ -76,8 +76,8 @@ def test_the_volume_names_follow_the_compose_project_name(tmp_path: Path) -> Non
 
 
 def test_a_project_name_in_the_env_file_wins_over_the_directory(tmp_path: Path) -> None:
-    env, _ = _run(tmp_path, "COMPOSE_PROJECT_NAME=Trusca\n")
-    assert "SCAN_WORKSPACE_VOLUME=trusca_workspace\n" in env
+    env, _ = _run(tmp_path, "COMPOSE_PROJECT_NAME=BomLens-Portal\n")
+    assert "SCAN_WORKSPACE_VOLUME=bomlens-portal_workspace\n" in env
 
 
 def test_a_value_the_operator_set_is_never_overwritten(tmp_path: Path) -> None:

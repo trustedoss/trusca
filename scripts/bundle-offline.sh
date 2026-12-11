@@ -166,7 +166,7 @@ note "output=$OUTPUT"
 # ---------------------------------------------------------------------------
 # 2. Scratch workspace + cleanup - never leave a partial bundle behind.
 # ---------------------------------------------------------------------------
-WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/trusca-bundle-offline.XXXXXX")"
+WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/bomlens-portal-bundle-offline.XXXXXX")"
 cleanup() {
   local ec=$?
   rm -rf "$WORKDIR"

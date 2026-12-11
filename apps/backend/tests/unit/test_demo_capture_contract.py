@@ -459,7 +459,7 @@ def test_every_capture_is_called_by_the_app(frontend) -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "/v1/admin/backup/trusca-2026-12-10.sql.gz/download",
+        "/v1/admin/backup/trustedoss-2026-12-10.sql.gz/download",
         "/v1/admin/users/export",
         "/v1/admin/audit/export.csv",
         "/v1/user-anonymisation/awaiting-execution",

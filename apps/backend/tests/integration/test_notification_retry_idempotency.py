@@ -134,18 +134,18 @@ def test_retry_and_redelivery_write_one_inbox_row(worker_like, monkeypatch) -> N
             ).scalar_one()
         assert rows == 1
 
-        keys = sorted(client.keys(f"trusca:notify:delivery:{task_id}:*"))
+        keys = sorted(client.keys(f"bomlens_portal:notify:delivery:{task_id}:*"))
         # No ticket key: no ticket webhook is configured, so nothing was
         # queued and the claim was released.
         assert keys == [
-            f"trusca:notify:delivery:{task_id}:{email_unit('owner@example.com')}",
-            f"trusca:notify:delivery:{task_id}:in_app",
+            f"bomlens_portal:notify:delivery:{task_id}:{email_unit('owner@example.com')}",
+            f"bomlens_portal:notify:delivery:{task_id}:in_app",
         ]
         for key in keys:
             ttl = client.ttl(key)
             assert CLAIM_TTL_SECONDS < ttl <= LEDGER_TTL_SECONDS
     finally:
-        leftover = client.keys(f"trusca:notify:delivery:{task_id}:*")
+        leftover = client.keys(f"bomlens_portal:notify:delivery:{task_id}:*")
         if leftover:
             client.delete(*leftover)
         client.close()

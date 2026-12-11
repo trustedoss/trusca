@@ -97,7 +97,7 @@ def _load_migration_0070():
     Loading by file path sidesteps the name collision entirely.
     """
     spec = importlib.util.spec_from_file_location(
-        "trusca_migration_0070", _MIGRATION_0070_PATH
+        "migration_0070", _MIGRATION_0070_PATH
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

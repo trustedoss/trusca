@@ -79,7 +79,11 @@ def isolated_namespace() -> tuple[str, str, str]:
     see the module docstring for why this isolation is load-bearing.
     """
     suffix = unique_suffix()
-    return (f"trusca-load-test-itest-{suffix}", f"loadtest-itest-{suffix}", f"itest-{suffix}-")
+    return (
+        f"bomlens-portal-load-test-itest-{suffix}",
+        f"loadtest-itest-{suffix}",
+        f"itest-{suffix}-",
+    )
 
 
 async def _run_seed(namespace: tuple[str, str, str], /, **kwargs):
@@ -314,12 +318,12 @@ async def test_seed_never_touches_a_concurrent_different_namespace(
 
     suffix_a, suffix_b = uuid.uuid4().hex[:10], uuid.uuid4().hex[:10]
     org_a, team_a, ns_a = (
-        f"trusca-load-test-itest-{suffix_a}",
+        f"bomlens-portal-load-test-itest-{suffix_a}",
         f"loadtest-itest-{suffix_a}",
         f"itest-{suffix_a}-",
     )
     org_b, team_b, ns_b = (
-        f"trusca-load-test-itest-{suffix_b}",
+        f"bomlens-portal-load-test-itest-{suffix_b}",
         f"loadtest-itest-{suffix_b}",
         f"itest-{suffix_b}-",
     )

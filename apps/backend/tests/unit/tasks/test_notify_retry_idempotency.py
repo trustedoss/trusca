@@ -357,7 +357,7 @@ def test_in_app_claim_is_short_until_the_row_commits(edges: _Edges, monkeypatch)
     ttls: list[int] = []
 
     def _create(session, **kwargs):  # noqa: ARG001
-        ttls.append(edges.redis.ttl("trusca:notify:delivery:evt-ttl:in_app"))
+        ttls.append(edges.redis.ttl("bomlens_portal:notify:delivery:evt-ttl:in_app"))
         edges.in_app_rows.append(kwargs)
 
     monkeypatch.setattr(svc, "create_notification_sync", _create)
@@ -366,7 +366,7 @@ def test_in_app_claim_is_short_until_the_row_commits(edges: _Edges, monkeypatch)
 
     (during,) = ttls
     assert 0 < during <= delivery_ledger.CLAIM_TTL_SECONDS
-    after = edges.redis.ttl("trusca:notify:delivery:evt-ttl:in_app")
+    after = edges.redis.ttl("bomlens_portal:notify:delivery:evt-ttl:in_app")
     assert after > delivery_ledger.CLAIM_TTL_SECONDS
 
 
@@ -377,6 +377,42 @@ def test_ticket_claim_is_released_when_the_enqueue_raises(edges: _Edges) -> None
     _apply("evt-ticket", recipients=[], channels=["slack"])
 
     assert edges.tickets == ["scan_completed"]
-    assert edges.redis.ttl("trusca:notify:delivery:evt-ticket:ticket") > (
+    assert edges.redis.ttl("bomlens_portal:notify:delivery:evt-ticket:ticket") > (
         delivery_ledger.CLAIM_TTL_SECONDS
     )
+
+
+# ---------------------------------------------------------------------------
+# The 0.27.0 rename of the key prefix
+# ---------------------------------------------------------------------------
+
+
+def _fresh_ledger(event_id: str) -> tuple[Any, Any]:
+    client = fakeredis.FakeRedis(server=fakeredis.FakeServer(), decode_responses=True)
+    return delivery_ledger.RedisDeliveryLedger(event_id=event_id, client=client), client
+
+
+def test_a_unit_the_previous_release_finished_is_not_sent_again() -> None:
+    """0.26 wrote ``trusca:notify:delivery:...``; a retry after the upgrade reads it."""
+    ledger, client = _fresh_ledger("evt-upgrade")
+    client.set("trusca:notify:delivery:evt-upgrade:slack", "1")
+    client.set("trusca:notify:delivery:evt-upgrade:in_app", "1")
+
+    assert ledger.is_done("slack") is True
+    assert ledger.claim("in_app") is False
+    # Nothing is written under the new prefix for a unit the old one holds.
+    assert client.keys("bomlens_portal:*") == []
+
+
+def test_the_ledger_writes_only_the_current_prefix() -> None:
+    ledger, client = _fresh_ledger("evt-new")
+
+    assert ledger.claim("in_app") is True
+    ledger.mark_done("slack")
+
+    assert sorted(client.keys("*")) == [
+        "bomlens_portal:notify:delivery:evt-new:in_app",
+        "bomlens_portal:notify:delivery:evt-new:slack",
+    ]
+    assert ledger.is_done("slack") is True
+    assert ledger.claim("in_app") is False

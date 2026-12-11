@@ -54,7 +54,7 @@ PagerDuty: `TrustedOSSVulnDbStale` (example rule, see [Alerting](./alerting.md))
 # 0. If METRICS_ENABLED, this is what actually fired the alert - confirms the
 #    page before you go looking at the worker.
 curl -fsS "https://<your-host>/metrics" \
-  | grep -E 'trusca_vuln_db_(last_update_timestamp_seconds|refresh_interval_hours)'
+  | grep -E 'bomlens_portal_vuln_db_(last_update_timestamp_seconds|refresh_interval_hours)'
 # 1. Is the DB on disk?
 docker-compose -f docker-compose.yml exec worker-scan \
   ls -lh /var/lib/trivy/db/
@@ -109,7 +109,7 @@ PagerDuty: `TrustedOSSAutoBackupNotSucceeding` (example rule, see [Alerting](./a
 ```bash
 # 0. If METRICS_ENABLED, this is what actually fired the alert.
 curl -fsS "https://<your-host>/metrics" \
-  | grep -A2 '^trusca_task_runs_24h{outcome="success",task="trustedoss.backup.run"'
+  | grep -A2 '^bomlens_portal_task_runs_24h{outcome="success",task="trustedoss.backup.run"'
 # 1. Celery Beat schedule heartbeat
 docker-compose logs --tail=500 beat | grep daily-auto-backup
 # 2. Worker logs for backup task runs
@@ -196,7 +196,7 @@ PagerDuty: `TrustedOSSWorkspaceDiskCritical` (example rule, see [Alerting](./ale
 <!-- docs-uat: id=oncall-disk-check kind=shell ctx=host tier=nightly waiver=runbook-diagnostic-host-df -->
 ```bash
 # 0. If METRICS_ENABLED, this is the workspace-mount half of what fired.
-curl -fsS "https://<your-host>/metrics" | grep trusca_workspace_disk_used_ratio
+curl -fsS "https://<your-host>/metrics" | grep bomlens_portal_workspace_disk_used_ratio
 # 1. Host-wide
 df -h /opt/trustedoss
 docker system df
@@ -244,7 +244,7 @@ A Slack/Teams message titled "Queue backlog alert" for `trustedoss.scan` or `tru
 <!-- docs-uat: id=oncall-queue-backlog-check kind=shell ctx=host tier=nightly waiver=runbook-diagnostic-prod-compose-worker -->
 ```bash
 # 1. Current backlog and oldest-queued-scan wait (needs METRICS_ENABLED too)
-curl -fsS "https://<your-host>/metrics" | grep -E 'trusca_broker_queue_backlog|trusca_scan_queue_wait_seconds'
+curl -fsS "https://<your-host>/metrics" | grep -E 'bomlens_portal_broker_queue_backlog|bomlens_portal_scan_queue_wait_seconds'
 # 2. Are the worker-scan replicas actually up and consuming?
 docker-compose -f docker-compose.yml ps worker-scan
 docker-compose -f docker-compose.yml exec worker-scan celery -A apps.backend.tasks.celery_app inspect active

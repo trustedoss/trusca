@@ -153,7 +153,7 @@ describe("static demo adapter", () => {
       expect(res.status).toBe(200);
       // The refresh path compares this with the signed-in user's id.
       expect(accessTokenSubject(res.data.access_token)).toBe(EXPLORE_ID);
-      expect(res.headers["x-trusca-demo-source"]).toBe(STATIC_DEMO_ADAPTER_MARKER);
+      expect(res.headers["x-bomlens-portal-demo-source"]).toBe(STATIC_DEMO_ADAPTER_MARKER);
     });
 
     it("refuses an unknown role with 401 and remembers nothing", async () => {

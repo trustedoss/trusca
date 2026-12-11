@@ -331,7 +331,7 @@ locking scheduler such as RedBeat; this deployment does not ship one.
 :::
 
 **Knowing when you need to.** Turn on `QUEUE_BACKLOG_METRICS_ENABLED`
-(exposes `trusca_broker_queue_backlog` and `trusca_scan_queue_wait_seconds`
+(exposes `bomlens_portal_broker_queue_backlog` and `bomlens_portal_scan_queue_wait_seconds`
 on `/metrics`) and `QUEUE_BACKLOG_ALERT_ENABLED` (fires a Slack/Teams
 alert, the existing notification channels, not a new one, once a queue
 has stayed over its threshold for a sustained window). Both default off;

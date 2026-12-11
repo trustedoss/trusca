@@ -889,7 +889,7 @@ worker:
       # Read only when mode: queue.
       queue:
         # The Celery broker list this reads with `LLEN` (same key M2's
-        # `trusca_broker_queue_backlog` metric reads, services/metrics_service.py
+        # `bomlens_portal_broker_queue_backlog` metric reads, services/metrics_service.py
         # `_broker_queue_backlog()` -- this does NOT require that metric or its
         # QUEUE_BACKLOG_METRICS_ENABLED flag to be on; KEDA's native Redis
         # scaler reads the broker directly, no dependency on the app's
@@ -961,7 +961,7 @@ worker:
     # resolving a PROJECT's dependencies during a source scan.
     #
     # Put whichever of settings.xml / .npmrc / pip.conf / .netrc you need in
-    # a Secret and mount it read-only at the fixed path /etc/trusca/registry
+    # a Secret and mount it read-only at the fixed path /etc/bomlens-portal/registry
     # (never derived from project/user input - an arbitrary-file-read
     # guard):
     #
@@ -1012,12 +1012,12 @@ worker:
     #             secretName: trustedoss-registry-config
     #       extraVolumeMounts:
     #         - name: registry-config
-    #           mountPath: /etc/trusca/registry
+    #           mountPath: /etc/bomlens-portal/registry
     #           readOnly: true
     #       extraEnv:
-    #         MVN_ARGS: "--settings /etc/trusca/registry/settings.xml"
-    #         NPM_CONFIG_USERCONFIG: /etc/trusca/registry/.npmrc
-    #         PIP_CONFIG_FILE: /etc/trusca/registry/pip.conf
+    #         MVN_ARGS: "--settings /etc/bomlens-portal/registry/settings.xml"
+    #         NPM_CONFIG_USERCONFIG: /etc/bomlens-portal/registry/.npmrc
+    #         PIP_CONFIG_FILE: /etc/bomlens-portal/registry/pip.conf
     #
     # settings.xml / .npmrc / pip.conf only take effect once you ALSO set
     # the matching extraEnv key above - mounting the Secret alone changes
@@ -1028,7 +1028,7 @@ worker:
     # `-s`/`--settings` CLI flag. `.netrc` has no pointer variable at all
     # (every tool that honours it reads `$HOME/.netrc` unconditionally, and
     # this image's HOME is /home/trustedoss) - mount it with an explicit
-    # subPath at that exact path instead of under /etc/trusca/registry:
+    # subPath at that exact path instead of under /etc/bomlens-portal/registry:
     #
     #   extraVolumeMounts:
     #     - name: registry-config

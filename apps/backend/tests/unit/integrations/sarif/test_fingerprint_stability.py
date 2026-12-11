@@ -14,7 +14,7 @@ import json
 
 import pytest
 
-from integrations.sarif import trusca_package_fingerprint
+from integrations.sarif import portal_package_fingerprint
 from integrations.sarif.fingerprint import package_fingerprint, tool_fingerprint
 
 from . import _fixtures as fx
@@ -222,7 +222,7 @@ def test_grype_image_name_and_tool_fingerprint_do_not_matter() -> None:
     )
 
 
-def test_grype_and_trusca_matching_agree_on_the_fingerprint() -> None:
+def test_grype_and_portal_matching_agree_on_the_fingerprint() -> None:
     """TRUSCA stores ``purl_with_version``; both sides use one function."""
     for name, gate in ((fx.GRYPE_CVE, "sca"), (fx.GRYPE_IMAGE, "container")):
         raw = fx.load(name)["runs"][0]
@@ -232,13 +232,13 @@ def test_grype_and_trusca_matching_agree_on_the_fingerprint() -> None:
             for purl in (encoded, row.package_purl):
                 assert row.vulnerability_ref
                 assert (
-                    trusca_package_fingerprint(gate, purl or "", row.vulnerability_ref.lower())
+                    portal_package_fingerprint(gate, purl or "", row.vulnerability_ref.lower())
                     == row.fingerprint
                 )
 
 
-def test_trusca_package_fingerprint_rejects_a_non_purl() -> None:
-    assert trusca_package_fingerprint("sca", "not-a-purl", "CVE-1") is None
+def test_portal_package_fingerprint_rejects_a_non_purl() -> None:
+    assert portal_package_fingerprint("sca", "not-a-purl", "CVE-1") is None
 
 
 def test_grype_by_cve_and_trivy_share_ids_but_not_fingerprints() -> None:

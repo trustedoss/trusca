@@ -524,7 +524,7 @@ WORKER_DOCKERFILE = BACKEND / "Dockerfile.worker"
 #: How the worker Dockerfile names a file it places in the source directory.
 #: Every archive there is the corresponding source for object code in the
 #: image, so a reader of THIRD_PARTY_NOTICES.md must be able to find it.
-_BUNDLED_SOURCE_RE = re.compile(r'"\$\{TRUSCA_SOURCES_DIR\}/([^"]+)"')
+_BUNDLED_SOURCE_RE = re.compile(r'"\$\{BOMLENS_PORTAL_SOURCES_DIR\}/([^"]+)"')
 _DOCKER_VAR_RE = re.compile(r"\$\{([A-Z0-9_]+)\}")
 
 
@@ -560,11 +560,11 @@ def test_bundled_sources_are_listed_in_the_notices(notices_text: str) -> None:
     """
     text = _read(WORKER_DOCKERFILE)
     env = _dockerfile_env(text)
-    sources_dir = env.get("TRUSCA_SOURCES_DIR")
-    assert sources_dir, "Dockerfile.worker no longer sets TRUSCA_SOURCES_DIR"
+    sources_dir = env.get("BOMLENS_PORTAL_SOURCES_DIR")
+    assert sources_dir, "Dockerfile.worker no longer sets BOMLENS_PORTAL_SOURCES_DIR"
     bundled = sorted({_expand(m, env) for m in _BUNDLED_SOURCE_RE.findall(text)})
     assert bundled, (
-        "found no file placed under ${TRUSCA_SOURCES_DIR} in Dockerfile.worker, "
+        "found no file placed under ${BOMLENS_PORTAL_SOURCES_DIR} in Dockerfile.worker, "
         "so either the block moved or the pattern stopped matching, and a gate "
         "that examines nothing reports success"
     )

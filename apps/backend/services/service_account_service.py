@@ -50,7 +50,7 @@ log = structlog.get_logger("services.service_account")
 #: that refuse a service account there would never run. Two defences are worth
 #: more than one that hides the other: the address reaches the guard, and the
 #: guard turns it away.
-SERVICE_ACCOUNT_EMAIL_DOMAIN = "svc.trusca.internal"
+SERVICE_ACCOUNT_EMAIL_DOMAIN = "svc.bomlens-portal.internal"
 
 #: Slug rules for the name that becomes the address. Deliberately narrow: this
 #: string ends up in an email column with a unique index, so anything that

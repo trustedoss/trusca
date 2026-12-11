@@ -99,7 +99,7 @@ pull해서 실행해봐야만 설치 가능 여부를 증명할 수 있기 때�
    경계 화면, 접근성 위반이 하나라도 나오면 실패합니다. 모든 pull request가
    `static-demo-capture`로 돌리는 것과 같은 워크플로이므로, 통과한 pull
    request는 이 점검을 이미 거친 상태입니다.
-2. 점검을 통과한 빌드를 `trusca-static-demo-X.Y.Z.tar.gz`와 `.sha256` 파일로
+2. 점검을 통과한 빌드를 `bomlens-portal-static-demo-X.Y.Z.tar.gz`와 `.sha256` 파일로
    릴리스에 첨부하고, 빌드 출처 증명(artifact attestation)에 서명합니다. 공개된
    릴리스의 `vX.Y.Z` 태그를, 그 태그에서 실행했을 때만 첨부하고, 다른 ref는
    워크플로 산출물로만 남깁니다. 묶음을 만들기 전에 빌드가 태그가 가리키는

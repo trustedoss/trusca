@@ -11,7 +11,7 @@ needs the schema skip, which lets the job exit 0. The check that exists to
 catch a broken migration is silenced by the broken migration.
 
 So the behaviour is kept and the venue decides it. With
-``TRUSCA_TESTS_REQUIRE_DB`` set, an absent database and a failed migration are
+``BOMLENS_PORTAL_TESTS_REQUIRE_DB`` set, an absent database and a failed migration are
 failures. Without it, both stay skips.
 
 Three call sites already did this correctly before the flag existed, in three
@@ -59,7 +59,7 @@ import pytest
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
-REQUIRE_ENV = "TRUSCA_TESTS_REQUIRE_DB"
+REQUIRE_ENV = "BOMLENS_PORTAL_TESTS_REQUIRE_DB"
 _TRUE = frozenset({"1", "true", "yes", "on"})
 
 

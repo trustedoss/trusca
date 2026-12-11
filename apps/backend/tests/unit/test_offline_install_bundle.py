@@ -191,7 +191,7 @@ def test_containment_check_rejects_a_dotdot_member(tmp_path: Path) -> None:
 
     bundle = tmp_path / "evil.tar"
     with tarfile.open(bundle, "w") as tf:
-        info = tarfile.TarInfo(name="../../../trusca-offline-traversal-canary")
+        info = tarfile.TarInfo(name="../../../bomlens-portal-offline-traversal-canary")
         info.size = 0
         tf.addfile(info)
 
@@ -207,7 +207,7 @@ def test_containment_check_rejects_an_absolute_member() -> None:
     with tempfile.TemporaryDirectory() as td:
         bundle = Path(td) / "evil.tar"
         with tarfile.open(bundle, "w") as tf:
-            info = tarfile.TarInfo(name="/etc/trusca-offline-traversal-canary")
+            info = tarfile.TarInfo(name="/etc/bomlens-portal-offline-traversal-canary")
             info.size = 0
             tf.addfile(info)
 
@@ -245,7 +245,7 @@ def test_install_sh_offline_rejects_a_path_traversal_member(tmp_path: Path) -> N
 
     bundle = tmp_path / "bundle.tar"
     with tarfile.open(bundle, "w") as tf:
-        info = tarfile.TarInfo(name="../../../trusca-offline-traversal-canary")
+        info = tarfile.TarInfo(name="../../../bomlens-portal-offline-traversal-canary")
         info.size = 0
         tf.addfile(info)
     checksum = _sha256_hex(bundle.read_bytes())
@@ -262,7 +262,7 @@ def test_install_sh_offline_rejects_a_path_traversal_member(tmp_path: Path) -> N
     # is correct) and failed at the member-path check, not before it.
     assert "checksum verified" in result.stdout
     assert "extracting" not in result.stdout, "must reject before ever calling tar -xf"
-    canary = Path("/") / "trusca-offline-traversal-canary"
+    canary = Path("/") / "bomlens-portal-offline-traversal-canary"
     assert not canary.exists(), "tar member escaped to the filesystem root"
 
 

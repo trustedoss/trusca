@@ -189,23 +189,23 @@ docker-compose -f docker-compose.yml exec backend \
 
 | 계열 | 레이블 | 세는 것 |
 |---|---|---|
-| `trusca_projects_total` | | 보관된 것을 포함한 프로젝트 수 |
-| `trusca_scans_total` | `status` | 상태별 스캔 수. 대기·실행 중이 지켜볼 값입니다 |
-| `trusca_vulnerability_findings_open` | `severity` | 열린 발견 수. CVE가 아니라 프로젝트별로 셉니다 |
-| `trusca_component_approvals_pending` | | 처리를 기다리는 승인 수 |
-| `trusca_users_active` | | 로그인할 수 있는 계정 수 |
-| `trusca_service_accounts_active` | | 아직 인증되는 자동화 주체 수 |
-| `trusca_workspace_disk_used_ratio` | | 작업 공간 볼륨 사용률, 0에서 1 |
-| `trusca_task_runs_24h` | `task`, `outcome` | 최근 하루 동안의 배경 작업 실행 수. `outcome=running`은 시작한 뒤 종료를 보고하지 않은 실행입니다 |
-| `trusca_task_run_duration_seconds_p50_24h` | `task` | 최근 하루 동안 끝난 실행의 소요 시간 중앙값 |
-| `trusca_task_run_duration_seconds_p95_24h` | `task` | 같은 값의 95 백분위수 |
-| `trusca_vuln_db_last_update_timestamp_seconds` | | 취약점 데이터베이스가 업스트림에서 마지막으로 갱신된 유닉스 시각. 내려받은 적이 없으면 `0` |
-| `trusca_vuln_db_refresh_interval_hours` | | 설정된 갱신 시도 간격(시간) |
-| `trusca_task_runs_last_recorded_timestamp_seconds` | | 가장 최근 작업 이력 행의 유닉스 시각. 테이블이 비어 있으면 `0` |
-| `trusca_scans_finished_24h` | `status` | 최근 하루 동안 `succeeded`, `failed`, `cancelled`로 끝난 스캔 수. 아래 세 계열의 분모 |
-| `trusca_scan_stages_degraded_24h` | `stage`, `reason` | 최근 하루 동안 끝난 스캔 가운데 선택 단계가 열화된 스캔 수. 프로젝트 개요 탭에 나오는 목록과 같습니다. 단계와 사유 조합은 창 안의 스캔이 기록해야 나타납니다 |
-| `trusca_scan_scancode_skipped_24h` | `reason` | 최근 하루 동안 끝난 스캔 가운데 프로젝트 자체 파일의 라이선스 탐지가 실행되지 않은 스캔 수. 관리자가 일부러 끈 경우는 세지 않습니다 |
-| `trusca_scan_license_lookups_skipped_24h` | `reason` | 최근 하루 동안 끝난 스캔이 하지 못한 라이선스 조회 수의 합. 조회 300건을 건너뛴 스캔 하나는 300으로 셉니다 |
+| `bomlens_portal_projects_total` | | 보관된 것을 포함한 프로젝트 수 |
+| `bomlens_portal_scans_total` | `status` | 상태별 스캔 수. 대기·실행 중이 지켜볼 값입니다 |
+| `bomlens_portal_vulnerability_findings_open` | `severity` | 열린 발견 수. CVE가 아니라 프로젝트별로 셉니다 |
+| `bomlens_portal_component_approvals_pending` | | 처리를 기다리는 승인 수 |
+| `bomlens_portal_users_active` | | 로그인할 수 있는 계정 수 |
+| `bomlens_portal_service_accounts_active` | | 아직 인증되는 자동화 주체 수 |
+| `bomlens_portal_workspace_disk_used_ratio` | | 작업 공간 볼륨 사용률, 0에서 1 |
+| `bomlens_portal_task_runs_24h` | `task`, `outcome` | 최근 하루 동안의 배경 작업 실행 수. `outcome=running`은 시작한 뒤 종료를 보고하지 않은 실행입니다 |
+| `bomlens_portal_task_run_duration_seconds_p50_24h` | `task` | 최근 하루 동안 끝난 실행의 소요 시간 중앙값 |
+| `bomlens_portal_task_run_duration_seconds_p95_24h` | `task` | 같은 값의 95 백분위수 |
+| `bomlens_portal_vuln_db_last_update_timestamp_seconds` | | 취약점 데이터베이스가 업스트림에서 마지막으로 갱신된 유닉스 시각. 내려받은 적이 없으면 `0` |
+| `bomlens_portal_vuln_db_refresh_interval_hours` | | 설정된 갱신 시도 간격(시간) |
+| `bomlens_portal_task_runs_last_recorded_timestamp_seconds` | | 가장 최근 작업 이력 행의 유닉스 시각. 테이블이 비어 있으면 `0` |
+| `bomlens_portal_scans_finished_24h` | `status` | 최근 하루 동안 `succeeded`, `failed`, `cancelled`로 끝난 스캔 수. 아래 세 계열의 분모 |
+| `bomlens_portal_scan_stages_degraded_24h` | `stage`, `reason` | 최근 하루 동안 끝난 스캔 가운데 선택 단계가 열화된 스캔 수. 프로젝트 개요 탭에 나오는 목록과 같습니다. 단계와 사유 조합은 창 안의 스캔이 기록해야 나타납니다 |
+| `bomlens_portal_scan_scancode_skipped_24h` | `reason` | 최근 하루 동안 끝난 스캔 가운데 프로젝트 자체 파일의 라이선스 탐지가 실행되지 않은 스캔 수. 관리자가 일부러 끈 경우는 세지 않습니다 |
+| `bomlens_portal_scan_license_lookups_skipped_24h` | `reason` | 최근 하루 동안 끝난 스캔이 하지 못한 라이선스 조회 수의 합. 조회 300건을 건너뛴 스캔 하나는 300으로 셉니다 |
 
 프로젝트·패키지·저장소·사람 이름은 출력 어디에도 나오지 않습니다. 목록은
 저장소의 픽스처로 고정돼 있어, 누군가 공개해도 되는지 판단하지 않으면 계열을
@@ -226,7 +226,7 @@ docker-compose -f docker-compose.yml exec backend \
 데이터베이스가 멈춘 시점에 알던 것을 계속 찾아내고, 성공을 보고합니다. 어느 배포는 46일
 뒤처진 채로 모든 스캔이 정상이었고, 그것을 드러낸 것은 다른 일로 디스크를 살펴보던 사람이었습니다.
 
-`trusca_task_runs_last_recorded_timestamp_seconds`에는 별도 경보를 걸어 둘 만합니다.
+`bomlens_portal_task_runs_last_recorded_timestamp_seconds`에는 별도 경보를 걸어 둘 만합니다.
 이 값은 작업이 아니라 기록 장치를 봅니다. 이력 기록은 작업을 실패시키지 않도록 설계돼
 있어서 데이터베이스 권한이 빠지거나 마이그레이션이 돌지 않아도 어디에도 오류가 나지
 않고, 다른 모든 것이 정상으로 보이는 채 이 값만 멈춥니다. 기본 임계는 제공하지 않습니다.
@@ -235,8 +235,8 @@ docker-compose -f docker-compose.yml exec backend \
 
 스캔 계열 넷은 프로젝트 하나의 개요 탭으로는 알 수 없는 것, 곧 어떤 단계가 모든
 스캔에서 실패하고 있는지를 보여 줍니다. 워커 이미지에서 scancode가 빠지면 프로젝트마다
-안내가 따로 뜨지만, 하나의 문제로 보이는 것은 `trusca_scans_finished_24h` 대비
-`trusca_scan_scancode_skipped_24h`가 오를 때뿐입니다. 작업 이력 계열과 같은 이유로
+안내가 따로 뜨지만, 하나의 문제로 보이는 것은 `bomlens_portal_scans_finished_24h` 대비
+`bomlens_portal_scan_scancode_skipped_24h`가 오를 때뿐입니다. 작업 이력 계열과 같은 이유로
 `completed_at` 기준 하루 창의 게이지입니다. 스캔도 보존 주기에 따라 정리되기 때문입니다.
 이 릴리스가 모르는 단계나 사유(다른 버전이 남긴 기록이나 형식이 깨진 기록)는 버리지 않고
 `unknown`으로 셉니다. 기본 임계는 제공하지 않습니다. 건너뛴 단계의 비율이 어느 배포에서는

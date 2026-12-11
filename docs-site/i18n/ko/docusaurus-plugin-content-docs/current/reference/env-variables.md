@@ -167,7 +167,7 @@ CI 빌드 게이트는 기본적으로 Critical CVE와 금지 라이선스에서
 | `SCAN_ENGINE_K8S_PRIORITY_CLASS` | *(비어 있음)* | `config.py` | 엔진 파드의 `priorityClassName`입니다. |
 | `SCAN_ENGINE_K8S_FS_GROUP` | *(워커의 그룹)* | `config.py` | 엔진 파드의 `fsGroup`입니다. 워커가 소유한 작업 공간에 엔진 파드가 쓸 수 있게 합니다. |
 | `SCAN_ENGINE_K8S_SECRET_NAME` | *(비어 있음)* | `config.py` | 엔진 파드에 줄 자격 증명을 담은 Secret의 이름입니다. 키는 채우는 변수 이름(`HTTPS_PROXY`)을 따릅니다. 로그인 정보가 든 프록시 주소는 이 Secret을 가리키는 참조로만 Job에 전달하며, Secret이 없으면 거부합니다. |
-| `TRUSCA_INSTANCE_ID` | `default` | `config.py` | 엔진 컨테이너에 붙는 이 설치본의 이름(`trusca.instance` 레이블)입니다. 엔진 컨테이너 정리 작업은 자기 값이 붙은 컨테이너만 조회하고 제거하므로, 여러 설치본이 Docker 데몬 하나를 함께 쓰면 설치본마다 다른 값을 지정하십시오. 영문자, 숫자, `.`, `_`, `-`만 쓸 수 있습니다. |
+| `BOMLENS_PORTAL_INSTANCE_ID` | `default` | `config.py` | 엔진 컨테이너에 붙는 이 설치본의 이름(`bomlens_portal.instance` 레이블)입니다. 0.27.0 이전 이름은 `TRUSCA_INSTANCE_ID`이며, 이 값이 비어 있으면 옛 이름을 읽고 사용 중단 경고를 기록합니다. 엔진 컨테이너 정리 작업은 자기 값이 붙은 컨테이너만 조회하고 제거하므로, 여러 설치본이 Docker 데몬 하나를 함께 쓰면 설치본마다 다른 값을 지정하십시오. 영문자, 숫자, `.`, `_`, `-`만 쓸 수 있습니다. |
 | `CELERY_WORKER_REMOTE_CONTROL` | `true` | `config.py` | Celery 워커가 브로드캐스트 제어 명령(revoke, inspect)에 응답할지 정합니다. `docker-compose.yml`은 Docker API에 접근하는 `worker-engine`에서 `false`로 설정하며, 이 경우 취소된 엔진 스캔은 revoke가 아니라 다음 단계에서 멈춥니다. `false`, `0`, `no`만 꺼짐으로 읽습니다. |
 | `SCAN_BOMLENS_STAGE1_IMAGE_PREFIX` | *(비어 있음)* | `config.py` | 1단계 cdxgen 언어 이미지를 받는 위치로, 이미지 이름 앞부분 전체입니다(예: `registry.example/mirror/cdxgen/`, 끝에 `/`가 없으면 붙입니다). 비어 있으면 BomLens 기본값인 `ghcr.io/cdxgen/`을 씁니다. `MODE=PLAN`에 BomLens의 `CDXGEN_IMAGE_PREFIX`로 넘기며, 실행 계획은 공개된 다이제스트를 그대로 쓰므로 미러에는 모든 플랫폼이 같은 다이제스트로 있어야 합니다. 레지스트리 호스트(점이나 포트가 있거나 `localhost`)와 한 단계 이상인 경로가 아닌 값은 컨테이너를 시작하기 전에 스캔을 실패시키며, 오류에는 입력값 대신 규칙만 적습니다. 접두사 아래의 이미지는 모두 허용되므로 cdxgen 이미지만 담은 경로로 지정하십시오(pull-through 캐시라면 `/<proxy-project>/cdxgen/`까지). [오프라인 설치 → 1단계 이미지](../admin-guide/offline-install.md#bomlens-stage1-images)를 참고하십시오. |
 | `SCAN_BOMLENS_STAGE1_REPOSITORIES` | *(비어 있음)* | `config.py` | 계획의 1단계 이미지가 시작해야 하는 저장소 접두사 목록(쉼표 구분)입니다. `/`로 끝나지 않는 접두사는 무시합니다. 비어 있으면 `ghcr.io/cdxgen/`을 허용하고, `SCAN_BOMLENS_STAGE1_IMAGE_PREFIX`를 설정했으면 그 접두사만 허용합니다. 이미지 접두사는 목록에 적은 저장소와 함께 항상 허용합니다. |
@@ -187,8 +187,8 @@ CI 빌드 게이트는 기본적으로 Critical CVE와 금지 라이선스에서
 | `SCANOSS_API_KEY` | *(빈 값)* | `config.py` | `SCANOSS_API_URL`용 선택 API 키(유료/자체 호스팅 엔드포인트). 비우면 무료 `api.osskb.org` 등급 사용. |
 | `SCANOSS_TIMEOUT_SECONDS` | `300` | `config.py` | SCANOSS 단계의 하드 wall-clock 제한. 타임아웃 시 vendored-OSS 결과 없이 스캔 계속(best-effort). |
 | `TRUSTEDOSS_VERSION` | `unknown` | `config.py` | 이 배포가 자기 버전으로 밝히는 값입니다. SLSA 프로버넌스, About 화면, 그리고 TRUSCA가 만드는 모든 SBOM의 생성 도구 버전에 쓰입니다. 릴리스 이미지는 빌드 시 태그를 주입하며(`ARG TRUSTEDOSS_VERSION`), `docker-compose.yml`은 이 키를 전달하지 않으므로 `.env`에 값을 적어도 효과가 없습니다. 기본값을 그럴듯한 버전 번호로 두지 않은 것은 의도입니다. 자리표시자를 넣으면 세 곳 모두 존재하지 않는 릴리스를 주장하게 되고, 식별자가 없을 때 `unknown`으로 적는 것이 2026 SBOM 최소 요소가 요구하는 방식입니다. |
-| `TRUSTEDOSS_COMMIT` | `unknown` | `config.py` | 이 이미지를 빌드한 커밋입니다. `TRUSTEDOSS_VERSION`과 같은 방식으로 빌드 시 주입됩니다. About 화면과 `trusca_build_info` 지표에 실려, 운영자가 지금 실제로 돌고 있는 빌드가 무엇인지 확인할 수 있게 합니다. |
-| `TRUSTEDOSS_BUILT_AT` | `unknown` | `config.py` | UTC 빌드 시각(ISO 8601)입니다. `TRUSTEDOSS_COMMIT`과 같은 방식으로 주입됩니다. `trusca_build_time_seconds`로도 함께 발행되어, 수집기가 지표 레이블을 파싱하지 않고도 이미지 나이를 계산할 수 있습니다. |
+| `TRUSTEDOSS_COMMIT` | `unknown` | `config.py` | 이 이미지를 빌드한 커밋입니다. `TRUSTEDOSS_VERSION`과 같은 방식으로 빌드 시 주입됩니다. About 화면과 `bomlens_portal_build_info` 지표에 실려, 운영자가 지금 실제로 돌고 있는 빌드가 무엇인지 확인할 수 있게 합니다. |
+| `TRUSTEDOSS_BUILT_AT` | `unknown` | `config.py` | UTC 빌드 시각(ISO 8601)입니다. `TRUSTEDOSS_COMMIT`과 같은 방식으로 주입됩니다. `bomlens_portal_build_time_seconds`로도 함께 발행되어, 수집기가 지표 레이블을 파싱하지 않고도 이미지 나이를 계산할 수 있습니다. |
 | `SBOM_AUTHOR` | *(미설정)* | `config.py` | SBOM 데이터를 만든 주체입니다. 내보내는 모든 SBOM에 작성자로 기록합니다. 2026 SBOM 최소 요소가 요구하는 항목인데 스캔으로는 알아낼 수 없습니다. 포털을 운영하는 조직이기 때문입니다. 설정하지 않으면 자리표시자를 넣지 않고 필드를 생략합니다. 자리표시자는 항목만 채울 뿐 받는 쪽에 아무것도 알려 주지 않습니다. |
 | `SCAN_SCOPE_FILTER_ENABLED` | `true` | `config.py` | 런타임 스코프 필터의 마스터 스위치: 소스 스캔이 저장·서명·Trivy 매칭 전에 배포되지 않는 의존성(Maven `test`/`provided`, npm `devDependencies`)을 SBOM에서 제거합니다. 외부 전송 없는 순수 로컬 변환입니다. 정확히 `false` / `0` / `no` 토큰만 끕니다. [컴포넌트·라이선스 → 런타임 스코프 필터링](../user-guide/components-and-licenses.md#runtime-scope-filtering) 참고. |
 | `SCAN_SCOPE_FILTER_MAVEN_ENABLED` | `true` | `config.py` | 스코프 필터의 Maven 부분(cdxgen scope `optional`/`excluded` 노드 제거). 프로젝트가 Maven `<optional>true</optional>` **런타임** 의존성을 쓰면 끄십시오 — cdxgen이 test scope와 똑같이 `optional`로 태깅해 함께 제거됩니다. |
@@ -409,8 +409,8 @@ Compose 배포에는 오토스케일러 계층이 없습니다. 이 절의 키�
 | `NODE_EXTRA_CA_CERTS` | (설정 안 됨) | 서브프로세스 env | `cdxgen`이 쓰는 사설 인증기관입니다. 기존 루트에 더해집니다. |
 | `REQUESTS_CA_BUNDLE` | (설정 안 됨) | 서브프로세스 env | `scancode`와 `scanoss`가 쓰는 사설 인증기관입니다. 포털 자신의 호출은 이 변수를 보지 않습니다. |
 | `GIT_SSL_CAINFO` / `GIT_SSL_CAPATH` | (설정 안 됨) | 서브프로세스 env | `git clone`이 쓰는 사설 인증기관입니다. git은 `SSL_CERT_FILE`도 `CURL_CA_BUNDLE`도 읽지 않으므로, 사내 저장소를 내려받으려면 이 둘 중 하나가 필요합니다. |
-| `REGISTRY_CONFIG_HOST_PATH` | `./secrets/registry` | docker-compose 전용 | 스캔 파이프라인 워커의 고정 컨테이너 경로 `/etc/trusca/registry`에 읽기 전용으로 마운트되는 호스트 디렉터리입니다. 사설 레지스트리에 필요한 `settings.xml`·`.npmrc`·`pip.conf`·`.netrc` 중 필요한 것을 둡니다. [의존성 해석용 사설 레지스트리](../admin-guide/private-registries.md)를 봅니다. |
-| `MVN_ARGS` | (비어있음) | cdxgen 자체의 Maven 호출 | cdxgen이 실행하는 모든 `mvn` 명령에 붙이는 추가 인자입니다. 사설 Maven 레지스트리를 쓰려면 `--settings /etc/trusca/registry/settings.xml`로 설정하세요. `MAVEN_SETTINGS`라는 변수는 없습니다. Maven 자체는 `~/.m2/settings.xml`이나 `-s`/`--settings` 플래그만 읽습니다. |
+| `REGISTRY_CONFIG_HOST_PATH` | `./secrets/registry` | docker-compose 전용 | 스캔 파이프라인 워커의 고정 컨테이너 경로 `/etc/bomlens-portal/registry`에 읽기 전용으로 마운트되는 호스트 디렉터리입니다. 사설 레지스트리에 필요한 `settings.xml`·`.npmrc`·`pip.conf`·`.netrc` 중 필요한 것을 둡니다. [의존성 해석용 사설 레지스트리](../admin-guide/private-registries.md)를 봅니다. |
+| `MVN_ARGS` | (비어있음) | cdxgen 자체의 Maven 호출 | cdxgen이 실행하는 모든 `mvn` 명령에 붙이는 추가 인자입니다. 사설 Maven 레지스트리를 쓰려면 `--settings /etc/bomlens-portal/registry/settings.xml`로 설정하세요. `MAVEN_SETTINGS`라는 변수는 없습니다. Maven 자체는 `~/.m2/settings.xml`이나 `-s`/`--settings` 플래그만 읽습니다. |
 | `NPM_CONFIG_USERCONFIG` | (비어있음) | 서브프로세스 env | 대체 `.npmrc` 경로를 가리키는 npm 자체의 환경변수입니다. cdxgen 기능이 아닙니다. |
 | `PIP_CONFIG_FILE` | (비어있음) | 서브프로세스 env | 대체 `pip.conf` 경로를 가리키는 pip 자체의 환경변수입니다. cdxgen 기능이 아닙니다. |
 

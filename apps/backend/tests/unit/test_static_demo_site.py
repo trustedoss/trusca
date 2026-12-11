@@ -189,7 +189,7 @@ def test_base_url_refuses_what_it_cannot_use(config: str) -> None:
 
 def test_package_writes_the_asset_and_its_checksum(tmp_path: Path) -> None:
     files = packed(tmp_path, "v1.2.3")
-    name = "trusca-static-demo-v1.2.3.tar.gz"
+    name = "bomlens-portal-static-demo-v1.2.3.tar.gz"
     assert sorted(files) == [name, f"{name}.sha256"]
     digest, written = files[f"{name}.sha256"].decode().split()
     assert written == name
@@ -407,7 +407,7 @@ def test_install_skips_drafts_and_prereleases(tmp_path: Path, build: Path) -> No
 
 def test_install_skips_a_bundle_that_does_not_check(tmp_path: Path, build: Path) -> None:
     broken = packed(tmp_path, "v1.1.0")
-    broken["trusca-static-demo-v1.1.0.tar.gz"] += b"tampered"
+    broken["bomlens-portal-static-demo-v1.1.0.tar.gz"] += b"tampered"
     gh = FakeGh(
         [release("v1.0.0", "2026-11-01T00:00:00Z"), release("v1.1.0", "2026-12-01T00:00:00Z")],
         {"v1.0.0": packed(tmp_path, "v1.0.0"), "v1.1.0": broken},
@@ -454,7 +454,7 @@ def test_install_pin_none_leaves_the_demo_out(tmp_path: Path, build: Path) -> No
         (
             [release("v1.0.0", "2026-11-01T00:00:00Z")],
             False,
-            "has no trusca-static-demo-v1.0.0.tar.gz",
+            "has no bomlens-portal-static-demo-v1.0.0.tar.gz",
         ),
     ],
 )
@@ -472,7 +472,7 @@ def test_install_fails_on_a_pin_it_cannot_honour(
 
 def test_install_fails_on_a_pinned_bundle_that_does_not_check(tmp_path: Path, build: Path) -> None:
     broken = packed(tmp_path, "v1.0.0")
-    broken["trusca-static-demo-v1.0.0.tar.gz.sha256"] = b"0" * 64 + b"  x\n"
+    broken["bomlens-portal-static-demo-v1.0.0.tar.gz.sha256"] = b"0" * 64 + b"  x\n"
     gh = FakeGh([release("v1.0.0", "2026-11-01T00:00:00Z")], {"v1.0.0": broken})
     with pytest.raises(site.SiteError, match="does not match"):
         site.install(REPO, build, BASE, "v1.0.0", gh)
@@ -566,7 +566,7 @@ def test_install_verifies_provenance_before_unpacking(tmp_path: Path, build: Pat
         "refs/tags/v1.1.0",
         "--deny-self-hosted-runners",
     ]
-    assert verify[0][2].endswith("trusca-static-demo-v1.1.0.tar.gz")
+    assert verify[0][2].endswith("bomlens-portal-static-demo-v1.1.0.tar.gz")
 
 
 def test_install_fails_on_a_pinned_bundle_that_does_not_verify(tmp_path: Path, build: Path) -> None:
@@ -707,8 +707,8 @@ def test_package_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     root = make_site(tmp_path / "site", "preview")
     out = tmp_path / "out"
     assert site.main(["package", "--site", str(root), "--tag", "preview", "--out", str(out)]) == 0
-    assert (out / "trusca-static-demo-preview.tar.gz").is_file()
-    assert "Packed `trusca-static-demo-preview.tar.gz`" in summary.read_text()
+    assert (out / "bomlens-portal-static-demo-preview.tar.gz").is_file()
+    assert "Packed `bomlens-portal-static-demo-preview.tar.gz`" in summary.read_text()
     assert site.main(["package", "--site", str(root), "--tag", "v1.0.0", "--out", str(out)]) == 1
 
 
