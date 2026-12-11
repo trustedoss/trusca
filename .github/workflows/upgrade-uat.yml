@@ -405,8 +405,8 @@ jobs:
       # The first run meets the .env above. When it holds the pre-move default,
       # upgrade.sh must rewrite it to ghcr.io/bomlens and then ask that
       # registry for the new names. This checkout's images are not published
-      # there, so the pull fails, and that failure is the evidence: it names
-      # the image docker-compose resolved from the rewritten .env. The stack
+      # there, so the pull fails with manifest unknown; the image names
+      # docker-compose resolves from the rewritten .env are checked next. The stack
       # must still be running, since upgrade.sh stops nothing before the pull.
       - name: Run scripts/upgrade.sh against the registry in .env
         env:
@@ -444,10 +444,17 @@ jobs:
             echo "::error::IMAGE_REGISTRY in .env is ${after} after upgrade.sh, not ghcr.io/bomlens"
             exit 1
           fi
-          # docker-compose names the image as `<repo>:<tag>` or, for a
-          # registry error, as `.../<repo>/manifests/<tag>`.
-          grep -E "bomlens/bomlens-portal-[a-z-]+(:|/manifests/)${UPGRADE_IMAGE_TAG}" "${RUNNER_TEMP}/upgrade-1.log" \
-            || { echo "::error::the failed pull does not name a bomlens/bomlens-portal-* image; it failed somewhere else"; exit 1; }
+          # docker-compose 1.29 reports a missing image as a bare
+          # "manifest unknown", without the image name, so check the reason
+          # here and the names compose resolves from the rewritten .env below.
+          grep -Fq "manifest unknown" "${RUNNER_TEMP}/upgrade-1.log" \
+            || { echo "::error::the pull did not fail with manifest unknown; it failed somewhere else"; exit 1; }
+          resolved="$(docker-compose -f docker-compose.yml config | grep -E '^[[:space:]]+image:' | sort -u)"
+          echo "${resolved}"
+          for name in bomlens-portal-backend bomlens-portal-backend-worker bomlens-portal-frontend; do
+            grep -Fq "image: ${NEW_REGISTRY}/${name}:${UPGRADE_IMAGE_TAG}" <<<"${resolved}" \
+              || { echo "::error::compose does not resolve ${NEW_REGISTRY}/${name}:${UPGRADE_IMAGE_TAG} from the rewritten .env"; exit 1; }
+          done
           if grep -Fq "images pulled" "${RUNNER_TEMP}/upgrade-1.log"; then
             echo "::error::upgrade.sh got past the pull; it failed for another reason"
             exit 1
