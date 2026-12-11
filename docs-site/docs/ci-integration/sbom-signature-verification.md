@@ -261,6 +261,23 @@ The attestation stamps a builder identity into the provenance. Set these so a ve
 
 See [Environment variables → cosign signing](../reference/env-variables.md) for the full key list and runtime semantics.
 
+#### Builder and build type before 0.27.0 {#builder-before-0-27}
+
+From 0.27.0 the default `builder.id` is `https://github.com/bomlens/bomlens-portal/worker` and the `buildType` is `https://github.com/bomlens/bomlens-portal/buildtypes/source-scan@v1`. SBOMs signed earlier keep what they were signed with: `https://github.com/trustedoss/trusca/worker` and `https://github.com/trustedoss/trusca/buildtypes/source-scan@v1`. An installation whose `.env` already sets `SLSA_BUILDER_ID` keeps that value after the upgrade, because the upgrade script only adds missing keys. While both kinds of SBOM are in circulation, accept both pairs:
+
+```bash
+jq -r '.payload' sbom-<slug>.intoto.jsonl | base64 -d | jq -e '
+  .predicate as $p
+  | ($p.runDetails.builder.id | IN(
+      "https://github.com/bomlens/bomlens-portal/worker",
+      "https://github.com/trustedoss/trusca/worker"))
+  and ($p.buildDefinition.buildType | IN(
+      "https://github.com/bomlens/bomlens-portal/buildtypes/source-scan@v1",
+      "https://github.com/trustedoss/trusca/buildtypes/source-scan@v1"))'
+```
+
+`jq -e` exits non-zero when either value is something else. Drop the old values from the policy once every SBOM you still rely on was signed by 0.27.0 or later.
+
 ## Troubleshooting
 
 ### `404` on a signature endpoint — the scan was not signed

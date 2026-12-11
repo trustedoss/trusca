@@ -41,6 +41,7 @@ scrape_configs:
 
 | 규칙 | 계열 | 런북 시나리오 |
 |---|---|---|
+| `TrustedOSSMetricsAbsent` | `bomlens_portal_build_info`(10분 동안 없음: 수집이 멈췄거나, 규칙이 이 릴리스가 내보내지 않는 계열을 가리킴) | (번호 붙은 시나리오 없음) |
 | `TrustedOSSVulnDbStale` | `bomlens_portal_vuln_db_last_update_timestamp_seconds`, `bomlens_portal_vuln_db_refresh_interval_hours` | [시나리오 1](./oncall-runbook.md) |
 | `TrustedOSSTaskRunRecorderStalled` | `bomlens_portal_task_runs_last_recorded_timestamp_seconds` | (번호 붙은 시나리오는 없음 - disk-and-health.md에서 이 계열에 대해 직접 언급하는 대목 참고) |
 | `TrustedOSSAutoBackupNotSucceeding` | `bomlens_portal_task_runs_24h{task="trustedoss.backup.run"}` | [시나리오 2](./oncall-runbook.md) |

@@ -44,6 +44,7 @@ deployment's paging setup is different, and the runbook only needs an alert
 
 | Rule | Series | Runbook scenario |
 |---|---|---|
+| `TrustedOSSMetricsAbsent` | `bomlens_portal_build_info` (absent for 10 minutes: the scrape stopped, or the rules name series this release does not publish) | (no numbered scenario) |
 | `TrustedOSSVulnDbStale` | `bomlens_portal_vuln_db_last_update_timestamp_seconds`, `bomlens_portal_vuln_db_refresh_interval_hours` | [Scenario 1](./oncall-runbook.md) |
 | `TrustedOSSTaskRunRecorderStalled` | `bomlens_portal_task_runs_last_recorded_timestamp_seconds` | (no numbered scenario - see disk-and-health.md's own callout on this series) |
 | `TrustedOSSAutoBackupNotSucceeding` | `bomlens_portal_task_runs_24h{task="trustedoss.backup.run"}` | [Scenario 2](./oncall-runbook.md) |

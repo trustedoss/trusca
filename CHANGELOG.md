@@ -19,13 +19,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   scans a production compose stack it starts on the runner from the latest
   release images instead of a hosted target.
 - Operational names drop the old project name. Prometheus series are now
-  `bomlens_portal_*` (was `trusca_*`); update dashboards and alert rules, or use
-  the renamed `bomlens-portal-alerts.rules.yml`. Engine and scan sidecar
-  containers are labelled `bomlens_portal.*`, the audit scrub setting is
-  `bomlens_portal.audit_scrub` (migration 0103), and service accounts move to
-  `svc.bomlens-portal.internal` (migration 0104). The private registry directory
-  is mounted at `/etc/bomlens-portal/registry`, and the default SLSA builder id
-  and build type are under `https://github.com/bomlens/bomlens-portal/`.
+  `bomlens_portal_*` (was `trusca_*`). Alert rules copied from the old
+  `trusca-alerts.rules.yml` stop firing without any error, because the series
+  they name no longer exist: replace them with `bomlens-portal-alerts.rules.yml`
+  and update dashboards. The new file adds `TrustedOSSMetricsAbsent`, which
+  fires when `bomlens_portal_build_info` has been missing for 10 minutes.
+  Engine and scan sidecar containers are labelled `bomlens_portal.*`, the audit
+  scrub setting is `bomlens_portal.audit_scrub` (migration 0103), service
+  accounts move to `svc.bomlens-portal.internal` (migration 0104), and the
+  private registry directory is mounted at `/etc/bomlens-portal/registry`.
 
 ### Deprecated
 
@@ -33,6 +35,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   warning, for this release only. The same holds for the `/etc/trusca/registry`
   path in `MVN_ARGS`, `NPM_CONFIG_USERCONFIG` and `PIP_CONFIG_FILE`, and the
   reaper still removes engine containers labelled `trusca.instance`.
+- The default SLSA provenance `builder.id` is now
+  `https://github.com/bomlens/bomlens-portal/worker` and the `buildType`
+  `https://github.com/bomlens/bomlens-portal/buildtypes/source-scan@v1`. SBOMs
+  signed earlier keep the `trustedoss/trusca` values, and an `.env` that already
+  sets `SLSA_BUILDER_ID` keeps its value. Verifier policies that pin either value
+  should accept both until older SBOMs are no longer needed; the SBOM signature
+  verification guide has an example.
+- Browser tabs post sign-in and sign-out on both the new and the 0.26 channel
+  names for this release, so tabs still on the old bundle sign out too.
 
 ### Fixed
 

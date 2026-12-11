@@ -21,6 +21,14 @@ import { useAuthStore } from "@/stores/authStore";
 export const AUTH_CHANNEL_NAME = "bomlens-portal-auth";
 export const AUTH_STORAGE_KEY = "bomlens-portal-auth-event";
 
+/**
+ * The names before 0.27.0. During the upgrade a tab still running the old
+ * bundle listens only here, so every message is also sent on these names;
+ * nothing is received on them. Remove both in the next release.
+ */
+export const LEGACY_AUTH_CHANNEL_NAME = "trusca-auth";
+export const LEGACY_AUTH_STORAGE_KEY = "trusca-auth-event";
+
 export type AuthMessage =
   | { type: "signed-out" }
   | { type: "signed-in"; userId: string };
@@ -59,9 +67,17 @@ export function bindAuthBroadcast(): () => void {
 
   if (typeof BroadcastChannel !== "undefined") {
     const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+    // Send only: no onmessage, so the old bundle cannot sign this tab out.
+    const legacyChannel = new BroadcastChannel(LEGACY_AUTH_CHANNEL_NAME);
     channel.onmessage = (event: MessageEvent) => receive(parse(event.data));
-    send = (msg) => channel.postMessage(msg);
-    close = () => channel.close();
+    send = (msg) => {
+      channel.postMessage(msg);
+      legacyChannel.postMessage(msg);
+    };
+    close = () => {
+      channel.close();
+      legacyChannel.close();
+    };
   } else {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== AUTH_STORAGE_KEY || event.newValue === null) return;
@@ -76,10 +92,12 @@ export function bindAuthBroadcast(): () => void {
       try {
         // The nonce makes every write a change, so a repeat of the same
         // message still fires the event in the other tabs.
-        window.localStorage.setItem(
-          AUTH_STORAGE_KEY,
-          JSON.stringify({ ...msg, nonce: `${Date.now()}-${Math.random()}` }),
-        );
+        const value = JSON.stringify({
+          ...msg,
+          nonce: `${Date.now()}-${Math.random()}`,
+        });
+        window.localStorage.setItem(AUTH_STORAGE_KEY, value);
+        window.localStorage.setItem(LEGACY_AUTH_STORAGE_KEY, value);
       } catch {
         // Storage can be unavailable (private mode, quota). The other tabs
         // then find out at their next refresh, as before.

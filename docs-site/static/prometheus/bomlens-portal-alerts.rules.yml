@@ -12,6 +12,25 @@
 # to, and which scenarios have NO rule here because no metric covers them
 # yet.
 groups:
+  - name: bomlens-portal-scrape
+    rules:
+      - alert: TrustedOSSMetricsAbsent
+        # bomlens_portal_build_info is always 1 while /metrics is scraped, so
+        # its absence means every rule below has nothing to evaluate: the
+        # scrape broke, METRICS_ENABLED was turned off, or these rules were
+        # copied from a release whose series had other names (before 0.27.0
+        # they were trusca_*). Without this rule each of those is silent.
+        expr: absent(bomlens_portal_build_info)
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No bomlens_portal_* series are being scraped"
+          description: >-
+            Every other rule in this file evaluates to nothing until the
+            scrape returns. Check the scrape target, METRICS_ENABLED, and that
+            the rules match this release's series names.
+
   - name: bomlens-portal-vulnerability-database
     rules:
       - alert: TrustedOSSVulnDbStale
