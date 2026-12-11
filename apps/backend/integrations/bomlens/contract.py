@@ -14,7 +14,7 @@ What this module refuses, and why:
 * A contract major version other than 1. A major change means a field, step id
   or status changed meaning, or a failure may now read as success, so reading
   it with this code could persist a wrong result. The error says which version
-  arrived, so an operator knows to update TRUSCA or pin the older image.
+  arrived, so an operator knows to update BomLens Portal or pin the older image.
 * A run or step status outside the 1.x vocabulary. The contract only adds
   those in a major version, so an unknown one is a malformed manifest.
 * An output path that is not a plain file name inside the output folder, or a
@@ -138,7 +138,7 @@ class BomLensError(Exception):
     carries the last lines a container wrote (``runner.EngineWroteNoResult``):
     engine output, cleaned by ``scrub_secrets`` and ``storable_text`` but not
     proven free of secrets or of text the scanned input put there. Do not treat
-    a message as safe to send outside TRUSCA (a notification, a webhook, a
+    a message as safe to send outside BomLens Portal (a notification, a webhook, a
     ticket) on the strength of this class.
     """
 
@@ -163,7 +163,7 @@ class BomLensRunFailed(BomLensError):
 
 
 class BomLensVulnerabilityScanFailed(BomLensError):
-    """The run produced an SBOM but no vulnerability result TRUSCA can trust."""
+    """The run produced an SBOM but no vulnerability result BomLens Portal can trust."""
 
 
 class ManifestMissing(BomLensContractError):
@@ -185,7 +185,7 @@ class UnsupportedContractVersion(BomLensContractError):
         self.version = version
         super().__init__(
             f"BomLens result manifest uses contract version {clip(version)!r}; this "
-            f"TRUSCA release reads contract {SUPPORTED_MAJOR}.x only"
+            f"BomLens Portal release reads contract {SUPPORTED_MAJOR}.x only"
         )
 
 
@@ -473,7 +473,7 @@ def read_output(output_dir: Path, output: Output, *, limit: int | None = None) -
 
     The caller must run this only after the engine container has exited. While
     it runs, it still owns the folder and could write a file after it was read;
-    reading once makes what TRUSCA checked and what it keeps the same bytes,
+    reading once makes what BomLens Portal checked and what it keeps the same bytes,
     but cannot make a still-running writer's later output part of the check.
 
     ``limit`` lowers the read ceiling below :data:`MAX_OUTPUT_BYTES` (never

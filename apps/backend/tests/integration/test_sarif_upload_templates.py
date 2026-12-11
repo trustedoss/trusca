@@ -167,7 +167,8 @@ async def test_the_template_step_creates_the_run(
     assert "sast accepted (HTTP 202)" in output, output
     # The test server is http, which the step points out; nothing else is wrong.
     assert [line for line in output.splitlines() if "WARNING" in line] == [
-        "WARNING: TRUSCA upload: TRUSTEDOSS_API_URL is http, so the API key travels unencrypted"
+        "WARNING: BomLens Portal upload: TRUSTEDOSS_API_URL is http, "
+        "so the API key travels unencrypted"
     ], output
     for key in (setup["ordinary"], setup["baseline"]):
         assert key not in output

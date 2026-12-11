@@ -22,7 +22,7 @@ import { ProblemError, readBlobText } from "@/lib/problem";
 import { STATIC_DEMO_ROLE_STORAGE_KEY } from "@/lib/staticDemo";
 import { useAuthStore } from "@/stores/authStore";
 
-const DATA = "/trusca/demo/data/test";
+const DATA = "/bomlens-portal/demo/data/test";
 const EXPLORE_ID = "11111111-1111-1111-1111-111111111111";
 const DEV_ID = "22222222-2222-2222-2222-222222222222";
 

@@ -18,7 +18,7 @@ A second baseline cannot be expressed while those four live in the program, so
 they move here as :class:`RegistrySpec` fields, each defaulting to what the G7
 evaluator did. Upstream (sktelecom/bomlens#639) made the same move by putting
 the four in the registry JSON, which works there because its evaluator runs the
-registry's jq expressions directly. TRUSCA ports each expression to a Python
+registry's jq expressions directly. BomLens Portal ports each expression to a Python
 predicate instead — the registry JSON is our single source of truth for element
 METADATA, not for evaluation — so the declaration lives in a spec object beside
 the predicate tables rather than in the vendored JSON. The vendored files stay

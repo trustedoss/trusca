@@ -4,7 +4,7 @@
  */
 
 /* ---------------------------------------------------------------------------
- * Primer settings for TRUSCA. Loaded after the @primer/primitives theme files
+ * Primer settings for BomLens Portal. Loaded after the @primer/primitives theme files
  * (src/main.tsx), so these rules come later in the cascade as well.
  *
  * The primitives theme blocks match `[data-color-mode][data-light-theme]` (two

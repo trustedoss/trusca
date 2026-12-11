@@ -62,7 +62,7 @@ describe("isStaticDemo", () => {
   });
 
   it("is on when the build names a data bundle", () => {
-    vi.stubEnv("VITE_DEMO_DATA_BASE", "/trusca/demo/data/v1");
+    vi.stubEnv("VITE_DEMO_DATA_BASE", "/bomlens-portal/demo/data/v1");
     expect(isStaticDemo()).toBe(true);
   });
 

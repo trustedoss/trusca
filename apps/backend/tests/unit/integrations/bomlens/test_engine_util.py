@@ -4,7 +4,7 @@
 
 The image reference the engine scans, the cleaned last lines of a container's
 output, a proxy that names the worker itself and the age limit of the Trivy
-database. They were part of TRUSCA's own runner, and so are their tests.
+database. They were part of BomLens Portal's own runner, and so are their tests.
 """
 
 from __future__ import annotations

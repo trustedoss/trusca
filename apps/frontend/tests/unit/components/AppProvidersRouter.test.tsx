@@ -36,7 +36,7 @@ describe("AppProviders router", () => {
 
   it("routes on the fragment in the static demo", () => {
     vi.stubEnv("VITE_DEMO_DATA_BASE", "/demo-data");
-    window.history.replaceState(null, "", "/trusca/demo/#/projects/p2?tab=licenses");
+    window.history.replaceState(null, "", "/bomlens-portal/demo/#/projects/p2?tab=licenses");
     render(
       <AppProviders>
         <Probe />

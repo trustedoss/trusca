@@ -4,7 +4,7 @@
 """bulk_register.py, register a cohort's teams/projects and trigger scans.
 
 self-resource-validation-plan-2026-08-30.md §6-2: there was no way to
-register many repositories as TRUSCA projects at once, or track which of a
+register many repositories as BomLens Portal projects at once, or track which of a
 large batch registered, scanned, or failed and why. This drives the portal
 purely over its existing HTTP API (super-admin creates teams and projects
 under any team without needing team membership) and tracks state in

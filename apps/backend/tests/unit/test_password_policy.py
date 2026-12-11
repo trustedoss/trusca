@@ -25,6 +25,9 @@ _WEAK = [
     "Welcome1",
     "admin123",
     "letmein",
+    # The product name, exactly and as the core of a padded password.
+    "bomlens",
+    "BomLens-Portal2026!",
 ]
 
 # Strong enough to pass: long, mixed, not a common base — including one that

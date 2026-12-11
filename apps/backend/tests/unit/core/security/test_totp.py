@@ -100,7 +100,7 @@ def test_the_provisioning_uri_names_the_parameters_it_was_built_with() -> None:
     many digits and what period to use. Leaving them out means relying on the
     app's defaults matching ours, which is true today and is not a guarantee.
     """
-    uri = provisioning_uri("ABCDEFGH", account="alice@example.com", issuer="TRUSCA")
+    uri = provisioning_uri("ABCDEFGH", account="alice@example.com", issuer="BomLens Portal")
 
     assert uri.startswith("otpauth://totp/")
     assert "secret=ABCDEFGH" in uri

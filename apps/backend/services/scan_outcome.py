@@ -24,7 +24,7 @@ Three outcomes, and the distinction between the last two is the point:
 ``empty_no_manifests``
     Zero components, and the tree declared no dependency manifest either.
     Nothing was there to find. Expected for an unsupported build system, and
-    the honest thing to tell the user is that TRUSCA could not read their
+    the honest thing to tell the user is that BomLens Portal could not read their
     ecosystem, not that they have no dependencies.
 
 ``empty_with_manifests``
@@ -297,7 +297,7 @@ def reset_stage_records(metadata: dict[str, Any] | None) -> dict[str, Any]:
     return merged
 
 
-#: Bound on an engine's own reason word kept beside the TRUSCA reason.
+#: Bound on an engine's own reason word kept beside the BomLens Portal reason.
 _ENGINE_REASON_MAX: Final = 64
 
 #: Bound on an engine's own account of why the stage degraded.

@@ -586,7 +586,7 @@ describe("ApprovalsPage (B2)", () => {
     });
     const user = userEvent.setup();
     render(
-      <MemoryRouter basename="/trusca/demo" initialEntries={["/trusca/demo/approvals"]}>
+      <MemoryRouter basename="/bomlens-portal/demo" initialEntries={["/bomlens-portal/demo/approvals"]}>
         <QueryClientProvider client={client}>
           <Routes>
             <Route path="/approvals" element={<ApprovalsPage />} />
@@ -597,7 +597,7 @@ describe("ApprovalsPage (B2)", () => {
     );
 
     const link = await screen.findByTestId("approvals-row-project-link");
-    expect(link).toHaveAttribute("href", "/trusca/demo/projects/proj-1");
+    expect(link).toHaveAttribute("href", "/bomlens-portal/demo/projects/proj-1");
     await user.click(link);
     expect(await screen.findByTestId("project-stub")).toBeInTheDocument();
     // The row's own click (open the drawer) did not fire on the way.

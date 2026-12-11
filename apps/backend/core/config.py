@@ -1466,7 +1466,7 @@ def scan_executor_mode() -> str:
     return os.getenv("SCAN_EXECUTOR", "inprocess").lower()
 
 
-#: Values ``SCAN_ENGINE`` accepts. ``inprocess`` is the pipeline TRUSCA runs
+#: Values ``SCAN_ENGINE`` accepts. ``inprocess`` is the pipeline BomLens Portal runs
 #: itself; ``bomlens`` is the BomLens image used as the scan engine (preview).
 SCAN_ENGINE_VALUES: tuple[str, ...] = ("inprocess", "bomlens")
 
@@ -1477,7 +1477,7 @@ def scan_engine() -> str:
     - ``inprocess`` (default): the worker's own pipeline (build-prep, cdxgen,
       scancode, Trivy), as before.
     - ``bomlens`` (preview): the BomLens image produces the SBOM and the Trivy
-      report and TRUSCA reads its result manifest
+      report and BomLens Portal reads its result manifest
       (``integrations.bomlens``). The worker runs the image's execution plan
       through the Docker API (``integrations.bomlens.engine``), so it needs a
       Docker endpoint (the socket proxy in the compose files).
@@ -1494,7 +1494,7 @@ def scan_container_engine() -> str:
 
     - ``inprocess`` (default): the worker runs ``trivy image`` itself, as before.
     - ``bomlens`` (preview): the BomLens image in ``MODE=IMAGE`` reads the
-      image from its registry (syft), matches it with Trivy and TRUSCA reads
+      image from its registry (syft), matches it with Trivy and BomLens Portal reads
       its result manifest (``tasks.scan_container_bomlens``). It runs on the
       engine worker, like a BomLens source scan.
 
@@ -1592,7 +1592,7 @@ def bomlens_network() -> str:
     """Docker network for an engine stage that needs the package registries.
 
     Empty (the default) means none is configured, and a stage that needs the
-    network is refused rather than put on a network TRUSCA did not choose.
+    network is refused rather than put on a network BomLens Portal did not choose.
     The compose files set it; see the BomLens engine section of the
     administrator guide.
     """
@@ -1877,7 +1877,7 @@ def scancode_max_result_bytes() -> int:
 # SCANOSS fingerprints first-party files and sends those fingerprints (a
 # Winnowing hash, NOT the source itself) to an external matching API
 # (``api.osskb.org`` by default) to identify open-source code that was copied
-# into the tree without a package manifest ("vendored" OSS). Because TRUSCA is
+# into the tree without a package manifest ("vendored" OSS). Because BomLens Portal is
 # an on-prem PERSISTENT portal — unlike BomLens, which is a local CLI where the
 # operator already owns the network boundary — this MUST be explicit opt-in.
 # When ``SCANOSS_ENABLED`` is false (the default) the pipeline stage is a
@@ -2257,8 +2257,8 @@ def slsa_builder_version() -> str:
     """
     raw = os.getenv("TRUSTEDOSS_VERSION")
     if raw is None or raw.strip() == "":
-        # Not a placeholder version. This value is stated in three places — SLSA
-        # provenance, the About surface, and every SBOM TRUSCA emits — and a
+        # Not a placeholder version. This value is stated in three places (SLSA
+        # provenance, the About surface, and every SBOM BomLens Portal emits), and a
         # plausible-looking default made all three assert a release that does
         # not exist. "unknown" is also what the 2026 SBOM minimum elements ask
         # for when no version identifier is available. The release build injects

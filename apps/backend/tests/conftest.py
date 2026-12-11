@@ -224,7 +224,7 @@ def _no_docker_socket_on_the_test_host(monkeypatch: pytest.MonkeyPatch) -> None:
     ``integrations.scan_executor.docker_guard`` refuses in-process builds and
     every non-engine task where a Docker socket is mounted. A CI runner has
     one at /var/run/docker.sock for its own use, and the tests run on it as
-    plain processes, not as a TRUSCA worker. The guard's own tests set the
+    plain processes, not as a BomLens Portal worker. The guard's own tests set the
     paths they need (tests/unit/test_bomlens_engine_isolation.py).
     """
     from integrations.scan_executor import docker_guard

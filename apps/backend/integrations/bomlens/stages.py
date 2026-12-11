@@ -3,10 +3,10 @@
 """BomLens steps in TRUSCA's stage vocabulary.
 
 A BomLens run records one entry per step (``integrations.bomlens.contract``).
-TRUSCA records two things per scan in ``scan_metadata`` (U3-B):
+BomLens Portal records two things per scan in ``scan_metadata`` (U3-B):
 ``stage_timings`` (when each stage that ran started and ended) and
 ``stage_outcomes`` (stages that finished worse than a normal run, with a
-reason). This module decides, per BomLens step, which TRUSCA stage it is and
+reason). This module decides, per BomLens step, which BomLens Portal stage it is and
 whether its result is a degradation.
 
 Rules, each one a decision rather than a translation:
@@ -19,17 +19,17 @@ Rules, each one a decision rather than a translation:
   engine's own ``run.status`` say the same).
 * ``degraded`` and ``failed`` are degradations.
 * ``scan-security`` is not degradable. A vulnerability scan that did not
-  produce a result fails the TRUSCA scan, as a failed ``trivy sbom`` does in
+  produce a result fails the BomLens Portal scan, as a failed ``trivy sbom`` does in
   the in-process pipeline; :func:`vulnerability_failure` reports it.
-* Steps TRUSCA does its own way (end-of-life and malicious-package flags,
+* Steps BomLens Portal does its own way (end-of-life and malicious-package flags,
   notices, risk reports, the file viewer's snapshot) or that only apply to
-  input kinds TRUSCA does not open yet (AI models) map to nothing and are
-  recorded only in the engine record, never as a TRUSCA stage.
+  input kinds BomLens Portal does not open yet (AI models) map to nothing and are
+  recorded only in the engine record, never as a BomLens Portal stage.
 * A step id this reader does not know is left out with a warning: contract
   minor versions add step ids and a reader ignores what it does not know.
 * A reason this reader does not know (a contract minor version adds reasons,
   as BomLens #194 added ``no_components``, now known) is never read as success. The step counts as a
-  degradation whatever its status says, except ``disabled``; TRUSCA records it
+  degradation whatever its status says, except ``disabled``; BomLens Portal records it
   under the catch-all ``failed`` so it is labelled and counted, and keeps the
   engine's reason verbatim beside it (``engine_reason``).
 * A degradation keeps the step's ``detail`` beside it (``engine_detail``): the
@@ -61,13 +61,13 @@ from services import scan_outcome
 
 log = structlog.get_logger("integrations.bomlens.stages")
 
-#: The BomLens step whose failure fails the TRUSCA scan.
+#: The BomLens step whose failure fails the BomLens Portal scan.
 VULNERABILITY_STEP: Final = "scan-security"
 
 #: The BomLens step that detects licences in the project's own files.
 DEEP_LICENSE_STEP: Final = "deep-license"
 
-#: BomLens step id -> TRUSCA degradable stage, or ``None`` for a step TRUSCA
+#: BomLens step id -> BomLens Portal degradable stage, or ``None`` for a step BomLens Portal
 #: does not report as a stage of its own. An unlisted id is one this table
 #: has not caught up with, for example a step that runs only for some inputs.
 STEP_STAGE: Final[dict[str, str | None]] = {
@@ -80,7 +80,7 @@ STEP_STAGE: Final[dict[str, str | None]] = {
     "suggest-vendored": None,
     "cocoapods": "cocoapods",
     # Fail-closed in BomLens: when it fails the run fails, so it never reaches
-    # TRUSCA as a degradation of a run that succeeded.
+    # BomLens Portal as a degradation of a run that succeeded.
     "stamp-metadata": None,
     "docmeta": "document_metadata",
     "license-registry": "enrich",
@@ -106,22 +106,22 @@ STEP_STAGE: Final[dict[str, str | None]] = {
     "generate-notice": None,
     VULNERABILITY_STEP: None,
     "generate-risk-report": None,
-    # Contract 1.3.0 (BomLens v1.13.3). TRUSCA runs none of these: the CPE
+    # Contract 1.3.0 (BomLens v1.13.3). BomLens Portal runs none of these: the CPE
     # match, the upstream PURL table and supplier versions apply to firmware,
     # root filesystem and binary scans; the grype match and Go reachability
-    # are options TRUSCA does not set, so they read ``disabled``.
+    # are options BomLens Portal does not set, so they read ``disabled``.
     "component-versions": None,
     "upstream-purl": None,
     "match-cpe": None,
     "reachability": None,
     "deep-cve": None,
     # Contract 1.4.0 (BomLens v1.15.0): the Go vulnerability database lookup.
-    # TRUSCA does not set its option, so it reads ``skipped`` or ``disabled``.
+    # BomLens Portal does not set its option, so it reads ``skipped`` or ``disabled``.
     "go-vulndb": None,
     # Steps that run only for some inputs, so the fixtures never contain them:
     # declared components run when the source root has sbom-declared.cdx.json,
     # model resolution when MODEL_RESOLVE is on, and the CocoaPods licence
-    # lookup is added after v1.15.0. TRUSCA reports none as a stage.
+    # lookup is added after v1.15.0. BomLens Portal reports none as a stage.
     "declared-components": None,
     "resolve-models": None,
     "cocoapods-licenses": None,
@@ -144,7 +144,7 @@ TIMING_STAGE: Final[dict[str, str]] = {
 POSTPROCESS_TIMING_STAGE: Final = "postprocess"
 
 #: How bad a step's status is, for picking one entry when several BomLens
-#: steps fold into the same TRUSCA stage (the six ``enrich-*`` steps).
+#: steps fold into the same BomLens Portal stage (the six ``enrich-*`` steps).
 _SEVERITY: Final = {"failed": 3, "degraded": 2, "skipped": 1}
 
 #: Longest step ``detail`` kept with a stage outcome or logged. The contract
@@ -159,20 +159,20 @@ _DETAIL_READ_MAX: Final = 1000
 
 @dataclass(frozen=True)
 class StageOutcome:
-    """A TRUSCA degradation derived from one BomLens step."""
+    """A BomLens Portal degradation derived from one BomLens step."""
 
     stage: str
     reason: str
     step: str
     status: str
-    #: The engine's own reason, kept when it is not one TRUSCA knows.
+    #: The engine's own reason, kept when it is not one BomLens Portal knows.
     engine_reason: str | None = None
     #: The step's ``detail``, made safe to store and log (:func:`step_detail`).
     engine_detail: str | None = None
 
 
 def step_detail(step: Step) -> str | None:
-    """``step.detail`` as TRUSCA stores and logs it, or ``None`` when empty.
+    """``step.detail`` as BomLens Portal stores and logs it, or ``None`` when empty.
 
     The detail is engine output that can quote a tool (a registry URL, a
     resolver's message), and it lands in ``scan_metadata``, which the scan API
@@ -220,7 +220,7 @@ def _portal_reason(step: Step) -> str:
 
 
 def stage_outcomes(result: EngineResult) -> list[StageOutcome]:
-    """The degradations to record, at most one per TRUSCA stage.
+    """The degradations to record, at most one per BomLens Portal stage.
 
     When several steps fold into one stage, the worst status wins and the
     first step recorded wins a tie, the same rule the engine uses when one step

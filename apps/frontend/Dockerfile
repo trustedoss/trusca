@@ -1,4 +1,4 @@
-# TrustedOSS Portal — frontend (development image).
+# BomLens Portal — frontend (development image).
 #
 # Goals:
 #   - npm dependencies install once at build time (`npm ci` against a

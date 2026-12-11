@@ -24,6 +24,10 @@ CREATED_MS = "1796119200000"  # the same instant
 BEGIN = "# >>> trusca-sarif-upload\n"
 END = "# <<< trusca-sarif-upload\n"
 
+#: The GitHub upload step's name, current first. Workflows copied before 0.27.0
+#: name it after the old product, and the step is found by either.
+UPLOAD_STEP_NAMES = ("Upload SARIF to BomLens Portal", "Upload SARIF to TRUSCA")
+
 #: How each CI starts the step's shell.
 SHELLS = {
     "github": ["bash", "-eo", "pipefail", "-c"],
@@ -54,10 +58,15 @@ def upload_script(ci: str) -> str:
     if ci == "github":
         workflow = yaml.safe_load(read_template("github-actions-sarif.yml.example"))
         steps = workflow["jobs"]["security-checks"]["steps"]
-        return str(next(s for s in steps if s.get("name") == "Upload SARIF to TRUSCA")["run"])
+        return str(upload_step(steps)["run"])
     if ci == "gitlab":
         return str(yaml.safe_load(read_template("gitlab-ci.yml"))[".trustedoss-sarif"]["script"][0])
     return jenkins_upload_block().replace("\\\\", "\\")
+
+
+def upload_step(steps: list[dict[str, Any]]) -> dict[str, Any]:
+    """The SARIF upload step of a GitHub job, under its current or old name."""
+    return next(s for s in steps if s.get("name") in UPLOAD_STEP_NAMES)
 
 
 def ci_environment(ci: str, *, pull_request: bool) -> dict[str, str]:

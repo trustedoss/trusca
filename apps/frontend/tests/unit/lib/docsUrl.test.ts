@@ -15,8 +15,8 @@ describe("docsUrl", () => {
   });
 
   it("honours a self-hosted mirror", () => {
-    vi.stubEnv("VITE_DOCS_URL", "https://docs.internal/trusca/");
-    expect(docsUrl()).toBe("https://docs.internal/trusca/");
+    vi.stubEnv("VITE_DOCS_URL", "https://docs.internal/bomlens-portal/");
+    expect(docsUrl()).toBe("https://docs.internal/bomlens-portal/");
   });
 
   it("treats a blank override as unset", () => {
@@ -39,9 +39,9 @@ describe("docsPageUrl", () => {
   });
 
   it("joins a mirror without a trailing slash and a path with a leading one", () => {
-    vi.stubEnv("VITE_DOCS_URL", "https://docs.internal/trusca");
+    vi.stubEnv("VITE_DOCS_URL", "https://docs.internal/bomlens-portal");
     expect(docsPageUrl("/docs/quickstart")).toBe(
-      "https://docs.internal/trusca/docs/quickstart",
+      "https://docs.internal/bomlens-portal/docs/quickstart",
     );
   });
 });

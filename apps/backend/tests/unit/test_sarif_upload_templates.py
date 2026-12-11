@@ -23,6 +23,7 @@ from tests._sarif_templates import (
     CI_SYSTEMS,
     END,
     SHELLS,
+    UPLOAD_STEP_NAMES,
     ci_environment,
     jenkins_upload_block,
     read_template,
@@ -30,6 +31,7 @@ from tests._sarif_templates import (
     step_environment,
     stub_tools,
     upload_script,
+    upload_step,
 )
 
 API_KEY = "tos_abc_ordinary-key"
@@ -112,6 +114,17 @@ def test_every_template_carries_the_same_upload_block() -> None:
         script = upload_script(ci)
         block = script[script.index(BEGIN) + len(BEGIN) : script.index(END)]
         assert block == canonical, f"{ci} differs from templates/sarif-upload.sh"
+
+
+@pytest.mark.parametrize("name", ["Upload SARIF to BomLens Portal", "Upload SARIF to TRUSCA"])
+def test_the_upload_step_is_found_under_its_current_and_old_name(name: str) -> None:
+    steps: list[dict[str, Any]] = [{"name": "Checkout"}, {"name": name, "run": "true"}]
+    assert upload_step(steps)["name"] == name
+
+
+def test_no_other_step_is_taken_for_the_upload() -> None:
+    with pytest.raises(StopIteration):
+        upload_step([{"name": "Upload SARIF to GitHub"}, {"name": "Upload SARIF"}])
 
 
 def test_the_jenkins_string_has_no_unescaped_backslash() -> None:
@@ -312,7 +325,8 @@ def test_ci_wiring_the_contract_requires() -> None:
     job = github["jobs"]["security-checks"]
     assert "'trusca-baseline' || 'trusca-upload'" in job["environment"]
     assert job["permissions"] == {"contents": "read", "actions": "read"}
-    upload = next(s for s in job["steps"] if s.get("name") == "Upload SARIF to TRUSCA")
+    upload = upload_step(job["steps"])
+    assert upload["name"] == UPLOAD_STEP_NAMES[0]
     assert upload["if"] == "always() && steps.prepare.outcome == 'success'"
     assert any(s.get("id") == "prepare" for s in job["steps"])
     assert upload["continue-on-error"] is True

@@ -144,7 +144,7 @@ def test_an_empty_unknowns_statement_does_not_count() -> None:
 
 
 def test_a_detached_signature_is_invisible_to_this_element() -> None:
-    """Recorded so the behaviour is deliberate: TRUSCA signs detached, so this
+    """Recorded so the behaviour is deliberate: BomLens Portal signs detached, so this
     element cannot pass on our own exports and the guidance file carries the
     note that says so."""
     assert _rows({"bomFormat": "CycloneDX"})["cisa-sbom-author-signature"].status == "warn"

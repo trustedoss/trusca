@@ -2,7 +2,7 @@
 # Copyright 2026 BomLens Portal contributors
 """What an SBOM says about itself — shared by both documents TRUSCA produces.
 
-TRUSCA emits two CycloneDX documents by two different routes, and they are
+BomLens Portal emits two CycloneDX documents by two different routes, and they are
 easy to mistake for one:
 
   * the SCAN document — what cdxgen wrote, filtered to the runtime scope, then
@@ -109,7 +109,7 @@ def stamp_document_metadata(
     """Stamp the self-describing fields onto ``doc`` in place, and return it.
 
     ``claim_authorship=False`` records the tool and the unknowns statement but
-    neither the phase nor the author — for a document TRUSCA amended rather
+    neither the phase nor the author. It is for a document BomLens Portal amended rather
     than generated, where naming ourselves as its author would overstate what
     we did.
 

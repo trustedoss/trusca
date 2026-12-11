@@ -37,9 +37,9 @@ import pytest
 pytestmark = pytest.mark.integration
 
 _GIT_ENV = {
-    "GIT_AUTHOR_NAME": "TRUSCA test",
+    "GIT_AUTHOR_NAME": "BomLens Portal test",
     "GIT_AUTHOR_EMAIL": "test@example.invalid",
-    "GIT_COMMITTER_NAME": "TRUSCA test",
+    "GIT_COMMITTER_NAME": "BomLens Portal test",
     "GIT_COMMITTER_EMAIL": "test@example.invalid",
     "GIT_CONFIG_GLOBAL": "/dev/null",
     "GIT_CONFIG_SYSTEM": "/dev/null",

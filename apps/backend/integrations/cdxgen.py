@@ -308,7 +308,7 @@ def run_cdxgen(
 # work but degrades cdxgen's recursion across multi-project builds; we
 # prefer to keep recursion intact.
 _GRADLE8_COMPAT_INIT = """\
-// TrustedOSS Portal — Gradle 8 / cdxgen v11.x compatibility shim.
+// BomLens Portal: Gradle 8 / cdxgen v11.x compatibility shim.
 //
 // cdxgen's init.gradle calls ``allprojects { ... }`` at root scope.
 // Gradle 8 removed that implicit closure. We re-bind ``allprojects``

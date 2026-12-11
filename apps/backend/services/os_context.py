@@ -6,7 +6,7 @@ Operating-system context for distro packages a supplier SBOM omits.
 Hand-ported from BomLens's ``docker/lib/enrich-os-context.py`` (see
 THIRD_PARTY_NOTICES.md). The distro tables and the voting rule are upstream's;
 the byte-in/byte-out shape, the SPDX side and the containment inside a scan
-stage are TRUSCA's.
+stage are BomLens Portal's.
 
 One upstream behaviour is deliberately not ported: rewriting an existing OS
 component's version down to its major release ("rocky 8.10" -> "8"). It was

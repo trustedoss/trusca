@@ -420,8 +420,8 @@
           "license_name": "Apache License, Version 2.0",
           "license_spdx_id": "Apache-2.0",
           "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
-          "product": "TRUSCA",
-          "source_url": "https://github.com/trustedoss/trusca",
+          "product": "BomLens Portal",
+          "source_url": "https://github.com/bomlens/bomlens-portal",
           "version": "2.3.0-dev"
         },
         "properties": {

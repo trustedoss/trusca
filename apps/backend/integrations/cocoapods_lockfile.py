@@ -4,7 +4,7 @@
 CocoaPods lockfile parser — iOS component fill-in for cdxgen (Phase L).
 
 cdxgen's cocoapods cataloger requires the ``pod`` CLI; when a ``Podfile`` is
-present and ``pod`` is not (the TRUSCA worker ships no Ruby/CocoaPods
+present and ``pod`` is not (the BomLens Portal worker ships no Ruby/CocoaPods
 toolchain), the cataloger throws instead of skipping and aborts the whole
 SBOM stage. The crash half of the fix passes ``--exclude-type cocoapods`` to
 cdxgen (see :mod:`integrations.cdxgen`); this module is the fill-in half —
@@ -15,7 +15,7 @@ truth (direct + transitive, pinned versions, sub-dependency lists).
 Port of BomLens ``docker/lib/parse-podfile-lock.py`` + the component/merge
 conventions of ``identify-cocoapods.sh``, with one deliberate difference:
 BomLens parses components out of syft output and only reconstructs edges by
-hand; TRUSCA's worker ships no syft, and the ``PODS:`` block already carries
+hand; BomLens Portal's worker ships no syft, and the ``PODS:`` block already carries
 names + pinned versions, so this parser produces both halves itself (no new
 tool dependency).
 

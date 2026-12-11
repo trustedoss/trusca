@@ -2,7 +2,7 @@
 name = "baseline-python-poetry-fixture"
 version = "1.0.0"
 description = "Golden fixture"
-authors = ["TRUSCA contributors"]
+authors = ["BomLens Portal contributors"]
 
 [tool.poetry.dependencies]
 python = "^3.9"

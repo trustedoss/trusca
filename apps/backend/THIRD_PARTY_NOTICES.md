@@ -1,21 +1,21 @@
 # Third-Party Notices
 
-TRUSCA is licensed under the Apache License, Version 2.0 (see [`LICENSE`](LICENSE)).
+BomLens Portal is licensed under the Apache License, Version 2.0 (see [`LICENSE`](LICENSE)).
 Its own copyright notice is in [`NOTICE`](NOTICE).
 
-This file carries the attribution notices for third-party material that TRUSCA
+This file carries the attribution notices for third-party material that BomLens Portal
 either **includes in its source tree** or **bundles in its container images**.
-It is distributed with every TRUSCA artifact — source tree, container images
-(`/licenses/`), and the Helm chart. Section 4 also lists images that TRUSCA
+It is distributed with every BomLens Portal artifact — source tree, container images
+(`/licenses/`), and the Helm chart. Section 4 also lists images that BomLens Portal
 can run but does not distribute.
 
 Naming both parties plainly: the components listed here are **not** owned by the
-TRUSCA project, and TRUSCA is **not** owned by any of the copyright holders
+BomLens Portal project, and BomLens Portal is **not** owned by any of the copyright holders
 listed here. Each entry states exactly which files or binaries it covers.
 
 ---
 
-## 1. Material vendored into the TRUSCA source tree
+## 1. Material vendored into the BomLens Portal source tree
 
 ### BomLens (formerly sbom-tools) — SK Telecom
 
@@ -26,11 +26,11 @@ listed here. Each entry states exactly which files or binaries it covers.
 Attribution notice reproduced from the upstream `NOTICE` file, per Apache-2.0
 §4(d), as it stood at `sbom-tools` v1.8.3 — the revision the crosswalk was taken
 from; the project has since been renamed BomLens and its NOTICE now opens with
-that name. Only the portion pertaining to the material TRUSCA derives is
+that name. Only the portion pertaining to the material BomLens Portal derives is
 reproduced. Two kinds of upstream notice are omitted: those covering tools
-bundled in *BomLens's own* Docker images, which TRUSCA does not include in
+bundled in *BomLens's own* Docker images, which BomLens Portal does not include in
 any artifact it distributes (it can run those images as separate containers;
-see section 4), and those covering datasets that TRUSCA does not receive from BomLens but
+see section 4), and those covering datasets that BomLens Portal does not receive from BomLens but
 fetches from the origin itself and attributes independently below
 (endoflife.date, OSV).
 
@@ -46,32 +46,32 @@ as a snapshot at the commit named in each file's own documentation. A snapshot
 may lag the current upstream file — being byte-identical to *some* upstream
 revision is the contract, not tracking upstream's HEAD.
 
-| TRUSCA path | Upstream path |
+| BomLens Portal path | Upstream path |
 |---|---|
 | `apps/backend/services/eol/eol_purl_map.json` | `docker/lib/eol-purl-map.json` |
 
 **Data files adapted from upstream.** These began as copies and carry upstream's
-structure, element definitions and interpretive judgements, but TRUSCA has
+structure, element definitions and interpretive judgements, but BomLens Portal has
 modified them. Per Apache-2.0 §4(b), the changes are stated here.
 
-| TRUSCA path | Upstream path | Changes |
+| BomLens Portal path | Upstream path | Changes |
 |---|---|---|
 | `apps/backend/services/g7_registry.json` | `docker/lib/g7-registry.json` (v2, sbom-tools#306) | Documentation `note` rewritten: it named upstream's jq evaluator and two of its shell scripts, and now describes TRUSCA's Python evaluator. Element definitions unchanged. The four top-level declaration keys (`appliesWhen`, `subject`, `subjectLabel`, `emptySubjectDetail`) are upstream's verbatim; TRUSCA does not execute their jq but implements the same bindings in `services/g7_conformance.py`, and a contract test pins the two label strings against it. |
 | `apps/backend/services/regulation_crosswalk.json` | `docker/lib/regulation-crosswalk.json` (v1.8.3 line, sktelecom/bomlens#462) | Product name changed in the user-facing `disclaimer` / `disclaimer_ko` (to BomLens Portal, formerly TRUSCA) and in the documentation `note` (to TRUSCA), since that product is what serves these strings to its own users. In the English `disclaimer` the dashes around the list of out-of-scope obligations became parentheses. `disclaimer_ko` was additionally reworded for Korean style (same meaning, one clause restructured). The `note` was repointed at TRUSCA paths. The US framework was rewritten for the 2026 minimum elements, taking upstream's `cisa-*` mappings and adding a scope caveat about SPDX submissions. Other framework definitions and their mappings are unchanged. |
 | `apps/backend/services/cisa_registry.json` | `docker/lib/cisa-registry.json` | Documentation `note` rewritten to describe TRUSCA's Python evaluator. Korean labels say 컴포넌트 rather than 구성요소, matching TRUSCA's own UI vocabulary. The `evidenceGrade` marker is matched by suffix rather than by upstream's exact `bomlens:` name, so both TRUSCA's and upstream's exports are read. Element definitions, sources and jq expressions are unchanged. |
-| `apps/backend/services/license_compat.json` | `docker/lib/license-compat.json` | The `_comment` was rewritten to point at TRUSCA's reader and its class definitions; upstream's names its jq and TypeScript consumers. An `uncategorized` outbound row was added: upstream falls through to a generic "no rule for this combination", and TRUSCA can say the more useful thing, that the declared outbound license itself was not recognised. The verdict vocabulary, the sixteen original matrix cells with their reasoning, and both explicit pairs are unchanged. |
-| `apps/backend/services/ai_risk_knowledge.json` | `docker/lib/ai-risk-knowledge.json` | Only the documentation `_note` was rewritten: it named upstream's shell scripts and their tag lint, and now describes TRUSCA's Python evaluator and states which keys TRUSCA reads. The license terms, their ids and match patterns, the verdicts and per-scenario overrides, the conditions and their labels, and both disclaimers are unchanged. `hfLicenseTags`, `datasetTagSignals` and `weightFormats` are kept although TRUSCA evaluates neither of the axes that read them, so the file stays diffable against upstream. |
+| `apps/backend/services/license_compat.json` | `docker/lib/license-compat.json` | The `_comment` was rewritten to point at BomLens Portal's reader and its class definitions; upstream's names its jq and TypeScript consumers. An `uncategorized` outbound row was added: upstream falls through to a generic "no rule for this combination", and BomLens Portal can say the more useful thing, that the declared outbound license itself was not recognised. The verdict vocabulary, the sixteen original matrix cells with their reasoning, and both explicit pairs are unchanged. |
+| `apps/backend/services/ai_risk_knowledge.json` | `docker/lib/ai-risk-knowledge.json` | Only the documentation `_note` was rewritten: it named upstream's shell scripts and their tag lint, and now describes BomLens Portal's Python evaluator and states which keys BomLens Portal reads. The license terms, their ids and match patterns, the verdicts and per-scenario overrides, the conditions and their labels, and both disclaimers are unchanged. `hfLicenseTags`, `datasetTagSignals` and `weightFormats` are kept although BomLens Portal evaluates neither of the axes that read them, so the file stays diffable against upstream. |
 
 The `bomlens:*` property names these files match on are upstream's wire format,
-not TRUSCA branding: they identify properties written by upstream tooling, and
-TRUSCA reads them so that an SBOM produced by BomLens is interpreted correctly.
+not BomLens Portal branding: they identify properties written by upstream tooling, and
+BomLens Portal reads them so that an SBOM produced by BomLens is interpreted correctly.
 They are deliberately left as-is.
 
 **Logic hand-ported** from upstream jq, shell, and TypeScript implementations.
-The ports are original TRUSCA code, but the semantics, check definitions, and
+The ports are original BomLens Portal code, but the semantics, check definitions, and
 data shapes are BomLens's:
 
-| TRUSCA path | Upstream source |
+| BomLens Portal path | Upstream source |
 |---|---|
 | `apps/backend/services/g7_conformance.py` | `docker/lib/validate-sbom.sh` (`g7_ai_checks()`) |
 | `apps/backend/services/cisa_conformance.py` | `docker/lib/validate-sbom.sh` (registry evaluator) + `docker/lib/cisa-registry.json` |
@@ -116,7 +116,7 @@ for the texts.
 End-of-life dates are sourced from endoflife.date and vendored as a snapshot,
 refreshed per release by `apps/backend/scripts/refresh_eol_snapshot.py`. The
 per-row provenance is surfaced in the product through
-`component_versions.eol_source`. TRUSCA claims no ownership of this data.
+`component_versions.eol_source`. BomLens Portal claims no ownership of this data.
 
 ### OSV — malicious-package advisories
 
@@ -127,7 +127,7 @@ per-row provenance is surfaced in the product through
 
 The `MAL-` advisories that identify packages published to attack their
 installers are collected by the OpenSSF Package Analysis project and
-distributed through OSV. TRUSCA vendors a reduced snapshot — package
+distributed through OSV. BomLens Portal vendors a reduced snapshot — package
 identifier, advisory id, and the affected versions when an advisory names
 them — rebuilt per release by
 `apps/backend/scripts/refresh_malicious_snapshot.py`. It is not a reproduction
@@ -136,9 +136,9 @@ the source, and the product links out to it rather than restating it.
 
 Every verdict carries the snapshot it came from through
 `component_versions.malicious_source`, so a flag reads as "listed in this
-snapshot" rather than an open-ended claim about a package. TRUSCA claims no
+snapshot" rather than an open-ended claim about a package. BomLens Portal claims no
 ownership of this data, and neither OSV nor the OpenSSF Package Analysis
-project endorses TRUSCA.
+project endorses BomLens Portal.
 
 ### OSORI — Korea Copyright Commission
 
@@ -147,18 +147,18 @@ project endorses TRUSCA.
 - **Covers**: `apps/backend/services/license_osori/osori_snapshot.json`
 
 OSORI is an open license database built jointly by Korean companies and hosted
-by the Korea Copyright Commission. TRUSCA vendors a field-filtered snapshot of
+by the Korea Copyright Commission. BomLens Portal vendors a field-filtered snapshot of
 its license table — SPDX identifiers, alias spellings, and obligation metadata —
 refreshed by `apps/backend/scripts/refresh_osori_snapshot.py`.
 
 ODC-By 1.0 requires attribution wherever the database or a derivative of it is
-used publicly. TRUSCA carries that attribution in three places: this file, the
+used publicly. BomLens Portal carries that attribution in three places: this file, the
 `_source` field inside the snapshot itself, and the reference panel in the
 license drawer where the data is displayed. The data is used as reference
 material only — it never contributes to the allowed/conditional/forbidden
-classification, which is TRUSCA's own and is fixed by contract tests.
+classification, which is BomLens Portal's own and is fixed by contract tests.
 
-TRUSCA claims no ownership of this data.
+BomLens Portal claims no ownership of this data.
 
 ### ClearlyDefined
 
@@ -168,12 +168,12 @@ TRUSCA claims no ownership of this data.
 
 ClearlyDefined is queried as a fallback when the SBOM and the package registries
 produce no license, and for the copyright holders that populate NOTICE files.
-Nothing is redistributed with TRUSCA: the data is fetched at scan time by the
+Nothing is redistributed with BomLens Portal: the data is fetched at scan time by the
 installation that requested it, and the integration ships disabled
 (`CLEARLYDEFINED_ENABLED`, default off).
 
 CC0-1.0 waives attribution requirements. This entry is recorded anyway because
-the data reaches a published artifact — the NOTICE files TRUSCA generates — and
+the data reaches a published artifact — the NOTICE files BomLens Portal generates — and
 a reader of one of those files is entitled to know where its copyright lines
 came from. Per-component provenance is stamped in
 `scan_components.raw_data["copyright_source"]`.
@@ -187,12 +187,12 @@ came from. Per-component provenance is stamped in
 - **Covers**: nothing vendored. Fetched at runtime into `vulnerabilities.epss_score` and `vulnerabilities.epss_percentile`
 
 EPSS estimates the probability that a CVE will be exploited in the next 30
-days. TRUSCA stores the score and the percentile per CVE and uses them for the
+days. BomLens Portal stores the score and the percentile per CVE and uses them for the
 Vulnerabilities tab's sort and filter, the `sort=priority` ranking, the REST
 API, the Excel and PDF reports, and the optional `GATE_EPSS_THRESHOLD` build
 gate.
 
-Nothing is redistributed with TRUSCA. Each installation downloads the daily
+Nothing is redistributed with BomLens Portal. Each installation downloads the daily
 CSV itself, at most once a day, into its own database; the file is not vendored
 into the source tree, the container images, or any release artifact. The
 refresh is operator-controlled (`EPSS_REFRESH_ENABLED`, off by default) and can
@@ -202,7 +202,7 @@ deliberately the only ingest path: FIRST's own guidance is that the lookup API
 sync", and that the daily CSV is the right mechanism for that.
 
 FIRST asks that attribution be provided where possible when EPSS data is used
-in publications or products. TRUSCA carries that attribution here, in the
+in publications or products. BomLens Portal carries that attribution here, in the
 data-sources reference page, and in the module docstring of the feed client.
 The citation FIRST supplies is:
 
@@ -210,8 +210,8 @@ The citation FIRST supplies is:
     Idris Adjerid (2021), Exploit Prediction Scoring System,
     Digital Threats Research and Practice, 2(3)
 
-TRUSCA claims no ownership of this data, and neither FIRST nor Empirical
-Security endorses TRUSCA.
+BomLens Portal claims no ownership of this data, and neither FIRST nor Empirical
+Security endorses BomLens Portal.
 
 ### Inter — the interface typeface
 
@@ -254,15 +254,15 @@ of JetBrains s.r.o.; it is named here because OFL-1.1 §2 requires the
 attribution and because the family name is functional.
 
 OFL-1.1 §5 keeps modified fonts under OFL. It reaches the font files and
-nothing else: TRUSCA remains Apache-2.0.
+nothing else: BomLens Portal remains Apache-2.0.
 
 ---
 
-## 2. Tools bundled in the TRUSCA worker image
+## 2. Tools bundled in the BomLens Portal worker image
 
 The Celery worker image (`ghcr.io/bomlens/bomlens-portal-backend-worker`) ships the SCA
 toolchain. These are **separate programs**, invoked at arm's length as separate
-processes, and each remains under its own license. TRUSCA does not link against
+processes, and each remains under its own license. BomLens Portal does not link against
 them.
 
 | Tool | Version | License |
@@ -304,7 +304,7 @@ See https://aboutcode.org for more information about nexB OSS projects.
 
 scancode-toolkit runs from its own virtualenv (`/opt/scancode-venv`), and some
 of the Python packages installed there with it carry LGPL or GPL-family terms.
-They are dependencies of scancode-toolkit, not of TRUSCA, and TRUSCA reaches
+They are dependencies of scancode-toolkit, not of BomLens Portal, and BomLens Portal reaches
 them only by running `scancode` as a separate process.
 
 | Component (in `/opt/scancode-venv`) | Version | License | Form |
@@ -337,7 +337,7 @@ both architectures, in `/usr/share/bomlens-portal/sources/`:
 | `intbitset-4.1.2/intbitset-4.1.2.tar.gz` | intbitset C extension | https://pypi.org/project/intbitset/4.1.2/ (repository https://github.com/inveniosoftware-contrib/intbitset) |
 
 The p7zip binaries were built by the `extractcode-7z` maintainers, not by
-TRUSCA. The `INSTALL_RECEIPT.json` in the wheel's license directory names the
+BomLens Portal. The `INSTALL_RECEIPT.json` in the wheel's license directory names the
 Homebrew formula `p7zip`, stable version 16.02. The closest public record of
 that build is the formula at revision 2, Homebrew/homebrew-core commit
 `80dcd3648433f2cd9956871b3b393953ff3d54c2` (`Formula/p7zip.rb`). It builds from
@@ -358,7 +358,7 @@ of the test tool diff-cover; upstream is https://pypi.org/project/chardet/6.0.0.
 
 The worker image includes **Eclipse Temurin JDK 21**, licensed under GPL-2.0
 with the Classpath Exception. The Classpath Exception means code that merely
-runs on or links against the JDK — including TRUSCA — is not itself placed
+runs on or links against the JDK — including BomLens Portal — is not itself placed
 under the GPL. The JDK's own source remains available under the GPL:
 
 - Binaries as shipped: https://packages.adoptium.net/artifactory/deb (`temurin-21-jdk`)
@@ -369,7 +369,7 @@ The JDK is present only so cdxgen can shell into Maven and Gradle for Java
 dependency enumeration.
 
 Apart from the JDK and the scancode dependencies listed above, the GPL-family
-software in TRUSCA images is the operating system of the base images: Debian
+software in BomLens Portal images is the operating system of the base images: Debian
 bookworm packages in the backend and worker images, and Alpine Linux packages
 in the frontend image. On Debian each package's license is at
 `/usr/share/doc/<package>/copyright`, and the distributions publish the
@@ -377,7 +377,7 @@ source: https://sources.debian.org and https://gitlab.alpinelinux.org/alpine/apo
 
 ---
 
-## 3. Tools bundled in other TRUSCA images
+## 3. Tools bundled in other BomLens Portal images
 
 **Backend API image** (`ghcr.io/bomlens/bomlens-portal-backend`): Python 3.12
 (PSF-2.0) on Debian bookworm-slim, plus `tini` (MIT), `curl` (curl), and the
@@ -389,19 +389,19 @@ dependencies pinned in `apps/frontend/package-lock.json`.
 
 ---
 
-## 4. Images TRUSCA runs but does not distribute
+## 4. Images BomLens Portal runs but does not distribute
 
 With `SCAN_ENGINE=bomlens` or `SCAN_CONTAINER_ENGINE=bomlens`, the engine
 worker pulls the images below when a scan needs them and runs each as a
 separate container through the Docker API.
-TRUSCA does not link against them, and they are not part of any TRUSCA image,
+BomLens Portal does not link against them, and they are not part of any BomLens Portal image,
 the Helm chart, or the offline install bundle. Each image carries its own
 license terms. Anyone who mirrors these images and passes them on to others
 takes on the license obligations of each image.
 
 **BomLens**: `ghcr.io/sktelecom/bomlens` (the execution plan and stage 2)
 and `ghcr.io/sktelecom/bomlens-deep-license` (stage 2 when scancode
-detection is on). The tag and digest TRUSCA runs by default are
+detection is on). The tag and digest BomLens Portal runs by default are
 `BOMLENS_IMAGE_DEFAULT` and `BOMLENS_DEEP_LICENSE_IMAGE_DEFAULT` in
 `apps/backend/core/config.py`.
 
@@ -414,7 +414,7 @@ detection is on). The tag and digest TRUSCA runs by default are
   LGPL components (7-Zip on linux/amd64, intbitset, chardet). The source for
   7-Zip and intbitset is inside that image at `/usr/share/bomlens/sources/`;
   chardet is installed as Python source.
-- TRUSCA does not run the BomLens firmware image.
+- BomLens Portal does not run the BomLens firmware image.
 
 **cdxgen language images**: stage 1 runs one image from `ghcr.io/cdxgen/`,
 chosen by the execution plan and pinned by digest. The images and digests a
@@ -431,7 +431,7 @@ inside the BomLens image.
 
 ## 5. Application dependencies
 
-TRUSCA's own Python and npm dependency trees run to several hundred packages
+BomLens Portal's own Python and npm dependency trees run to several hundred packages
 and are not enumerated here — a hand-maintained list would drift from the
 lockfiles within one release. The authoritative inventory is the CycloneDX SBOM
 published with every release (`bomlens-portal-<version>.cdx.json`, attached to the
@@ -444,5 +444,5 @@ tree) are generated at build time into the image at
 `/licenses/frontend-third-party.txt`, and the web build serves the same file at
 `/licenses/frontend-third-party.txt`.
 
-TRUSCA can also generate this inventory for itself — the `sca-self` and
+BomLens Portal can also generate this inventory for itself — the `sca-self` and
 `dogfood-scan` CI workflows scan this repository with the product.

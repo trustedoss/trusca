@@ -3,7 +3,7 @@
 /**
  * About — what this deployment is, and the license notices it ships with.
  *
- * Why the notices are in the product and not just a link to GitHub: TRUSCA is
+ * Why the notices are in the product and not just a link to GitHub: BomLens Portal is
  * self-hosted and supports air-gapped installs, where an outbound link is not an
  * answer. The files are in every image at `/licenses/`, which serves the operator
  * with shell access; this page serves everyone else.

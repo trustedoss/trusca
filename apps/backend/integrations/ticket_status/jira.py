@@ -5,7 +5,7 @@
 Reads one issue's status via the Jira Cloud REST API v3
 (``GET /rest/api/3/issue/{key}?fields=status``), authenticated with HTTP
 Basic auth (the account email as username, an API token as password; Jira
-Cloud's own documented scheme; this is not a TRUSCA convention).
+Cloud's own documented scheme; this is not a BomLens Portal convention).
 
 Deliberately NOT built on ``integrations.license_fetcher.base.
 request_with_retry``: that helper collapses every non-2xx / non-404

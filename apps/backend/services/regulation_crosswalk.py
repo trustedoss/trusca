@@ -6,13 +6,13 @@ Regulatory crosswalk for SBOM conformance checks — join + per-framework rollup
 Vendored data: ``regulation_crosswalk.json`` began as a copy of the SK Telecom
 BomLens ``docker/lib/regulation-crosswalk.json`` (v1.8.3 line, PR
 sktelecom/bomlens#462) and is now ADAPTED, not verbatim — the user-facing
-disclaimers name TRUSCA, because TRUSCA is what serves them to its users, and
-the ``note`` points at TRUSCA paths. Framework definitions and the
+disclaimers name BomLens Portal, because BomLens Portal is what serves them to its users, and
+the ``note`` points at BomLens Portal paths. Framework definitions and the
 check-to-obligation map remain upstream's. The changes are stated in
 ``THIRD_PARTY_NOTICES.md`` per Apache-2.0 §4(b).
 
 Refresh procedure: do NOT re-copy the upstream file, which would reintroduce
-upstream's product name into strings TRUSCA serves. Diff the upstream file
+upstream's product name into strings BomLens Portal serves. Diff the upstream file
 against this one and port the substantive changes (new frameworks, new map
 entries, revised ``basis`` wording) by hand. Two contract tests bound the
 result: the structural invariants (map keys resolve to known check ids, every
@@ -57,8 +57,8 @@ from typing import Any
 
 _CROSSWALK_PATH = Path(__file__).with_name("regulation_crosswalk.json")
 
-# Crosswalk map keys that intentionally have NO corresponding TRUSCA check.
-# BomLens emits ``spec-version`` / ``purl-syntax`` checks; TRUSCA's ingest
+# Crosswalk map keys that intentionally have NO corresponding BomLens Portal check.
+# BomLens emits ``spec-version`` / ``purl-syntax`` checks; BomLens Portal's ingest
 # accepts CycloneDX 1.7 ML-BOMs (a fixed accepted-version list would fail
 # them) and PURL well-formedness is enforced by the matcher itself. The
 # contract test allows exactly this set to stay unreferenced — anything else

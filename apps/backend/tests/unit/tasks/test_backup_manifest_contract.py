@@ -161,7 +161,7 @@ def test_the_shell_script_computes_a_real_digest() -> None:
     match = re.search(r"sha256_of\(\) \{\n(.*?)\n\}\n", source, re.DOTALL)
     assert match, "sha256_of was not found in scripts/backup.sh"
 
-    payload = b"trusca backup contract\n"
+    payload = b"bomlens-portal backup contract\n"
     target = Path(subprocess.run(["mktemp"], capture_output=True, text=True).stdout.strip())
     target.write_bytes(payload)
     try:

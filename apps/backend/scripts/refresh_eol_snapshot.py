@@ -10,7 +10,7 @@ gains a product)::
     python3 scripts/refresh_eol_snapshot.py
 
 Port of BomLens ``docker/build-eol-index.py`` with one structural change:
-BomLens bakes the snapshot at Docker BUILD time, TRUSCA vendors it into the
+BomLens bakes the snapshot at Docker BUILD time, BomLens Portal vendors it into the
 repo — Docker builds stay network-free/reproducible and air-gapped installs
 get a working dataset out of the box. Scan-time is offline either way.
 

@@ -3,10 +3,10 @@
 """The execution plans the published BomLens image writes, read by the runner package.
 
 The package checks every plan before it starts a container (``bomlens_runner.plan``).
-What it checks is its own to test; these tests keep what TRUSCA needs to know:
+What it checks is its own to test; these tests keep what BomLens Portal needs to know:
 that the plans captured from the pinned image still read, that the package's
 vocabulary is the contract's (``engine-plan-1.json``), and that a plan asking
-for something TRUSCA must not run is refused. Each refusal is a mutation of a
+for something BomLens Portal must not run is refused. Each refusal is a mutation of a
 captured plan, so the test fails when the check goes, not when the plan changes.
 """
 
@@ -105,7 +105,7 @@ def test_the_package_vocabulary_is_the_contract_schemas() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Plans TRUSCA must not run
+# Plans BomLens Portal must not run
 # ---------------------------------------------------------------------------
 
 
@@ -142,7 +142,7 @@ def test_a_mount_over_a_system_path_or_the_docker_socket_is_refused(target: str)
     ["maven-settings", "maven-repository", "gradle-cache", "gradle-wrapper", "cache-gradle"],
 )
 def test_a_required_mount_of_a_role_the_caller_provides_is_refused(role: str) -> None:
-    """TRUSCA provides none of the caches and settings folders, so a plan that
+    """BomLens Portal provides none of the caches and settings folders, so a plan that
     needs one cannot be run."""
 
     def mutate(d: dict[str, Any]) -> None:

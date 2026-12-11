@@ -51,7 +51,7 @@ from core.config import database_url
 from core.security import hash_password
 from models import Organization, User
 
-_DEFAULT_ORG_NAME = "TrustedOSS Portal"
+_DEFAULT_ORG_NAME = "BomLens Portal"
 _DEFAULT_ORG_SLUG = "default"
 
 

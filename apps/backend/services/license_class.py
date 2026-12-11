@@ -20,7 +20,7 @@ axis can feed :mod:`services.license_conflict`.
 
 Why patterns rather than a column on the catalog
 ------------------------------------------------
-TRUSCA's static catalog (``services/license_translations.py``) covers 52 SPDX
+BomLens Portal's static catalog (``services/license_translations.py``) covers 52 SPDX
 ids. Scanner output does not stop there: ``GPL-2.0-or-later``, ``LGPL-2.1+``,
 ``AGPL-3.0-only`` and hundreds of ``LicenseRef-*`` strings arrive from cdxgen
 and scancode. A column would be empty for exactly the inputs that need a

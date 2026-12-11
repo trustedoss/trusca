@@ -32,7 +32,7 @@ const mockedReissue = vi.mocked(regenerateRecoveryCodes);
 
 const ENROLMENT = {
   secret: "ABCDEFGHIJKLMNOP",
-  provisioning_uri: "otpauth://totp/TRUSCA:a@b.c?secret=ABCDEFGHIJKLMNOP",
+  provisioning_uri: "otpauth://totp/BomLens%20Portal:a@b.c?secret=ABCDEFGHIJKLMNOP",
   mfa_token: "enrol-token",
 };
 

@@ -181,15 +181,15 @@ jobs:
           - image: bomlens-portal-backend
             dockerfile: apps/backend/Dockerfile.prod
             context: apps/backend
-            description: TRUSCA backend (FastAPI API).
+            description: BomLens Portal backend (FastAPI API).
           - image: bomlens-portal-backend-worker
             dockerfile: apps/backend/Dockerfile.worker
             context: apps/backend
-            description: TRUSCA Celery worker (cdxgen / scancode / Trivy / JRE).
+            description: BomLens Portal Celery worker (cdxgen / scancode / Trivy / JRE).
           - image: bomlens-portal-frontend
             dockerfile: apps/frontend/Dockerfile.prod
             context: apps/frontend
-            description: TRUSCA frontend (React SPA on nginx).
+            description: BomLens Portal frontend (React SPA on nginx).
         platform:
           # `arch` (amd64 / arm64) is the slash-free token used in cache
           # scopes and artifact names; `platform` (linux/amd64) is what
@@ -361,11 +361,11 @@ jobs:
       matrix:
         image:
           - image: bomlens-portal-backend
-            description: TRUSCA backend (FastAPI API).
+            description: BomLens Portal backend (FastAPI API).
           - image: bomlens-portal-backend-worker
-            description: TRUSCA Celery worker (cdxgen / scancode / Trivy / JRE).
+            description: BomLens Portal Celery worker (cdxgen / scancode / Trivy / JRE).
           - image: bomlens-portal-frontend
-            description: TRUSCA frontend (React SPA on nginx).
+            description: BomLens Portal frontend (React SPA on nginx).
     steps:
       # This job did not check out the repo before ER18 (it only pushed a
       # manifest list built from artifacts). The verify step below runs a

@@ -517,7 +517,7 @@ runs:
 
         # Job summary block — visible on the workflow run page.
         {
-          echo "## TRUSCA Gate"
+          echo "## BomLens Portal Gate"
           echo ""
           echo "| Field | Value |"
           echo "|---|---|"
@@ -576,7 +576,7 @@ runs:
           esac
           case "${outcome}" in
             empty_no_manifests)
-              echo "| Components | **none found**. No dependency manifest in this tree, so nothing was scanned. Verify TRUSCA supports this build system before treating the verdict as a pass. |"
+              echo "| Components | **none found**. No dependency manifest in this tree, so nothing was scanned. Verify BomLens Portal supports this build system before treating the verdict as a pass. |"
               ;;
             empty_with_manifests)
               echo "| Components | **none found**. The tree carries dependency manifests, so this is a scan failure rather than an empty project. Check the scan log before relying on this verdict. |"
@@ -594,10 +594,10 @@ runs:
             # Warning, not a failure: whether an undecided EPSS axis should
             # block is the portal's GATE_EPSS_ON_MISSING_DATA policy to make,
             # and it has already made it by the time this verdict arrives.
-            echo "::warning title=TRUSCA could not evaluate the EPSS gate::A threshold of ${epss_threshold} is configured, but no open finding on this scan carries an EPSS score, so 'epss-gate-count=0' means the axis judged nothing rather than that nothing was risky."
+            echo "::warning title=BomLens Portal could not evaluate the EPSS gate::A threshold of ${epss_threshold} is configured, but no open finding on this scan carries an EPSS score, so 'epss-gate-count=0' means the axis judged nothing rather than that nothing was risky."
             ;;
           partial)
-            echo "::warning title=TRUSCA evaluated the EPSS gate on partial data::Some open findings on this scan carry no EPSS score, so 'epss-gate-count=${epss}' counts only the findings that had one."
+            echo "::warning title=BomLens Portal evaluated the EPSS gate on partial data::Some open findings on this scan carry no EPSS score, so 'epss-gate-count=${epss}' counts only the findings that had one."
             ;;
         esac
 
@@ -606,19 +606,19 @@ runs:
             # Warning, not a failure: whether an undecided axis blocks is the
             # portal's GATE_KEV_ON_MISSING_DATA policy, already applied by the
             # time this verdict arrives.
-            echo "::warning title=TRUSCA could not evaluate the KEV gate::The KEV axis is enabled but the catalog has never synced on this portal, so 'kev-gate-count=0' means the axis judged nothing rather than that nothing is being exploited."
+            echo "::warning title=BomLens Portal could not evaluate the KEV gate::The KEV axis is enabled but the catalog has never synced on this portal, so 'kev-gate-count=0' means the axis judged nothing rather than that nothing is being exploited."
             ;;
           partial)
-            echo "::warning title=TRUSCA evaluated the KEV gate on partial data::Some findings on this scan were discovered since the last KEV catalog sync, so 'kev-gate-count=${kev}' counts only the findings the sync has reconciled."
+            echo "::warning title=BomLens Portal evaluated the KEV gate on partial data::Some findings on this scan were discovered since the last KEV catalog sync, so 'kev-gate-count=${kev}' counts only the findings the sync has reconciled."
             ;;
         esac
 
         case "${eol_outcome}" in
           no_data)
-            echo "::warning title=TRUSCA could not evaluate the end-of-life gate::The end-of-life axis is enabled but no component on this scan has been checked against the lifecycle catalog, so 'eol-gate-count=0' means the axis judged nothing."
+            echo "::warning title=BomLens Portal could not evaluate the end-of-life gate::The end-of-life axis is enabled but no component on this scan has been checked against the lifecycle catalog, so 'eol-gate-count=0' means the axis judged nothing."
             ;;
           partial)
-            echo "::warning title=TRUSCA evaluated the end-of-life gate on partial data::Some components on this scan are not covered by the lifecycle catalog, so 'eol-gate-count=${eol}' counts only the components that have an answer."
+            echo "::warning title=BomLens Portal evaluated the end-of-life gate on partial data::Some components on this scan are not covered by the lifecycle catalog, so 'eol-gate-count=${eol}' counts only the components that have an answer."
             ;;
         esac
 
@@ -627,7 +627,7 @@ runs:
             # A warning annotation, not a failure: for a build system the
             # scanner cannot read, an empty result is the correct answer and
             # failing here would break a working pipeline.
-            echo "::warning title=TRUSCA found no components::The gate verdict is '${gate}', but this scan produced no components (${outcome}). Every count it reports is 0 for that reason, not because the project is clean."
+            echo "::warning title=BomLens Portal found no components::The gate verdict is '${gate}', but this scan produced no components (${outcome}). Every count it reports is 0 for that reason, not because the project is clean."
             ;;
         esac
 

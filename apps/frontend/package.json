@@ -2,7 +2,7 @@
   "name": "trustedoss-frontend",
   "version": "0.0.1",
   "private": true,
-  "description": "TrustedOSS Portal frontend - React 18 + Vite + Primer React.",
+  "description": "BomLens Portal frontend - React 18 + Vite + Primer React.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

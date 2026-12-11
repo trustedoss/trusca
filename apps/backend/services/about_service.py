@@ -5,7 +5,7 @@ Product-identity and license-notice reads for ``GET /v1/about``.
 
 Why this exists
 ---------------
-Apache-2.0 §4(d) is satisfied for TRUSCA's own distribution by the files shipped
+Apache-2.0 §4(d) is satisfied for BomLens Portal's own distribution by the files shipped
 at ``/licenses/`` in every image and inside the Helm chart. That covers the
 operator who has shell access to the container. It does not help the person
 looking at the portal in a browser, and it does not help an air-gapped
@@ -16,7 +16,7 @@ serves their text; the API layer decides who may read it.
 
 Resolution order for the notice directory:
 
-1. ``/licenses/`` — where every TRUSCA image places them (see the Dockerfiles).
+1. ``/licenses/``, where every BomLens Portal image places them (see the Dockerfiles).
 2. Each ancestor directory of this module, nearest first — a developer running
    uvicorn straight from a checkout, and the test suite.
 
@@ -44,15 +44,15 @@ from pathlib import Path
 import structlog
 
 from core.config import slsa_builder_version, trustedoss_built_at, trustedoss_commit
+from core.product_identity import PRODUCT_NAME, PRODUCT_URL
 
 log = structlog.get_logger("services.about")
 
-PRODUCT_NAME = "TRUSCA"
 LICENSE_SPDX_ID = "Apache-2.0"
 LICENSE_NAME = "Apache License, Version 2.0"
 LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0"
 COPYRIGHT = "Copyright 2026 BomLens Portal contributors"
-SOURCE_URL = "https://github.com/trustedoss/trusca"
+SOURCE_URL = PRODUCT_URL
 
 # A notice file is text a human reads. 1 MiB is far above the largest of ours
 # (the Apache-2.0 text, ~11 KB) and still bounds the response if a deployment
@@ -77,13 +77,13 @@ NOTICE_DOCUMENTS: tuple[NoticeDocument, ...] = (
         id="license",
         title=LICENSE_NAME,
         filename="LICENSE",
-        description="The license TRUSCA itself is distributed under.",
+        description="The license BomLens Portal itself is distributed under.",
     ),
     NoticeDocument(
         id="notice",
         title="Notice",
         filename="NOTICE",
-        description="TRUSCA's own copyright notice, per Apache-2.0 §4(d).",
+        description="BomLens Portal's own copyright notice, per Apache-2.0 §4(d).",
     ),
     NoticeDocument(
         id="third-party-notices",

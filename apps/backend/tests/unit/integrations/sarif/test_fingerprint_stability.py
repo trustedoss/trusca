@@ -223,7 +223,7 @@ def test_grype_image_name_and_tool_fingerprint_do_not_matter() -> None:
 
 
 def test_grype_and_portal_matching_agree_on_the_fingerprint() -> None:
-    """TRUSCA stores ``purl_with_version``; both sides use one function."""
+    """BomLens Portal stores ``purl_with_version``; both sides use one function."""
     for name, gate in ((fx.GRYPE_CVE, "sca"), (fx.GRYPE_IMAGE, "container")):
         raw = fx.load(name)["runs"][0]
         rules = {rule["id"]: rule for rule in raw["tool"]["driver"]["rules"]}

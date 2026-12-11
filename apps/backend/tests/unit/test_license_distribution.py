@@ -650,13 +650,13 @@ def test_system_python_chardet_is_below_7_and_in_the_notices(
     ), f"THIRD_PARTY_NOTICES.md does not name the system-Python chardet {version}"
 
 
-# The BomLens images TRUSCA runs (SCAN_ENGINE=bomlens) are pinned in
+# The BomLens images BomLens Portal runs (SCAN_ENGINE=bomlens) are pinned in
 # core/config.py and named again in prose: the notices file's section 4 and
 # the administrator guide's licence and air-gap sections, EN and KO. A pull
 # request that moves the images to another repository changes config.py; this
 # fails until the documents name the new repository and drop the old one.
 ENGINE_IMAGE_DOC_SECTIONS = (
-    (Path("THIRD_PARTY_NOTICES.md"), "## 4. Images TRUSCA runs but does not distribute"),
+    (Path("THIRD_PARTY_NOTICES.md"), "## 4. Images BomLens Portal runs but does not distribute"),
     (Path("docs-site/docs/admin-guide/dynamic-scan-executor.md"), "{#engine-image-licences}"),
     (
         Path(

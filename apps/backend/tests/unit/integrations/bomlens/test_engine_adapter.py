@@ -3,7 +3,7 @@
 """The adapter around ``bomlens-runner`` (``integrations/bomlens/engine.py``).
 
 The package is not run here: its own tests cover its containers. These tests
-cover what TRUSCA adds around it. Each states what it keeps, so a change that
+cover what BomLens Portal adds around it. Each states what it keeps, so a change that
 drops the check shows up here and not in a production scan.
 """
 
@@ -157,7 +157,7 @@ def test_deep_license_adds_its_image_and_nothing_else_changes() -> None:
 
 def test_the_compose_networks_of_the_database_and_the_docker_api_are_refused_as_egress() -> None:
     """The package refuses ``host``, ``none``, ``bridge`` and ``default`` itself.
-    The two networks the compose files create are TRUSCA's to name."""
+    The two networks the compose files create are BomLens Portal's to name."""
     assert set(engine.REFUSED_NETWORKS) == {"trustedoss", "trustedoss-docker-api"}
     _, options = engine.build_policy(deep_license=False, include_non_shipped=False)
     assert set(options.refuse_networks) == set(engine.REFUSED_NETWORKS)
@@ -327,7 +327,7 @@ def test_a_run_whose_stage_1_could_not_start_fails_the_scan(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """The package goes on with stage 2 then, and a mount that changed after
-    creation looks exactly like that. A reduced scan is not what TRUSCA reports
+    creation looks exactly like that. A reduced scan is not what BomLens Portal reports
     for it."""
     monkeypatch.setattr(engine, "run_source_scan", _containers_then(_result(), "plan", "stage1"))
     monkeypatch.setattr(

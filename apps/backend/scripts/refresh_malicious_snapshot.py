@@ -27,8 +27,8 @@ Port of BomLens ``docker/build-malicious-index.py`` with four changes, all
 deliberate:
 
 1. **Vendored, not baked at image build.** BomLens bakes the index into its
-   Docker image; TRUSCA vendors it into the repo, the same call EOL made — our
-   Docker builds stay network-free and air-gapped installs work out of the box.
+   Docker image; BomLens Portal vendors it into the repo, the same call EOL made, so
+   our Docker builds stay network-free and air-gapped installs work out of the box.
 2. **Streaming download.** The original reads each archive into memory with
    ``resp.read()``; npm alone is ~204 MB. This streams to a temporary file so
    peak memory does not track archive size.
@@ -64,7 +64,7 @@ from pathlib import Path
 
 ARCHIVE = "https://osv-vulnerabilities.storage.googleapis.com/{}/all.zip"
 
-# The ecosystems a TRUSCA SBOM can actually carry a PURL for, cheapest first so
+# The ecosystems a BomLens Portal SBOM can actually carry a PURL for, cheapest first so
 # a spent time budget costs the least coverage. npm is last because it is
 # larger than the other seven combined (~204 MB) — and it is also where the
 # advisories are: 217,171 of 233,093 PURLs at the 2026-08-03 measurement.

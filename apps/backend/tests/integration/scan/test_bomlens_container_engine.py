@@ -293,7 +293,7 @@ def test_the_engine_container_gets_the_hardened_run_and_nothing_more(
     assert env["TRIVY_CACHE_DIR"] == "/trivy-db"
     assert env["TRIVY_SKIP_DB_UPDATE"] == "true"
     assert env["BOMLENS_TRIVY_DB_MAX_AGE_DAYS"] == str(engine_mod.trivy_db_max_age_days())
-    # The image TRUSCA pins, by digest.
+    # The image BomLens Portal pins, by digest.
     assert run.image == _by_digest(captured_images())
     # Non-root (the worker's own user), read-only root, no capability added
     # (the package drops every one and adds back only what a root stage needs).

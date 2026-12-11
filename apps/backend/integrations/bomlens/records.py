@@ -5,7 +5,7 @@
 The in-process pipeline writes three records that say how complete a scan's
 result is, and the project Overview, the Components tab and the metrics read
 them. A BomLens run reports the same three facts its own way; this module turns
-each into the record TRUSCA readers already understand, so none of them needs
+each into the record BomLens Portal readers already understand, so none of them needs
 to know which engine ran.
 
 ``license_enrichment`` (licence lookups not made)
@@ -59,7 +59,7 @@ REGISTRY_COUNT_KEYS: Final = (
     "budget_reached",
 )
 
-#: BomLens count key -> the reason TRUSCA records for lookups it did not make
+#: BomLens count key -> the reason BomLens Portal records for lookups it did not make
 #: (``scan_outcome.LICENSE_LOOKUP_REASONS``).
 REGISTRY_NOT_LOOKED_UP: Final[dict[str, str]] = {"budget_reached": "budget_exhausted"}
 
@@ -149,7 +149,7 @@ def merge_license_enrichment(existing: Any, engine: dict[str, Any] | None) -> di
     """One record from the in-process lookups (``existing``) and the engine's.
 
     Both can skip lookups in one scan: BomLens asks deps.dev inside the engine,
-    and the persist path TRUSCA shares with the in-process pipeline asks the
+    and the persist path BomLens Portal shares with the in-process pipeline asks the
     registries again for what is still unlicensed. The counts add up and the
     reason becomes ``both`` when the two differ, the value the in-process
     record already uses for budget and breaker together.
@@ -253,7 +253,7 @@ def component_outcome(
 
     The engine's own finding wins when it says the source declared
     dependencies: it looked at the tree after leaving out the folders that do
-    not ship, the same tree it scanned. Otherwise TRUSCA's own inventory
+    not ship, the same tree it scanned. Otherwise BomLens Portal's own inventory
     decides, as for an in-process scan.
     """
     if component_count > 0:

@@ -69,7 +69,7 @@ class AboutResponse(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "product": "TRUSCA",
+                "product": "BomLens Portal",
                 "version": "2.3.0-dev",
                 "commit": "a0d2bab",
                 "built_at": "2026-09-06T02:11:00Z",
@@ -77,7 +77,7 @@ class AboutResponse(BaseModel):
                 "license_name": "Apache License, Version 2.0",
                 "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
                 "copyright": "Copyright 2026 BomLens Portal contributors",
-                "source_url": "https://github.com/trustedoss/trusca",
+                "source_url": "https://github.com/bomlens/bomlens-portal",
                 "documents": [],
             }
         }
@@ -102,10 +102,10 @@ class AboutResponse(BaseModel):
             "\"unknown\" for a local/dev build."
         )
     )
-    license_spdx_id: str = Field(description="SPDX identifier of TRUSCA's license.")
+    license_spdx_id: str = Field(description="SPDX identifier of BomLens Portal's license.")
     license_name: str = Field(description="Full license name.")
     license_url: str = Field(description="Canonical URL of the license text.")
-    copyright: str = Field(description="TRUSCA's own copyright line.")
+    copyright: str = Field(description="BomLens Portal's own copyright line.")
     source_url: str = Field(
         description="Where the corresponding source is published."
     )

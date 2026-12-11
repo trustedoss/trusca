@@ -131,7 +131,7 @@ def test_attach_joins_refs_with_framework_short_names() -> None:
     assert bsi[0]["short"] == "BSI TR-03183-2"
     assert bsi[0]["short_ko"]
     assert bsi[0]["ref"] and bsi[0]["basis"]
-    # `timestamp` is TRUSCA's own format check and maps to BSI only. The US
+    # `timestamp` is BomLens Portal's own format check and maps to BSI only. The US
     # framework moved to the 2026 elements, whose ids are `cisa-*` — the 2021
     # mappings sat on the format checks, so keeping them there would count one
     # 2026 requirement once per format row that used to carry it.

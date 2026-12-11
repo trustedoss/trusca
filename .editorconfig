@@ -1,5 +1,5 @@
 # EditorConfig — https://editorconfig.org
-# Top-most EditorConfig file for the TrustedOSS Portal monorepo.
+# Top-most EditorConfig file for the BomLens Portal monorepo.
 root = true
 
 # Defaults for every file.

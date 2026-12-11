@@ -768,7 +768,7 @@ async def test_get_conformance_returns_verdict(client) -> None:
     assert core["cluster"] is None and core["evidence"] is None
     # Regulatory crosswalk joined at read time (services.regulation_crosswalk):
     # persisted rows never carry ``regulations``, the endpoint attaches them.
-    # `purl` is one of TRUSCA's own format checks and maps to BSI alone. The US
+    # `purl` is one of BomLens Portal's own format checks and maps to BSI alone. The US
     # framework moved to the 2026 minimum elements, whose ids are `cisa-*`: the
     # 2021 mappings sat on the format checks, so leaving them there would count
     # one 2026 requirement once per format row that used to carry it.

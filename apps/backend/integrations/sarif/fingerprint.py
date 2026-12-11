@@ -129,7 +129,7 @@ def normalize_purl(purl: str) -> tuple[str, str, str, str] | None:
 
     Each component is percent-decoded, qualifiers and the subpath are dropped,
     the type is lower-cased and the result is written back unencoded. This is
-    the same function TRUSCA's own matching (stage 2b) applies to
+    the same function BomLens Portal's own matching (stage 2b) applies to
     ``component_versions.purl_with_version``.
     """
     # An over-long purl cannot be parsed safely: the digest that keeps it
@@ -210,7 +210,7 @@ def grype_vulnerability_id(rule_id: str, namespace: str, name: str) -> str:
 def portal_package_fingerprint(
     check_type: str, purl_with_version: str, vulnerability_id: str
 ) -> str | None:
-    """Fingerprint of a TRUSCA matching result, comparable with a grype upload."""
+    """Fingerprint of a BomLens Portal matching result, comparable with a grype upload."""
     parsed = normalize_purl(purl_with_version)
     if parsed is None:
         return None

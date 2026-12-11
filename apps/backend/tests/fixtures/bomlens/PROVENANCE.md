@@ -90,7 +90,7 @@ Alpine, one component with the same three CVEs for `node`. The differences:
   in place of `image_1.0.0_security.json`. BomLens' combined report
   (`vulnerabilities.all`, not kept) moves `DLA-4792-1` to a new `Advisories`
   list because it names no CVE; Trivy's report still lists it as a finding,
-  and that is the report TRUSCA reads.
+  and that is the report BomLens Portal reads.
 - The source SBOMs' `bomlens:excluded-paths` adds `**/gradle/wrapper/**`, and
   `tools` reads cdxgen `13.3.0`, Trivy `0.75.0`, syft `1.54.1`.
 - The image fields, the run times, the SBOM serial numbers and timestamps,

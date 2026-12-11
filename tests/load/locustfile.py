@@ -1,4 +1,4 @@
-"""TrustedOSS Portal: load / capacity / stress scenario.
+"""BomLens Portal: load / capacity / stress scenario.
 
 Rebuilt for the CURRENT API contract (the previous file targeted a stale
 ``/auth/jwt/login`` + ``/v1/scans/trigger`` shape that no longer exists; M1,

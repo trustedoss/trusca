@@ -8,7 +8,7 @@ emit it: an npm package whose bundled dependency is described inside it, a
 container image describing its layers' packages, a firmware image describing
 what a file contains.
 
-TRUSCA read only the top-level array, in three places that each looked correct
+BomLens Portal read only the top-level array, in three places that each looked correct
 on its own:
 
   * persistence dropped the nested entries, so they never appeared in the

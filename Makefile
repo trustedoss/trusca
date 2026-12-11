@@ -1,4 +1,4 @@
-# TrustedOSS Portal — operator make targets.
+# BomLens Portal — operator make targets.
 #
 # Thin wrappers around docker-compose for routine dev-stack operations.
 # Targets are grouped:
@@ -21,7 +21,7 @@ WALKTHROUGH_RAW  := apps/frontend/tests/walkthroughs/.output
 
 .PHONY: help
 help:
-	@echo "TrustedOSS Portal — dev-stack targets"
+	@echo "BomLens Portal — dev-stack targets"
 	@echo "  make dev-up                bring up the dev stack (detached)"
 	@echo "  make dev-down              stop the dev stack (preserves volumes)"
 	@echo "  make dev-rebuild-worker    rebuild celery-worker --no-cache + force-recreate"
