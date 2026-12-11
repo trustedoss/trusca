@@ -43,7 +43,9 @@ def _env() -> dict[str, str]:
     }
 
 
-def _lib(tmp_path: Path, body: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+def _lib(
+    tmp_path: Path, body: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     assert BASH is not None
     return subprocess.run(  # noqa: S603 - fixed argv, test only
         [BASH, "-c", f'source "{LIB}"; source "{ENV_SYNC}"; {body}'],
@@ -152,7 +154,11 @@ def test_an_absent_key_gets_the_new_default_from_the_append_path(tmp_path: Path)
     )
     assert result.returncode == 0, result.stderr
     assert "state=absent" in result.stdout
-    lines = [ln for ln in (tmp_path / ".env").read_text().splitlines() if ln.startswith("IMAGE_REGISTRY=")]
+    lines = [
+        ln
+        for ln in (tmp_path / ".env").read_text().splitlines()
+        if ln.startswith("IMAGE_REGISTRY=")
+    ]
     assert lines == [f"IMAGE_REGISTRY={NEW}"]
 
 
