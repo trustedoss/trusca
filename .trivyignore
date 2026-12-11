@@ -1209,3 +1209,14 @@ CVE-2026-140249 exp:2027-01-07
 CVE-2026-140250 exp:2027-01-07
 CVE-2026-140251 exp:2027-01-07
 CVE-2026-140252 exp:2027-01-07
+
+# CVE-2026-116591 - github.com/klauspost/compress 1.20.1 -> 1.20.2 - HIGH
+#   Denial of service via crafted zstd input.
+# Target: usr/local/bin/cosign (cosign 3.1.4).
+# No fix to take yet: the latest cosign release (3.1.6) is also built with
+#   1.20.1. Category-2.
+# Reach: cosign runs only attest-blob, sign-blob and verify-blob on files the
+#   worker wrote (integrations/cosign.py); none of them is given a zstd stream.
+# Re-evaluate: on the first cosign release built with compress >= 1.20.2, or at
+#   expiry.
+CVE-2026-116591 exp:2027-01-07
