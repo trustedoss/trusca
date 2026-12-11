@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A worker with a chosen include list, for ``test_task_registry_guard``.
 
 Run as a subprocess so the test can watch what happens to a real process

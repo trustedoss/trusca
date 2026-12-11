@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The action queue's policy axes must not re-introduce a query per project.
 
 ``services/action_queue_service.py`` used to pay one query per project for

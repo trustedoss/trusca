@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Copyleft-strength classification (gap #27, gap #20 folded in).
 
 The headline behaviour under test is negative: an unrecognised license must

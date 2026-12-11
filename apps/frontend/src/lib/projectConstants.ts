@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Project vocabularies, kept apart from the module that talks to the server.
  *

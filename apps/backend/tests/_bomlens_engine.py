@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A container platform double for the BomLens engine runner, shared by unit and integration tests.
 
 :class:`FakeBackend` implements the ``bomlens-runner`` package's ``Backend``

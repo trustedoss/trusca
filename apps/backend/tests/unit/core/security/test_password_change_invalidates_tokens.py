@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Changing a password ends the sessions that were already open.
 
 It did not. Access tokens are verified by signature, expiry and a lookup of the

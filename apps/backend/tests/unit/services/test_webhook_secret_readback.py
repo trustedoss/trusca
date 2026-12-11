@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Reading a project's shared secret back out of the column (E22a).
 
 The gateway used to hold the plaintext and compare it. It holds ciphertext

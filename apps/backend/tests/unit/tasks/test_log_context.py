@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The request id survives the hop into a worker, and nothing leaks after it.
 
 Three properties carry the design and each one fails silently if it breaks:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``/v1/dashboard/trends`` — how the portfolio's exposure moved over time.
 
 The series carries two kinds of number, and they are computed differently.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The vulnerability-database freshness series, and what it refuses to decide.
 
 A database that stopped updating does not make scans fail. They keep running,

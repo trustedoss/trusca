@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Ticket-tracker credential storage (#385).
 
 Mirrors ``test_registry_credentials.py``: the token must never come back out

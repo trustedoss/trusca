@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Malicious-package flagging (#26) — see :mod:`.malicious_catalog`."""
 
 from services.malicious.malicious_catalog import (

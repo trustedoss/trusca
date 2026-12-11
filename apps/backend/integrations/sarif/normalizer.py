@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """SARIF 2.1.0 to ``security_check_*`` rows. Pure: no I/O, no logging.
 
 The results are read in four passes over the same text, each holding one decoded

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A backup that did not finish must say so before restore day.
 
 The manifest is written last, after both artifacts and their checksums, so a

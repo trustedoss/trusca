@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The static demo capture, run end to end against a fake server.
 
 The real run is the CI job that seeds a database and starts the backend in

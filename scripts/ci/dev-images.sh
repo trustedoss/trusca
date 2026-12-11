@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # Content-addressed dev images for CI.
 #
 # WHY THIS EXISTS: six workflows bring up the dev compose stack, and each one

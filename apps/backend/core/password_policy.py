@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Password strength policy — common-password / blocklist check (H-8).
 
 CLAUDE.md §3 keeps the minimum length at 8 (NIST 800-63B floor) but also

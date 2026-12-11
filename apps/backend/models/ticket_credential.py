@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Per-organization login for reading an external ticket's status back (#385).
 
 Same shape as :class:`RegistryCredential` and for the same reason: a ticket

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """scripts/lib/image_registry.sh and its step in scripts/upgrade.sh.
 
 The images moved from ghcr.io/trustedoss/trusca-* to

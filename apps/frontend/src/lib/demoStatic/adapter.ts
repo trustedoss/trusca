@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * axios adapter for the static demo: answers every request from the captured
  * data bundle instead of the network.

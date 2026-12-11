@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 NOTICE boilerplate templates over HTTP (prefix ``/v1/notice-templates``, N21).
 

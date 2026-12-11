@@ -14,7 +14,7 @@ The header is two lines:
 
 ```python
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 ```
 
 `#` for `.py`, `//` for `.ts` / `.tsx`. It goes at the top of the file, below a
@@ -27,7 +27,7 @@ semantics are unaffected.
 Apache-2.0 does not require them; its appendix recommends them. Two reasons
 specific to this repository:
 
-1. **TRUSCA detects licenses per file.** Scanning our own repository with our own
+1. **BomLens Portal detects licenses per file.** Scanning our own repository with our own
    product and getting `NOASSERTION` on every source file is a claim about it,
    not just about the repo.
 2. **Vendored and first-party code share directories.** `services/g7_registry.json`
@@ -83,18 +83,18 @@ doing so would break the byte-equality contract in
 The load-bearing file. Every group carries a `$reason`.
 
 The category that matters is third-party material. Stamping
-`Copyright TRUSCA contributors` onto a file that belongs to someone else is the
+`Copyright BomLens Portal contributors` onto a file that belongs to someone else is the
 same compliance failure this tooling exists to fix, pointed the other way. **If
 you vendor a file, add it here in the same change.**
 
 One distinction worth keeping straight:
 
 - **jq / shell → Python ports** (`g7_conformance.py`, `license_flags.py`,
-  `eol_catalog.py`, …) get the normal TRUSCA header. A change of language means
+  `eol_catalog.py`, …) get the normal BomLens Portal header. A change of language means
   the *expression* is ours even though the semantics are upstream's; the credit
   for the semantics lives in `THIRD_PARTY_NOTICES.md` §1.
 - **TypeScript vendored from TypeScript** (`g7Conformance.ts`, `g7Guidance.ts`)
-  carries a hand-written dual-copyright header naming SK Telecom *and* TRUSCA,
+  carries a hand-written dual-copyright header naming SK Telecom *and* BomLens Portal,
   because upstream expression survives in the file. These are excluded so the
   auto-inserter cannot overwrite that with our name alone.
 

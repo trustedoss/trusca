@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The boot report says what our HTTPS clients will actually trust.
 
 Two things are being protected, and they fail in opposite directions.

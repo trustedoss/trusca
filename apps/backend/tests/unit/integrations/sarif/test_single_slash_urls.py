@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A web URL written with one slash is a URL with a host, in stored values too.
 
 The stored columns and the cleaned copy follow one rule. DAST follows its own

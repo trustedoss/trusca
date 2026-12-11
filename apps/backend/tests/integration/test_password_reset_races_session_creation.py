@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A session created while a reset commits must not outlive the reset.
 
 The reset revokes every refresh token it can see. Seeing is the problem: the

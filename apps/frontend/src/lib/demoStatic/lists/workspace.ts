@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * The workspace lists: projects (project_service.list_projects_for_actor),
  * scans (scan_service.list_scans_for_actor), component approvals

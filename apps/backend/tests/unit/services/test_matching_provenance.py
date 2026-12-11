@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Which feed reported a finding, derived from the stored Trivy blob (E5a).
 
 Every case here is taken from a recorded report in

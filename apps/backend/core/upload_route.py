@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Check the caller before FastAPI reads an upload.
 
 FastAPI reads a multipart body before it resolves any dependency. A route marked

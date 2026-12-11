@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 M2 (concurrency plan 2026-08-22 §3.1): the two helpers behind the queue
 backlog toggle, in isolation from the six DB-only series in

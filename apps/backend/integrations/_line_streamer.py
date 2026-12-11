@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Subprocess line-streaming helper — P2 #8c.
 
 cdxgen / scancode (and friends) run for minutes; the scan WebSocket panel

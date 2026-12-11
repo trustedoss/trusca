@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Read-time guidance join for the 2026 SBOM minimum elements.
 
 Two things a reader needs that a verdict row does not carry: for an element the

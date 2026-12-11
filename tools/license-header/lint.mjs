@@ -5,7 +5,7 @@
  * Apache-2.0 does not require per-file headers; its appendix recommends them.
  * We want them for two concrete reasons:
  *
- *   1. TRUSCA is a tool that detects licenses per file. Scanning our own
+ *   1. BomLens Portal is a tool that detects licenses per file. Scanning our own
  *      repository with our own product and getting NOASSERTION on every source
  *      file is a claim about the product, not just about the repo.
  *   2. Vendored third-party files sit in the same directories as first-party
@@ -32,7 +32,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, "..", "..");
 
 export const SPDX_ID = "Apache-2.0";
-export const COPYRIGHT_HOLDER = "TRUSCA contributors";
+export const COPYRIGHT_HOLDER = "BomLens Portal contributors";
 
 /** The year a NEW header gets stamped with. Existing years are left alone. */
 const CURRENT_YEAR = "2026";
@@ -105,7 +105,7 @@ const HELM_TEMPLATE_RE = /^charts\/[^/]+\/templates\/.+\.(?:yaml|yml|tpl)$/;
 
 const HEADER_SCAN_LINES = 6;
 const SPDX_RE = /SPDX-License-Identifier:\s*Apache-2\.0/;
-const COPYRIGHT_RE = /Copyright\s+\d{4}(?:-\d{4})?\s+TRUSCA contributors/;
+const COPYRIGHT_RE = /Copyright\s+\d{4}(?:-\d{4})?\s+BomLens Portal contributors/;
 
 export function loadExcluded() {
   const raw = JSON.parse(

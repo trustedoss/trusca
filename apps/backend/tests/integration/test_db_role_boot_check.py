@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The role check runs at boot and cannot itself prevent one (ER49).
 
 The unit tests state what each verdict should be. These drive the real

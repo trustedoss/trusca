@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """API tests for the About surface — ``GET /v1/about`` and its notice route.
 
 These run without a database. The endpoints touch no tables; the only DB user in
@@ -88,7 +88,7 @@ async def test_about_returns_identity_and_documents(client: AsyncClient) -> None
     body = response.json()
     assert body["product"] == "TRUSCA"
     assert body["license_spdx_id"] == "Apache-2.0"
-    assert body["copyright"] == "Copyright 2026 TRUSCA contributors"
+    assert body["copyright"] == "Copyright 2026 BomLens Portal contributors"
     assert body["source_url"] == "https://github.com/trustedoss/trusca"
     assert body["version"]
 

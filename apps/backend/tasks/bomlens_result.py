@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Persist a BomLens run's output folder as a TRUSCA scan (``SCAN_ENGINE=bomlens``).
 
 This is the adapter half of the BomLens scan engine: given the folder a

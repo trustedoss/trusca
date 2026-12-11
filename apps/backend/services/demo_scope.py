@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Read scope for the public read-only demo.
 
 The public demo publishes its seeded accounts and their shared password, and

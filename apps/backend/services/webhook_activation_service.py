@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Issuing the shared secret that turns a project's webhook on.
 
 Before 0084-0086 this was not code. The guide handed the operator an UPDATE

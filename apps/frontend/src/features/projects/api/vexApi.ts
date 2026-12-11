@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * VEX export + import wire surface — v2.1 Track A (A3 UI over A1/A2 backend).
  *

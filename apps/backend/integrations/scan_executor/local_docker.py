@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """On-prem sidecar executor — run cdxgen in an environment-specific container.
 
 For an Android source tree the worker has no Android SDK, so the Android Gradle

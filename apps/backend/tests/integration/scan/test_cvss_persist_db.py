@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``persist_trivy_findings`` writes the CVSS v3 pair onto the catalog row.
 
 Before this, nothing wrote ``vulnerabilities.cvss_score`` / ``cvss_vector``,

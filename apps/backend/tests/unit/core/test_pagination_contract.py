@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``core.pagination``: the one shape new list endpoints use.
 
 The API has three pagination spellings, counted from the published OpenAPI

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Unit tests for scripts/scan-bench/warehouse.py.
 
 Pure SQLite logic, no portal, no network. Run with:

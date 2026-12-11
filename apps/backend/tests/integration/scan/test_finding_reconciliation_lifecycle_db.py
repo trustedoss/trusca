@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Finding ids and transition approvals across a re-persist (D1, real Postgres).
 
 Three paths used to DELETE a scan's findings and insert them again: the

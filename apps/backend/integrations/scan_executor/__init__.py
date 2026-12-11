@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Pluggable executors for the SBOM-generation stage (build-prep + cdxgen).
 
 See :mod:`integrations.scan_executor.base` for the contract. The default

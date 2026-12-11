@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * One icon per destination, shared by the sidebar and the ⌘K palette so a
  * place looks the same wherever it is listed.

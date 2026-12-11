@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """scripts/ci/static_demo_site.py: the static demo's packing, where it may be
 attached, and which release's bundle the documentation deploy carries.
 

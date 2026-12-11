@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """scripts/lib/runtime_dsn.sh, and the container removal in upgrade and restore.
 
 docker-compose 1.29 leaves ``$DATABASE_URL`` unexpanded inside

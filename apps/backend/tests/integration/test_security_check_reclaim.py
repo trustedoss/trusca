@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``trustedoss.security_check_reclaim`` and the publish it relies on.
 
 Real Postgres and a real Redis broker: whether the broker still holds a

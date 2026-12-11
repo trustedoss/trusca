@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Read a SARIF document one result at a time, with bounded work.
 
 The processing flow asks for results to be read one by one, so that the object

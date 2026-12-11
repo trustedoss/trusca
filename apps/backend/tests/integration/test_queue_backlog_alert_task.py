@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Integration test for ``tasks.queue_backlog_alert`` against a real Redis
 broker - S6 (concurrency-scaling-plan-2026-08-22.md §3.2/§4).

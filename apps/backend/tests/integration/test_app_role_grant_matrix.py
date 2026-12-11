@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """B1: real ``information_schema`` privilege matrix for the ``trustedoss_app``
 runtime role, compared against a declared, append-only catalog.
 

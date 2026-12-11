@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The cleaned copy of an uploaded document (upload contract section 8).
 
 The unprocessed original may hold source lines, request headers and secret

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 import { Radio } from "@primer/react";
 import type { TFunction } from "i18next";
 import { useId, useState } from "react";

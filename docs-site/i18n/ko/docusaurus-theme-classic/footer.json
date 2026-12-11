@@ -56,7 +56,7 @@
     "description": "The label of footer link with label=API reference (Redoc) linking to /reference/api"
   },
   "copyright": {
-    "message": "Copyright © TRUSCA contributors — Apache-2.0 라이선스.",
+    "message": "Copyright © BomLens Portal contributors. Apache-2.0 라이선스.",
     "description": "The footer copyright"
   }
 }

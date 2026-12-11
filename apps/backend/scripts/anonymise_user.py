@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Operator command: carry out an approved user anonymisation (ER32).
 
 Run inside the backend container, as the database owner::

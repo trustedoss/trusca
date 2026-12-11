@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Full lists for the browser's list engine, and the server's answers to compare it with.
 
 A list screen sends filters, sorts and pages in more combinations than any

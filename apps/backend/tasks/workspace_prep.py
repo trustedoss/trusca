@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Worker-boot hook — make the shared workspace volume writable by the backend.
 
 The backend container runs as a NON-root user (uid 1000, see

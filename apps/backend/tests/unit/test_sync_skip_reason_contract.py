@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The sync-state skip-reason vocabulary has exactly one definition.
 
 Before ``models.sync_state`` existed the same closed set was restated in five

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * GET /v1/projects/{project_id}/vulnerabilities, after
  * `list_project_vulnerabilities` in apps/backend/services/vulnerability_service.py.

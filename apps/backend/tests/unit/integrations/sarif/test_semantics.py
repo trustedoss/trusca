@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """SARIF meaning fields, secret classification, severity and rule lists.
 
 No tool emits ``kind``, ``baselineState`` or ``executionSuccessful: false``,

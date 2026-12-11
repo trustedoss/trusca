@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Retention of security check data. Sync SQLAlchemy, for the Celery worker.
 
 Four steps per ``(project_id, check_type)``, each in batches:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The capture's request key against the vectors the web app is tested with.
 
 apps/frontend/src/lib/demoStatic/key-vectors.json is shared: the static

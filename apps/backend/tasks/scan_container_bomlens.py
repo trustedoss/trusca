@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A container image scan on the BomLens engine (``SCAN_CONTAINER_ENGINE=bomlens``, preview).
 
 ``tasks.scan_container`` checks the scan row and the registry allow-list for

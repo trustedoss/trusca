@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Declared width in px of each optional column of the Components table, the
  * Tailwind width class on its header and row cell (w-24 = 96, and so on).

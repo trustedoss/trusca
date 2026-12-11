@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Whether the EPSS axis of the build gate actually judged anything.
 
 ``GATE_EPSS_THRESHOLD`` blocks a build when an open finding's CVE carries an

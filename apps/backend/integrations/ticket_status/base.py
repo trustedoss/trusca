@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Shared types for the ticket-status adapters (#385).
 
 One adapter exists today (:mod:`.jira`). The shape here is written for more

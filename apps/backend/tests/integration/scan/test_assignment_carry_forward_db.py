@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Assignee, deadline and ticket survive the row being replaced (ER68).
 
 The product's guide promises this without qualification

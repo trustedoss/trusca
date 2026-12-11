@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SK Telecom Co., Ltd.
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 //
 // Dual copyright: a data table vendored from BomLens TypeScript essentially
 // as-is, so the expression is upstream's. See THIRD_PARTY_NOTICES.md §1.

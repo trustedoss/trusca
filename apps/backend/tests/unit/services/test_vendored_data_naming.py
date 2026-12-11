@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Vendored data files must not carry the upstream product name or its paths.
 
 TRUSCA vendors several data files from the sibling project BomLens. Some of
@@ -68,6 +68,12 @@ _UPSTREAM_PATHS = re.compile(
 
 _PRODUCT_NAME = re.compile(r"bomlens|sbom-tools", re.IGNORECASE)
 
+# This project's own name. It shares a word with the upstream product, so it is
+# removed before the upstream-name search, the same way property names are.
+# Case-sensitive on purpose: a bare "BomLens" (the incident spelling) still
+# matches after this is removed.
+_OWN_PRODUCT_NAME = re.compile(r"BomLens Portal")
+
 
 def _vendored_files() -> list[Path]:
     return sorted(_SERVICES.rglob("*.json"))
@@ -106,8 +112,7 @@ def test_no_upstream_product_name(path: Path) -> None:
     offenders: list[str] = []
 
     for json_path, text in _strings(document):
-        residue = _UPSTREAM_PROPERTY.sub("", text)
-        if _PRODUCT_NAME.search(residue):
+        if _names_upstream(text):
             offenders.append(f"{json_path}: {text[:120]}")
 
     assert not offenders, (
@@ -115,6 +120,26 @@ def test_no_upstream_product_name(path: Path) -> None:
         f"its own. Rewrite them; attribution belongs in THIRD_PARTY_NOTICES.md, "
         f"not in the payload:\n" + "\n".join(offenders)
     )
+
+
+def _names_upstream(text: str) -> bool:
+    residue = _OWN_PRODUCT_NAME.sub("", _UPSTREAM_PROPERTY.sub("", text))
+    return bool(_PRODUCT_NAME.search(residue))
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("BomLens does not certify compliance.", True),
+        ("BomLens Portal does not certify compliance.", False),
+        ("BomLens Portal reads what BomLens writes.", True),
+        ("bomlens portal does not certify compliance.", True),
+        ("writes bomlens:eol=unknown", False),
+    ],
+)
+def test_own_name_exemption_still_catches_the_upstream_name(text: str, expected: bool) -> None:
+    """Removing our own name must not hide a bare upstream name next to it."""
+    assert _names_upstream(text) is expected
 
 
 @pytest.mark.parametrize("path", _vendored_files(), ids=lambda p: p.name)

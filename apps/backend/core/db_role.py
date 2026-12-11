@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Report what the runtime's database role can actually do (ER49).
 
 Why this asks about privileges and not about configuration

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The demo data files, and the trim that wrote them.
 
 The files in scripts/demo_capture/data/ end up in a public bundle. The trim

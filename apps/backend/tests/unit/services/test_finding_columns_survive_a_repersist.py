@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A column a user can edit must survive the row being replaced (ER68).
 
 ``vulnerability_findings`` rows are per-scan. A rescan inserts new ones, and

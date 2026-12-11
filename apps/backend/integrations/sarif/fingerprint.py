@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Fingerprint rule version 1 (spec 6.1, 6.2, 6.4, 6.7).
 
 Every function takes the values as they are stored in the database columns, so

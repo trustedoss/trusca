@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Shared harness for the security_check processing tests.
 
 Rows and files are made the way the upload leaves them: a committed ``queued``

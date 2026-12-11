@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Characters that display as nothing hide no credential and no token.
 
 Both places that judge a URL are covered, the artifact URI (stored value,

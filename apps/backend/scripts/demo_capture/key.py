@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Request keys for the static demo bundle, the capture side.
 
 The reading side is apps/frontend/src/lib/demoStatic/key.ts. Both follow

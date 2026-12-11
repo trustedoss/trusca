@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """M1 (concurrency-scaling plan §6): direct scan-queue-wait measurement.
 
 Locust's ``locustfile.py`` (this directory) is built around short, hard-gated

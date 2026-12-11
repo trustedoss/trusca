@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Security check run records for the portal's own scans.
 
 A succeeded scan leaves one ``security_check_runs`` row: source and SBOM scans

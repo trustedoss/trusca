@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Select the :class:`ScanExecutor` for the current ``SCAN_EXECUTOR`` mode.
 
 Resolved at call time (CLAUDE.md core rule #11). Unknown / unimplemented modes

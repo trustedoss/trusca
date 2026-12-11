@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Code from a scanned repository never runs where the Docker API is reachable.
 
 Security review on #522 (H1): with the Docker API proxy up, an in-process scan

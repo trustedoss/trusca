@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The local check runner must cover exactly what CI's lint/typecheck jobs run.
 
 ``tools/static-checks/run.py`` names the same commands the workflow does, which is a

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # TRUSCA - docs-uat nightly worker-split overlay (E3).
 #
 # Layered ONLY over the production docker-compose.yml, and ONLY by the

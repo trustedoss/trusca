@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Unit tests for scripts/scan-bench/bulk_register.py's git_credential PATCH.
 
 self-resource-validation-plan-2026-08-30.md S1.5: ProjectCreate has no

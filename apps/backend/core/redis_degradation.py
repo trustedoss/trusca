@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Shared tracking for the request-path controls that fail open on Redis.
 
 `core.ratelimit` and `core.login_throttle` each catch `RedisError` /

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # TrustedOSS Portal — push local backups to an offsite object store (optional).
 #
 # scripts/backup.sh writes point-in-time backups under backups/<UTC-stamp>/.

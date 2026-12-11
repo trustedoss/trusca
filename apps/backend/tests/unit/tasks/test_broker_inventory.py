@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Parsing the broker's own message envelopes (ER11).
 
 The reaper reclaims a ``queued`` scan only when this parser fails to find its

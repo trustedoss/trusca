@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 # TrustedOSS Portal — backend (production) container entrypoint.
 #
 # Purpose (v2.1): make "from clone to running" / "no-clone one-command install"

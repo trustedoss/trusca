@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The adapter around ``bomlens-runner`` (``integrations/bomlens/engine.py``).
 
 The package is not run here: its own tests cover its containers. These tests

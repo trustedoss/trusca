@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Whether this deployment has EPSS data an operator can rely on.
 
 The gate answers a per-scan question: did the EPSS axis judge anything on THIS

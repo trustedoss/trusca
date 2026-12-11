@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """rename teams to groups (PR 0-1 of the group-hierarchy rollout)
 
 Revision ID: 0088

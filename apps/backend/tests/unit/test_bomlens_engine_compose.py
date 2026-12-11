@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The production compose wiring of the BomLens engine's Docker API.
 
 The administrator guide (Dynamic scan executor, "Turn on the engine") promises

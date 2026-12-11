@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Record the latest succeeded scan of every project as a security check run.
 
 ``scripts/upgrade.sh`` runs this after the migrations. Safe to run again.

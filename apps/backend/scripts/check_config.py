@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Preflight: evaluate every environment-variable accessor in `core.config`.
 
 `main.py`'s lifespan only calls a handful of `core.config` accessors before

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Plain dataclasses handed to the ingest task (P1-3b).
 
 Field names are the column names of :mod:`models.security_check`. A contract

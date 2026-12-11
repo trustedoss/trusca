@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 XLSX vulnerability-report builder — Phase G (P3-8, the CLAUDE.md "Excel / PDF
 reports" promise).

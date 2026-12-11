@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """One-time codes for somebody who has lost their authenticator.
 
 The second factor is the point of failure this exists for: a phone is lost or

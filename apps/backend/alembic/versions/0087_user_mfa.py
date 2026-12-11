@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """users: TOTP enrolment, replay state, and one-time recovery codes.
 
 Four columns on ``users`` and one table.

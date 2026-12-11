@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """soak-metrics store, a SQLite time-series log of /metrics scrapes.
 
 self-resource-validation-plan-2026-08-30.md §6-6: the portal's /metrics

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 E2E seed helper — Phase 2 PR #9 + Phase 3 PR #10 + Phase 3 PR #11 + Phase 3 PR #13.
 

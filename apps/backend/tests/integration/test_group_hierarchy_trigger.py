@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Integration tests for the group-hierarchy DB triggers (migrations
 0090/0091): ``trg_groups_derive_path_insert``, ``trg_groups_derive_path_update``
 and the ``verify_group_paths()`` diagnostic function.

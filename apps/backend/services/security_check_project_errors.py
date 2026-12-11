@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Typed refusals of the project-side security check API: the summary, the run
 history, rule counts, the document download and the baseline key designation.
 

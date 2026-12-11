@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Search EXPLAIN baseline: heavy dataset, nightly/manual only (concurrency-
 scaling plan, unit 13 / M3).

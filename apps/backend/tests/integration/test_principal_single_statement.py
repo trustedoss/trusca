@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A3 (concurrency-scaling-plan-2026-08-22.md §3.3, §4): principal in one statement.
 
 ``_load_current_user`` used to run two statements per authenticated request,

@@ -279,17 +279,49 @@ def test_root_notice_points_at_the_third_party_file() -> None:
     """
     notice = _read(REPO_ROOT / "NOTICE")
     assert "THIRD_PARTY_NOTICES.md" in notice
-    assert "TRUSCA contributors" in notice, (
-        "the root NOTICE must still state TRUSCA's own copyright — third-party "
-        "attribution is additive, not a replacement."
+    assert "Copyright 2026 BomLens Portal contributors" in notice, (
+        "the root NOTICE must still state the project's own copyright. "
+        "Third-party attribution is additive, not a replacement."
     )
 
 
-def test_license_appendix_names_trusca() -> None:
+def test_root_notice_names_the_project_and_its_former_name() -> None:
+    """NOTICE names the current holder and keeps the former project name.
+
+    Recipients of releases published under the earlier name must still be able
+    to match those releases to this project.
+    """
+    notice = _read(REPO_ROOT / "NOTICE")
+    assert "BomLens Portal contributors" in notice
+    assert "formerly TRUSCA" in notice
+    assert "TRUSCA contributors" not in notice
+
+
+def test_license_appendix_names_the_project() -> None:
     """The LICENSE appendix copyright line matches NOTICE (no stale brand)."""
     license_text = _read(REPO_ROOT / "LICENSE")
-    assert "Copyright 2026 TRUSCA contributors" in license_text
+    assert "Copyright 2026 BomLens Portal contributors" in license_text
+    assert "TRUSCA contributors" not in license_text
     assert "TrustedOSS Portal contributors" not in license_text
+
+
+#: Files adapted from BomLens in the same language. Their hand-written header
+#: names both holders, and the upstream holder's line must survive any rename
+#: of our own.
+DUAL_COPYRIGHT_FILES = (
+    "apps/frontend/src/features/scan/lib/g7Conformance.ts",
+    "apps/frontend/src/features/scan/lib/g7Guidance.ts",
+    "apps/backend/integrations/scan_executor/build_prep_source.sh",
+)
+
+
+@pytest.mark.parametrize("rel", DUAL_COPYRIGHT_FILES)
+def test_dual_copyright_files_keep_the_upstream_holder(rel: str) -> None:
+    head = "\n".join(_read(REPO_ROOT / rel).splitlines()[:6])
+    assert (
+        "Copyright 2026 SK Telecom Co., Ltd." in head
+    ), f"{rel} lost the SK Telecom copyright line from its header"
+    assert "Copyright 2026 BomLens Portal contributors" in head
 
 
 # ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Reads of the project-side security check API.
 
 Callers have already authorized the project (:mod:`services.security_check_project_access`);

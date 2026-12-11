@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Resending a ``run_key`` after the run failed, through the route and the task.
 
 A run that failed because of the server is queued again by the same document;

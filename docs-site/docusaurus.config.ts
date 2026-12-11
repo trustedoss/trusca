@@ -195,7 +195,7 @@ const config: Config = {
       // cannot interpolate one, so a year here drifts out of sync with it every
       // January. The copyright year of record is in LICENSE and NOTICE. The
       // holder matches those two files rather than the GitHub org name.
-      copyright: `Copyright © TRUSCA contributors — Licensed under Apache-2.0.`,
+      copyright: `Copyright © BomLens Portal contributors. Licensed under Apache-2.0.`,
     },
     prism: {
       theme: prismThemes.github,

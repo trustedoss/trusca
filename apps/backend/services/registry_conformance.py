@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Registry-neutral evaluator for declarative conformance baselines.
 
 A baseline is a registry of elements (clusters of named data fields) plus the

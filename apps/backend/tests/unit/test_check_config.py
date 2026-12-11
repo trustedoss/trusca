@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """`scripts.check_config` must actually catch a bad accessor, not just run.
 
 The incident this script exists to prevent (a template `SECRET_KEY` passing

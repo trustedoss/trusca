@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Doc oracle for two-step sign-in (ER19-3).
 
 Hardening rule 4: the guide is an oracle. Every number and every promise the

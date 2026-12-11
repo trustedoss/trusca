@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Guard: every prod fail-closed secret is actually wired into the containers
 that need it, not just documented in ``.env.example``.

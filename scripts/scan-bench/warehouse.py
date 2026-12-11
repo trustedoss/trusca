@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """scan-bench warehouse, persists bench runs across invocations.
 
 ``run_bench.py`` used to drop CSV/markdown/jsonl into ``out/`` and stop there,

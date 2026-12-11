@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Store and read private registry logins (ER3).
 
 Encryption is ``core.crypto``'s Fernet helpers, the same ones

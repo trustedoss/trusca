@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Difference table for a shadow run of the golden fixtures.
 
 A shadow run (``golden-nightly.yml`` dispatched with ``shadow=true``) scans

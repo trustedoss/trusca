@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The rotation command an operator actually runs (E22b).
 
 ``services/key_rotation_service.py`` is covered by ``test_key_rotation.py``.

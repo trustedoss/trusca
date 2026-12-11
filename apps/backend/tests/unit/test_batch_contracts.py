@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The batch row-status vocabulary, asserted where it is duplicated.
 
 ``BatchRowStatus`` is named in four places: the Literal, the two frozensets

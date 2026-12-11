@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``_record_scancode_skipped``: a skipped scancode stage reaches the scan record.
 
 The stage is best-effort, so a skip used to leave one worker log line and a scan

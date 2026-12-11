@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * The upload step per CI system (upload contract 7). The fields go with
  * `--form-string` and the file last; the server rejects a file part that

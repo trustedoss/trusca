@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``trustedoss.security_check_ingest`` against real Postgres.
 
 The task is executed, and every assertion about a write reads the committed

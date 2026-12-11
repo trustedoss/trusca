@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Refuse a static demo bundle that carries anything that must not be public.
 
 The bundle becomes files anyone can download. Three kinds of check run over

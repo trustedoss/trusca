@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A failed run followed by a successful one leaves both rows behind.
 
 That sequence is the whole reason this table exists. A single-execution test

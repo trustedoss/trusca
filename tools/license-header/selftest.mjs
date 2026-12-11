@@ -171,17 +171,17 @@ check("shell: .sh gets a # comment, below the shebang", () => {
 
 // --- header detection -------------------------------------------------------
 check("detect: a stamped python file is recognised", () => {
-  const text = "# SPDX-License-Identifier: Apache-2.0\n# Copyright 2026 TRUSCA contributors\n\"\"\"Doc.\"\"\"\n";
+  const text = "# SPDX-License-Identifier: Apache-2.0\n# Copyright 2026 BomLens Portal contributors\n\"\"\"Doc.\"\"\"\n";
   assert.equal(hasHeader(text), true);
 });
 
 check("detect: any four-digit year is accepted", () => {
-  const text = "// SPDX-License-Identifier: Apache-2.0\n// Copyright 2031 TRUSCA contributors\n";
+  const text = "// SPDX-License-Identifier: Apache-2.0\n// Copyright 2031 BomLens Portal contributors\n";
   assert.equal(hasHeader(text), true);
 });
 
 check("detect: a year range is accepted", () => {
-  const text = "// SPDX-License-Identifier: Apache-2.0\n// Copyright 2026-2031 TRUSCA contributors\n";
+  const text = "// SPDX-License-Identifier: Apache-2.0\n// Copyright 2026-2031 BomLens Portal contributors\n";
   assert.equal(hasHeader(text), true);
 });
 
@@ -194,8 +194,13 @@ check("detect: a different holder is NOT our header", () => {
   assert.equal(hasHeader(text), false);
 });
 
+check("detect: the former holder name is NOT our header", () => {
+  const text = "// SPDX-License-Identifier: Apache-2.0\n// Copyright 2026 TRUSCA contributors\n";
+  assert.equal(hasHeader(text), false);
+});
+
 check("detect: a header buried past the scan window does not count", () => {
-  const text = `${"\n".repeat(10)}# SPDX-License-Identifier: Apache-2.0\n# Copyright 2026 TRUSCA contributors\n`;
+  const text = `${"\n".repeat(10)}# SPDX-License-Identifier: Apache-2.0\n# Copyright 2026 BomLens Portal contributors\n`;
   assert.equal(hasHeader(text), false);
 });
 
@@ -203,7 +208,7 @@ check("detect: the dual-copyright form still reads as stamped", () => {
   const text =
     "// SPDX-License-Identifier: Apache-2.0\n" +
     "// Copyright 2026 SK Telecom Co., Ltd.\n" +
-    "// Copyright 2026 TRUSCA contributors\n";
+    "// Copyright 2026 BomLens Portal contributors\n";
   assert.equal(hasHeader(text), true);
 });
 
@@ -219,7 +224,7 @@ check("insert: goes above a module docstring", () => {
   const out = withHeader('"""Doc."""\n\nimport os\n', "a/b.py");
   assert.equal(
     out,
-    '# SPDX-License-Identifier: Apache-2.0\n# Copyright 2026 TRUSCA contributors\n"""Doc."""\n\nimport os\n',
+    '# SPDX-License-Identifier: Apache-2.0\n# Copyright 2026 BomLens Portal contributors\n"""Doc."""\n\nimport os\n',
   );
 });
 
@@ -243,7 +248,7 @@ check("insert: leaves a dual-copyright file untouched", () => {
   const body =
     "// SPDX-License-Identifier: Apache-2.0\n" +
     "// Copyright 2026 SK Telecom Co., Ltd.\n" +
-    "// Copyright 2026 TRUSCA contributors\n" +
+    "// Copyright 2026 BomLens Portal contributors\n" +
     "export const a = 1;\n";
   assert.equal(withHeader(body, "a/b.ts"), body);
 });

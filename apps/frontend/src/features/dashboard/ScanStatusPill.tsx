@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * ScanStatusPill — local status badge used in the DashboardPage recent-scans
  * table. Lives in its own file so the i18next-parser can route its

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Every container that logs has a bounded log ring.
 
 Docker's json-file driver keeps every line forever unless told otherwise, and

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Sequences, because the defects here live between the steps.
 
 Each of these is fine as a single action and wrong as a series. Regenerating

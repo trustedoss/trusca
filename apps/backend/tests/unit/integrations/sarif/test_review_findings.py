@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Regressions from the security review, and the decisions taken after it.
 
 Only the public entry points are used, so that each test can be run against the

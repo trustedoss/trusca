@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The refusal reaches the caller as a refusal, not as a 500.
 
 `lock_user_for_session_write` raises `StaleCredential` when a password change

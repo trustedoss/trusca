@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``trustedoss.security_check_reclaim`` (Celery beat, security check queue).
 
 Two jobs (plan, processing flow 5).

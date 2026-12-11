@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Unit tests for ``core.security.verify_password_async``, unit A1
 (concurrency-scaling-plan-2026-08-22.md §1.3/§1.5/§3.3/§4).

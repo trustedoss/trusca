@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 SK Telecom Co., Ltd.
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 //
 // Dual copyright: this file is TypeScript vendored from BomLens TypeScript, so
 // upstream expression survives here — unlike the jq/shell ports elsewhere, where

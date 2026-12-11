@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """The one exception type this package raises.
 
 ``security_check_runs.processing_error`` is free text shown to the user and

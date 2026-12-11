@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """gitlab_targets.py, source bulk_register.py's targets.json from a
 self-hosted GitLab instance whose namespace hierarchy is too fragmented to
 use as an organization axis directly.

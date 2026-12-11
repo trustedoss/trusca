@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``tool_family`` and ``scan_target`` normalization (spec 6.3).
 
 Both feed the verdict unit, so changing what an existing input maps to splits

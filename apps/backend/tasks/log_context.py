@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Carry the request id from the dispatching request into the worker.
 
 A scan starts as an HTTP request and finishes minutes later inside a worker

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Following the guide actually activates a webhook (ER70, then E22a).
 
 The question this file asks has not changed: an operator who does what the

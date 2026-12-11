@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Doc oracle for how long a finished scan's log can be downloaded (rule 4).
 
 The user guide's "Downloading the scan log" section states the cleaner's

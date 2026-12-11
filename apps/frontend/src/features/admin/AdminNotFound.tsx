@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * AdminNotFound — 404 shell used both as the catch-all under `/admin/*` and
  * as the existence-hide page rendered by `AdminLayout` when a non-super-admin

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Translate a `ProblemError` from the license-policy API into a stable,
  * locale-independent extension token + an i18n key.

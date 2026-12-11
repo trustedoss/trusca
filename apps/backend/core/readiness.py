@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Schema-readiness check for the ``GET /health/ready`` probe (v2.1 / Track B B1).
 

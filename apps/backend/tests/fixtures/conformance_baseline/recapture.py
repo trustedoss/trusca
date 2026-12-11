@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Re-capture the conformance baselines that test_conformance_output_unchanged reads.
 
 Run from ``apps/backend`` only when the output is MEANT to change, and let the

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Owning a finding: who, by when, tracked where (ER28a).
 
 The deadline rule is stated in ``services.due_date`` and unit-tested there.

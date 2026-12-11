@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * The administration lists: users (admin_user_service), groups
  * (admin_team_service), audit log (admin_audit_service) and scans

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """
 Celery task: ``trustedoss.send_notification`` — Phase 6 PR #18 + Chore A2.
 

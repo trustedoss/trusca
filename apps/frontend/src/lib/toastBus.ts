@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Toast bus — lets non-React code (the TanStack Query mutation cache, WS
  * handlers) dispatch a toast through the single `<ToastProvider>` region.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Ticket-status refresh orchestration (#385).
 
 The adapter itself is unit-tested with a MockTransport

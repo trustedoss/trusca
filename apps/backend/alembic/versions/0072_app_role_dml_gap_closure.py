@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """app-role UPDATE/DELETE gap closure for 21 tables the runtime actually mutates
 
 Revision ID: 0072

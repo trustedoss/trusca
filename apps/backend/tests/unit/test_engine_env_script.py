@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """scripts/lib/engine_env.sh: what install.sh and upgrade.sh do for the BomLens engine.
 
 The engine is the default scan engine under docker-compose.yml, so an install or

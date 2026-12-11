@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """TOTP, proved against the RFC's own vectors rather than against itself.
 
 The reason a hand-written implementation is defensible here is that RFC 6238

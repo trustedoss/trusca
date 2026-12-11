@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Typed refusals of the security_check upload, one per problem type.
 
 Status codes, ``type`` URIs and extension fields are the upload contract

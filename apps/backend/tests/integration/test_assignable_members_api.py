@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Who a project's work may be assigned to (ER65).
 
 This is a new permission surface, and the thing it must never do is let

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``GET /v1/dashboard/summary``: auth, rate limiting, and scoping.
 
 Before W5 this was the one dashboard route (of the four ``/v1/dashboard/*``

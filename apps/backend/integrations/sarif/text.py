@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """String handling for untrusted SARIF values.
 
 Every string that leaves this package goes through here. Inputs are sliced

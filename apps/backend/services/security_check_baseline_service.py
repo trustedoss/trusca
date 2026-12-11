@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Designating, replacing and revoking baseline upload keys (upload contract 4).
 
 Callers authorize the project first (group admin to write). Which keys qualify

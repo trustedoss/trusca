@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Read a finding's external ticket back on demand (#385).
 
 User-triggered, not polled: a person looking at a finding clicks "refresh

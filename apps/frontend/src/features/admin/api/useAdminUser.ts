@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * useAdminUser — fetch a single user's admin detail (membership list, scan
  * count, activity timestamps). Skip-fetches when `userId` is null so the

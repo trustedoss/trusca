@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * GET /v1/projects/{project_id}/compliance, after `list_project_compliance`
  * in apps/backend/services/compliance_service.py. The Obligations view is

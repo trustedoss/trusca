@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A half-written artifact must not carry the name a restore looks for.
 
 The manifest is written last, so a killed run leaves a directory the listing

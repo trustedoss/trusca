@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Normalizer output against the live schema.
 
 The normalizer is pure, so this is the test that its output is storable: every

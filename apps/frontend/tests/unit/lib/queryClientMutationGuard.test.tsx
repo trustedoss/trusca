@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Pins the TanStack Query behaviour the mutation guard in `createQueryClient`
  * depends on. The guard is installed by overriding `defaultMutationOptions`

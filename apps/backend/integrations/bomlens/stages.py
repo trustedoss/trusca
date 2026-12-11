@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """BomLens steps in TRUSCA's stage vocabulary.
 
 A BomLens run records one entry per step (``integrations.bomlens.contract``).

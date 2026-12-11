@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """`.env.example` must not ship a working credential.
 
 The installation guide tells operators to `curl` this file down as their

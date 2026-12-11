@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """``scripts/seed_e2e_user.py --stable-suffix`` plumbing.
 
 The seed generates the team name, the user emails, the project slug behind

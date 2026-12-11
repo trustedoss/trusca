@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Building blocks for answering list requests in the browser the way the
  * server's SQL does: string order, NULL placement, timestamps, paging.

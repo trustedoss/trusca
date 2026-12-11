@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Shared vocabulary for the catalog sync-state tables.
 
 The three sync-state models (``eol_sync_state``, ``kev_sync_state``,

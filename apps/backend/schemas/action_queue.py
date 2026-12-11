@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Response models for ``GET /v1/dashboard/action-queue``.
 
 Every field answers "what should someone do next", so each bucket carries

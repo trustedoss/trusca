@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Rule descriptors of one SARIF run, with per-rule values computed once.
 
 A document chooses how large a rule is and how many results point at it.

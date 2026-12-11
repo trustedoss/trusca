@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """A worker with none of our tasks stops, and says why (ER61).
 
 What is asserted is what happens to a real process, not what happens to a

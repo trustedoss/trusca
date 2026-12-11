@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Which security check warnings the group admins of a project are due.
 
 * A baseline upload key that expires within :data:`EXPIRY_WARN_DAYS` days, or

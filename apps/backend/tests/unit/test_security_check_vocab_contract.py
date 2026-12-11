@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 TRUSCA contributors
+# Copyright 2026 BomLens Portal contributors
 """Migration 0095's frozen CHECK vocabularies vs ``models.security_check_vocab``.
 
 Hardening rule 2: a vocabulary in two places needs a test that imports both.

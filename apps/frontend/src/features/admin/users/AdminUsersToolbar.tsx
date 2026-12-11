@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 TRUSCA contributors
+// Copyright 2026 BomLens Portal contributors
 /**
  * Inline toolbar for the admin Users table — role / status / search filters.
  * Filters are URL-state-friendly: parent owns the filter values and passes
