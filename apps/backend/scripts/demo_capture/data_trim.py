@@ -16,9 +16,11 @@ published.
 
 An SBOM keeps, per component, only the identity (type, bom-ref, group, name,
 version, purl), the scope and the declared licenses, plus the dependency
-graph. A SARIF document loses ``originalUriBaseIds``; its results keep their
-repository-relative paths. Either refuses to be written while it still holds
-an e-mail address or an absolute path.
+graph. A SARIF document loses ``originalUriBaseIds`` and the source lines its
+results copy (``snippet``, ``contextRegion``); its results keep their
+repository-relative paths, and a secret finding whose ``Match:`` line is not
+masked stops the trim. Either refuses to be written while it still holds an
+e-mail address, an absolute path or an access token.
 """
 
 from __future__ import annotations
@@ -30,25 +32,50 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from scripts.demo_capture.leak_check import EMAIL, SHAPES
+
 COMPONENT_KEYS = ("type", "bom-ref", "group", "name", "version", "purl", "scope")
 LICENSE_KEYS = ("id", "name")
 
-# What must not survive a trim. The e-mail shape is the leak check's
-# (leak_check._EMAIL); a path is a string starting at a root folder of the
-# machines that generate these files, or a file URL.
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?![A-Za-z0-9-])")
+# What must not survive a trim. The e-mail and token shapes are the leak
+# check's, which reads the bundle built from these files again. A path is a
+# string starting at a root folder of the machines that generate these files,
+# a file URL, or a home folder anywhere in a string.
 _ABSOLUTE_PATH = re.compile(
     r'"(?:/(?:Users|home|private|tmp|var|root|opt|mnt|workspace)/|[A-Za-z]:\\\\)|file:///'
 )
+_TOKEN_SHAPES = (
+    "AWS access key",
+    "payment API key",
+    "GitHub token",
+    "GitLab token",
+    "Slack token",
+    "Google API key",
+    "private key",
+    "JWT",
+)
+
+# SARIF keys that copy source lines. A secret finding's snippet is the line
+# that holds the secret, unmasked.
+SARIF_SOURCE_KEYS = ("snippet", "contextRegion")
+
+# Trivy writes a secret finding's line as `Match: ...` with the secret
+# replaced by `*`. A `Match:` line without a run of them is not masked.
+_MATCH_LINE = re.compile(r"^Match:(.*)$", re.MULTILINE)
+_MASK = re.compile(r"\*{4,}")
 
 
 def check_trimmed(text: str) -> list[str]:
     """What *text* still holds that a published data file must not."""
     problems = []
-    if _EMAIL.search(text):
+    if EMAIL.search(text):
         problems.append("an e-mail address is left")
-    if _ABSOLUTE_PATH.search(text):
+    if _ABSOLUTE_PATH.search(text) or any(
+        SHAPES[name].search(text) for name in ("local home path", "runner home path")
+    ):
         problems.append("an absolute path is left")
+    if any(SHAPES[name].search(text) for name in _TOKEN_SHAPES):
+        problems.append("an access token is left")
     return problems
 
 
@@ -141,11 +168,41 @@ def trim_sbom(
     )
 
 
+def _drop_keys(value: object, keys: tuple[str, ...]) -> None:
+    if isinstance(value, dict):
+        for key in keys:
+            value.pop(key, None)
+        for item in value.values():
+            _drop_keys(item, keys)
+    elif isinstance(value, list):
+        for item in value:
+            _drop_keys(item, keys)
+
+
+def unmasked_matches(document: dict[str, Any]) -> list[str]:
+    """The rule ids of results whose ``Match:`` line shows the secret."""
+    found = []
+    for run in document.get("runs") or []:
+        for result in run.get("results") or []:
+            text = (result.get("message") or {}).get("text") or ""
+            for line in _MATCH_LINE.findall(text):
+                if not _MASK.search(line):
+                    found.append(str(result.get("ruleId")))
+    return found
+
+
 def trim_sarif(document: dict[str, Any]) -> dict[str, Any]:
-    """The SARIF *document* without the scanned folder's absolute base."""
+    """The SARIF *document* without the folder's base and copied source lines.
+
+    Refused while a secret finding's ``Match:`` line is not masked.
+    """
     trimmed = json.loads(json.dumps(document))
     for run in trimmed.get("runs") or []:
         run.pop("originalUriBaseIds", None)
+        _drop_keys(run.get("results"), SARIF_SOURCE_KEYS)
+    unmasked = unmasked_matches(trimmed)
+    if unmasked:
+        raise ValueError(f"secret matches are not masked: {', '.join(unmasked)}")
     return _refuse_leftovers(trimmed)
 
 

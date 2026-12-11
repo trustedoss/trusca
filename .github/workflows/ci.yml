@@ -1736,8 +1736,8 @@ jobs:
       # Real scan data (scripts/demo_capture/data/README.md): SBOMs and SARIF
       # documents kept in the repository, uploaded through the API while the
       # backend still writes, and processed by a worker on all three queues
-      # the uploads use. The backend is stopped again before the read-only
-      # one starts on the same port.
+      # the uploads use. Both are stopped, and waited for, before the
+      # read-only backend starts on the same port.
       - name: Add the real scan data
         working-directory: apps/backend
         run: |
@@ -1745,6 +1745,7 @@ jobs:
           nohup celery -A tasks.celery_app worker --loglevel=info --pool=solo \
             -Q trustedoss.scan,trustedoss.default,trustedoss.security_check \
             > "$RUNNER_TEMP/worker.log" 2>&1 &
+          worker=$!
           nohup uvicorn main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend-write.log" 2>&1 &
           backend=$!
           for _ in $(seq 1 60); do
@@ -1755,8 +1756,9 @@ jobs:
             --base-url http://127.0.0.1:8000 \
             --summary "$RUNNER_TEMP/demo-data-summary.md"
           cat "$RUNNER_TEMP/demo-data-summary.md" >> "$GITHUB_STEP_SUMMARY"
-          kill "$backend"
-          while kill -0 "$backend" 2>/dev/null; do sleep 1; done
+          # Nothing may write while the read-only backend is captured.
+          kill "$backend" "$worker"
+          while kill -0 "$backend" 2>/dev/null || kill -0 "$worker" 2>/dev/null; do sleep 1; done
 
       - name: Start the backend in read-only demo mode
         working-directory: apps/backend

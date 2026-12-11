@@ -13,7 +13,8 @@ every file, before anything is compressed:
   it is not there.
 - Shapes. A ``hashed_password`` key, a bcrypt hash, any JWT, a private key
   block, credentials inside a URL, an e-mail address outside the demo
-  domain, the CI runner's home directory and the markers of the
+  domain, the CI runner's or anyone's home directory, access tokens by
+  their issuers' prefixes and the markers of the
   verification fixtures the full seed adds (``fx-appr``, ``whsec_``).
 - Content the check cannot read. A body that does not decode, an archive
   that does not open and any PDF are findings themselves: the report PDFs
@@ -61,6 +62,23 @@ SHAPES: dict[str, re.Pattern[str]] = {
         r"(?<![A-Za-z0-9+.-])[0-9+.-]*+[A-Za-z][A-Za-z0-9+.-]*+://" r"[^\s/@:\"'<>]+:[^\s/@\"'<>]+@"
     ),
     "runner home path": re.compile(r"/home/runner\b"),
+    # Somebody's own machine: a home folder anywhere in a string, as a file
+    # path, after `file://` or in a Windows form. Not right after a name or
+    # path character, so `https://example.org/home/x/` is a web path and not
+    # matched. A system folder (`/var/lib/...`, `/usr/...`) says nothing
+    # about who ran the scan and is left alone.
+    "local home path": re.compile(
+        r"(?<![A-Za-z0-9._~%-])/(?:Users|home)/(?!runner\b)[A-Za-z0-9._-]+/"
+        r"|\b[A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/)[A-Za-z0-9._ -]+(?:\\|/)"
+    ),
+    # Access tokens by their issuers' fixed prefixes. Scanner output masks a
+    # matched secret; one that slipped through unmasked has one of these.
+    "AWS access key": re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    "payment API key": re.compile(r"\b[rs]k_live_[0-9A-Za-z]{16,}"),
+    "GitHub token": re.compile(r"\bgh[opsur]_[A-Za-z0-9]{36}\b|\bgithub_pat_[A-Za-z0-9_]{40,}"),
+    "GitLab token": re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}"),
+    "Slack token": re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}"),
+    "Google API key": re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
     "verification fixture marker": re.compile(r"fx-appr"),
     "webhook secret": re.compile(r"whsec_"),
 }
@@ -68,7 +86,7 @@ SHAPES: dict[str, re.Pattern[str]] = {
 # The last label must be letters: a package URL's `name@1.0.0` is not mail.
 # The local part is matched from the start of its run only, for the reason
 # given at "credentials in a URL".
-_EMAIL = re.compile(
+EMAIL = re.compile(
     r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]++@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])"
 )
 FOREIGN_EMAIL = "email outside the demo domain"
@@ -87,6 +105,13 @@ SHAPE_SAMPLES: dict[str, str] = {
     "private key": "-----BEGIN " + "RSA PRIVATE KEY-----",
     "credentials in a URL": "postgresql://" + "app:s3cret" + "@db.internal:5432/x",
     "runner home path": "/home/" + "runner/work/trusca/trusca/apps",
+    "local home path": "cloned into /Us" + "ers/someone/src/app",
+    "AWS access key": "AK" + "IA" + "Q3EXAMPLE7KEYID0",
+    "payment API key": "sk" + "_live_" + "0123456789abcdefABCD",
+    "GitHub token": "gh" + "p_" + "0123456789abcdefghijABCDEFGHIJ012345",
+    "GitLab token": "gl" + "pat-" + "0123456789abcdefABCD",
+    "Slack token": "xo" + "xb-" + "0123456789-abcdef",
+    "Google API key": "AI" + "za" + "Sy0123456789abcdefghijABCDEFGHIJ012",
     "verification fixture marker": "fx-" + "appr-pending",
     "webhook secret": "whsec" + "_0123456789abcdef",
     FOREIGN_EMAIL: "someone" + "@example.org",
@@ -95,7 +120,7 @@ SHAPE_SAMPLES: dict[str, str] = {
 
 def has_foreign_email(text: str) -> bool:
     """True when *text* holds an e-mail address outside the demo domain."""
-    return any(m.group(1).lower() != DEMO_EMAIL_DOMAIN for m in _EMAIL.finditer(text))
+    return any(m.group(1).lower() != DEMO_EMAIL_DOMAIN for m in EMAIL.finditer(text))
 
 
 def _rules() -> dict[str, Callable[[str], object]]:

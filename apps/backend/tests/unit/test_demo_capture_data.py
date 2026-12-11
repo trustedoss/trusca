@@ -180,6 +180,99 @@ def test_a_trimmed_sarif_loses_the_scanned_folder() -> None:
     assert "originalUriBaseIds" in document["runs"][0]
 
 
+# Fake tokens of each issuer's shape, built from pieces so this file does not
+# itself carry one.
+FAKE_TOKENS = {
+    "AWS access key": "AK" + "IA" + "Q3EXAMPLE7KEYID0",
+    "payment API key": "sk" + "_live_" + "0123456789abcdefABCD",
+    "GitHub token": "gh" + "p_" + "0123456789abcdefghijABCDEFGHIJ012345",
+    "GitLab token": "gl" + "pat-" + "0123456789abcdefABCD",
+}
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        # In the middle of a string, the way tool messages carry them.
+        "cloned into /Us" + "ers/someone/src/app before the scan",
+        "read /ho" + "me/builder/.cache/x",
+        "built in /ho" + "me/runner/work/app",
+        "see file:///ho" + "me/builder/x",
+        # Mid-string, so the check for a path at the start of a value does
+        # not see it.
+        "project at C:" + "\\Users\\someone\\app",
+    ],
+)
+def test_a_home_folder_inside_a_string_is_left_over(value: str) -> None:
+    assert check_trimmed(json.dumps({"message": value})) == ["an absolute path is left"]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://example.org/home/someone/page",
+        "installed under /var/lib/trustedoss/x and /usr/local/bin",
+    ],
+)
+def test_a_web_path_or_a_system_folder_is_not_a_home_folder(value: str) -> None:
+    assert check_trimmed(json.dumps({"message": value})) == []
+
+
+@pytest.mark.parametrize("name", sorted(FAKE_TOKENS))
+def test_an_access_token_is_left_over(name: str) -> None:
+    text = json.dumps({"message": f"key = {FAKE_TOKENS[name]}"})
+    assert check_trimmed(text) == ["an access token is left"]
+
+
+def _secret_sarif(match: str, **location: Any) -> dict[str, Any]:
+    return {
+        "runs": [
+            {
+                "results": [
+                    {
+                        "ruleId": "aws-access-key-id",
+                        "message": {
+                            "text": f"Artifact: app.py\nSeverity: CRITICAL\nMatch: {match}"
+                        },
+                        "locations": [
+                            {
+                                "physicalLocation": {
+                                    "artifactLocation": {"uri": "app.py"},
+                                    "region": {"startLine": 3, **location},
+                                }
+                            }
+                        ],
+                    }
+                ]
+            }
+        ]
+    }
+
+
+def test_a_trimmed_sarif_loses_the_copied_source_lines() -> None:
+    copied = {"text": "key = 'not masked here'"}
+    document = _secret_sarif(
+        'KEY = "********************"',
+        snippet=copied,
+        contextRegion={"startLine": 1, "snippet": copied},
+    )
+    region = trim_sarif(document)["runs"][0]["results"][0]["locations"][0]["physicalLocation"][
+        "region"
+    ]
+    assert region == {"startLine": 3}
+
+
+def test_a_secret_match_that_is_not_masked_is_refused() -> None:
+    # Not a token shape either, so only the mask check can refuse it.
+    document = _secret_sarif('KEY = "plainly-visible-value-123"')
+    with pytest.raises(ValueError, match="not masked: aws-access-key-id"):
+        trim_sarif(document)
+
+
+def test_a_masked_secret_match_passes() -> None:
+    assert data_trim.unmasked_matches(_secret_sarif('KEY = "****************"')) == []
+
+
 def test_a_sarif_path_elsewhere_is_refused() -> None:
     document = {"runs": [{"results": [{"message": {"text": "see file:///etc/passwd"}}]}]}
     with pytest.raises(ValueError, match="absolute path"):

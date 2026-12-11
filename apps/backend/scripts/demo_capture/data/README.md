@@ -51,11 +51,14 @@ Each output was then passed through `python -m scripts.demo_capture.data_trim`
   the commit's version, since cdxgen reported `latest` or no version, and
   `metadata` keeps only the timestamp and the generator's name and version.
 - SARIF documents lose `originalUriBaseIds`, the absolute path of the
-  scanned folder. Result paths are relative to the repository root. Trivy
-  masks matched secret values with `*` itself.
+  scanned folder, and any `snippet` or `contextRegion`, which copy source
+  lines. Result paths are relative to the repository root. Trivy masks
+  matched secret values with `*` itself; `data_trim` refuses a secret
+  finding whose `Match:` line is not masked.
 
-`data_trim` refuses to write a file that still holds an e-mail address or an
-absolute path. The capture's leak check (`leak_check.py`) checks the bundle
+`data_trim` refuses to write a file that still holds an e-mail address, an
+absolute path or a home folder anywhere in a string, or an access token of a
+known issuer's shape. The capture's leak check (`leak_check.py`) checks the bundle
 built from these files again.
 
 The advisory links Trivy attaches to each finding are cut down at capture

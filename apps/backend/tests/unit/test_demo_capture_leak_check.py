@@ -249,7 +249,7 @@ def test_the_run_rules_match_what_their_plain_forms_match() -> None:
         assert bool(SHAPES["credentials in a URL"].search(text)) == bool(
             plain_credentials.search(text)
         ), text
-        assert [m.group(1) for m in leak_check._EMAIL.finditer(text)] == [
+        assert [m.group(1) for m in leak_check.EMAIL.finditer(text)] == [
             m.group(1) for m in plain_email.finditer(text)
         ], text
 
@@ -277,3 +277,20 @@ def test_a_long_base64_run_is_checked_quickly() -> None:
     started = time.monotonic()
     assert _rules({"status": 200, "body_text": body}) == set()
     assert time.monotonic() - started < 2
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("cloned into /Us" + "ers/someone/src/app", True),
+        ("see file:///ho" + "me/builder/x", True),
+        ("project at C:" + "\\Users\\someone\\app", True),
+        ('{"p": "C:' + '\\\\Users\\\\someone\\\\app"}', True),
+        ("project at C:" + "/Users/someone/app", True),
+        ("https://example.org/home/someone/page", False),
+        ("/var/lib/trustedoss/security-checks/x", False),
+        ("/ho" + "me/runner/work/app", False),
+    ],
+)
+def test_a_home_folder_is_found_anywhere_in_a_string(text: str, found: bool) -> None:
+    assert ("local home path" in _rules(dict(CLEAN, body_text=text))) is found
