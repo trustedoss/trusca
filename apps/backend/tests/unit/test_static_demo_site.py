@@ -28,6 +28,8 @@ DOCS_CONFIG = REPO_ROOT / "docs-site" / "docusaurus.config.ts"
 PATHS_TS = REPO_ROOT / "apps" / "frontend" / "tests" / "static-demo" / "paths.ts"
 REPO = "owner/repo"
 BASE = "/trusca/"
+SHA = "a" * 40
+TAG_OBJECT = "b" * 40
 
 
 def _load() -> Any:
@@ -64,7 +66,12 @@ class FakeGh:
         self.releases = releases
         self.assets = assets
         self.calls: list[list[str]] = []
-        self.refs: set[str] = set()
+        #: tag -> "commit <sha>" or "tag <sha>" (an annotated tag's object)
+        self.refs: dict[str, str] = {}
+        #: annotated tag object sha -> what it points at
+        self.tag_objects: dict[str, str] = {}
+        #: tags whose bundle's provenance does not verify
+        self.unverified: set[str] = set()
         self.release_fail = 0
 
     def __call__(self, args: Sequence[str]) -> tuple[int, str, str]:
@@ -90,8 +97,19 @@ class FakeGh:
         if args[0] == "api" and "/git/ref/tags/" in args[1]:
             tag = args[1].rsplit("/", 1)[1]
             if tag in self.refs:
-                return 0, f"refs/tags/{tag}\n", ""
+                return 0, f"{self.refs[tag]}\n", ""
             return 1, "", "gh: Not Found (HTTP 404)"
+        if args[0] == "api" and "/git/tags/" in args[1]:
+            sha = args[1].rsplit("/", 1)[1]
+            if sha in self.tag_objects:
+                return 0, f"{self.tag_objects[sha]}\n", ""
+            return 1, "", "gh: Not Found (HTTP 404)"
+        if args[:2] == ["attestation", "verify"]:
+            assert Path(args[2]).is_file(), "verified before it was downloaded"
+            tag = args[args.index("--source-ref") + 1].removeprefix("refs/tags/")
+            if tag in self.unverified:
+                return 1, "", "Error: verifying with issuer\nError: no matching attestations"
+            return 0, "", ""
         if args[0] == "api" and "/releases/tags/" in args[1]:
             tag = args[1].rsplit("/", 1)[1]
             for r in self.releases:
@@ -232,36 +250,85 @@ def test_package_refuses_a_tag_that_is_not_a_folder_name(tmp_path: Path, tag: st
 # --- target -------------------------------------------------------------------
 
 
-def test_target_attaches_only_a_published_release_tag() -> None:
+def test_target_attaches_a_published_release_tag_at_its_commit() -> None:
     gh = FakeGh([release("v1.2.3", "2026-12-01T00:00:00Z")], {})
-    gh.refs.add("v1.2.3")
-    assert site.attach_target("v1.2.3", REPO, gh) == (
-        True,
-        "v1.2.3",
-        "the release v1.2.3 is published",
-    )
+    gh.refs["v1.2.3"] = f"commit {SHA}"
+    target = site.attach_target("v1.2.3", REPO, gh, run_ref="refs/tags/v1.2.3")
+    assert target == site.Target(True, "v1.2.3", SHA, f"the release v1.2.3 is published, at {SHA}")
+
+
+def test_target_peels_an_annotated_tag_to_its_commit() -> None:
+    """The package step compares HEAD with the commit, not with the name: a
+    branch called v1.2.3 must not pass for the tag."""
+    gh = FakeGh([release("v1.2.3", "2026-12-01T00:00:00Z")], {})
+    gh.refs["v1.2.3"] = f"tag {TAG_OBJECT}"
+    gh.tag_objects[TAG_OBJECT] = f"commit {SHA}"
+    target = site.attach_target("v1.2.3", REPO, gh, run_ref="refs/tags/v1.2.3")
+    assert (target.attach, target.commit) == (True, SHA)
 
 
 @pytest.mark.parametrize(
-    ("ref", "releases", "refs", "reason"),
+    ("answer", "message"),
     [
-        ("main", [], set(), "not a vX.Y.Z tag"),
-        ("v1.2.3; rm -rf /", [], set(), "not a vX.Y.Z tag"),
-        ("v1.2", [], set(), "not a vX.Y.Z tag"),
-        ("v1.2.3", [], set(), "there is no tag v1.2.3"),
-        ("v1.2.3", [], {"v1.2.3"}, "has no GitHub Release"),
-        ("v1.2.3", [release("v1.2.3", "", draft=True)], {"v1.2.3"}, "still a draft"),
-        ("v1.2.3", [release("v1.2.3", "x", prerelease=True)], {"v1.2.3"}, "a prerelease"),
+        (f"tree {SHA}", "points at a tree"),
+        ("commit nothex", "unexpected"),
+        ("", "unexpected"),
+    ],
+)
+def test_target_refuses_a_tag_that_is_not_a_commit(answer: str, message: str) -> None:
+    gh = FakeGh([release("v1.2.3", "2026-12-01T00:00:00Z")], {})
+    gh.refs["v1.2.3"] = answer
+    with pytest.raises(site.SiteError, match=message):
+        site.attach_target("v1.2.3", REPO, gh, run_ref="refs/tags/v1.2.3")
+
+
+def test_target_refuses_a_tag_object_loop() -> None:
+    gh = FakeGh([], {})
+    gh.refs["v1.2.3"] = f"tag {TAG_OBJECT}"
+    gh.tag_objects[TAG_OBJECT] = f"tag {TAG_OBJECT}"
+    with pytest.raises(site.SiteError, match="nested"):
+        site.resolve_tag(REPO, "v1.2.3", gh)
+
+
+def test_target_fails_when_a_tag_object_cannot_be_read() -> None:
+    gh = FakeGh([], {})
+    gh.refs["v1.2.3"] = f"tag {TAG_OBJECT}"
+    with pytest.raises(site.SiteError, match="reading the tag object"):
+        site.resolve_tag(REPO, "v1.2.3", gh)
+
+
+@pytest.mark.parametrize(
+    ("ref", "releases", "tagged", "run_ref", "reason"),
+    [
+        ("main", [], False, "refs/heads/main", "not a vX.Y.Z tag"),
+        ("v1.2.3; rm -rf /", [], False, "refs/tags/v1.2.3", "not a vX.Y.Z tag"),
+        ("v1.2", [], False, "refs/tags/v1.2", "not a vX.Y.Z tag"),
+        ("v1.2.3", [], False, "refs/tags/v1.2.3", "there is no tag v1.2.3"),
+        ("v1.2.3", [], True, "refs/tags/v1.2.3", "has no GitHub Release"),
+        ("v1.2.3", [release("v1.2.3", "", draft=True)], True, "refs/tags/v1.2.3", "still a draft"),
+        (
+            "v1.2.3",
+            [release("v1.2.3", "x", prerelease=True)],
+            True,
+            "refs/tags/v1.2.3",
+            "a prerelease",
+        ),
+        # A run on a branch carries that branch's workflow: never attached.
+        ("v1.2.3", [release("v1.2.3", "x")], True, "refs/heads/main", "not on refs/tags/v1.2.3"),
+        ("v1.2.3", [release("v1.2.3", "x")], True, "refs/heads/v1.2.3", "dispatch it with --ref"),
+        ("v1.2.3", [release("v1.2.3", "x")], True, "refs/tags/v1.2.4", "not on refs/tags/v1.2.3"),
+        ("v1.2.3", [release("v1.2.3", "x")], True, "", "this run is on no ref"),
     ],
 )
 def test_target_keeps_everything_else_as_an_artifact(
-    ref: str, releases: list[dict[str, Any]], refs: set[str], reason: str
+    ref: str, releases: list[dict[str, Any]], tagged: bool, run_ref: str, reason: str
 ) -> None:
     gh = FakeGh(releases, {})
-    gh.refs |= refs
-    attach, tag, why = site.attach_target(ref, REPO, gh)
-    assert (attach, tag) == (False, "preview")
-    assert reason in why
+    if tagged:
+        gh.refs[ref] = f"commit {SHA}"
+    target = site.attach_target(ref, REPO, gh, run_ref=run_ref)
+    assert (target.attach, target.data_tag, target.commit) == (False, "preview", "")
+    assert reason in target.reason
 
 
 def test_target_fails_on_a_lookup_error_rather_than_guessing() -> None:
@@ -269,22 +336,23 @@ def test_target_fails_on_a_lookup_error_rather_than_guessing() -> None:
         return 1, "", "HTTP 500: Internal Server Error"
 
     with pytest.raises(site.SiteError, match="looking up the tag"):
-        site.attach_target("v1.2.3", REPO, gh)
+        site.attach_target("v1.2.3", REPO, gh, run_ref="refs/tags/v1.2.3")
 
 
 def test_target_command_writes_the_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     gh = FakeGh([release("v1.2.3", "2026-12-01T00:00:00Z")], {})
-    gh.refs.add("v1.2.3")
+    gh.refs["v1.2.3"] = f"commit {SHA}"
     outputs, summary = tmp_path / "out", tmp_path / "summary"
     monkeypatch.setenv("GITHUB_OUTPUT", str(outputs))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    assert site.main(["target", "--ref", "v1.2.3", "--repo", REPO], gh=gh) == 0
-    assert outputs.read_text() == "attach=true\ndata_tag=v1.2.3\n"
+    argv = ["target", "--ref", "v1.2.3", "--repo", REPO, "--run-ref", "refs/tags/v1.2.3"]
+    assert site.main(argv, gh=gh) == 0
+    assert outputs.read_text() == f"attach=true\ndata_tag=v1.2.3\ncommit={SHA}\n"
     assert "attached to the release" in summary.read_text()
 
     outputs.unlink()
     assert site.main(["target", "--ref", "main", "--repo", REPO], gh=gh) == 0
-    assert outputs.read_text() == "attach=false\ndata_tag=preview\n"
+    assert outputs.read_text() == "attach=false\ndata_tag=preview\ncommit=\n"
 
 
 # --- install -------------------------------------------------------------------
@@ -418,24 +486,189 @@ def test_install_refuses_a_bundle_built_for_another_site(tmp_path: Path, build: 
     )
     result = site.install(REPO, build, BASE, "", gh)
     assert result.tag is None
-    assert "built for /old/demo/, which is not under the site's /trusca/" in result.summary()
+    assert "built for /old/demo/, not for /trusca/demo/" in result.summary()
 
 
-def test_install_never_replaces_the_site_root_or_a_docs_page(tmp_path: Path, build: Path) -> None:
-    for base_path, message in (
-        ("/trusca/", "not under the site's"),
-        ("/trusca/docs/", "already has docs/"),
-    ):
-        (build / "docs").mkdir(exist_ok=True)
-        tag = f"v1.0.{len(base_path)}"
-        gh = FakeGh(
-            [release(tag, "2026-11-01T00:00:00Z")],
-            {tag: packed(tmp_path, tag, base_path=base_path)},
-        )
-        result = site.install(REPO, build, BASE, "", gh)
-        assert result.tag is None
-        assert message in result.summary()
+@pytest.mark.parametrize(
+    "base_path", ["/trusca/", "/trusca/docs/", "/trusca/demo/x/", "/trusca/demo"]
+)
+def test_install_unpacks_only_into_the_demo_folder(
+    tmp_path: Path, build: Path, base_path: str
+) -> None:
+    """Any other folder could replace the site root or a documentation page."""
+    (build / "docs").mkdir()
+    gh = FakeGh(
+        [release("v1.0.0", "2026-11-01T00:00:00Z")],
+        {"v1.0.0": packed(tmp_path, "v1.0.0", base_path=base_path)},
+    )
+    result = site.install(REPO, build, BASE, "", gh)
+    assert result.tag is None
+    assert f"built for {base_path}, not for /trusca/demo/" in result.summary()
+    assert sorted(p.name for p in build.iterdir()) == ["docs", "index.html"]
     assert (build / "index.html").read_text() == "docs"
+
+
+def test_install_never_overwrites_an_existing_demo_folder(tmp_path: Path, build: Path) -> None:
+    (build / "demo").mkdir()
+    (build / "demo" / "page.html").write_text("docs page", encoding="utf-8")
+    gh = FakeGh([release("v1.0.0", "2026-11-01T00:00:00Z")], {"v1.0.0": packed(tmp_path, "v1.0.0")})
+    result = site.install(REPO, build, BASE, "", gh)
+    assert result.tag is None
+    assert "already has demo/" in result.summary()
+    assert (build / "demo" / "page.html").read_text() == "docs page"
+
+
+def test_install_orders_releases_by_version_not_by_date(tmp_path: Path, build: Path) -> None:
+    """Re-publishing an old release's notes later must not make it the demo."""
+    gh = FakeGh(
+        [
+            release("v1.10.0", "2026-11-01T00:00:00Z"),
+            release("v1.9.0", "2026-12-05T00:00:00Z"),
+            release("nightly", "2026-12-09T00:00:00Z"),
+        ],
+        {
+            "v1.10.0": packed(tmp_path, "v1.10.0"),
+            "v1.9.0": packed(tmp_path, "v1.9.0"),
+            "nightly": packed(tmp_path, "nightly"),
+        },
+    )
+    result = site.install(REPO, build, BASE, "", gh)
+    assert (result.tag, result.latest) == ("v1.10.0", "v1.10.0")
+    assert [r.tag for r in site.list_releases(REPO, gh)] == ["v1.10.0", "v1.9.0"]
+
+
+def test_install_verifies_provenance_before_unpacking(tmp_path: Path, build: Path) -> None:
+    gh = FakeGh(
+        [release("v1.0.0", "2026-11-01T00:00:00Z"), release("v1.1.0", "2026-12-01T00:00:00Z")],
+        {"v1.0.0": packed(tmp_path, "v1.0.0"), "v1.1.0": packed(tmp_path, "v1.1.0")},
+    )
+    gh.unverified.add("v1.1.0")
+    result = site.install(REPO, build, BASE, "", gh)
+    assert result.tag == "v1.0.0"
+    assert not (build / "demo" / "data" / "v1.1.0").exists()
+    assert (
+        "skipped `v1.1.0`: the provenance of the bundle of v1.1.0 does not verify: "
+        "Error: no matching attestations" in result.summary()
+    )
+    verify = [c for c in gh.calls if c[:2] == ["attestation", "verify"]]
+    assert verify[0][3:] == [
+        "--repo",
+        REPO,
+        "--signer-workflow",
+        f"{REPO}/.github/workflows/demo-bundle.yml",
+        "--source-ref",
+        "refs/tags/v1.1.0",
+        "--deny-self-hosted-runners",
+    ]
+    assert verify[0][2].endswith("trusca-static-demo-v1.1.0.tar.gz")
+
+
+def test_install_fails_on_a_pinned_bundle_that_does_not_verify(tmp_path: Path, build: Path) -> None:
+    gh = FakeGh(
+        [release("v1.0.0", "2026-11-01T00:00:00Z"), release("v1.1.0", "2026-12-01T00:00:00Z")],
+        {"v1.0.0": packed(tmp_path, "v1.0.0"), "v1.1.0": packed(tmp_path, "v1.1.0")},
+    )
+    gh.unverified.add("v1.0.0")
+    with pytest.raises(site.SiteError, match="provenance of the bundle of v1.0.0 does not verify"):
+        site.install(REPO, build, BASE, "v1.0.0", gh)
+    assert not (build / "demo").exists()
+
+
+def _gzip_of(files: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
+
+
+def _corrupt(archive: bytes) -> bytes:
+    damaged = bytearray(archive)
+    for i in range(30, len(damaged) - 20):
+        damaged[i] ^= 0x55
+    return bytes(damaged)
+
+
+def _with_archive(tag: str, archive: bytes) -> dict[str, bytes]:
+    name = site.asset_name(tag)
+    digest = site.hashlib.sha256(archive).hexdigest()
+    return {name: archive, f"{name}.sha256": f"{digest}  {name}\n".encode()}
+
+
+def _site_files(tag: str, manifest: bytes) -> dict[str, bytes]:
+    return {
+        "index.html": b"<!doctype html>",
+        f"data/{tag}/manifest.json": b"{}",
+        "static-demo.json": manifest,
+    }
+
+
+@pytest.mark.parametrize(
+    ("assets", "message"),
+    [
+        # A checksum that matches a stream that is not gzip.
+        (lambda tag: _with_archive(tag, b"not a gzip stream"), "ReadError: not a gzip file"),
+        # A corrupt deflate stream behind a good header.
+        (lambda tag: _with_archive(tag, _corrupt(_gzip_of(_site_files(tag, b"{}")))), "zlib error"),
+        # Truncated: the gzip header is fine, the rest is gone.
+        (lambda tag: _with_archive(tag, _gzip_of({"index.html": b"x" * 4096})[:40]), "EOFError"),
+        # The site manifest is not UTF-8.
+        (
+            lambda tag: _with_archive(tag, _gzip_of(_site_files(tag, b"\xff\xfe{"))),
+            "UnicodeDecodeError",
+        ),
+        # The checksum file is not UTF-8.
+        (
+            lambda tag: {
+                **_with_archive(tag, _gzip_of(_site_files(tag, b"{}"))),
+                f"{site.asset_name(tag)}.sha256": b"\xff\xfe",
+            },
+            "UnicodeDecodeError",
+        ),
+        # A file where the archive later needs a folder.
+        (
+            lambda tag: _with_archive(
+                tag, _gzip_of({"index.html": b"x", "index.html/inner": b"y"})
+            ),
+            "NotADirectoryError",
+        ),
+    ],
+)
+def test_install_skips_a_bundle_it_cannot_read(
+    tmp_path: Path, build: Path, assets: Any, message: str
+) -> None:
+    """A damaged archive is one more reason to fall back, not a failed deploy."""
+    gh = FakeGh(
+        [release("v1.0.0", "2026-11-01T00:00:00Z"), release("v1.1.0", "2026-12-01T00:00:00Z")],
+        {"v1.0.0": packed(tmp_path, "v1.0.0"), "v1.1.0": assets("v1.1.0")},
+    )
+    result = site.install(REPO, build, BASE, "", gh)
+    assert result.tag == "v1.0.0"
+    assert "skipped `v1.1.0`: the bundle of v1.1.0 could not be read: " in result.summary()
+    assert message in result.summary()
+    assert (build / "demo" / "data" / "v1.0.0").is_dir()
+
+
+def test_install_skips_a_bundle_the_tar_filter_refuses(
+    tmp_path: Path, build: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = site.safe_extract
+
+    def refusing(archive: Path, dest: Path) -> None:
+        if "v1.1.0" in archive.name:
+            raise tarfile.FilterError("refused by the data filter")
+        real(archive, dest)
+
+    monkeypatch.setattr(site, "safe_extract", refusing)
+    gh = FakeGh(
+        [release("v1.0.0", "2026-11-01T00:00:00Z"), release("v1.1.0", "2026-12-01T00:00:00Z")],
+        {"v1.0.0": packed(tmp_path, "v1.0.0"), "v1.1.0": packed(tmp_path, "v1.1.0")},
+    )
+    result = site.install(REPO, build, BASE, "", gh)
+    assert result.tag == "v1.0.0"
+    assert "could not be read: FilterError: refused by the data filter" in result.summary()
 
 
 def test_install_retries_the_listing_then_fails(tmp_path: Path, build: Path) -> None:
@@ -471,6 +704,26 @@ def test_package_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     assert (out / "trusca-static-demo-preview.tar.gz").is_file()
     assert "Packed `trusca-static-demo-preview.tar.gz`" in summary.read_text()
     assert site.main(["package", "--site", str(root), "--tag", "v1.0.0", "--out", str(out)]) == 1
+
+
+def test_package_checks_the_checkout_is_at_the_release_commit(tmp_path: Path) -> None:
+    root = make_site(tmp_path / "site", "v1.2.3")
+    assert site.package(root, "v1.2.3", tmp_path / "ok", commit=SHA, head=lambda: SHA).is_file()
+    with pytest.raises(site.SiteError, match=f"not at the release commit {SHA}"):
+        site.package(root, "v1.2.3", tmp_path / "bad", commit=SHA, head=lambda: "c" * 40)
+    with pytest.raises(site.SiteError, match="not a commit SHA"):
+        site.package(root, "v1.2.3", tmp_path / "bad", commit="v1.2.3", head=lambda: SHA)
+    assert not (tmp_path / "bad").exists()
+
+
+def test_package_command_reads_head_from_git(tmp_path: Path) -> None:
+    """Without --commit nothing is asked of git; with it, the real HEAD."""
+    root = make_site(tmp_path / "site", "preview")
+    head = site.git_head()
+    assert site.SHA_RE.fullmatch(head)
+    argv = ["package", "--site", str(root), "--tag", "preview", "--out", str(tmp_path / "out")]
+    assert site.main([*argv, "--commit", head]) == 0
+    assert site.main([*argv, "--commit", "0" * 40]) == 1
 
 
 # --- safe extraction -----------------------------------------------------------

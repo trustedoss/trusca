@@ -103,6 +103,16 @@ def test_the_build_walks_and_packs_what_it_uploads() -> None:
     assert "apps/frontend/tests/static-demo/.output/dist" in pack_step["run"]
     assert steps(job)[upload].get("if", "success()") == "success()"
     assert steps(job)[upload]["with"]["name"] == "${{ inputs.artifact }}"
+    # A release build packs only at the commit the tag resolved to.
+    assert pack_step["env"]["COMMIT"] == "${{ inputs.commit }}"
+    assert '--commit "$COMMIT"' in pack_step["run"]
+    # The run's own commit, never a ref chosen by an input: a checkout of an
+    # input-named ref in a run that can write the default branch's cache is
+    # what CodeQL's actions/cache-poisoning/poisonable-step reports.
+    checkout = steps(job)[0]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"] == {"persist-credentials": False}
+    assert "ref" not in load(BUILD)["on"]["workflow_call"]["inputs"]
 
 
 def test_the_bundle_workflow_runs_on_releases_and_by_hand_only() -> None:
@@ -120,26 +130,52 @@ def test_only_the_attach_job_writes_and_only_for_a_published_tag() -> None:
     }
     assert writers == {"attach"}
     attach = jobs["attach"]
-    assert attach["permissions"] == {"contents": "write", "actions": "write"}
+    assert attach["permissions"] == {
+        "contents": "write",
+        "actions": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
     assert set(attach["needs"]) == {"target", "build"}
     condition = attach["if"]
     assert "needs.target.outputs.attach == 'true'" in condition
     assert "startsWith(needs.target.outputs.data_tag, 'v')" in condition
-    assert jobs["build"]["with"]["data_tag"] == "${{ needs.target.outputs.data_tag }}"
-    target_run = steps(jobs["target"])[-1]["run"]
+    # Only a run on the tag itself, never one dispatched on a branch.
+    assert "github.ref == format('refs/tags/{0}', needs.target.outputs.data_tag)" in condition
+    # The build packs only at the tag's commit, not at whatever the name means.
+    assert jobs["build"]["with"] == {
+        "commit": "${{ needs.target.outputs.commit }}",
+        "data_tag": "${{ needs.target.outputs.data_tag }}",
+    }
+    target = jobs["target"]
+    assert set(target["outputs"]) == {"attach", "data_tag", "commit"}
+    assert steps(target)[0]["with"]["persist-credentials"] is False
+    target_run = steps(target)[-1]["run"]
     assert "static_demo_site.py target" in target_run
+    assert '--run-ref "$GITHUB_REF"' in target_run
 
 
-def test_the_attach_uploads_then_redeploys_the_docs() -> None:
+def test_the_attach_signs_uploads_then_redeploys_the_docs() -> None:
     attach = load(BUNDLE)["jobs"]["attach"]
     runs = [str(step.get("run", "")) for step in steps(attach)]
+    uses = [str(step.get("uses", "")) for step in steps(attach)]
+    check = next(i for i, run in enumerate(runs) if "sha256sum -c" in run)
+    attest = next(i for i, u in enumerate(uses) if u.startswith("actions/attest-build-provenance@"))
     upload = next(i for i, run in enumerate(runs) if "gh release upload" in run)
     dispatch = next(i for i, run in enumerate(runs) if "gh workflow run docs.yml" in run)
-    assert upload < dispatch
-    assert "sha256sum -c" in runs[upload]
-    # The asset names the deploy looks for.
+    assert check < attest < upload < dispatch
     prefix = _script().ASSET_PREFIX
+    subject = steps(attach)[attest]["with"]["subject-path"]
+    assert subject.endswith(f"/{prefix}${{{{ needs.target.outputs.data_tag }}}}.tar.gz")
+    # The asset names the deploy looks for.
     assert f'name="{prefix}${{TAG}}.tar.gz"' in runs[upload]
+    # The old checksum goes first, then the archive, then its checksum: a
+    # deploy in between sees an archive without one and skips it.
+    script = runs[upload]
+    delete = script.index('gh release delete-asset "$TAG" "$name.sha256"')
+    tar = script.index('gh release upload "$TAG" "$name" --clobber')
+    sha = script.index('gh release upload "$TAG" "$name.sha256" --clobber')
+    assert delete < tar < sha
     download = steps(attach)[0]
     assert download["uses"].startswith("actions/download-artifact@")
     build_default = load(BUILD)["on"]["workflow_call"]["inputs"]["artifact"]["default"]
@@ -154,13 +190,37 @@ def test_the_release_builds_the_demo_after_the_reveal() -> None:
     assert job["uses"] == BUNDLE_REF
     assert set(job["needs"]) == {"release", "release-gate"}
     assert job["with"] == {"ref": "${{ needs.release.outputs.tag }}"}
-    assert job["permissions"] == {"contents": "write", "actions": "write"}
+    # A reusable workflow gets no more than its caller grants.
+    assert job["permissions"] == {
+        "contents": "write",
+        "actions": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
     gate_runs = [str(step.get("run", "")) for step in steps(release["jobs"]["release-gate"])]
     assert any("gh release edit" in run and "--draft=false" in run for run in gate_runs)
 
 
+def test_the_provenance_signer_is_the_workflow_the_deploy_verifies() -> None:
+    """`gh attestation verify --signer-workflow` names the workflow whose job
+    ran the attest step. Only demo-bundle.yml's attach job does, so a pull
+    request (static-demo-build.yml through ci.yml) never signs anything."""
+    signers = []
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for job_id, job in (load(path.name).get("jobs") or {}).items():
+            for step in steps(job):
+                if str(step.get("uses", "")).startswith("actions/attest-build-provenance@"):
+                    if "static-demo" in str(step.get("with", {}).get("subject-path", "")):
+                        signers.append(f"{path.name}:{job_id}")
+    assert signers == [f"{BUNDLE}:attach"]
+    assert _script().SIGNER_WORKFLOW == f".github/workflows/{BUNDLE}"
+
+
 def test_the_docs_deploy_adds_the_demo_between_build_and_upload() -> None:
     build = load("docs.yml")["jobs"]["build"]
+    # Reading attestations is all the verify step adds to a read-only job.
+    assert build["permissions"] == {"contents": "read", "attestations": "read"}
+    assert steps(build)[0]["with"]["persist-credentials"] is False
     names = [step.get("name") or step.get("uses", "") for step in steps(build)]
     site = names.index("Build site")
     demo = names.index("Add the static demo from a release")

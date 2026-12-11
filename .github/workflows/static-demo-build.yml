@@ -33,8 +33,8 @@ name: Static demo build
 on:
   workflow_call:
     inputs:
-      ref:
-        description: "Commit, branch or tag to build. Empty: the caller's commit."
+      commit:
+        description: "For a release: the commit SHA the checkout must be at before packing."
         type: string
         required: false
         default: ""
@@ -89,10 +89,11 @@ jobs:
       REDIS_URL: redis://localhost:6379/0
       APP_ENV: demo
     steps:
+      # The calling run's own commit. No input chooses what is checked out:
+      # a release is built from a run on its tag (demo-bundle.yml).
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
-          # Empty means the commit the calling workflow runs on.
-          ref: ${{ inputs.ref }}
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
@@ -272,14 +273,17 @@ jobs:
 
       # Only a build that passed every check is packed and uploaded. On a
       # refusal the capture deletes its folder and prints rule and file names
-      # only.
+      # only. For a release, packing refuses unless the checkout is at the
+      # tag's commit.
       - name: Package the static demo
         env:
           DATA_TAG: ${{ inputs.data_tag }}
+          COMMIT: ${{ inputs.commit }}
         run: |
           python scripts/ci/static_demo_site.py package \
             --site apps/frontend/tests/static-demo/.output/dist \
             --tag "$DATA_TAG" \
+            --commit "$COMMIT" \
             --out "$RUNNER_TEMP/static-demo-site"
 
       - name: Upload the static demo

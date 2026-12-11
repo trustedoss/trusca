@@ -35,6 +35,7 @@ WORKFLOWS = (
     # release and published with the documentation site.
     ".github/workflows/demo-bundle.yml",
     ".github/workflows/static-demo-build.yml",
+    ".github/workflows/docs.yml",
 )
 
 # `uses:` values, ignoring local composite actions (`./.github/actions/...`),

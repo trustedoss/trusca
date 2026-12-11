@@ -102,21 +102,29 @@ screens that have not been released.
    fails the walk. This is the same workflow every pull request runs as
    `static-demo-capture`, so a green pull request has already passed it.
 2. The walked build is attached to the release as
-   `trusca-static-demo-X.Y.Z.tar.gz` with a `.sha256` beside it. Only a
-   `vX.Y.Z` tag whose release is published gets an attachment; any other ref
-   keeps the bundle as a workflow artifact.
-3. The job then starts `docs.yml`, which unpacks the newest published release
-   that has a bundle into the site. The data sits under
+   `trusca-static-demo-X.Y.Z.tar.gz` with a `.sha256` beside it, and its build
+   provenance is signed as an artifact attestation. Only a `vX.Y.Z` tag whose
+   release is published gets an attachment, and only from a run on that tag;
+   any other run keeps the bundle as a workflow artifact. Before packing, the
+   build checks that it is at the commit the tag points at, so a branch with
+   the same name is never published instead.
+3. The job then starts `docs.yml`, which takes the published release with the
+   highest version that has a bundle and unpacks it into the site. A bundle is
+   unpacked only after `gh attestation verify` confirms that `demo-bundle.yml`
+   in this repository signed it from `refs/tags/vX.Y.Z`; one that does not
+   verify is skipped for the release before it. The data sits under
    `demo/data/X.Y.Z/`, so a page cached from the previous release never reads
    the new release's data.
 
 The demo cannot hold a release back: by the time it runs, the release is
 public. If the job fails, the release run shows it red and the site keeps the
 previous release's demo, because `docs.yml` falls back to the newest release
-that has a bundle. Fix the cause and build it again for the same tag:
+that has a bundle. Fix the cause and build it again for the same tag. Run it
+on the tag (`--ref`): a run on a branch builds the bundle but does not attach
+it.
 
 ```bash
-gh workflow run demo-bundle.yml -f ref=vX.Y.Z
+gh workflow run demo-bundle.yml --ref vX.Y.Z -f ref=vX.Y.Z
 ```
 
 Every documentation deploy writes to its job summary which release's demo it

@@ -947,16 +947,21 @@ jobs:
   # redeploy the site with it (demo-bundle.yml). Its failure cannot hold the
   # release back, because the release is already public by then; this job
   # turns red and the documentation site keeps the previous release's demo
-  # until `gh workflow run demo-bundle.yml -f ref=<tag>` succeeds.
+  # until `gh workflow run demo-bundle.yml --ref <tag> -f ref=<tag>` succeeds.
+  # A release run dispatched on a branch builds the demo but does not attach
+  # it (only a run on the tag does), so the same command attaches it then.
   # ===========================================================================
   static-demo:
     name: static demo bundle
     needs: [release, release-gate]
-    # contents:write attaches the asset; actions:write dispatches docs.yml.
-    # demo-bundle.yml grants them to its attach job only.
+    # contents:write attaches the asset, actions:write dispatches docs.yml,
+    # id-token and attestations sign its provenance. demo-bundle.yml grants
+    # them to its attach job only.
     permissions:
       contents: write
       actions: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/demo-bundle.yml
     with:
       ref: ${{ needs.release.outputs.tag }}

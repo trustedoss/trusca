@@ -18,18 +18,25 @@ they can be tested; the workflows only call these commands.
 
 ``target``
     Says whether a ref may have the bundle attached: only a ``vX.Y.Z`` tag
-    that exists and whose GitHub Release is published. Anything else builds
-    the bundle for inspection only, with the data folder ``preview``.
+    that exists, whose GitHub Release is published, and that the run itself
+    is on. The tag is resolved to its commit (through an annotated tag object
+    if there is one), and ``package`` refuses to pack unless the checkout is
+    at that commit, so a branch with the same name as the tag cannot stand in
+    for it. Anything else builds the bundle for inspection
+    only, with the data folder ``preview``.
 
 ``install``
     Picks the release whose bundle the documentation deploy carries: the
-    newest published release that has one, or the one named by the
-    ``DEMO_BUNDLE_TAG`` repository variable (``none`` leaves the demo out).
-    A bundle that fails to download or check is skipped for the next older
-    one, except a pinned one, which fails the deploy: a pin is a rollback, and
-    quietly serving something else would undo it. The outcome is always
-    written to the job summary, and a demo that is missing or older than the
-    latest release is a warning annotation.
+    published release with the highest version that has one, or the one
+    named by the ``DEMO_BUNDLE_TAG`` repository variable (``none`` leaves the
+    demo out). Before a bundle is unpacked its build provenance is verified:
+    signed by demo-bundle.yml in this repository, from ``refs/tags/<tag>``,
+    on a GitHub-hosted runner. A bundle that fails to download, verify, read
+    or check is skipped for the next lower version, except a pinned one,
+    which fails the deploy: a pin is a rollback, and quietly serving
+    something else would undo it. The outcome is always written to the job
+    summary, and a demo that is missing or older than the latest release is
+    a warning annotation.
 """
 
 from __future__ import annotations
@@ -56,6 +63,15 @@ NO_DEMO = "none"
 RELEASE_TAG_RE = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 DATA_TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 BASE_URL_RE = re.compile(r'^\s*baseUrl:\s*"([^"]*)"', re.M)
+SHA_RE = re.compile(r"[0-9a-f]{40}")
+#: The demo's folder under the documentation site; tests/static-demo/paths.ts
+#: (STATIC_DEMO_SITE_FOLDER) builds for the same one.
+SITE_FOLDER = "demo"
+#: The workflow whose job runs actions/attest-build-provenance. For a reusable
+#: workflow the signer is the workflow that uses the attest action, not the
+#: top-level caller (GitHub's "artifact attestations and reusable workflows"
+#: guide), so this stays demo-bundle.yml when release.yml calls it.
+SIGNER_WORKFLOW = ".github/workflows/demo-bundle.yml"
 
 
 class SiteError(Exception):
@@ -119,8 +135,36 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def package(site: Path, tag: str, out: Path) -> Path:
-    """Pack ``site`` as the release asset for ``tag``; returns the archive path."""
+def git_head() -> str:
+    proc = subprocess.run(  # noqa: S603
+        ["git", "rev-parse", "HEAD"],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise SiteError(f"git rev-parse HEAD failed: {proc.stderr.strip()}")
+    return proc.stdout.strip()
+
+
+def package(
+    site: Path,
+    tag: str,
+    out: Path,
+    commit: str = "",
+    head: Callable[[], str] = git_head,
+) -> Path:
+    """Pack ``site`` as the release asset for ``tag``; returns the archive path.
+
+    With ``commit`` (a release build), the checkout must be at that commit:
+    what was walked is what the tag names.
+    """
+    if commit:
+        if not SHA_RE.fullmatch(commit):
+            raise SiteError(f"not a commit SHA: {commit!r}")
+        actual = head()
+        if actual != commit:
+            raise SiteError(f"the checkout is at {actual}, not at the release commit {commit}")
     check_site(site, tag)
     out.mkdir(parents=True, exist_ok=True)
     archive = out / asset_name(tag)
@@ -179,6 +223,14 @@ def _not_found(stderr: str) -> bool:
     return "HTTP 404" in stderr or "Not Found" in stderr
 
 
+def version_key(tag: str) -> tuple[int, int, int] | None:
+    """``(major, minor, patch)`` of a ``vX.Y.Z`` tag, or None for any other tag."""
+    if not RELEASE_TAG_RE.fullmatch(tag):
+        return None
+    major, minor, patch = tag[1:].split(".")
+    return int(major), int(minor), int(patch)
+
+
 @dataclass(frozen=True)
 class Release:
     tag: str
@@ -193,7 +245,11 @@ class Release:
 
 
 def list_releases(repo: str, gh: Runner, attempts: int = 3) -> list[Release]:
-    """Every release, newest first.
+    """Every ``vX.Y.Z`` release (other tags are ignored), highest version first.
+
+    Ordered by version rather than publication time: re-publishing an old
+    release (a fix to its notes, a draft revealed late) must not make it the
+    demo.
 
     A listing that keeps failing fails the deploy rather than deploying
     without the demo: the Pages site in place still has one, and a re-run
@@ -227,30 +283,100 @@ def list_releases(repo: str, gh: Runner, attempts: int = 3) -> list[Release]:
                 assets=tuple(row.get("assets") or ()),
             )
         )
-    # ISO 8601 UTC strings sort as times.
-    return sorted(releases, key=lambda r: r.published_at, reverse=True)
+    versioned = [r for r in releases if version_key(r.tag) is not None]
+    return sorted(versioned, key=lambda r: version_key(r.tag) or (0, 0, 0), reverse=True)
 
 
-def attach_target(ref: str, repo: str, gh: Runner) -> tuple[bool, str, str]:
-    """``(attach, data tag, reason)`` for building the bundle from ``ref``."""
-    if not RELEASE_TAG_RE.fullmatch(ref):
-        return False, PREVIEW_TAG, f"{ref!r} is not a vX.Y.Z tag"
-    code, _, err = gh(["api", f"repos/{repo}/git/ref/tags/{ref}", "--jq", ".ref"])
+def resolve_tag(repo: str, tag: str, gh: Runner) -> str | None:
+    """The commit ``tag`` points at, through annotated tag objects; None if no such tag."""
+    code, out, err = gh(
+        ["api", f"repos/{repo}/git/ref/tags/{tag}", "--jq", '.object.type + " " + .object.sha']
+    )
     if code != 0:
         if _not_found(err):
-            return False, PREVIEW_TAG, f"there is no tag {ref}"
-        raise SiteError(f"looking up the tag {ref} failed: {err.strip()}")
+            return None
+        raise SiteError(f"looking up the tag {tag} failed: {err.strip()}")
+    for _ in range(5):
+        parts = out.split()
+        if len(parts) != 2 or not SHA_RE.fullmatch(parts[1]):
+            raise SiteError(f"the tag {tag} resolved to something unexpected: {out.strip()!r}")
+        kind, sha = parts
+        if kind == "commit":
+            return sha
+        if kind != "tag":
+            raise SiteError(f"the tag {tag} points at a {kind}, not a commit")
+        code, out, err = gh(
+            ["api", f"repos/{repo}/git/tags/{sha}", "--jq", '.object.type + " " + .object.sha']
+        )
+        if code != 0:
+            raise SiteError(f"reading the tag object of {tag} failed: {err.strip()}")
+    raise SiteError(f"the tag {tag} is nested more than five tag objects deep")
+
+
+@dataclass(frozen=True)
+class Target:
+    attach: bool
+    data_tag: str
+    #: The commit the package step must find checked out (the tag's, peeled);
+    #: empty when not attaching.
+    commit: str
+    reason: str
+
+
+def attach_target(ref: str, repo: str, gh: Runner, run_ref: str = "") -> Target:
+    """Whether the bundle built from ``ref`` may be attached, and what to build.
+
+    ``run_ref`` is the ref this workflow run runs on (``GITHUB_REF``). Only a
+    run on ``refs/tags/<ref>`` attaches: its workflow definition is the
+    release's, and its provenance records that ref, which is what docs.yml
+    verifies.
+    """
+
+    def preview(reason: str) -> Target:
+        return Target(False, PREVIEW_TAG, "", reason)
+
+    if not RELEASE_TAG_RE.fullmatch(ref):
+        return preview(f"{ref!r} is not a vX.Y.Z tag")
+    commit = resolve_tag(repo, ref, gh)
+    if commit is None:
+        return preview(f"there is no tag {ref}")
+    if run_ref != f"refs/tags/{ref}":
+        return preview(
+            f"this run is on {run_ref or 'no ref'}, not on refs/tags/{ref}; "
+            f"dispatch it with --ref {ref} to attach"
+        )
     code, out, err = gh(["api", f"repos/{repo}/releases/tags/{ref}", "--jq", "{draft, prerelease}"])
     if code != 0:
         if _not_found(err):
-            return False, PREVIEW_TAG, f"the tag {ref} has no GitHub Release"
+            return preview(f"the tag {ref} has no GitHub Release")
         raise SiteError(f"looking up the release {ref} failed: {err.strip()}")
     state = json.loads(out)
     if state.get("draft"):
-        return False, PREVIEW_TAG, f"the release {ref} is still a draft"
+        return preview(f"the release {ref} is still a draft")
     if state.get("prerelease"):
-        return False, PREVIEW_TAG, f"the release {ref} is a prerelease"
-    return True, ref, f"the release {ref} is published"
+        return preview(f"the release {ref} is a prerelease")
+    return Target(True, ref, commit, f"the release {ref} is published, at {commit}")
+
+
+def verify_provenance(archive: Path, repo: str, tag: str, gh: Runner) -> None:
+    """The archive was built by demo-bundle.yml here, from the tag, on GitHub's runners."""
+    code, _, err = gh(
+        [
+            "attestation",
+            "verify",
+            str(archive),
+            "--repo",
+            repo,
+            "--signer-workflow",
+            f"{repo}/{SIGNER_WORKFLOW}",
+            "--source-ref",
+            f"refs/tags/{tag}",
+            "--deny-self-hosted-runners",
+        ]
+    )
+    if code != 0:
+        detail = err.strip().splitlines()[-1] if err.strip() else f"exit {code}"
+        raise SiteError(f"the provenance of the bundle of {tag} does not verify: {detail}")
 
 
 @dataclass
@@ -312,28 +438,42 @@ def _download(repo: str, tag: str, folder: Path, gh: Runner) -> Path:
 
 
 def _install_one(repo: str, tag: str, build: Path, base_url: str, gh: Runner) -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        archive = _download(repo, tag, Path(tmp), gh)
-        staging = Path(tmp) / "site"
-        staging.mkdir()
-        safe_extract(archive, staging)
-        manifest = check_site(staging, tag)
-        base_path = str(manifest["base_path"])
-        if not base_path.startswith(base_url) or base_path == base_url:
-            raise SiteError(
-                f"the bundle of {tag} was built for {base_path}, "
-                f"which is not under the site's {base_url}"
-            )
-        relative = PurePosixPath(base_path[len(base_url) :].strip("/"))
-        if ".." in relative.parts:
-            raise SiteError(f"the bundle of {tag} names an unusable base path {base_path}")
-        dest = build.joinpath(*relative.parts)
-        if dest.exists():
-            raise SiteError(
-                f"the documentation build already has {relative}/; refusing to overwrite it"
-            )
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(staging), str(dest))
+    """Download, verify, check and unpack one release's bundle, or raise SiteError.
+
+    Anything a damaged or hostile archive can raise while being read (a broken
+    or truncated gzip stream, a manifest that is not UTF-8 or not the right shape, a member
+    the tar filter refuses) is a reason to skip this bundle, the same as a bad
+    checksum, so it is reported as SiteError rather than ending the deploy.
+    """
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = _download(repo, tag, Path(tmp), gh)
+            verify_provenance(archive, repo, tag, gh)
+            staging = Path(tmp) / "site"
+            staging.mkdir()
+            safe_extract(archive, staging)
+            manifest = check_site(staging, tag)
+            base_path = str(manifest["base_path"])
+            expected = f"{base_url}{SITE_FOLDER}/"
+            if base_path != expected:
+                raise SiteError(
+                    f"the bundle of {tag} was built for {base_path}, not for {expected}"
+                )
+            dest = build / SITE_FOLDER
+            if dest.exists():
+                raise SiteError(
+                    f"the documentation build already has {SITE_FOLDER}/; refusing to overwrite it"
+                )
+            shutil.move(str(staging), str(dest))
+    except SiteError:
+        raise
+    # tarfile reports a corrupt deflate stream as ReadError (a TarError) and a
+    # truncated one as EOFError; UnicodeDecodeError is a ValueError. A missing
+    # manifest key cannot reach here: check_site reports it as SiteError.
+    except (tarfile.TarError, OSError, EOFError, ValueError) as exc:
+        raise SiteError(
+            f"the bundle of {tag} could not be read: {type(exc).__name__}: {exc}"
+        ) from exc
 
 
 def install(repo: str, build: Path, base_url: str, pin: str, gh: Runner) -> InstallResult:
@@ -394,10 +534,12 @@ def main(argv: Sequence[str] | None = None, gh: Runner = run_gh) -> int:
     p_package.add_argument("--site", required=True, type=Path)
     p_package.add_argument("--tag", required=True)
     p_package.add_argument("--out", required=True, type=Path)
+    p_package.add_argument("--commit", default="", help="the release commit HEAD must be at")
 
     p_target = sub.add_parser("target", help="may this ref get the bundle attached")
     p_target.add_argument("--ref", required=True)
     p_target.add_argument("--repo", required=True)
+    p_target.add_argument("--run-ref", default="", help="GITHUB_REF of this run")
 
     p_install = sub.add_parser("install", help="put a released bundle into the docs build")
     p_install.add_argument("--repo", required=True)
@@ -410,16 +552,22 @@ def main(argv: Sequence[str] | None = None, gh: Runner = run_gh) -> int:
     outputs = os.getenv("GITHUB_OUTPUT")
     try:
         if args.command == "package":
-            archive = package(args.site, args.tag, args.out)
+            archive = package(args.site, args.tag, args.out, commit=args.commit.strip())
             size = archive.stat().st_size
             print(f"packed {archive.name} ({size} bytes)")
             _append(summary, f"### Static demo\n\n- Packed `{archive.name}`, {size} bytes\n")
         elif args.command == "target":
-            attach, tag, reason = attach_target(args.ref, args.repo, gh)
-            print(f"attach={str(attach).lower()} data_tag={tag}: {reason}")
-            _append(outputs, f"attach={str(attach).lower()}\ndata_tag={tag}\n")
-            verdict = "attached to the release" if attach else "kept as a workflow artifact only"
-            _append(summary, f"### Static demo\n\n- The bundle is {verdict}: {reason}\n")
+            target = attach_target(args.ref, args.repo, gh, run_ref=args.run_ref)
+            attach = str(target.attach).lower()
+            print(f"attach={attach} data_tag={target.data_tag}: {target.reason}")
+            _append(
+                outputs,
+                f"attach={attach}\ndata_tag={target.data_tag}\ncommit={target.commit}\n",
+            )
+            verdict = (
+                "attached to the release" if target.attach else "kept as a workflow artifact only"
+            )
+            _append(summary, f"### Static demo\n\n- The bundle is {verdict}: {target.reason}\n")
         else:
             base_url = docs_base_url(args.docs_config.read_text(encoding="utf-8"))
             result = install(args.repo, args.build, base_url, args.pin, gh)
