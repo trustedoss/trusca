@@ -2,7 +2,7 @@
 //
 // Two locales (en, ko) ship together at GA per CLAUDE.md. The site is built
 // on every push to `main` by .github/workflows/docs.yml and deployed to
-// GitHub Pages at https://trustedoss.github.io/trusca/.
+// GitHub Pages at https://bomlens.github.io/bomlens-portal/.
 
 import { themes as prismThemes } from "prism-react-renderer";
 import type { Config } from "@docusaurus/types";
@@ -13,11 +13,11 @@ const config: Config = {
   tagline: "Open-source SCA platform — CVEs, licenses, and SBOMs in one place",
   favicon: "img/favicon.svg",
 
-  url: "https://trustedoss.github.io",
-  baseUrl: "/trusca/",
+  url: "https://bomlens.github.io",
+  baseUrl: "/bomlens-portal/",
 
-  organizationName: "trustedoss",
-  projectName: "trusca",
+  organizationName: "bomlens",
+  projectName: "bomlens-portal",
   deploymentBranch: "gh-pages",
   trailingSlash: false,
 
@@ -56,7 +56,7 @@ const config: Config = {
           // Source of truth lives in this monorepo. Doc edits are encouraged
           // via PR — the "Edit this page" link below targets the right path.
           editUrl:
-            "https://github.com/trustedoss/trusca/edit/main/docs-site/",
+            "https://github.com/bomlens/bomlens-portal/edit/main/docs-site/",
           editLocalizedFiles: true,
           showLastUpdateAuthor: false,
           showLastUpdateTime: true,
@@ -139,13 +139,13 @@ const config: Config = {
           position: "left",
         },
         {
-          href: "https://trustedoss.github.io/trusca/demo/",
+          href: "https://bomlens.github.io/bomlens-portal/demo/",
           label: "Demo",
           position: "right",
         },
         { type: "localeDropdown", position: "right" },
         {
-          href: "https://github.com/trustedoss/trusca",
+          href: "https://github.com/bomlens/bomlens-portal",
           label: "GitHub",
           position: "right",
         },
@@ -168,15 +168,15 @@ const config: Config = {
           items: [
             {
               label: "GitHub",
-              href: "https://github.com/trustedoss/trusca",
+              href: "https://github.com/bomlens/bomlens-portal",
             },
             {
               label: "Issues",
-              href: "https://github.com/trustedoss/trusca/issues",
+              href: "https://github.com/bomlens/bomlens-portal/issues",
             },
             {
               label: "Releases",
-              href: "https://github.com/trustedoss/trusca/releases",
+              href: "https://github.com/bomlens/bomlens-portal/releases",
             },
           ],
         },

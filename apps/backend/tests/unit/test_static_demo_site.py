@@ -27,7 +27,7 @@ SCRIPT = REPO_ROOT / "scripts" / "ci" / "static_demo_site.py"
 DOCS_CONFIG = REPO_ROOT / "docs-site" / "docusaurus.config.ts"
 PATHS_TS = REPO_ROOT / "apps" / "frontend" / "tests" / "static-demo" / "paths.ts"
 REPO = "owner/repo"
-BASE = "/trusca/"
+BASE = "/bomlens-portal/"
 SHA = "a" * 40
 TAG_OBJECT = "b" * 40
 
@@ -44,7 +44,7 @@ def _load() -> Any:
 site = _load()
 
 
-def make_site(root: Path, tag: str, base_path: str = "/trusca/demo/") -> Path:
+def make_site(root: Path, tag: str, base_path: str = "/bomlens-portal/demo/") -> Path:
     """A walked build as global-setup.ts leaves it."""
     (root / "assets").mkdir(parents=True)
     (root / "index.html").write_text("<!doctype html>", encoding="utf-8")
@@ -486,11 +486,11 @@ def test_install_refuses_a_bundle_built_for_another_site(tmp_path: Path, build: 
     )
     result = site.install(REPO, build, BASE, "", gh)
     assert result.tag is None
-    assert "built for /old/demo/, not for /trusca/demo/" in result.summary()
+    assert "built for /old/demo/, not for /bomlens-portal/demo/" in result.summary()
 
 
 @pytest.mark.parametrize(
-    "base_path", ["/trusca/", "/trusca/docs/", "/trusca/demo/x/", "/trusca/demo"]
+    "base_path", ["/bomlens-portal/", "/bomlens-portal/docs/", "/bomlens-portal/demo/x/", "/bomlens-portal/demo"]
 )
 def test_install_unpacks_only_into_the_demo_folder(
     tmp_path: Path, build: Path, base_path: str
@@ -503,7 +503,7 @@ def test_install_unpacks_only_into_the_demo_folder(
     )
     result = site.install(REPO, build, BASE, "", gh)
     assert result.tag is None
-    assert f"built for {base_path}, not for /trusca/demo/" in result.summary()
+    assert f"built for {base_path}, not for /bomlens-portal/demo/" in result.summary()
     assert sorted(p.name for p in build.iterdir()) == ["docs", "index.html"]
     assert (build / "index.html").read_text() == "docs"
 

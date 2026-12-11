@@ -58,6 +58,18 @@ gh attestation verify "oci://${IMAGE}@${DIGEST}" \
   --signer-workflow trustedoss/trusca/.github/workflows/release.yml
 ```
 
+### 저장소 이전 전에 만든 릴리스 {#releases-before-the-move}
+
+v0.26.0까지의 릴리스는 저장소 이름이 `trustedoss/trusca`일 때 만들어졌고, provenance에도 그 이름이 들어 있습니다. 저장소가 `bomlens/bomlens-portal`로 옮겨진 뒤에는 `--repo trustedoss/trusca`로 그 attestation을 찾을 수 없고, 새 이름은 서명된 내용과 맞지 않습니다. 이 릴리스의 이미지는 조직 이름으로 검증하거나, 레지스트리에 이미지와 함께 저장된 attestation으로 검증합니다.
+
+```bash
+gh attestation verify "oci://${IMAGE}@${DIGEST}" \
+  --owner trustedoss \
+  --signer-workflow trustedoss/trusca/.github/workflows/release.yml
+
+gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo trustedoss/trusca --bundle-from-oci
+```
+
 ## 3. provenance와 SBOM 읽기
 
 둘 다 이미지 인덱스 안에 들어 있어 레지스트리 말고는 어디에도 접근하지 않습니다.

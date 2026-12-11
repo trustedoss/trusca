@@ -58,6 +58,18 @@ gh attestation verify "oci://${IMAGE}@${DIGEST}" \
   --signer-workflow trustedoss/trusca/.github/workflows/release.yml
 ```
 
+### Releases built before the repository moved {#releases-before-the-move}
+
+Releases up to and including v0.26.0 were built while the repository was `trustedoss/trusca`, and their provenance names that repository. Since the move to `bomlens/bomlens-portal`, `--repo trustedoss/trusca` no longer finds those attestations, and the new name does not match what was signed. Verify an image from those releases by its organization, or by the attestation stored next to the image in the registry:
+
+```bash
+gh attestation verify "oci://${IMAGE}@${DIGEST}" \
+  --owner trustedoss \
+  --signer-workflow trustedoss/trusca/.github/workflows/release.yml
+
+gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo trustedoss/trusca --bundle-from-oci
+```
+
 ## 3. Read the provenance and the SBOM
 
 These come from inside the image index, so they need no network beyond the registry itself.
