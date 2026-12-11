@@ -99,6 +99,7 @@ import httpx
 import structlog
 
 from core.config import epss_feed_url, epss_refresh_timeout_seconds
+from core.product_identity import user_agent
 
 log = structlog.get_logger("integrations.epss_feed")
 
@@ -333,7 +334,7 @@ def fetch_epss_scores(
     client = http or httpx.Client(
         timeout=epss_refresh_timeout_seconds(),
         follow_redirects=True,
-        headers={"User-Agent": "TRUSCA/epss-sync (+https://github.com/bomlens/bomlens-portal)"},
+        headers={"User-Agent": user_agent("epss-sync")},
     )
     started = time.monotonic()
     try:

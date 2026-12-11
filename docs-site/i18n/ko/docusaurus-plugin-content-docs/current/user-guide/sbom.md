@@ -61,9 +61,9 @@ sidebar_position: 5
 
 CycloneDX 내보내기(JSON, XML)에는 스캔의 의존성 그래프를 담은 `dependencies` 절이 들어 있습니다. 프로젝트가 맨 앞에 오고, 목록에 있는 컴포넌트마다 항목이 하나씩 있으며, 의존하는 것이 없으면 `dependsOn`이 빈 배열입니다. SPDX 내보내기에는 이 절이 없습니다.
 
-문서가 얼마나 완전한지도 CycloneDX `compositions`로 밝힙니다. 컴포넌트 목록(`assemblies`)과 그래프(`dependencies`)에 대해 각각 `complete`, `incomplete`, `unknown` 중 하나를 씁니다. `complete`는 스캔이 기록한 실패 가운데 컴포넌트나 간선을 빠뜨릴 수 있는 것이 없었다는 뜻입니다. 소프트웨어에 들어 있는 모든 것이 SBOM에 있다는 뜻은 아닙니다. 잠금 파일 없이 매니페스트만 있으면 직접 의존성만 나오는데, 기록으로는 그것을 볼 수 없습니다. 문서 속성 `trusca:composition-basis`가 판정의 이유를 알려 줍니다.
+문서가 얼마나 완전한지도 CycloneDX `compositions`로 밝힙니다. 컴포넌트 목록(`assemblies`)과 그래프(`dependencies`)에 대해 각각 `complete`, `incomplete`, `unknown` 중 하나를 씁니다. `complete`는 스캔이 기록한 실패 가운데 컴포넌트나 간선을 빠뜨릴 수 있는 것이 없었다는 뜻입니다. 소프트웨어에 들어 있는 모든 것이 SBOM에 있다는 뜻은 아닙니다. 잠금 파일 없이 매니페스트만 있으면 직접 의존성만 나오는데, 기록으로는 그것을 볼 수 없습니다. 문서 속성 `bomlens-portal:composition-basis`가 판정의 이유를 알려 줍니다.
 
-| 판정 | 조건 | `trusca:composition-basis` |
+| 판정 | 조건 | `bomlens-portal:composition-basis` |
 |---|---|---|
 | `complete` | 스캔이 단계를 기록했고, 의존성을 잃을 수 있는 단계가 실패하지 않았으며, 컴포넌트와 함께 그래프가 나왔습니다. | `no_known_gap` |
 | `incomplete` | SBOM 생성이 대체 방식으로 진행됐거나, 빌드 준비나 CocoaPods 보완이 열화됐거나, 매니페스트가 있는데 아무것도 찾지 못했거나, `policy-filtered` 프로파일이 컴포넌트를 제거했습니다. | `stage_degraded:<단계>`, `empty_with_manifests`, `profile_filter` |
@@ -133,13 +133,13 @@ SBOM 내보내기는 항상 최신 성공 스캔을 반영합니다. 외부 감�
 적용해, 배포용 SBOM이 조직의 기준을 반영하게 합니다.
 
 - **정책 주석(policy annotated)** — 위반 컴포넌트를 제거하지 않고 **그 자리에**
-  표시합니다. CycloneDX 컴포넌트에는 `trusca:policy:category` /
-  `trusca:policy:spdx` `properties`가, SPDX 패키지에는 `REVIEW` annotation이
+  표시합니다. CycloneDX 컴포넌트에는 `bomlens-portal:policy:category` /
+  `bomlens-portal:policy:spdx` `properties`가, SPDX 패키지에는 `REVIEW` annotation이
   추가됩니다. 금지뿐 아니라 조건부 컴포넌트도 함께 표시되므로, 검토자가 SBOM
   안에서 각 컴포넌트가 왜 문제인지 바로 볼 수 있습니다.
 - **정책 필터(policy filtered)** — 금지 컴포넌트를 내보내기에서 **제외**하고
   (그 컴포넌트를 참조하던 취약점 항목도 함께 제거), 제외한 개수를 문서에
-  기록합니다(`trusca:policy:excluded_count` 또는 문서 annotation).
+  기록합니다(`bomlens-portal:policy:excluded_count` 또는 문서 annotation).
 
 팀·조직 정책이 설정돼 있지 않으면 내장 분류 카탈로그로 대체 판정하므로, 금지
 GPL은 그래도 표시됩니다.

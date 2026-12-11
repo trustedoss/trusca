@@ -26,7 +26,8 @@ The workflow runs four stages in order, each depending on the previous one:
    `docs-site/docs/release-notes/X.Y.Z.md` when present, otherwise from GitHub's
    auto-generated notes. The job also generates a CycloneDX SBOM of the
    release's own source tree (syft) and attaches it as a Release asset
-   (`trusca-X.Y.Z.cdx.json`) — an SCA product ships its own SBOM.
+   (`bomlens-portal-X.Y.Z.cdx.json`, `trusca-X.Y.Z.cdx.json` up to 0.26.0).
+   An SCA product ships its own SBOM.
 4. **`release-gate`** — pulls the freshly published `X.Y.Z` images, boots the
    **production** `docker-compose.yml` (with the small
    [`docker-compose.smoke.yml`](https://github.com/bomlens/bomlens-portal/blob/main/docker-compose.smoke.yml)

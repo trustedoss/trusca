@@ -8,7 +8,7 @@ sidebar_position: 4
 
 # Postman collection
 
-Download: [`trusca.postman_collection.json`](/postman/trusca.postman_collection.json)
+Download: [`bomlens-portal.postman_collection.json`](/postman/bomlens-portal.postman_collection.json)
 
 Generated from the same [OpenAPI spec](./api-overview.md) as the Swagger UI and Redoc reference, so every one of the API's paths is in here. This is for trying a call without writing a client first, not a replacement for the spec.
 

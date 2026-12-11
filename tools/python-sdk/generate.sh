@@ -40,13 +40,13 @@ echo "==> installing generator tooling (pinned in tools/python-sdk/package.json)
 cd "$HERE"
 npm ci
 
-echo "==> generating trusca_client $VERSION from $SPEC"
+echo "==> generating bomlens_portal_client $VERSION from $SPEC"
 rm -rf "$OUT"
 npx --no-install openapi-generator-cli generate \
   -i "$SPEC" \
   -g python \
   -o "$OUT" \
-  --package-name trusca_client \
+  --package-name bomlens_portal_client \
   --additional-properties="packageVersion=${VERSION},packageUrl=https://github.com/bomlens/bomlens-portal"
 
 echo "==> replacing the generator's boilerplate README + pyproject metadata"
@@ -58,6 +58,12 @@ python3 "$HERE/patch_pyproject.py" "$OUT/pyproject.toml"
 # patch above (author, license, URLs) back to the generator's placeholders.
 # `python -m build` needs only pyproject.toml.
 rm -f "$OUT/setup.py"
+
+# The package was called trusca_client before 0.27.0. Ship that name as a thin
+# alias that warns and re-exports the new package, so existing scripts keep
+# importing. patch_pyproject.py lists both packages for setuptools.
+mkdir -p "$OUT/trusca_client"
+cp "$HERE/trusca_client_alias.py" "$OUT/trusca_client/__init__.py"
 
 echo "==> building wheel + sdist"
 python3 -m pip install --quiet --upgrade build

@@ -76,7 +76,7 @@ def test_real_fixture_components_and_graph_shapes(tmp_path: Path) -> None:
     assert by_name["Alamofire"]["purl"] == "pkg:cocoapods/Alamofire@5.8.1"
     for component in components:
         assert component["bom-ref"] == component["purl"]
-        assert {"name": "trusca:identifiedBy", "value": "podfile_lock"} in component[
+        assert {"name": "bomlens-portal:identifiedBy", "value": "podfile_lock"} in component[
             "properties"
         ]
 
@@ -209,7 +209,7 @@ def test_merge_appends_components_edges_and_stamp() -> None:
         "ref": "pkg:cocoapods/Moya@15.0.0",
         "dependsOn": ["pkg:cocoapods/Alamofire@5.8.1"],
     } in sbom["dependencies"]
-    assert {"name": "trusca:cocoapods", "value": "podfile_lock:2"} in sbom[
+    assert {"name": "bomlens-portal:cocoapods", "value": "podfile_lock:2"} in sbom[
         "metadata"
     ]["properties"]
 

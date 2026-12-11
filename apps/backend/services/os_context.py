@@ -61,6 +61,7 @@ from typing import Any, Final
 
 import structlog
 
+from core.product_identity import PRODUCT_ID
 from services import sbom_component_walk
 from services.sbom_conformance import (
     FORMAT_CYCLONEDX,
@@ -123,8 +124,8 @@ _SPDX_OS_PURPOSE: Final = "OPERATING_SYSTEM"
 #: reading the document Trivy consumed can tell it apart from the supplier's
 #: own entries — the SPDX one keeps the prefix Trivy requires and carries the
 #: provenance in its suffix.
-_SYNTHETIC_CDX_REF: Final = "trusca-os-context"
-_SYNTHETIC_SPDX_ID: Final = f"{_SPDX_OS_ID_PREFIX}-trusca-os-context"
+_SYNTHETIC_CDX_REF: Final = f"{PRODUCT_ID}-os-context"
+_SYNTHETIC_SPDX_ID: Final = f"{_SPDX_OS_ID_PREFIX}-{PRODUCT_ID}-os-context"
 
 
 # ---------------------------------------------------------------------------

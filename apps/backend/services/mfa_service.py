@@ -68,7 +68,7 @@ async def begin_enrolment(session: AsyncSession, *, user: User) -> tuple[str, st
     user.mfa_last_counter = None
     await session.commit()
 
-    uri = totp.provisioning_uri(secret, account=user.email, issuer="TRUSCA")
+    uri = totp.provisioning_uri(secret, account=user.email, issuer="BomLens Portal")
     log.info("auth.mfa_enrolment_started", user_id=str(user.id))
     return secret, uri
 

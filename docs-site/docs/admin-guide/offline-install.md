@@ -65,8 +65,13 @@ bash scripts/bundle-offline.sh --tag 0.26.0 --registry ghcr.io/bomlens
 Pick a different output path with `-o`/`--output`:
 
 ```bash
-bash scripts/bundle-offline.sh -o /mnt/usb/trusca-offline-bundle.tar
+bash scripts/bundle-offline.sh -o /mnt/usb/bomlens-portal-offline-bundle.tar
 ```
+
+Without `-o`, the bundle is written to the repository root as
+`bomlens-portal-offline-bundle-<tag>.tar`. The script in 0.26.0 and earlier
+named it `trusca-offline-bundle-<tag>.tar`; `install.sh --offline` accepts
+either, because it reads the bundle's `MANIFEST.txt` rather than its name.
 
 The script pulls any of the six images not already present locally, then
 `docker save`s all of them into one tar, downloads the Trivy DB (and, best
@@ -112,7 +117,7 @@ Compose files as a convenience copy, but `scripts/install.sh` itself still
 needs to exist there), then run:
 
 ```bash
-bash scripts/install.sh --offline /path/to/trusca-offline-bundle-0.26.0.tar
+bash scripts/install.sh --offline /path/to/bomlens-portal-offline-bundle-0.26.0.tar
 ```
 
 Combine with `--no-prompt` for a fully unattended air-gapped install (see
@@ -120,7 +125,7 @@ Combine with `--no-prompt` for a fully unattended air-gapped install (see
 `INSTALL_*` non-interactive knobs `--no-prompt` reads):
 
 ```bash
-bash scripts/install.sh --no-prompt --offline /path/to/trusca-offline-bundle-0.26.0.tar
+bash scripts/install.sh --no-prompt --offline /path/to/bomlens-portal-offline-bundle-0.26.0.tar
 ```
 
 With `--offline` set, `install.sh`:

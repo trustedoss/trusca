@@ -9,6 +9,39 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Changed
 
+- What the product produces names it BomLens Portal. Check any rule or script
+  that compares these values:
+  - SBOMs and VEX documents name the tool `BomLens Portal` (vendor `BomLens`),
+    SPDX creators and annotators read `Tool: bomlens-portal-<version>`, and our
+    CycloneDX properties move from `trusca:*` to `bomlens-portal:*` (for
+    example `bomlens-portal:policy:category`, `bomlens-portal:scope_filter`).
+    The conformance checks read both namespaces, so SBOMs from earlier releases
+    keep their results.
+  - The gate SARIF names the tool `BomLens Portal` and the fingerprint key
+    `bomlensPortalFindingId` (was `TRUSCA` and `truscaFindingId`). GitHub code
+    scanning shows it as a new tool and leaves the old alerts open. After the
+    first upload from the new release, delete the old analysis: on the code
+    scanning Tool status page select `TRUSCA` and delete its configuration, or
+    list the analyses with `GET /repos/{owner}/{repo}/code-scanning/analyses?tool_name=TRUSCA`
+    and remove each with `DELETE /repos/{owner}/{repo}/code-scanning/analyses/{analysis_id}`
+    (the last one needs `confirm_delete`).
+  - The ticket webhook payload and the audit log export send
+    `"source": "bomlens-portal"` (was `"trusca"`). Outbound requests use the
+    User-Agent `BomLens-Portal/<component>`; allow-lists keyed on the old
+    `TRUSCA/epss-sync` or `TrustedOSS-Portal/0.1` value need the new one.
+  - Notification subjects, the PR comment heading, remediation pull request
+    titles and commit messages, the PDF report's default brand text, the Excel
+    report author and the MFA issuer shown by new authenticator entries say
+    BomLens Portal. Mail filters on the old subject prefix need updating;
+    existing authenticator entries keep working.
+  - File names: the personal data export is
+    `bomlens-portal-export-<user id>.json`, the release SBOM
+    `bomlens-portal-<version>.cdx.json`, the offline bundle
+    `bomlens-portal-offline-bundle-<tag>.tar`, and the Postman collection
+    `bomlens-portal.postman_collection.json`.
+  - The Python SDK package is `bomlens_portal_client`. The wheel keeps a
+    `trusca_client` alias that warns on import; it will be removed in a later
+    release.
 - The README, the documentation site and the bug report form link to the static
   demo at <https://bomlens.github.io/bomlens-portal/demo/> instead of the hosted live
   demo, and no longer list its sign-in accounts. The read-only demo guide now

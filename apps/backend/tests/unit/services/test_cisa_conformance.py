@@ -122,7 +122,14 @@ def test_tool_entries_accept_both_cyclonedx_shapes() -> None:
         assert _rows(doc)["cisa-sbom-tool-version"].status == "pass"
 
 
-@pytest.mark.parametrize("suffix", ["trusca:undeclared-fields", "bomlens:undeclared-fields"])
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "bomlens-portal:undeclared-fields",
+        "trusca:undeclared-fields",
+        "bomlens:undeclared-fields",
+    ],
+)
 def test_the_unknowns_statement_is_read_whoever_wrote_it(suffix: str) -> None:
     """Our own exports and a supplier document from the sibling tool both state
     this the same way; recognising only our spelling would score an honest

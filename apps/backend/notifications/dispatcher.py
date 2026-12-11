@@ -140,7 +140,7 @@ def _build_password_reset(
     expires_minutes = _ctx_str(context, "expires_minutes", "60")
     user_email_hint = _ctx_str(context, "user_email_hint", "your account")
 
-    subject = "TrustedOSS Portal — Reset your password"
+    subject = "BomLens Portal - Reset your password"
     body_text = (
         f"A password reset was requested for {user_email_hint}.\n\n"
         f"Open the link below within {expires_minutes} minutes to set a new password:\n\n"
@@ -158,10 +158,10 @@ def _build_password_reset(
 
     return (
         {"subject": subject, "body_text": body_text, "body_html": body_html},
-        {"text": "A password reset link was issued for a TrustedOSS Portal user."},
+        {"text": "A password reset link was issued for a BomLens Portal user."},
         {
             "title": "Password reset requested",
-            "text": "A password reset link was issued for a TrustedOSS Portal user.",
+            "text": "A password reset link was issued for a BomLens Portal user.",
         },
     )
 
@@ -177,7 +177,7 @@ def _build_new_critical_cve(
     )
     return (
         {
-            "subject": f"TrustedOSS — {severity} CVE in {project_name}",
+            "subject": f"BomLens Portal - {severity} CVE in {project_name}",
             "body_text": (
                 f"{summary}\n\nReview the project's Vulnerabilities tab for"
                 " details and triage."
@@ -197,7 +197,7 @@ def _build_scan_completed(
     summary = f"Scan {scan_id} for project {project_name} {status}."
     return (
         {
-            "subject": f"TrustedOSS — Scan {status}: {project_name}",
+            "subject": f"BomLens Portal - Scan {status}: {project_name}",
             "body_text": summary,
         },
         {"text": summary},
@@ -213,7 +213,7 @@ def _build_approval_state_changed(
     summary = f"Component approval changed: {component} → {new_state}."
     return (
         {
-            "subject": f"TrustedOSS — Approval {new_state}: {component}",
+            "subject": f"BomLens Portal - Approval {new_state}: {component}",
             "body_text": summary,
         },
         {"text": summary},
@@ -228,7 +228,7 @@ def _build_user_deactivated(
     summary = f"Account deactivated: {user_email_hint}."
     return (
         {
-            "subject": "TrustedOSS — Account deactivated",
+            "subject": "BomLens Portal - Account deactivated",
             "body_text": summary,
         },
         {"text": summary},
@@ -249,7 +249,7 @@ def _build_queue_backlog_alert(
     threshold = _ctx_str(context, "threshold", "0")
     sustained_minutes = _ctx_str(context, "sustained_minutes", "0")
     summary = (
-        f"TRUSCA queue '{queue}' has {backlog} messages waiting "
+        f"BomLens Portal queue '{queue}' has {backlog} messages waiting "
         f"(threshold {threshold}), sustained for {sustained_minutes} min."
     )
     detail = (
@@ -265,7 +265,7 @@ def _build_queue_backlog_alert(
     )
     return (
         {
-            "subject": f"TrustedOSS - Queue backlog: {queue}",
+            "subject": f"BomLens Portal - Queue backlog: {queue}",
             "body_text": detail,
         },
         {"text": summary},
@@ -288,7 +288,7 @@ def _build_webhook_capacity_retry_exhausted(
     reason = _ctx_str(context, "reason", "capacity")
     attempts = _ctx_str(context, "attempts", "0")
     summary = (
-        f"TRUSCA gave up retrying webhook delivery {delivery_id} for project "
+        f"BomLens Portal gave up retrying webhook delivery {delivery_id} for project "
         f"{project_id} after {attempts} attempts (still {reason})."
     )
     detail = (
@@ -301,7 +301,7 @@ def _build_webhook_capacity_retry_exhausted(
     )
     return (
         {
-            "subject": "TrustedOSS - Webhook capacity retry exhausted",
+            "subject": "BomLens Portal - Webhook capacity retry exhausted",
             "body_text": detail,
         },
         {"text": summary},

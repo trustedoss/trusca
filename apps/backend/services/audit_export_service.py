@@ -48,6 +48,7 @@ from core.config import (
     audit_export_lag_seconds,
     audit_export_url,
 )
+from core.product_identity import PRODUCT_ID
 from models import AuditExportCursor, AuditLog
 
 log = structlog.get_logger("services.audit_export")
@@ -382,7 +383,7 @@ def build_body(batch: Batch, *, destination: str) -> dict[str, Any]:
     """The document the collector receives."""
     return {
         "version": BATCH_VERSION,
-        "source": "trusca",
+        "source": PRODUCT_ID,
         "destination": destination,
         "count": len(batch.rows),
         "rows": batch.rows,

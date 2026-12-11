@@ -234,8 +234,8 @@ def build_report_xlsx(
     stamp = generated_at.replace(tzinfo=None)
     wb.properties.created = stamp
     wb.properties.modified = stamp
-    wb.properties.creator = "TrustedOSS Portal"
-    wb.properties.lastModifiedBy = "TrustedOSS Portal"
+    wb.properties.creator = "BomLens Portal"
+    wb.properties.lastModifiedBy = "BomLens Portal"
     overview_ws = wb.active
     _build_overview_sheet(
         overview_ws,

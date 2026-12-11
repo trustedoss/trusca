@@ -13,13 +13,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from core.product_identity import user_agent
+
 #: Same egress identification as the license fetcher, so an operator
 #: reading access logs sees one product identity across every outbound
 #: read this deployment makes, not a second unexplained user agent.
-USER_AGENT = (
-    "TrustedOSS-Portal/0.1 "
-    "(+https://github.com/bomlens/bomlens-portal; ticket-status)"
-)
+USER_AGENT = user_agent("ticket-status")
 
 DEFAULT_TIMEOUT_SECONDS = 15.0
 

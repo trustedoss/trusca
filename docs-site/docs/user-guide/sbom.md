@@ -64,9 +64,9 @@ detected for it:
 
 The CycloneDX exports (JSON and XML) carry a `dependencies` section with the scan's dependency graph: the project first, then one entry for every listed component, with an empty `dependsOn` when it depends on nothing. SPDX exports do not carry it.
 
-They also state how complete the document is, with CycloneDX `compositions`: one statement for the component list (`assemblies`) and one for the graph (`dependencies`), each `complete`, `incomplete` or `unknown`. `complete` means no failure the scan recorded could have dropped a component or an edge. It does not mean the SBOM lists everything the software contains: a manifest without its lockfile still yields direct dependencies only, and the record cannot see that. The document property `trusca:composition-basis` says why the verdict is what it is.
+They also state how complete the document is, with CycloneDX `compositions`: one statement for the component list (`assemblies`) and one for the graph (`dependencies`), each `complete`, `incomplete` or `unknown`. `complete` means no failure the scan recorded could have dropped a component or an edge. It does not mean the SBOM lists everything the software contains: a manifest without its lockfile still yields direct dependencies only, and the record cannot see that. The document property `bomlens-portal:composition-basis` says why the verdict is what it is.
 
-| Verdict | When | `trusca:composition-basis` |
+| Verdict | When | `bomlens-portal:composition-basis` |
 |---|---|---|
 | `complete` | The scan recorded its stages, none that can lose dependencies failed, and a graph came with the components. | `no_known_gap` |
 | `incomplete` | SBOM generation fell back to a simpler method, build preparation or the CocoaPods fill-in degraded, the scan found nothing although manifests were present, or the `policy-filtered` profile removed components. | `stage_degraded:<stage>`, `empty_with_manifests`, `profile_filter` |
@@ -137,13 +137,13 @@ to the export, so a distribution SBOM reflects your organization's rules:
 
 - **Policy annotated** — every violating component is flagged **in place**
   without removing anything. CycloneDX components gain
-  `trusca:policy:category` / `trusca:policy:spdx` `properties`; SPDX packages
+  `bomlens-portal:policy:category` / `bomlens-portal:policy:spdx` `properties`; SPDX packages
   gain a `REVIEW` annotation. Forbidden **and** conditional components are
   annotated, so a reviewer sees *why* each is a concern inside the SBOM.
 - **Policy filtered** — forbidden components are **dropped** from the export
   (along with the vulnerability entries that referenced them), and the number
   removed is recorded on the document
-  (`trusca:policy:excluded_count` / a document annotation).
+  (`bomlens-portal:policy:excluded_count` / a document annotation).
 
 When no team or organization policy is configured, the profile falls back to
 the built-in classification catalog, so a forbidden GPL is still flagged.

@@ -18,7 +18,7 @@ sidebar_position: 12
 
 조직당 행 하나이며, PDF/HTML 보고서에만 적용됩니다. 별도의 Excel 보고서는 자체적으로 더 넓은 열 구성을 유지하며 이 설정의 영향을 받지 않습니다.
 
-- `header_text`와 `org_label`은 마크업이 아니라 순수 텍스트입니다. `header_text`는 보고서 머리글 아래에 한 줄을 더하고, `org_label`은 "TRUSCA" 브랜드 표기를 대체합니다. 둘 다 보고서가 다른 값에 이미 적용하는 것과 같은 방식으로 HTML 이스케이프됩니다.
+- `header_text`와 `org_label`은 마크업이 아니라 순수 텍스트입니다. `header_text`는 보고서 머리글 아래에 한 줄을 더하고, `org_label`은 "BomLens Portal" 브랜드 표기를 대체합니다. 둘 다 보고서가 다른 값에 이미 적용하는 것과 같은 방식으로 HTML 이스케이프됩니다.
 - `vulnerability_columns`와 `component_columns`는 각각 고정된 어휘의 **부분집합**입니다. 열을 더 적게 고른다고 해서 열의 순서를 바꾸거나 이름을 바꾸거나 값을 계산하지 않습니다. 지정하지 않은 열을 숨길 뿐이고, 남은 열은 전체 보고서가 이미 쓰는 순서 그대로 나옵니다.
 - 취약점 열: `cve`, `cvss`, `summary`, `status`.
 - 컴포넌트 열: `name`, `version`, `license`, `severity`, `vulns`.
@@ -60,7 +60,7 @@ curl -sS -H "Authorization: Bearer ${JWT}" \
 ## 정상 동작 확인
 
 <!-- docs-uat: id=report-format-template-verify kind=manual tier=manual -->
-1. 프로젝트의 PDF 보고서를 내려받아(`GET /v1/projects/{project_id}/vulnerability-report.pdf`) "TRUSCA" 대신 조직 표기가 나오고 선택한 열만 렌더링되는지 확인합니다.
+1. 프로젝트의 PDF 보고서를 내려받아(`GET /v1/projects/{project_id}/vulnerability-report.pdf`) "BomLens Portal" 대신 조직 표기가 나오고 선택한 열만 렌더링되는지 확인합니다.
 
 ## API 엔드포인트
 

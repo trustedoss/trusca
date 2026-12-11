@@ -434,7 +434,7 @@ inside the BomLens image.
 TRUSCA's own Python and npm dependency trees run to several hundred packages
 and are not enumerated here — a hand-maintained list would drift from the
 lockfiles within one release. The authoritative inventory is the CycloneDX SBOM
-published with every release (`trusca-<version>.cdx.json`, attached to the
+published with every release (`bomlens-portal-<version>.cdx.json`, attached to the
 GitHub release and signed with cosign). Lockfiles in the source tree are
 `apps/backend/requirements.txt` and `apps/frontend/package-lock.json`.
 

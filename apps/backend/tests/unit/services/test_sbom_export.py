@@ -1109,8 +1109,8 @@ async def test_policy_annotated_flags_only_violating_components(
     assert "policy-annotated" in filename
     # Document marker records the profile + zero exclusions (annotate removes nothing).
     marker = {p["name"]: p["value"] for p in doc["metadata"]["properties"]}
-    assert marker["trusca:policy:profile"] == "policy-annotated"
-    assert marker["trusca:policy:excluded_count"] == "0"
+    assert marker["bomlens-portal:policy:profile"] == "policy-annotated"
+    assert marker["bomlens-portal:policy:excluded_count"] == "0"
 
     by_ref = {c["bom-ref"]: c for c in doc["components"]}
     forbidden = by_ref[str(cvs["forbidden"])]
@@ -1118,9 +1118,9 @@ async def test_policy_annotated_flags_only_violating_components(
     allowed = by_ref[str(cvs["allowed"])]
 
     fprops = {p["name"]: p["value"] for p in forbidden["properties"]}
-    assert fprops["trusca:policy:category"] == "forbidden"
-    assert fprops["trusca:policy:spdx"] == "GPL-3.0-only"
-    assert {p["name"] for p in conditional["properties"]} >= {"trusca:policy:category"}
+    assert fprops["bomlens-portal:policy:category"] == "forbidden"
+    assert fprops["bomlens-portal:policy:spdx"] == "GPL-3.0-only"
+    assert {p["name"] for p in conditional["properties"]} >= {"bomlens-portal:policy:category"}
     # An allowed component is never annotated.
     assert "properties" not in allowed
 
@@ -1140,8 +1140,8 @@ async def test_policy_filtered_drops_forbidden_and_keeps_the_rest(
     assert str(cvs["conditional"]) in refs
     assert str(cvs["allowed"]) in refs
     marker = {p["name"]: p["value"] for p in doc["metadata"]["properties"]}
-    assert marker["trusca:policy:profile"] == "policy-filtered"
-    assert marker["trusca:policy:excluded_count"] == "1"
+    assert marker["bomlens-portal:policy:profile"] == "policy-filtered"
+    assert marker["bomlens-portal:policy:excluded_count"] == "1"
     assert "policy-filtered" in filename
 
 
@@ -1224,6 +1224,14 @@ async def test_spdx_annotated_emits_review_annotation_on_forbidden(
     pkg = next(p for p in doc["packages"] if p["SPDXID"] == forbidden_spdxid)
     assert pkg["annotations"][0]["annotationType"] == "REVIEW"
     assert "forbidden" in pkg["annotations"][0]["comment"]
+    # Both annotations name the product that wrote them (renamed in 0.27.0).
+    (document_note,) = doc["annotations"]
+    assert document_note["annotator"].startswith("Tool: bomlens-portal-")
+    assert document_note["comment"].startswith(
+        "BomLens Portal policy profile: policy-annotated;"
+    )
+    assert pkg["annotations"][0]["annotator"].startswith("Tool: bomlens-portal-")
+    assert pkg["annotations"][0]["comment"].startswith("BomLens Portal policy: forbidden")
 
 
 async def test_unknown_profile_raises_422(db_session: AsyncSession) -> None:
@@ -1281,7 +1289,7 @@ async def test_team_policy_override_drives_profile_verdict(
     # The policy override forbade MIT, so the component is filtered out.
     assert str(cv.id) not in {c["bom-ref"] for c in doc["components"]}
     marker = {p["name"]: p["value"] for p in doc["metadata"]["properties"]}
-    assert marker["trusca:policy:excluded_count"] == "1"
+    assert marker["bomlens-portal:policy:excluded_count"] == "1"
 
 
 def test_category_rank_is_the_single_shared_vocabulary() -> None:
@@ -1514,15 +1522,19 @@ async def test_the_tool_version_comes_from_the_single_source(
     cdx, _, _ = await export_sbom(
         db_session, project_id=project.id, fmt="cyclonedx-json"
     )
-    assert json.loads(cdx)["metadata"]["tools"][0]["version"] == "9.9.9-test"
+    assert json.loads(cdx)["metadata"]["tools"][0] == {
+        "vendor": "BomLens",
+        "name": "BomLens Portal",
+        "version": "9.9.9-test",
+    }
 
     spdx, _, _ = await export_sbom(
         db_session, project_id=project.id, fmt="spdx-json"
     )
-    assert "Tool: TRUSCA-9.9.9-test" in json.loads(spdx)["creationInfo"]["creators"]
+    assert "Tool: bomlens-portal-9.9.9-test" in json.loads(spdx)["creationInfo"]["creators"]
 
     tv, _, _ = await export_sbom(db_session, project_id=project.id, fmt="spdx-tv")
-    assert "TRUSCA-9.9.9-test" in tv
+    assert "Creator: Tool: bomlens-portal-9.9.9-test\n" in tv
 
 
 async def test_an_unestablished_version_is_marked_not_asserted(

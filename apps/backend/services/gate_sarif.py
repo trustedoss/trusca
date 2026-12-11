@@ -50,14 +50,23 @@ from __future__ import annotations
 
 from typing import Any, Final
 
+from core.product_identity import PRODUCT_NAME, PRODUCT_URL
+
 #: The published SARIF 2.1.0 schema. GitHub validates uploads against it.
 SARIF_SCHEMA: Final = (
     "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json"
 )
 SARIF_VERSION: Final = "2.1.0"
 
-TOOL_NAME: Final = "TRUSCA"
-TOOL_INFORMATION_URI: Final = "https://github.com/bomlens/bomlens-portal"
+#: GitHub code scanning groups uploads by this name. It was "TRUSCA" before
+#: 0.27.0, so an upgraded repository shows a second tool until the old
+#: analysis is deleted (the release notes say how).
+TOOL_NAME: Final = PRODUCT_NAME
+TOOL_INFORMATION_URI: Final = PRODUCT_URL
+
+#: ``partialFingerprints`` key. It was ``truscaFindingId`` before 0.27.0; the
+#: driver name changed at the same time, so no alert carries both.
+FINGERPRINT_KEY: Final = "bomlensPortalFindingId"
 
 #: SARIF defines exactly these result levels. "critical" is not one of them.
 _LEVEL_ERROR: Final = "error"
@@ -200,7 +209,7 @@ def build_sarif(
                 # Keeps GitHub from re-raising the same alert as new when the
                 # scan is re-run; without it a reviewer sees churn on every run.
                 "partialFingerprints": {
-                    "truscaFindingId": f"{cve_id}:{component}:{version}",
+                    FINGERPRINT_KEY: f"{cve_id}:{component}:{version}",
                 },
             }
         )

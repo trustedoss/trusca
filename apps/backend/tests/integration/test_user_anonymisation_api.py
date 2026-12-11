@@ -224,6 +224,9 @@ async def test_the_self_export_is_keyed_off_the_token(client: AsyncClient) -> No
 
     mine = await client.get("/v1/users/me/export", headers=_bearer_for(subject))
     assert mine.status_code == 200, mine.text
+    assert mine.headers["content-disposition"] == (
+        f'attachment; filename="bomlens-portal-export-{subject.id}.json"'
+    )
     payload = mine.json()
     assert payload["account"]["id"] == str(subject.id)
     assert payload["account"]["email"] == subject.email

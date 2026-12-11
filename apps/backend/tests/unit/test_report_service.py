@@ -427,7 +427,7 @@ def test_unformatted_golden_matches_every_pre_n22_test_above() -> None:
     regression in the *defaults* (not merely a new feature) fails loudly.
     """
     html = build_report_html(**_base_kwargs())
-    assert '<div class="brand">TRUSCA</div>' in html
+    assert '<div class="brand">BomLens Portal</div>' in html
     assert '<div class="header-text">' not in html
     assert "<th>CVE</th><th>CVSS</th><th>Summary</th><th>Status</th>" in html
     assert (
@@ -439,7 +439,7 @@ def test_unformatted_golden_matches_every_pre_n22_test_above() -> None:
 def test_org_label_replaces_the_brand_text() -> None:
     html = build_report_html(**_base_kwargs(org_label="Acme Corp"))
     assert '<div class="brand">Acme Corp</div>' in html
-    assert "TRUSCA" not in html
+    assert "BomLens Portal" not in html
 
 
 def test_header_text_renders_when_given_and_is_escaped() -> None:

@@ -34,6 +34,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final
 
+from core.product_identity import property_name
 from services import scan_outcome
 
 COMPLETE: Final = "complete"
@@ -46,7 +47,7 @@ UNKNOWN: Final = "unknown"
 INVENTORY_STAGES: Final = ("generate", "prep", "cocoapods")
 
 #: Document property naming why the verdict is what it is.
-BASIS_PROPERTY: Final = "trusca:composition-basis"
+BASIS_PROPERTY: Final = property_name("composition-basis")
 
 
 @dataclass(frozen=True)

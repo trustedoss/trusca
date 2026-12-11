@@ -29,6 +29,7 @@ from core.config import (
     ticket_webhook_token,
     ticket_webhook_url,
 )
+from core.product_identity import PRODUCT_ID
 
 log = structlog.get_logger("integrations.ticket_webhook")
 
@@ -68,7 +69,7 @@ def build_payload(
         "version": PAYLOAD_VERSION,
         "event": event,
         "occurred_at": (occurred_at or datetime.now(tz=UTC)).isoformat(),
-        "source": "trusca",
+        "source": PRODUCT_ID,
         "context": dict(context),
     }
 

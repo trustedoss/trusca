@@ -21,26 +21,28 @@ Python engineers scripting against the API (CI glue, internal dashboards, bulk o
 ## Install
 
 ```bash
-pip install trusca_client-2.2.0-py3-none-any.whl
+pip install bomlens_portal_client-2.2.0-py3-none-any.whl
 ```
 
 Pin the wheel's version to your deployment's version. A newer server may have added fields the older client's models don't know about (harmless, extra response fields are ignored) or renamed an operation (which the older client would call under the old name and get a 404 for).
+
+The package was called `trusca_client` before 0.27.0. The wheel still contains a `trusca_client` alias that re-exports `bomlens_portal_client` and raises a `DeprecationWarning` on import, so existing scripts keep running. Change the imports to `bomlens_portal_client`; the alias will be removed in a later release.
 
 ## Quickstart
 
 The same four-step scenario as the [Postman collection](./postman-collection.md): log in, create a project, trigger a scan, then export its SBOM.
 
 ```python
-import trusca_client
-from trusca_client.models.login_request import LoginRequest
-from trusca_client.models.project_create import ProjectCreate
-from trusca_client.models.scan_create import ScanCreate
+import bomlens_portal_client
+from bomlens_portal_client.models.login_request import LoginRequest
+from bomlens_portal_client.models.project_create import ProjectCreate
+from bomlens_portal_client.models.scan_create import ScanCreate
 
-configuration = trusca_client.Configuration(host="https://trustedoss.example.com")
+configuration = bomlens_portal_client.Configuration(host="https://trustedoss.example.com")
 
-with trusca_client.ApiClient(configuration) as api_client:
-    auth_api = trusca_client.AuthApi(api_client)
-    projects_api = trusca_client.ProjectsApi(api_client)
+with bomlens_portal_client.ApiClient(configuration) as api_client:
+    auth_api = bomlens_portal_client.AuthApi(api_client)
+    projects_api = bomlens_portal_client.ProjectsApi(api_client)
 
     # admin@demo.trustedoss.dev only authenticates against a
     # seed_demo-seeded instance; use a real account otherwise.
@@ -66,7 +68,7 @@ with trusca_client.ApiClient(configuration) as api_client:
 
 An API key (`tos_<prefix>_<secret>`, see [API keys](../admin-guide/api-keys.md)) authenticates the same way: set `configuration.access_token` to the raw key instead of calling `login_auth_login_post`.
 
-The full README bundled in the wheel (`pip show -f trusca_client`, or read it straight out of the `.whl`, which is a zip) carries the SBOM-export step and the same caveats documented there.
+The full README bundled in the wheel (`pip show -f bomlens_portal_client`, or read it straight out of the `.whl`, which is a zip) carries the SBOM-export step and the same caveats documented there.
 
 ## Method names are the spec's operation ids, not hand-picked
 

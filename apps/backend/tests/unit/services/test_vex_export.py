@@ -286,7 +286,7 @@ async def test_openvex_empty_project(db_session: AsyncSession) -> None:
     parsed = json.loads(body)
     assert parsed["@context"] == "https://openvex.dev/ns/v0.2.0"
     assert parsed["@id"].startswith("https://trustedoss.io/vex/")
-    assert parsed["author"] == "TRUSCA"
+    assert parsed["author"] == "BomLens Portal"
     assert "timestamp" in parsed
     assert parsed["version"] == 1
     assert parsed["statements"] == []

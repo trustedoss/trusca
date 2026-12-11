@@ -118,7 +118,7 @@ def _parse_nicknames(raw: Any) -> list[str]:
 
 def _get(url: str) -> dict[str, Any] | None:
     request = urllib.request.Request(  # noqa: S310 - fixed https host, no user input
-        url, headers={"Accept": "application/json", "User-Agent": "TrustedOSS-Portal/0.1"}
+        url, headers={"Accept": "application/json", "User-Agent": "BomLens-Portal/osori-snapshot"}
     )
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:  # noqa: S310

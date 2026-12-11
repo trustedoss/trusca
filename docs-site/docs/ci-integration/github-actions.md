@@ -314,6 +314,20 @@ The document describes the branch the workflow is running on, resolved the same
 way as the gate verdict, so a pull request's alerts are its own rather than the
 main line's.
 
+The SARIF tool name is `BomLens Portal`, and each alert's fingerprint is
+`partialFingerprints.bomlensPortalFindingId`. Releases up to 0.26.0 wrote the
+tool name `TRUSCA` and the key `truscaFindingId`. Code scanning keeps one
+analysis per tool, so after an upgrade the repository shows the new tool beside
+the old one, and the old alerts stay open because nothing uploads under that
+name any more. Delete the old analysis once the first upload under the new name
+has arrived: on the code scanning **Tool status** page, select `TRUSCA` and
+delete its configuration, or use the REST API. List the old analyses with
+`GET /repos/{owner}/{repo}/code-scanning/analyses?tool_name=TRUSCA` and delete
+each with `DELETE /repos/{owner}/{repo}/code-scanning/analyses/{analysis_id}`;
+the last analysis of a set also needs the `confirm_delete` parameter.
+A rule or script that matches the tool name or the fingerprint key needs the
+new names too.
+
 ### Gate the build on EPSS (optional)
 
 The build gate evaluates Critical CVEs and forbidden licenses by default. You can add an EPSS dimension so a CVE with a high predicted exploitation probability fails the build **even when it is not Critical** — useful for catching the small set of findings most likely to be attacked.
