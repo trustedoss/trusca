@@ -37,7 +37,7 @@ function HomepageHero(): ReactNode {
           </Link>
           <Link
             className="button button--secondary button--lg"
-            href="https://trustedoss.github.io/trusca/demo/"
+            href="https://bomlens.github.io/bomlens-portal/demo/"
           >
             <Translate id="homepage.hero.cta.demo">Try the demo</Translate>
           </Link>
