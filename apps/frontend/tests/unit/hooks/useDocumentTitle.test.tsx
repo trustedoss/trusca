@@ -19,27 +19,29 @@ function Screen({ segments }: { segments: (string | null | undefined)[] }) {
 describe("documentTitle", () => {
   it("joins segments most-specific-first and ends with the brand", () => {
     expect(documentTitle("CVE-2024-1234", "payments-api")).toBe(
-      "CVE-2024-1234 · payments-api · TRUSCA",
+      "CVE-2024-1234 · payments-api · BomLens Portal",
     );
   });
 
   it("drops segments that have not loaded yet", () => {
     // A record name arrives a tick after the screen mounts. Without this the
-    // tab would read " ·  · TRUSCA" for that tick.
-    expect(documentTitle(null, undefined, "")).toBe("TRUSCA");
-    expect(documentTitle("Scans", null)).toBe("Scans · TRUSCA");
+    // tab would read " ·  · BomLens Portal" for that tick.
+    expect(documentTitle(null, undefined, "")).toBe("BomLens Portal");
+    expect(documentTitle("Scans", null)).toBe("Scans · BomLens Portal");
   });
 
   it("treats a whitespace-only segment as absent", () => {
-    expect(documentTitle("   ", "Projects")).toBe("Projects · TRUSCA");
+    expect(documentTitle("   ", "Projects")).toBe("Projects · BomLens Portal");
   });
 
   it("does not say the brand twice", () => {
-    // The login heading is "Sign in to TRUSCA"; appending the brand to that
+    // The login heading is "Sign in to BomLens Portal"; appending the brand to that
     // reads like a bug.
-    expect(documentTitle("Sign in to TRUSCA")).toBe("Sign in to TRUSCA");
-    expect(documentTitle("Overview", "TRUSCA demo")).toBe(
-      "Overview · TRUSCA demo",
+    expect(documentTitle("Sign in to BomLens Portal")).toBe(
+      "Sign in to BomLens Portal",
+    );
+    expect(documentTitle("Overview", "BomLens Portal demo")).toBe(
+      "Overview · BomLens Portal demo",
     );
   });
 });
@@ -47,40 +49,37 @@ describe("documentTitle", () => {
 describe("useDocumentTitle", () => {
   it("sets the tab title while mounted", () => {
     render(<Screen segments={["Approvals"]} />);
-    expect(document.title).toBe("Approvals · TRUSCA");
+    expect(document.title).toBe("Approvals · BomLens Portal");
   });
 
   it("follows the title when the record name arrives", () => {
     const { rerender } = render(<Screen segments={[null, "payments-api"]} />);
-    expect(document.title).toBe("payments-api · TRUSCA");
+    expect(document.title).toBe("payments-api · BomLens Portal");
 
     rerender(<Screen segments={["django 4.2", "payments-api"]} />);
-    expect(document.title).toBe("django 4.2 · payments-api · TRUSCA");
+    expect(document.title).toBe("django 4.2 · payments-api · BomLens Portal");
   });
 
   it("leaves the tab alone while it has nothing to say", () => {
     // A detail screen mounts before its record loads. Writing the bare brand
-    // here would flash "TRUSCA", the exact state this hook exists to end.
-    document.title = "previous · TRUSCA";
+    // here would flash "BomLens Portal", the exact state this hook exists to end.
+    document.title = "previous · BomLens Portal";
     render(<Screen segments={[null, undefined]} />);
-    expect(document.title).toBe("previous · TRUSCA");
+    expect(document.title).toBe("previous · BomLens Portal");
   });
 });
 
 describe("PageHeader", () => {
   it("names the tab from a string title without being asked", () => {
     render(<PageHeader title="Policies" />);
-    expect(document.title).toBe("Policies · TRUSCA");
+    expect(document.title).toBe("Policies · BomLens Portal");
   });
 
   it("takes documentTitle when the heading is markup", () => {
     render(
-      <PageHeader
-        title={<span>Policies</span>}
-        documentTitle="Policies"
-      />,
+      <PageHeader title={<span>Policies</span>} documentTitle="Policies" />,
     );
-    expect(document.title).toBe("Policies · TRUSCA");
+    expect(document.title).toBe("Policies · BomLens Portal");
   });
 
   it("leaves the tab alone when the title is markup and nothing is given", () => {

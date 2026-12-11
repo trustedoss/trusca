@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "TRUSCA",
+    "name": "BomLens Portal",
     "tagline": "오픈소스 SCA 플랫폼: CVE·라이선스·SBOM을 한곳에서"
   },
   "language": {
@@ -98,7 +98,7 @@
       "viewing_as": "{{role}} 화면을 보는 중",
       "switch_to": "{{role}} 화면 보기",
       "switch_failed": "역할을 바꾸지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
-      "install_link": "TRUSCA 설치 안내",
+      "install_link": "BomLens Portal 설치 안내",
       "role": {
         "explore": "관리자",
         "dev": "개발자"
@@ -137,7 +137,7 @@
     "boundary_reload": "페이지 새로 고침",
     "boundary_description": "화면 일부를 표시하지 못했습니다. 페이지를 새로 고치거나 탐색 메뉴에서 다른 화면으로 이동해 주세요.",
     "boundary_chunk_title": "페이지를 불러오지 못했습니다",
-    "boundary_chunk_description": "이 탭을 연 뒤 TRUSCA가 업데이트되었을 수 있습니다. 페이지를 새로 고치면 최신 버전을 불러옵니다.",
+    "boundary_chunk_description": "이 탭을 연 뒤 BomLens Portal이 업데이트되었을 수 있습니다. 페이지를 새로 고치면 최신 버전을 불러옵니다.",
     "boundary_details": "기술 정보"
   },
   "not_found": {

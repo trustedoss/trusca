@@ -9,7 +9,7 @@ import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 
 const config: Config = {
-  title: "TRUSCA",
+  title: "BomLens Portal",
   tagline: "Open-source SCA platform — CVEs, licenses, and SBOMs in one place",
   favicon: "img/favicon.svg",
 
@@ -101,9 +101,9 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: "TRUSCA",
+      title: "BomLens Portal",
       logo: {
-        alt: "TRUSCA Logo",
+        alt: "BomLens Portal Logo",
         src: "img/logo.svg",
       },
       items: [

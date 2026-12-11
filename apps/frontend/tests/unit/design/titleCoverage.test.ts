@@ -1,7 +1,7 @@
 /**
  * Router ↔ document-title contract.
  *
- * `index.html` named the tab "TRUSCA" and nothing changed it afterwards, so
+ * `index.html` named the tab "BomLens Portal" and nothing changed it afterwards, so
  * every tab, history entry and bookmark carried the same four letters. Two
  * projects open side by side were indistinguishable.
  *
@@ -72,7 +72,8 @@ function importedPaths(): Map<string, string> {
       if (name) paths.set(name, match[3]);
     }
   }
-  const lazyPattern = /const\s+([A-Za-z0-9_]+)\s*=\s*lazy\(\(\)\s*=>\s*\n?\s*import\("@\/([^"]+)"\)/g;
+  const lazyPattern =
+    /const\s+([A-Za-z0-9_]+)\s*=\s*lazy\(\(\)\s*=>\s*\n?\s*import\("@\/([^"]+)"\)/g;
   for (const match of source.matchAll(lazyPattern)) {
     paths.set(match[1], match[2]);
   }
@@ -91,8 +92,9 @@ function readScreen(relative: string): string {
 function stripComments(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, " "))
-    .replace(/(^|[^:])\/\/[^\n]*/g, (match, lead: string) =>
-      lead + " ".repeat(match.length - lead.length),
+    .replace(
+      /(^|[^:])\/\/[^\n]*/g,
+      (match, lead: string) => lead + " ".repeat(match.length - lead.length),
     );
 }
 
@@ -142,16 +144,17 @@ describe("document-title coverage", () => {
 
     expect(
       missing,
-      "these screens leave the tab titled TRUSCA. Render a PageHeader, or " +
+      "these screens leave the tab titled BomLens Portal. Render a PageHeader, or " +
         "call useDocumentTitle, or add an entry to EXEMPT with the reason.",
     ).toEqual([]);
   });
 
   it("still routes every exempted screen", () => {
     for (const name of Object.keys(EXEMPT)) {
-      expect(routed, `EXEMPT names ${name}, which is no longer routed`).toContain(
-        name,
-      );
+      expect(
+        routed,
+        `EXEMPT names ${name}, which is no longer routed`,
+      ).toContain(name);
     }
   });
 });

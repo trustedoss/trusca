@@ -25,11 +25,11 @@
   "documents": {
     "license": {
       "title": "License",
-      "description": "The license TRUSCA itself is distributed under."
+      "description": "The license BomLens Portal itself is distributed under."
     },
     "notice": {
       "title": "Notice",
-      "description": "TRUSCA's own copyright notice, required by Apache-2.0 section 4(d)."
+      "description": "BomLens Portal's own copyright notice, required by Apache-2.0 section 4(d)."
     },
     "third_party_notices": {
       "title": "Third-party notices",

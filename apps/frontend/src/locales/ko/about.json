@@ -25,11 +25,11 @@
   "documents": {
     "license": {
       "title": "라이선스",
-      "description": "TRUSCA 자체에 적용되는 라이선스입니다."
+      "description": "BomLens Portal 자체에 적용되는 라이선스입니다."
     },
     "notice": {
       "title": "고지",
-      "description": "Apache-2.0 라이선스 4(d)항이 요구하는 TRUSCA의 저작권 고지입니다."
+      "description": "Apache-2.0 라이선스 4(d)항이 요구하는 BomLens Portal의 저작권 고지입니다."
     },
     "third_party_notices": {
       "title": "서드파티 고지",

@@ -36,7 +36,7 @@
     "completed": "Processed",
     "failed": "Processing failed"
   },
-  "source": { "self_scan": "TRUSCA scan" },
+  "source": { "self_scan": "BomLens Portal scan" },
   "maturity": {
     "title": "DevSecOps maturity",
     "level_1": "Level 1: none",
@@ -193,7 +193,7 @@
     "not_designated_key": "The key is not designated",
     "designation_invalid": "The designation is no longer valid",
     "pull_request_trigger": "Pull request run",
-    "self_scan": "TRUSCA's own scan",
+    "self_scan": "BomLens Portal's own scan",
     "processing_failed": "Processing failed",
     "tool_execution_failed": "The tool reported a failed execution",
     "truncated": "Only part of the results was stored",

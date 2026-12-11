@@ -505,7 +505,7 @@ describe("GateResultCard", () => {
     renderCard();
     const warning = await screen.findByTestId("gate-empty-scan");
     expect(warning).toHaveAttribute("data-outcome", "empty_no_manifests");
-    expect(warning.textContent).toContain("no dependency manifest TRUSCA reads");
+    expect(warning.textContent).toContain("no dependency manifest BomLens Portal reads");
   });
 
   it("keeps the warning beside a failure from the incomplete-scan axis", async () => {
