@@ -140,7 +140,7 @@ SPA는 공개 `GET /health` 응답(`{"status":"ok","demo_read_only":true}`)에�
 ## 2. 일일 자동 리셋 (systemd 타이머)
 
 데모 호스트에서는 리셋을 **systemd 타이머**로 실행합니다. 유닛 파일은
-`deploy/hetzner/`에 있습니다.
+`deploy/systemd/`에 있습니다.
 
 - `trustedoss-demo-reset.service`: 리셋 스크립트를 실행 중인 백엔드 컨테이너
   안에서 실행하는 `oneshot` 유닛입니다.
@@ -170,8 +170,8 @@ SPA는 공개 `GET /health` 응답(`{"status":"ok","demo_read_only":true}`)에�
 호스트에서 타이머를 설치하고 활성화합니다.
 
 ```bash
-sudo cp deploy/hetzner/trustedoss-demo-reset.service /etc/systemd/system/
-sudo cp deploy/hetzner/trustedoss-demo-reset.timer   /etc/systemd/system/
+sudo cp deploy/systemd/trustedoss-demo-reset.service /etc/systemd/system/
+sudo cp deploy/systemd/trustedoss-demo-reset.timer   /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now trustedoss-demo-reset.timer
 ```

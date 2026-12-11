@@ -42,12 +42,6 @@
       "apps/backend/integrations/scan_executor/build_prep_source.sh"
     ]
   },
-  "position_sensitive_first_line": {
-    "$reason": "cloud-init identifies the payload by its FIRST line (`#cloud-config`); a header above it silently breaks provisioning. It is also our own demo-host bootstrap rather than a product artifact — the same reason deploy/ is out of scope.",
-    "paths": [
-      "scripts/hetzner-cloud-init.yaml"
-    ]
-  },
   "ambient_declarations": {
     "$reason": "A single triple-slash reference directive. No authorship to claim, and the directive is position-sensitive by spec (comments may precede it, but a two-line header over a one-line file is noise either way).",
     "paths": [

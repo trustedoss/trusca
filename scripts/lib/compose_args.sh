@@ -17,13 +17,11 @@
 #   actually runs with. An explicit `-f` also overrides the standard
 #   COMPOSE_FILE variable, so declaring the overlay the documented way (in
 #   .env) had no effect there either. That was fixed in upgrade.sh directly;
-#   this extracts the same logic so deploy/hetzner/remote-deploy.sh's own
-#   docker-compose calls (the crash-recovery restart, and the demo reseed)
-#   can share it instead of re-deriving it a third time by hand (#441 - the
-#   reseed branch had its own ad-hoc, plain-string version, and the
-#   crash-recovery restart had no COMPOSE_FILE handling at all).
+#   this extracts the same logic so other docker-compose callers can share it
+#   instead of re-deriving it by hand (#441; the hosted demo's deploy script,
+#   removed when that host was shut down, was the second caller).
 #
-#   Concretely: the demo host runs `docker-compose.yml` +
+#   Concretely: a read-only demo host runs `docker-compose.yml` +
 #   `docker-compose.demo.yml`, and the overlay is what passes
 #   DEMO_READ_ONLY into the backend and caps the worker at the box's 2 CPUs.
 #   A docker-compose call that drops the overlay rebuilds the stack WITHOUT

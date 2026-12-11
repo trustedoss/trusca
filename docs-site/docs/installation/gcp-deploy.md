@@ -19,8 +19,8 @@ and what it shows is in [Read-only demo](live-demo.md#try-the-static-demo).
 
 Before the static demo, the public demo was a hosted instance: one Hetzner
 Cloud server running the same `docker-compose.yml` stack as a self-hosted
-install, with read-only mode and a nightly reset. That instance is being shut
-down, and these docs no longer link to it.
+install, with read-only mode and a nightly reset. That instance was shut down
+on 2026-12-11, and its deployment workflows were removed from this repository.
 
 :::info This page replaced the GCP runbook
 An earlier version of this page described a GCP deployment (Cloud Run +

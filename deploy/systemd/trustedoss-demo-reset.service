@@ -1,4 +1,4 @@
-# TrustedOSS Portal — daily demo dataset reset (Hetzner demo SaaS).
+# TrustedOSS Portal - daily demo dataset reset for a read-only demo host.
 #
 # Runs scripts.reset_demo INSIDE the backend container, so it bypasses the
 # HTTP DEMO_READ_ONLY guard entirely (reset_demo talks to Postgres directly).
@@ -6,7 +6,7 @@
 # refuses to run against prod/test/staging. We pass -e APP_ENV=demo explicitly
 # as a belt-and-suspenders guard on top of the container's .env value.
 #
-# Install: see the operator runbook (internal), daily demo reset.
+# Install: see docs-site/docs/installation/live-demo.md, "Daily reset".
 # Paired timer: trustedoss-demo-reset.timer.
 [Unit]
 Description=TrustedOSS demo dataset daily reset

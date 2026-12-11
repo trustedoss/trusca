@@ -245,7 +245,7 @@ CHECKS: list[Check] = [
         [
             "sh",
             "-c",
-            "shellcheck --severity=warning scripts/*.sh deploy/hetzner/*.sh",
+            "shellcheck --severity=warning scripts/*.sh",
         ],
         REPO_ROOT,
         "shellcheck --severity=warning",

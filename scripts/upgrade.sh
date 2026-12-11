@@ -48,15 +48,14 @@ command -v docker-compose >/dev/null 2>&1 || fail "docker-compose (V1) is requir
 # explicit `-f` also overrides the standard COMPOSE_FILE variable, so declaring
 # the overlay the documented way had no effect here.
 #
-# That is not cosmetic. The demo host runs `docker-compose.yml` +
+# That is not cosmetic. A read-only demo host runs `docker-compose.yml` +
 # `docker-compose.demo.yml`, and the overlay is what passes DEMO_READ_ONLY into
 # the backend and what caps the worker at the box's 2 CPUs. Upgrading through
 # the base file alone rebuilt the stack WITHOUT the public read-only lock and
 # with the 4.0 CPU default — a deploy quietly turning off a safety boundary.
 #
 # The selection logic itself lives in scripts/lib/compose_args.sh (#441) so
-# deploy/hetzner/remote-deploy.sh's own docker-compose calls share it instead
-# of re-deriving it by hand.
+# other docker-compose callers can share it instead of re-deriving it by hand.
 # shellcheck source=scripts/lib/compose_args.sh
 source "$ROOT_DIR/scripts/lib/compose_args.sh"
 compose_args_from_env
