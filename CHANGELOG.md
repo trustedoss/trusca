@@ -7,12 +7,48 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-11
+
+### Upgrade notes
+
+- **No database migration and no new setting.** Check out `v0.26.0`, set
+  `IMAGE_TAG=0.26.0` and run `scripts/upgrade.sh` as usual.
+- **To scope the GitLab API keys to the upload jobs, move the template include
+  to `v0.26.0` first.** Templates from 0.25.0 or earlier declare no
+  environment, so a scoped key never reaches their jobs. Unscoped variables
+  keep working with either template.
+
+### Added
+
+- A static demo: a read-only tour of the web app with screens captured from a
+  seeded instance and real scan data from three open source projects. It is
+  built with each release and published at
+  <https://trustedoss.github.io/trusca/demo/>.
+
 ### Changed
 
 - The GitLab CI template jobs declare the `trusca-upload` and `trusca-baseline`
   environments (`action: access`), so the API key variables can be limited to
   these jobs with an environment scope. Unscoped variables work as before. See
   the SARIF upload and GitLab CI guides.
+- Releases no longer deploy the hosted live demo.
+
+### Fixed
+
+- Opening an obligation from a project's obligation list could return 404.
+- Downloading the log on the scan detail page failed.
+- With the app served under a sub-path, the project link on the approvals
+  page, the dashboard chart links and the link to the SBOM signature
+  verification guide led to the wrong address.
+- Accessibility: the scan log and the NOTICE text can be scrolled with the
+  keyboard, and the tabs on the scan queue and search pages, the gate result
+  card and the SBOM conformance panel have valid structure for screen readers.
+  The license conflict note has enough contrast.
+
+### Security
+
+- Worker image OS packages updated for published advisories (`util-linux`,
+  `glibc`).
 
 ## [0.25.0] - 2026-12-09
 

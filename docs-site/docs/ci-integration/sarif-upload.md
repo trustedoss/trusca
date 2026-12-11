@@ -96,7 +96,7 @@ never uploaded. An older runner checks the repository out anyway, and the job
 then skips the upload with a warning.
 
 Set the variables under **Settings, CI/CD, Variables**. The environment scopes
-below apply only to templates from releases newer than 0.25.0. With 0.25.0 or
+below apply only to templates from 0.26.0 or later. With 0.25.0 or
 earlier, keep the scope of both keys at `*`, or the jobs receive no key and the
 upload is skipped.
 
