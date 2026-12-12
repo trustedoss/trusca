@@ -21,6 +21,7 @@ import { expect, test } from "@playwright/test";
 
 import { ApprovalsHarness } from "../_harness/ApprovalsHarness";
 import { AuthHarness } from "../_harness/auth";
+import { DevSecOpsDashboardHarness } from "../_harness/DevSecOpsDashboardHarness";
 import { NotificationsHarness } from "../_harness/NotificationsHarness";
 import { PortalPage } from "../_harness/PortalPage";
 import { ProfileHarness } from "../_harness/ProfileHarness";
@@ -144,6 +145,27 @@ const VERBS: Record<string, (ctx: Ctx, args: string[]) => Promise<void>> = {
     const table = portal.page.getByTestId("dashboard-recent-scans-table");
     const empty = portal.page.getByTestId("dashboard-recent-scans-empty");
     await expect(table.or(empty)).toBeVisible();
+  },
+  // devsecops-overview.md: the company-wide DevSecOps view and its evidence.
+  async devsecopsOverviewInNav({ portal }) {
+    const dashboard = new DevSecOpsDashboardHarness(portal.page, portal.baseUrl);
+    await dashboard.goto("/");
+    await dashboard.openFromSidebar();
+    await expect(dashboard.sidebar().getByTestId("nav-devsecops")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  },
+  async devsecopsLevelThreeSplit({ portal }) {
+    const dashboard = new DevSecOpsDashboardHarness(portal.page, portal.baseUrl);
+    await dashboard.open();
+    await dashboard.expectLevelThreeSplit();
+  },
+  async devsecopsEvidenceNotice({ portal }) {
+    const dashboard = new DevSecOpsDashboardHarness(portal.page, portal.baseUrl);
+    await dashboard.openEvidence();
+    await dashboard.expectNotCertificationNotice();
+    await dashboard.expectSecretDetectionUnlinked();
   },
   // scans.md — the global scan queue + the post-scan project state.
   async scansListPopulated({ portal }) {

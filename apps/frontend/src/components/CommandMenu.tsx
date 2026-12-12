@@ -140,6 +140,7 @@ interface RouteEntry {
 
 const MAIN_ROUTES: RouteEntry[] = [
   { to: "/projects", labelKey: "common:nav.projects", icon: NAV_ICON["/projects"] },
+  { to: "/devsecops", labelKey: "common:nav.devsecops", icon: NAV_ICON["/devsecops"] },
   { to: "/groups", labelKey: "common:nav.groups", icon: NAV_ICON["/groups"] },
   { to: "/scans", labelKey: "common:nav.scans", icon: NAV_ICON["/scans"] },
   { to: "/approvals", labelKey: "common:nav.approvals", icon: NAV_ICON["/approvals"] },

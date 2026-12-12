@@ -22,14 +22,26 @@ export type CheckKey =
   | "dast";
 
 export class ProjectDevSecOpsHarness extends PortalPage {
-  async open(projectId: string, view?: "ci"): Promise<void> {
+  async open(projectId: string, view?: "ci" | "evidence"): Promise<void> {
     await this.gotoProjectDetail(projectId, {
       tab: "devsecops",
       params: view ? { view } : {},
     });
-    await expect(
-      this.page.getByTestId(view === "ci" ? "devsecops-ci" : "devsecops-posture"),
-    ).toBeVisible({ timeout: TIMEOUT });
+    const root =
+      view === "ci"
+        ? "devsecops-ci"
+        : view === "evidence"
+          ? "devsecops-evidence"
+          : "devsecops-posture";
+    await expect(this.page.getByTestId(root)).toBeVisible({ timeout: TIMEOUT });
+  }
+
+  async openEvidenceView(): Promise<void> {
+    await this.page.getByTestId("devsecops-view-evidence").click();
+    await expect(this.page.getByTestId("devsecops-evidence")).toBeVisible({
+      timeout: TIMEOUT,
+    });
+    await expect(this.page).toHaveURL(/view=evidence/);
   }
 
   async openCiView(): Promise<void> {

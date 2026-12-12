@@ -19,6 +19,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   item, whether the portal keeps records for it, from a catalog that follows
   the Trusted OSS requirements matrix. Every evidence response says it is not
   a certification.
+- The **DevSecOps** page (`/devsecops`, in the sidebar under Projects) shows
+  the six check states of every visible project by team, with an icon and a
+  label in each cell, the maturity distribution, recent failures over 7 or 30
+  days and the ISO/IEC 18974 summary, and says when the matrix is cut short.
+  `/devsecops/evidence` lists each 18974 item across the organization, and a
+  project's DevSecOps tab gains an Evidence view. Both say they are not a
+  certification, and list secret detection apart from the checks beyond the
+  standard.
 
 ## [0.27.1] - 2026-12-12
 

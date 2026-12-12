@@ -293,6 +293,20 @@ const A11Y_ONLY_VISITS: Record<A11yOnlyScreenId, VisitScreen> = {
       page.getByTestId("external-package-lookup-disabled").waitFor({ state: "visible" }),
     ]);
   },
+  // No visual baseline until the demo seed has security check runs (see
+  // coverage-manifest.ts); axe still reads both themes.
+  devsecops: async (page) => {
+    await page.goto("/devsecops");
+    await page.getByTestId("devsecops-page").waitFor({ state: "visible" });
+    await Promise.race([
+      page.getByTestId("devsecops-matrix").waitFor({ state: "visible" }),
+      page.getByTestId("devsecops-page-empty").waitFor({ state: "visible" }),
+    ]);
+  },
+  "devsecops-evidence": async (page) => {
+    await page.goto("/devsecops/evidence");
+    await page.getByTestId("evidence-items").waitFor({ state: "visible" });
+  },
 };
 
 export const A11Y_ONLY_SCREENS: RepresentativeScreen[] =

@@ -6,7 +6,8 @@ description: Read the state of six security checks on a project, set up CI uploa
 # DevSecOps checks
 
 The **DevSecOps** tab of a project shows which security checks run for it: secret
-detection, SAST, SCA, container, IaC and DAST. CI uploads each tool's result as
+detection, SAST, SCA, container, IaC and DAST. It has three views: Status, CI
+integration and Evidence. CI uploads each tool's result as
 SARIF, and the portal records its own SCA and container scans. Results, commits
 and run times are the values CI reported.
 
@@ -60,6 +61,21 @@ in [Upload security check results](../ci-integration/sarif-upload.md).
 
 Developers and higher also see the API keys that reach the project, whether each
 can upload, and the uploads the server refused in the last 24 hours.
+
+## Evidence view {#evidence-view}
+
+The **Evidence** view lists the ISO/IEC 18974 items for this project, each with
+its state (Recorded, Partly recorded, None or Out of scope), links to the tab
+that holds its records, and the organization documents to prepare outside the
+portal. A notice at the top says that this is not a certification. Above the
+items, the view shows the records the states come from: whether a scan schedule
+is active, the number of release labels, and when the project was last matched
+again against new vulnerability data and last had a finding status changed.
+
+SAST, IaC and DAST are listed apart as hardening beyond the standard, and
+secret detection as having no linked item in the Trusted OSS mapping. The same
+items across every project are on the
+[company-wide DevSecOps view](./devsecops-overview.md#evidence).
 
 ## Baseline upload keys {#baseline-keys}
 

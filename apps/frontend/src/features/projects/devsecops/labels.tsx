@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 BomLens Portal contributors
+import {
+  CheckCircleIcon,
+  CircleSlashIcon,
+  ClockIcon,
+  IssueDraftIcon,
+  XCircleIcon,
+  type Icon,
+} from "@primer/octicons-react";
 import { useTranslation } from "react-i18next";
 
 import { StatusPill, type StatusPillTone } from "@/components/primer/status-pill";
@@ -14,10 +22,27 @@ const STATE_TONE: Record<GateSummary["state"], StatusPillTone> = {
   not_applicable: "neutral",
 };
 
+/**
+ * Each state has its own shape, so the five read apart without colour: a
+ * dashed circle for "no runs" (unknown, not zero) and a slashed circle for a
+ * declared "not applicable", as the UI design draws them.
+ */
+const STATE_ICON: Record<GateSummary["state"], Icon> = {
+  covered: CheckCircleIcon,
+  stale: ClockIcon,
+  failed: XCircleIcon,
+  never: IssueDraftIcon,
+  not_applicable: CircleSlashIcon,
+};
+
 export function GateStateLabel({ state }: { state: GateSummary["state"] }) {
   const { t } = useTranslation("devsecops");
   return (
-    <StatusPill tone={STATE_TONE[state]} data-state={state}>
+    <StatusPill
+      tone={STATE_TONE[state]}
+      icon={STATE_ICON[state]}
+      data-state={state}
+    >
       {t(`state.${state}`)}
     </StatusPill>
   );

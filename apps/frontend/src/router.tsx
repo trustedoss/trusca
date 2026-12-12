@@ -119,6 +119,12 @@ const ProjectDetailPage = lazy(() =>
     default: m.ProjectDetailPage,
   })),
 );
+const DevSecOpsPage = lazy(() =>
+  import("@/features/devsecops/DevSecOpsPage").then((m) => ({ default: m.DevSecOpsPage })),
+);
+const DevSecOpsEvidencePage = lazy(() =>
+  import("@/features/devsecops/EvidencePage").then((m) => ({ default: m.EvidencePage })),
+);
 const ProjectListPage = lazy(() =>
   import("@/features/projects/ProjectListPage").then((m) => ({ default: m.ProjectListPage })),
 );
@@ -203,6 +209,9 @@ export function AppRoutes() {
           <Route path="search" element={<SearchPage />} />
           <Route path="projects" element={<ProjectListPage />} />
           <Route path="projects/new" element={<ProjectCreatePage />} />
+          {/* Company-wide DevSecOps view and its ISO/IEC 18974 evidence. */}
+          <Route path="devsecops" element={<DevSecOpsPage />} />
+          <Route path="devsecops/evidence" element={<DevSecOpsEvidencePage />} />
           {/* Group hierarchy Phase 4 PR 4-B: list (drill-down / flat search)
               + detail (breadcrumb, 30-day subtree stats, subgroups / projects
               / members). Nested under AppShell so the sidebar + header chrome

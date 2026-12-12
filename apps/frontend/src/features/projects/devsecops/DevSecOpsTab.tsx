@@ -12,9 +12,14 @@ import { problemMessage } from "@/lib/problemMessage";
 
 import { useSecuritySummary } from "./api";
 import { CiView } from "./CiView";
+import { EvidenceView } from "./EvidenceView";
 import { PostureView } from "./PostureView";
 
-type View = "posture" | "ci";
+type View = "posture" | "ci" | "evidence";
+
+function readView(value: string | null): View {
+  return value === "ci" || value === "evidence" ? value : "posture";
+}
 
 /** The DevSecOps tab. The sub view lives in `?view=` so a link keeps it. */
 export function DevSecOpsTab({
@@ -29,7 +34,7 @@ export function DevSecOpsTab({
 }) {
   const { t } = useTranslation("devsecops");
   const [params, setParams] = useSearchParams();
-  const view: View = params.get("view") === "ci" ? "ci" : "posture";
+  const view = readView(params.get("view"));
   const summary = useSecuritySummary(projectId);
   const { demoReadOnly } = useDemoMode();
   const canSeeKeys = role != null && role !== "viewer";
@@ -40,8 +45,8 @@ export function DevSecOpsTab({
     setParams(
       (prev) => {
         const merged = new URLSearchParams(prev);
-        if (next === "ci") merged.set("view", "ci");
-        else merged.delete("view");
+        if (next === "posture") merged.delete("view");
+        else merged.set("view", next);
         return merged;
       },
       { replace: false },
@@ -61,9 +66,18 @@ export function DevSecOpsTab({
             testId: "devsecops-view-posture",
           },
           { value: "ci", label: t("view.ci"), testId: "devsecops-view-ci" },
+          {
+            value: "evidence",
+            label: t("view.evidence"),
+            testId: "devsecops-view-evidence",
+          },
         ]}
       />
-      {summary.isLoading ? (
+      {/* The evidence view reads its own endpoint and does not wait on the
+          check summary. */}
+      {view === "evidence" ? (
+        <EvidenceView projectId={projectId} />
+      ) : summary.isLoading ? (
         <div className="space-y-2" aria-busy="true" data-testid="devsecops-loading">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-64 w-full" />

@@ -1,5 +1,5 @@
 {
-  "view": { "label": "DevSecOps view", "posture": "Status", "ci": "CI integration" },
+  "view": { "label": "DevSecOps view", "posture": "Status", "ci": "CI integration", "evidence": "Evidence" },
   "load_failed": "Could not load the security checks.",
   "reported_note": "Results, commits and run times are the values CI reported. The last run is ordered by the time the portal received it.",
   "processing_note": "An upload is still being processed. This view updates when it ends.",
@@ -198,5 +198,156 @@
     "tool_execution_failed": "The tool reported a failed execution",
     "truncated": "Only part of the results was stored",
     "results_missing": "The document has no results list"
+  },
+  "portfolio": {
+    "title": "DevSecOps",
+    "subtitle": "Whether the six security checks run in the projects you can see. Pass and failure are the values CI reported.",
+    "views": "DevSecOps views",
+    "view": {
+      "overview": "Overview",
+      "evidence": "ISO/IEC 18974 evidence"
+    },
+    "load_failed": "Could not load the DevSecOps overview.",
+    "retry": "Try again",
+    "empty": {
+      "title": "No projects to show",
+      "description": "Register a project to see which security checks run in it.",
+      "action": "Register a project"
+    },
+    "no_runs": "No project has reported a check run yet. Every cell reads No runs, which means the state is unknown, not that there are zero results. Set up CI integration on a project's DevSecOps tab.",
+    "truncated": "Showing {{shown}} of {{total}} projects across {{shownTeams}} of {{teams}} teams, lowest maturity first. The cards and the panels below count every project.",
+    "summary": {
+      "applied": "Check coverage",
+      "applied_note": "{{applied}} of {{applicable}} required cells applied. {{excluded}} not applicable cells left out.",
+      "no_value": "None",
+      "level3": "Projects at level 3 or above",
+      "of": "{{value}} / {{total}}",
+      "level3_note": "Level 3 needs secret detection, SCA, SAST, container and IaC applied.",
+      "never": "Cells with no runs",
+      "cells": "{{count}} cells",
+      "never_note": "The state of these cells is unknown. They are not zero results.",
+      "failures": "Failures, last {{days}} days",
+      "runs": "{{count}} runs",
+      "failures_note": "Cells whose last run failed: {{count}}"
+    },
+    "matrix": {
+      "title": "Checks by project",
+      "basis": "Applied means a completed run within the last {{days}} days.",
+      "legend": "Applied: a completed run within the period. Stale: the last one is older than the period. Last run failed: no run succeeded after it. No runs: nothing was received. Not applicable: the project declared it with a reason.",
+      "caption": "Projects and the state of their six security checks",
+      "project": "Project",
+      "maturity": "Maturity",
+      "last_success": "Last success",
+      "no_success": "None yet",
+      "team_projects": "{{count}} projects",
+      "team_truncated": "Showing {{shown}} of {{total}}"
+    },
+    "filter": {
+      "query": "Project",
+      "team": "Team",
+      "all_teams": "All teams",
+      "level": "Maturity",
+      "all_levels": "All levels",
+      "state": "Check state",
+      "all_states": "All states",
+      "has_state": "Has a check: {{state}}",
+      "count": "{{count}} projects",
+      "no_match": "No project matches the filters."
+    },
+    "distribution": {
+      "title": "Maturity distribution",
+      "note": "Level 3 needs secret detection, SCA, SAST, container and IaC applied. DAST is shown but not required.",
+      "level_1": "Level 1: none",
+      "level_2": "Level 2: basic",
+      "level_3": "Level 3: systematic, every check runs",
+      "level_3_na": "Level 3: systematic, with checks declared not applicable",
+      "level_4": "Level 4: optimized",
+      "level_4_pending": "No rule yet"
+    },
+    "failures": {
+      "title": "Recent failures",
+      "window": "Failure period",
+      "days": "{{count}} days",
+      "empty": "No failure in the last {{days}} days.",
+      "truncated": "Showing the newest {{shown}} of {{total}}.",
+      "reason": {
+        "processing_failed": "Processing failed",
+        "tool_execution_failed": "Tool did not finish",
+        "reported_failed": "Failure reported"
+      }
+    },
+    "evidence": {
+      "title": "ISO/IEC 18974 evidence",
+      "note": "Record state of the {{count}} items across the organization.",
+      "open": "View evidence by item"
+    }
+  },
+  "evidence": {
+    "title": "ISO/IEC 18974 evidence",
+    "load_failed": "Could not load the ISO/IEC 18974 evidence.",
+    "scope": "Counted over the {{count}} projects you can see that are not archived. Catalog version {{version}}.",
+    "items_count": "{{count}} items",
+    "state": {
+      "recorded": "Recorded",
+      "partial": "Partly recorded",
+      "none": "None",
+      "out_of_scope": "Out of scope"
+    },
+    "table": {
+      "caption": "ISO/IEC 18974 items and the records the portal keeps",
+      "item": "Item",
+      "requirement": "Requirement",
+      "state": "Records",
+      "projects": "Projects with records",
+      "records": "Where the records are",
+      "documents": "Organization documents",
+      "agent": "Trusted OSS agent",
+      "projects_recorded": "{{recorded}} of {{total}} projects",
+      "projects_partial": "Partly recorded: {{count}}"
+    },
+    "link": {
+      "security_check_runs": "{{check}} runs",
+      "scan_schedule": "Scan schedule",
+      "release_snapshots": "Release snapshots",
+      "sbom_export": "SBOM download",
+      "vulnerabilities": "Vulnerability findings",
+      "vex_export": "VEX export"
+    },
+    "item": {
+      "4_1_1": "A documented open source security assurance policy",
+      "4_1_2": "Documented roles and responsibilities, and the competence each role needs",
+      "4_1_3": "Evidence that program participants are aware of the policy",
+      "4_1_4_2": "Performance metrics of the program",
+      "4_1_5_1": "A standard procedure for known vulnerabilities, including how they are detected",
+      "4_2_1": "A publicly visible channel for third parties to report vulnerabilities",
+      "4_2_2": "A process for assigning responsibility for open source vulnerabilities",
+      "4_3_1_1": "A procedure that keeps a SBOM of supplied software throughout its lifecycle",
+      "4_3_1_2": "Component records that show the procedure is followed",
+      "4_3_2_1": "A procedure for detecting and resolving known vulnerabilities",
+      "4_3_2_2": "Records of the vulnerabilities found and the actions taken"
+    },
+    "other": {
+      "title": "Checks with no ISO/IEC 18974 item",
+      "note": "Runs of these checks count toward no item.",
+      "beyond_standard": {
+        "title": "Beyond the standard",
+        "note": "The Trusted OSS mapping treats these as hardening beyond what the standard requires."
+      },
+      "no_linked_item": {
+        "title": "No linked item in the Trusted OSS mapping",
+        "note": "The Trusted OSS mapping links this check to no item of the standard."
+      },
+      "applied_projects": "Applied in {{applied}} of {{total}} projects"
+    },
+    "records": {
+      "schedule": "Scan schedule",
+      "schedule_on": "Active",
+      "schedule_off": "None",
+      "releases": "Release snapshots",
+      "release_count": "{{count}} release labels",
+      "rematched": "Last matched again",
+      "analyzed": "Last finding status change",
+      "never": "None yet"
+    }
   }
 }

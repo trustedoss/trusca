@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 BomLens Portal contributors
+import type { Icon } from "@primer/octicons-react";
 import { forwardRef, type HTMLAttributes } from "react";
 
 import { Badge } from "@/components/primer/badge";
@@ -12,6 +13,10 @@ import { cn } from "@/lib/utils";
  *
  * Amber (`warning`) is attention, not the Medium severity grade; severities
  * keep using `Badge tone="medium"` through SeverityBadge.
+ *
+ * `icon` replaces the dot with a 12 px octicon, for a vocabulary whose states
+ * must differ in shape as well as colour (the DevSecOps check states). The
+ * icon is decorative; the label carries the meaning.
  */
 export type StatusPillTone =
   | "success"
@@ -22,10 +27,11 @@ export type StatusPillTone =
 
 export interface StatusPillProps extends HTMLAttributes<HTMLSpanElement> {
   tone: StatusPillTone;
+  icon?: Icon;
 }
 
 export const StatusPill = forwardRef<HTMLSpanElement, StatusPillProps>(
-  ({ tone, className, children, ...props }, ref) => (
+  ({ tone, icon: LeadingIcon, className, children, ...props }, ref) => (
     <Badge
       ref={ref}
       tone={tone}
@@ -33,10 +39,14 @@ export const StatusPill = forwardRef<HTMLSpanElement, StatusPillProps>(
       className={cn("gap-1.5", className)}
       {...props}
     >
-      <span
-        aria-hidden
-        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current"
-      />
+      {LeadingIcon ? (
+        <LeadingIcon size={12} aria-hidden className="shrink-0" />
+      ) : (
+        <span
+          aria-hidden
+          className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+        />
+      )}
       <span>{children}</span>
     </Badge>
   ),

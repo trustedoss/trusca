@@ -284,6 +284,9 @@ CAPTURES: tuple[Capture, ...] = (
     Capture("/v1/dashboard/action-queue", both()),
     Capture("/v1/dashboard/portfolio", both()),
     Capture("/v1/dashboard/trends", both(), queries=("days=30",)),
+    # Company-wide DevSecOps view: the failure list offers 7 and 30 days.
+    Capture("/v1/dashboard/devsecops", both(), queries=("days=7", "days=30")),
+    Capture("/v1/dashboard/evidence/iso-18974", both()),
     # About.
     Capture("/v1/about", both()),
     Capture("/v1/about/notices/{document_id}", both(), source="about_document"),
@@ -364,6 +367,7 @@ CAPTURES: tuple[Capture, ...] = (
         )
         for check in CHECK_TYPES
     ),
+    Capture("/v1/projects/{project_id}/evidence/iso-18974", both(), source="project"),
     Capture(
         "/v1/projects/{project_id}/source-tree",
         both(404),
