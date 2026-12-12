@@ -59,7 +59,7 @@ they fall back to `docker-compose.yml`'s own defaults. Override either
 explicitly:
 
 ```bash
-bash scripts/bundle-offline.sh --tag 0.26.0 --registry ghcr.io/bomlens
+bash scripts/bundle-offline.sh --tag 0.27.0 --registry ghcr.io/bomlens
 ```
 
 Pick a different output path with `-o`/`--output`:
@@ -117,7 +117,7 @@ Compose files as a convenience copy, but `scripts/install.sh` itself still
 needs to exist there), then run:
 
 ```bash
-bash scripts/install.sh --offline /path/to/bomlens-portal-offline-bundle-0.26.0.tar
+bash scripts/install.sh --offline /path/to/bomlens-portal-offline-bundle-0.27.0.tar
 ```
 
 Combine with `--no-prompt` for a fully unattended air-gapped install (see
@@ -125,7 +125,7 @@ Combine with `--no-prompt` for a fully unattended air-gapped install (see
 `INSTALL_*` non-interactive knobs `--no-prompt` reads):
 
 ```bash
-bash scripts/install.sh --no-prompt --offline /path/to/bomlens-portal-offline-bundle-0.26.0.tar
+bash scripts/install.sh --no-prompt --offline /path/to/bomlens-portal-offline-bundle-0.27.0.tar
 ```
 
 With `--offline` set, `install.sh`:

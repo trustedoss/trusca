@@ -7,8 +7,38 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-12
+
+### Upgrade notes
+
+- **The project is now BomLens Portal, at `bomlens/bomlens-portal`.** Images
+  are published as `ghcr.io/bomlens/bomlens-portal-{backend,backend-worker,frontend}`.
+  `scripts/upgrade.sh` rewrites `IMAGE_REGISTRY=ghcr.io/trustedoss` in `.env`
+  to `ghcr.io/bomlens`. Any other registry is kept, and the script stops before
+  the backup and the pull when the three new image names are not there. The
+  rename guide lists every address and name that changed.
+- **Database migrations 0103 and 0104 are applied.** They are forward-only. To
+  go back, restore the backup taken before the upgrade.
+- **Prometheus series are renamed** from `trusca_*` to `bomlens_portal_*`.
+  Replace alert rules and dashboards before you rely on them again; rules that
+  name the old series stop firing without an error.
+
 ### Changed
 
+- The repository moved from `trustedoss/trusca` to `bomlens/bomlens-portal`
+  (GitHub redirects the old address) and the documentation site to
+  <https://bomlens.github.io/bomlens-portal/>. Images are published as
+  `ghcr.io/bomlens/bomlens-portal-{backend,backend-worker,frontend}`, and the
+  compose file, `.env.example` and the chart default to them. The GitHub
+  Action is `uses: bomlens/bomlens-portal/actions/scan@<tag>` and the GitLab
+  template is included from `raw.githubusercontent.com/bomlens/bomlens-portal`.
+  Images of 0.26.0 and earlier stay at the old path and are verified against
+  the old repository; the release verification guide shows how.
+- `scripts/upgrade.sh` rewrites the old default `IMAGE_REGISTRY=ghcr.io/trustedoss`
+  in `.env` to `ghcr.io/bomlens` before the backup. Any other value, such as a
+  private mirror, is kept, and the script checks that the three new image names
+  exist there under the target tag; if they do not, it stops before the backup
+  and the pull. `UPGRADE_SKIP_REGISTRY_CHECK=true` skips that check.
 - What the product produces names it BomLens Portal. Check any rule or script
   that compares these values:
   - SBOMs and VEX documents name the tool `BomLens Portal` (vendor `BomLens`),
@@ -84,6 +114,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   ratings, so the CVSS column, `sort=cvss`, exports and reports show them; rows
   stored earlier fill in on the next scan or rematch, and a stored score is not
   replaced by later scans.
+- Downloading the log of a finished scan answered 404, because the scan removed
+  its workspace and the log with it. The log now stays until the workspace
+  cleaner removes the scan's directory: with the defaults, at least 15 and at
+  most about 45 minutes after the scan ends (`WORKSPACE_ORPHAN_MAX_AGE_SECONDS`,
+  default `900`, with a cleaner run every 30 minutes). A scan that fails before
+  any tool writes a line records the failure reason in its log.
 
 ## [0.26.0] - 2026-12-11
 

@@ -34,7 +34,7 @@ GitLab CI/CD를 사용하는 GitLab 프로젝트를 운영하는 엔지니어. �
 ```yaml
 # .gitlab-ci.yml
 include:
-  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.27.0/templates/gitlab-ci.yml'
 
 variables:
   TRUSTEDOSS_API_URL: 'https://trustedoss.example.com'
@@ -63,7 +63,7 @@ GitLab 프로젝트에서 **Settings → CI/CD → Variables → Add variable**.
 - Value — 전체 Key(`tos_<prefix>_<secret>`)
 - Type — `Variable`
 - Flags — **Masked**(yes), **Protected**(이 키를 쓰는 파이프라인이 모두 보호된 ref에서 돌 때만. MR 파이프라인은 보통 그렇지 않습니다)
-- Environment scope: `trusca-upload`. 0.26.0 이상의 템플릿을 쓸 때만 지정합니다(이 문서의 `v0.26.0` include도 해당합니다). 0.25.0 이하에서는 `*`로 둡니다. 범위를 지정하면 잡이 Key를 받지 못합니다
+- Environment scope: `trusca-upload`. 0.26.0 이상의 템플릿을 쓸 때만 지정합니다(이 문서의 include도 해당합니다). 0.25.0 이하에서는 `*`로 둡니다. 범위를 지정하면 잡이 Key를 받지 못합니다
 
 masked 플래그는 잡 로그에 Key가 그대로 노출되는 것을 막습니다.
 
@@ -99,7 +99,7 @@ masked 플래그는 잡 로그에 Key가 그대로 노출되는 것을 막습니
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.27.0/templates/gitlab-ci.yml'
 
 variables:
   TRUSTEDOSS_API_URL: 'https://trustedoss.example.com'
@@ -115,7 +115,7 @@ include한 잡의 rules를 오버라이드:
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.27.0/templates/gitlab-ci.yml'
 
 .trustedoss-sca:
   rules:
@@ -127,7 +127,7 @@ include:
 
 ```yaml
 include:
-  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.26.0/templates/gitlab-ci.yml'
+  - remote: 'https://raw.githubusercontent.com/bomlens/bomlens-portal/v0.27.0/templates/gitlab-ci.yml'
 
 trustedoss:scan-container:
   extends: .trustedoss-sca
@@ -137,7 +137,7 @@ trustedoss:scan-container:
 
 ### 태그 핀
 
-재현 가능한 파이프라인을 위해 `include` URL을 `main`이 아닌 릴리스 태그(`v0.26.0`)에 고정하세요.
+재현 가능한 파이프라인을 위해 `include` URL을 `main`이 아닌 릴리스 태그(`v0.27.0`)에 고정하세요.
 
 ## 템플릿 해부 (고급)
 

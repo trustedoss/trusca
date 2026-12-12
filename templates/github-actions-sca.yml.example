@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       - name: TrustedOSS SCA scan
-        uses: bomlens/bomlens-portal/actions/scan@v0.26.0
+        uses: bomlens/bomlens-portal/actions/scan@v0.27.0
         with:
           api-url: ${{ vars.TRUSTEDOSS_API_URL }}
           api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}

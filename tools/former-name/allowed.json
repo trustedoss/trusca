@@ -29,6 +29,14 @@
     ]
   },
 
+  "rename_release_notes": {
+    "$reason": "The 0.27.0 release notes tell operators upgrading from 0.26.x which old addresses, settings and output values were renamed, so they have to name them.",
+    "paths": [
+      "docs-site/docs/release-notes/v0.27.0.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/release-notes/v0.27.0.md"
+    ]
+  },
+
   "applied_migrations": {
     "$reason": "Alembic revisions up to 0103 were applied by installations running under the old name. Migrations are forward-only and are not edited after release.",
     "globs": [

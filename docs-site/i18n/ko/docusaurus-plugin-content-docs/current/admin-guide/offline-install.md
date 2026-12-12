@@ -56,7 +56,7 @@ bash scripts/bundle-offline.sh
 오버라이드합니다.
 
 ```bash
-bash scripts/bundle-offline.sh --tag 0.26.0 --registry ghcr.io/bomlens
+bash scripts/bundle-offline.sh --tag 0.27.0 --registry ghcr.io/bomlens
 ```
 
 출력 경로는 `-o`/`--output`으로 바꿀 수 있습니다.
@@ -113,7 +113,7 @@ Compose/env 파일을 복사한 다음 전체를 하나의 출력 tar로 묶습�
 있어야 합니다) 다음을 실행합니다.
 
 ```bash
-bash scripts/install.sh --offline /path/to/bomlens-portal-offline-bundle-0.26.0.tar
+bash scripts/install.sh --offline /path/to/bomlens-portal-offline-bundle-0.27.0.tar
 ```
 
 완전히 무인으로 진행되는 망 분리 설치를 원하면 `--no-prompt`와 함께
@@ -121,7 +121,7 @@ bash scripts/install.sh --offline /path/to/bomlens-portal-offline-bundle-0.26.0.
 [UAT 체크리스트](./../installation/uat-checklist.md) 참고).
 
 ```bash
-bash scripts/install.sh --no-prompt --offline /path/to/bomlens-portal-offline-bundle-0.26.0.tar
+bash scripts/install.sh --no-prompt --offline /path/to/bomlens-portal-offline-bundle-0.27.0.tar
 ```
 
 `--offline`을 지정하면 `install.sh`는 다음을 합니다.

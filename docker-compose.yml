@@ -761,7 +761,7 @@ services:
   # API — FastAPI + uvicorn, fronted by Traefik on /api and /health.
   # ---------------------------------------------------------------------------
   backend:
-    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend:${IMAGE_TAG:-0.26.0}
+    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend:${IMAGE_TAG:-0.27.0}
     restart: unless-stopped
     logging: *logging
     environment:
@@ -937,7 +937,7 @@ services:
   # smaller limit (see worker-default below).
   # ---------------------------------------------------------------------------
   worker-scan:
-    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.26.0}
+    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.27.0}
     restart: unless-stopped
     logging: *logging
     command: celery -A tasks.celery_app worker --loglevel=info --concurrency=${CELERY_CONCURRENCY:-2} -Q ${WORKER_SCAN_QUEUES:-trustedoss.scan,trustedoss.default}
@@ -1078,7 +1078,7 @@ services:
   # file's comments for the full sizing rationale (S3 judgment call).
   # ---------------------------------------------------------------------------
   worker-default:
-    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.26.0}
+    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.27.0}
     restart: unless-stopped
     logging: *logging
     command: celery -A tasks.celery_app worker --loglevel=info --concurrency=${CELERY_DEFAULT_CONCURRENCY:-4} -Q ${WORKER_DEFAULT_QUEUES:-trustedoss.default}
@@ -1144,7 +1144,7 @@ services:
   # one large document takes most of the memory limit.
   # ---------------------------------------------------------------------------
   worker-security-check:
-    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.26.0}
+    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.27.0}
     restart: unless-stopped
     logging: *logging
     command: celery -A tasks.celery_app worker --loglevel=info --concurrency=1 --max-tasks-per-child=20 --max-memory-per-child=524288 -Q trustedoss.security_check
@@ -1187,7 +1187,7 @@ services:
   # workspace orphan cleaner, source-archive retention).
   # ---------------------------------------------------------------------------
   beat:
-    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.26.0}
+    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.27.0}
     restart: unless-stopped
     logging: *logging
     command: celery -A tasks.celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule
@@ -1260,7 +1260,7 @@ services:
   # SPA — Vite bundle served by nginx, fronted by Traefik on `/`.
   # ---------------------------------------------------------------------------
   frontend:
-    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-frontend:${IMAGE_TAG:-0.26.0}
+    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-frontend:${IMAGE_TAG:-0.27.0}
     restart: unless-stopped
     logging: *logging
     networks:
@@ -1303,7 +1303,7 @@ services:
   # refuses to start where the Docker API is reachable.
   # ---------------------------------------------------------------------------
   worker-engine:
-    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.26.0}
+    image: ${IMAGE_REGISTRY:-ghcr.io/bomlens}/bomlens-portal-backend-worker:${IMAGE_TAG:-0.27.0}
     restart: unless-stopped
     logging: *logging
     command: celery -A tasks.celery_app worker --loglevel=info --concurrency=${ENGINE_CONCURRENCY:-2} -Q ${WORKER_ENGINE_QUEUES:-trustedoss.engine}
