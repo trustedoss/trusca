@@ -198,11 +198,13 @@ async def _projects_and_teams(
     if not project_ids:
         return {}, {}
     rows = await session.execute(
-        select(Project.id, Project.name, Project.team_id).where(among(Project.id, project_ids))
+        select(Project.id, Project.name, Project.team_id).where(
+            among(Project.id, project_ids), Project.archived_at.is_(None)
+        )
     )
     projects = {row[0]: (row[1], row[2]) for row in rows.all()}
     team_ids = list({team_id for _, team_id in projects.values()})
-    names = await session.execute(select(Team.id, Team.name).where(Team.id.in_(team_ids)))
+    names = await session.execute(select(Team.id, Team.name).where(among(Team.id, team_ids)))
     return projects, {row[0]: row[1] for row in names.all()}
 
 

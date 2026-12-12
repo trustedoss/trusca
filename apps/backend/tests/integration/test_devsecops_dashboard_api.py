@@ -13,6 +13,7 @@ sent through the real upload and processing path (hardening rule 3).
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import gzip
 import uuid
@@ -242,11 +243,34 @@ VISIBLE = {
 }
 
 
-async def test_each_caller_sees_only_the_projects_it_may_read(client, world, monkeypatch) -> None:
+async def test_each_caller_sees_only_the_projects_it_may_read(
+    client, db_factory, world, monkeypatch
+) -> None:
     # A super admin sees every project in the test database; lift the display
-    # caps so the whole set is in the matrix.
+    # caps so the whole set is in the matrix and the failure list.
     monkeypatch.setattr(dashboard_service, "MAX_PROJECTS", 10**6)
     monkeypatch.setattr(dashboard_service, "MAX_TEAMS", 10**6)
+    monkeypatch.setattr(dashboard_service, "RECENT_FAILURE_LIMIT", 10**6)
+    # A failed run per project, each with its own ref and error text.
+    marks: dict[str, str] = {}
+    failures: dict[str, str] = {}
+    for name in ("a_team", "a_archived", "b_org"):
+        run_id = await seed_run(
+            db_factory,
+            project_id=world.projects[name].id,
+            principal=uuid.uuid4(),
+            run_key=None,
+            status="failed",
+        )
+        marks[name] = f"mark-{name}-{unique_suffix()}"
+        await update_row(
+            db_factory,
+            SecurityCheckRun,
+            run_id,
+            ref=f"ref-{marks[name]}",
+            processing_error=f"error {marks[name]}",
+        )
+        failures[name] = str(run_id)
     got: dict[str, dict[str, Any]] = {}
     expected: dict[str, dict[str, Any]] = {}
     ours = {name: str(p.id) for name, p in world.projects.items()}
@@ -261,9 +285,14 @@ async def test_each_caller_sees_only_the_projects_it_may_read(client, world, mon
             statuses[name] = response.status_code
             if response.status_code >= 400:
                 assert response.headers["content-type"].startswith("application/problem+json")
+        listed = {f["run_id"] for f in dashboard["recent_failures"]}
+        text = str(dashboard)
         got[caller] = {
             # A super admin sees every project of the database; only ours matter.
             "matrix": {name for name, pid in ours.items() if pid in seen},
+            "failures": {name for name, rid in failures.items() if rid in listed},
+            "marks": {name for name, mark in marks.items() if mark in text},
+            "failure_count_is_the_list": dashboard["recent_failure_count"] == len(listed),
             "statuses": statuses,
             "counted_everything_shown": (
                 dashboard["project_count"]
@@ -275,6 +304,9 @@ async def test_each_caller_sees_only_the_projects_it_may_read(client, world, mon
         }
         expected[caller] = {
             "matrix": visible,
+            "failures": visible & set(failures),
+            "marks": visible & set(marks),
+            "failure_count_is_the_list": True,
             # The archived project's own evidence stays readable to its team,
             # as its security check summary does.
             "statuses": {
@@ -287,6 +319,7 @@ async def test_each_caller_sees_only_the_projects_it_may_read(client, world, mon
         }
         if caller != "super_admin":
             assert dashboard["project_count"] == len(visible), caller
+            assert dashboard["recent_failure_count"] == len(visible & set(failures)), caller
     assert got == expected
 
 
@@ -778,3 +811,187 @@ async def test_a_very_long_project_list_gives_the_same_answer(
     assert cells_of(inline, project.id)["container"] == "failed"
     assert inline["totals"]["not_applicable_cell_count"] == 1
     assert {i["id"]: i["state"] for i in inline["evidence"]["items"]}["4.3.2.2"] == "partial"
+
+
+# ---------------------------------------------------------------------------
+# Bounded reads
+# ---------------------------------------------------------------------------
+
+
+async def _run_at(
+    factory: Any,
+    project_id: uuid.UUID,
+    check_type: str,
+    *,
+    days_ago: float,
+    ok: bool,
+) -> uuid.UUID:
+    run_id = await seed_run(
+        factory,
+        project_id=project_id,
+        principal=uuid.uuid4(),
+        run_key=None,
+        status="completed" if ok else "failed",
+    )
+    await update_row(
+        factory,
+        SecurityCheckRun,
+        run_id,
+        check_type=check_type,
+        received_at=datetime.now(tz=UTC) - timedelta(days=days_ago),
+    )
+    return run_id
+
+
+async def test_runs_older_than_the_bound_still_decide_a_quiet_check(
+    client, db_factory, world
+) -> None:
+    """Grouped reads cover the last ``max(applied window, maturity age)``
+    days (365 by default). A check with nothing newer is read from the older
+    rows: an old success is ``stale`` and does not count toward maturity, an
+    old failure is ``failed``, and only no row at all is ``never``."""
+    project = world.projects["a_team"]
+    old = 380
+    await _run_at(db_factory, project.id, "secret_detection", days_ago=old, ok=True)
+    await _run_at(db_factory, project.id, "iac", days_ago=old, ok=False)
+    # Something newer decides: an old failure under a recent success is history.
+    await _run_at(db_factory, project.id, "sca", days_ago=old, ok=False)
+    await _run_at(db_factory, project.id, "sca", days_ago=1, ok=True)
+    # And an old success under a recent failure leaves the check failed.
+    await _run_at(db_factory, project.id, "dast", days_ago=old, ok=True)
+    await _run_at(db_factory, project.id, "dast", days_ago=2, ok=False)
+    # An old failure under a recent success, beyond the bound: not read at
+    # all, so the reported failure time is empty. This is what keeps the
+    # grouped read bounded.
+    await _run_at(db_factory, project.id, "sast", days_ago=old, ok=False)
+    await _run_at(db_factory, project.id, "sast", days_ago=3, ok=True)
+    # The same two cases for a failed self scan: under a recent success it is
+    # not read, and alone on another project it still makes the check failed.
+    long_ago = datetime.now(tz=UTC) - timedelta(days=old)
+    quiet = world.projects["a_org"]
+    async with db_factory() as session:
+        await make_scan(
+            session, project=project, kind="container", status="failed", created_at=long_ago
+        )
+        await make_scan(
+            session, project=quiet, kind="container", status="failed", created_at=long_ago
+        )
+    await _run_at(db_factory, project.id, "container", days_ago=3, ok=True)
+
+    summary = await get_json(
+        client, f"/v1/projects/{project.id}/security-checks", world.people["viewer"]
+    )
+    dashboard = await get_json(client, DASHBOARD, world.people["viewer"])
+
+    gates = {g["check_type"]: g for g in summary["gates"]}
+    assert {c: g["state"] for c, g in gates.items()} == {
+        "secret_detection": "stale",
+        "sast": "covered",
+        "sca": "covered",
+        "container": "covered",
+        "iac": "failed",
+        "dast": "failed",
+    }
+    assert gates["container"]["last_failure_at"] is None
+    assert cells_of(dashboard, quiet.id)["container"] == "failed"
+    assert cells_of(dashboard, project.id) == {c: g["state"] for c, g in gates.items()}
+    # The stale secret detection is beyond the maturity age, so level 1.
+    assert summary["maturity"]["level"] == 1
+    assert summary["maturity"]["missing_for_next_level"] == ["secret_detection"]
+    secret_success = datetime.fromisoformat(gates["secret_detection"]["last_success_at"])
+    assert datetime.now(tz=UTC) - secret_success > timedelta(days=old - 1)
+    assert gates["sast"]["last_failure_at"] is None
+    assert gates["iac"]["last_failure_at"] is not None
+
+
+async def test_the_bound_follows_the_longer_setting(client, db_factory, world, monkeypatch) -> None:
+    """With the applied window above the maturity age, the window sets the
+    bound: a success inside it stays ``covered``, and a failure inside it is
+    read even under a newer success."""
+    monkeypatch.setenv("DEVSECOPS_APPLIED_WINDOW_DAYS", "400")
+    project = world.projects["a_team"]
+    await _run_at(db_factory, project.id, "sast", days_ago=380, ok=True)
+    await _run_at(db_factory, project.id, "iac", days_ago=380, ok=False)
+    await _run_at(db_factory, project.id, "iac", days_ago=3, ok=True)
+
+    body = await get_json(client, DASHBOARD, world.people["viewer"])
+    summary = await get_json(
+        client, f"/v1/projects/{project.id}/security-checks", world.people["viewer"]
+    )
+
+    assert cells_of(body, project.id)["sast"] == "covered"
+    iac = next(g for g in summary["gates"] if g["check_type"] == "iac")
+    assert iac["state"] == "covered"
+    assert iac["last_failure_at"] is not None
+
+
+async def test_one_dashboard_request_computes_coverage_and_evidence_once(
+    client, world, monkeypatch
+) -> None:
+    calls: dict[str, int] = {"coverage": 0, "facts": 0, "evidence": 0}
+
+    def counting(name: str, real: Any) -> Any:
+        if asyncio.iscoroutinefunction(real):
+
+            async def wrapper(*args: Any, **kwargs: Any) -> Any:
+                calls[name] += 1
+                return await real(*args, **kwargs)
+
+            return wrapper
+
+        def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
+            calls[name] += 1
+            return real(*args, **kwargs)
+
+        return sync_wrapper
+
+    for name, attribute in (
+        ("coverage", "coverage_for_projects"),
+        ("facts", "load_facts"),
+        ("evidence", "build_organization_evidence"),
+    ):
+        monkeypatch.setattr(
+            dashboard_service, attribute, counting(name, getattr(dashboard_service, attribute))
+        )
+
+    await get_json(client, DASHBOARD, world.people["viewer"])
+
+    assert calls == {"coverage": 1, "facts": 1, "evidence": 1}
+
+
+async def test_a_project_archived_after_the_scope_read_is_left_out(
+    client, db_factory, world, monkeypatch
+) -> None:
+    """The scope helper and the project read are two statements. A project
+    archived or removed between them must not be counted by either route."""
+    import services.iso18974_evidence_service as evidence_service
+    from services.dashboard_service import _accessible_project_ids as real
+
+    async def stale_scope(session: Any, *, actor: Any, include_archived: bool = False) -> Any:
+        ids = await real(session, actor=actor, include_archived=True)
+        return [*ids, uuid.uuid4()]
+
+    monkeypatch.setattr(dashboard_service, "_accessible_project_ids", stale_scope)
+    monkeypatch.setattr(evidence_service, "_accessible_project_ids", stale_scope)
+
+    dashboard = await get_json(client, DASHBOARD, world.people["viewer"])
+    org = await get_json(client, ORG_EVIDENCE, world.people["viewer"])
+
+    assert matrix_ids(dashboard) == {str(world.projects[n].id) for n in TEAM_A}
+    assert dashboard["project_count"] == org["project_count"] == 2
+
+
+async def test_project_evidence_is_rate_limited_like_the_dashboard(
+    client, world, monkeypatch
+) -> None:
+    monkeypatch.setenv("API_READ_RATE_LIMIT", "2/minute")
+    user = world.people["viewer"]
+    path = project_evidence_path(world.projects["a_team"].id)
+
+    codes = [(await client.get(path, headers=auth(user))).status_code for _ in range(3)]
+    third = await client.get(path, headers=auth(world.people["developer"]))
+
+    assert codes[:2] == [200, 200]
+    assert codes[2] == 429
+    # The bucket is the caller's, not the route's.
+    assert third.status_code == 200

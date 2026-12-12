@@ -132,6 +132,12 @@ and `iac`. `covered` and `stale` count, unless the newest success is older than
 `DEVSECOPS_MATURITY_MAX_AGE_DAYS` (365). A check that is not applicable is not
 asked for. `dast` is shown but not required, and level 4 has no rule yet.
 
+Runs are read back as far as the longer of the two settings. A check with
+nothing in that span is read from its older runs, so an old success is still
+`stale` and only a check with no run at all is `never`. When a check has
+something newer, an older failure cannot change its state and is not read, so
+`last_failure_at` then shows only a failure within that span.
+
 ## Company-wide view and ISO/IEC 18974 evidence {#company-wide}
 
 These endpoints also take a signed-in user's access token only. The two under
@@ -157,7 +163,8 @@ The matrix shows at most 50 teams and 500 projects, lowest maturity first.
 the failure count and the evidence summary always cover every project.
 
 An evidence item is in one of four states: `recorded`, `partial`, `none` or
-`out_of_scope`. The portal can only point at records it keeps:
+`out_of_scope`. The portal can only point at records it keeps, and reads
+them from each project's current scans (succeeded and not superseded):
 
 | Item | Records |
 |---|---|

@@ -161,7 +161,8 @@ async def resolve_for_projects(
     own = {row.project_id: row for row in rows if row.project_id is not None}
     default = {row.organization_id: row for row in rows if row.project_id is None}
     for project_id, organization_id in org_of.items():
-        if project_id in own:
+        # A project row counts only within the project's own organization.
+        if project_id in own and own[project_id].organization_id == organization_id:
             resolved[project_id] = _from_row(own[project_id], source="project")
         elif organization_id in default:
             resolved[project_id] = _from_row(default[organization_id], source="organization")

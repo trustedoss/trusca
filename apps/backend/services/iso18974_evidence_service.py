@@ -232,6 +232,17 @@ async def load_facts(
     scans: dict[uuid.UUID, tuple[int, datetime | None, datetime | None]] = {}
     analyzed: dict[uuid.UUID, datetime] = {}
     if project_ids:
+        # Current scans only: succeeded and not superseded. This keeps both
+        # reads on the scans a project still has. Nothing the rules need is
+        # lost: a superseded scan is reclaimed after a grace period, a
+        # labelled scan is superseded only by a newer scan of the same label,
+        # and triage verdicts (with their analyzed_at) are carried onto the
+        # newer scan's findings.
+        current = and_(
+            among(Scan.project_id, project_ids),
+            cast(Scan.status, String) == "succeeded",
+            Scan.superseded_at.is_(None),
+        )
         release = Scan.scan_metadata["release"]
         label = func.btrim(release.astext)
         labelled = and_(func.jsonb_typeof(release) == "string", label != "")
@@ -239,25 +250,21 @@ async def load_facts(
             select(
                 Scan.project_id,
                 func.count(func.distinct(label)).filter(labelled),
-                func.max(Scan.created_at).filter(Scan.superseded_at.is_(None)),
+                func.max(Scan.created_at),
                 func.max(Scan.last_rematched_at),
             )
-            .where(
-                among(Scan.project_id, project_ids),
-                cast(Scan.status, String) == "succeeded",
-            )
+            .where(current)
             .group_by(Scan.project_id)
         )
         for project_id, releases, latest, rematched in rows.all():
             scans[project_id] = (int(releases or 0), latest, rematched)
+        # Through ix_vuln_findings_scan_id, for the current scans only.
+        current_scans = select(Scan.id, Scan.project_id).where(current).subquery()
         findings = await session.execute(
-            select(Scan.project_id, func.max(VulnerabilityFinding.analyzed_at))
-            .join(VulnerabilityFinding, VulnerabilityFinding.scan_id == Scan.id)
-            .where(
-                among(Scan.project_id, project_ids),
-                VulnerabilityFinding.analyzed_at.is_not(None),
-            )
-            .group_by(Scan.project_id)
+            select(current_scans.c.project_id, func.max(VulnerabilityFinding.analyzed_at))
+            .join(VulnerabilityFinding, VulnerabilityFinding.scan_id == current_scans.c.id)
+            .where(VulnerabilityFinding.analyzed_at.is_not(None))
+            .group_by(current_scans.c.project_id)
         )
         analyzed = {project_id: moment for project_id, moment in findings.all()}
     facts: dict[uuid.UUID, EvidenceFacts] = {}
@@ -395,12 +402,25 @@ def build_organization_evidence(
     )
 
 
+async def visible_project_ids(session: AsyncSession, actor: CurrentUser) -> list[uuid.UUID]:
+    """The caller's projects that exist and are not archived, read again after
+    the scope so a project archived or removed in between is left out. The
+    dashboard counts the same set."""
+    project_ids = await _accessible_project_ids(session, actor=actor)
+    if not project_ids:
+        return []
+    rows = await session.execute(
+        select(Project.id).where(among(Project.id, project_ids), Project.archived_at.is_(None))
+    )
+    return list(rows.scalars())
+
+
 async def organization_evidence(
     session: AsyncSession, actor: CurrentUser, *, now: datetime | None = None
 ) -> OrganizationEvidence:
     """Scoped like the other dashboard routes: the caller's identity is the scope."""
     moment = now or datetime.now(tz=UTC)
-    project_ids = await _accessible_project_ids(session, actor=actor)
+    project_ids = await visible_project_ids(session, actor)
     coverage = await coverage_for_projects(session, project_ids, now=moment)
     facts = await load_facts(session, coverage)
     log.info(
@@ -424,4 +444,5 @@ __all__ = [
     "load_facts",
     "organization_evidence",
     "project_evidence",
+    "visible_project_ids",
 ]

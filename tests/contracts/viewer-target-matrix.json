@@ -4,6 +4,7 @@
     ["GET", "/v1/projects/{project_id}/security-checks"],
     ["GET", "/v1/projects/{project_id}/security-checks/runs"],
     ["GET", "/v1/projects/{project_id}/security-checks/runs/{run_id}/rules"],
+    ["GET", "/v1/projects/{project_id}/evidence/iso-18974"],
     ["GET", "/v1/security-check-runs/{run_id}"],
     [
       "GET",

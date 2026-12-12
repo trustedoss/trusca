@@ -167,3 +167,20 @@ async def test_many_projects_resolve_each_on_its_own(
 
 async def test_no_ids_resolve_to_nothing(db_session: AsyncSession) -> None:
     assert await resolve_for_projects(db_session, []) == {}
+
+
+async def test_a_project_row_filed_under_another_organization_is_ignored(
+    db_session: AsyncSession,
+) -> None:
+    """A row naming the project but another organization does not apply,
+    even when that organization is in the same batch."""
+    _org, _team, project = await _seed(db_session)
+    other_org, _other_team, neighbour = await _seed(db_session)
+    await _write_schedule(
+        db_session, org=other_org, project=project, cadence="daily", hour=3, timezone="UTC"
+    )
+
+    resolved = await resolve_for_projects(db_session, [project.id, neighbour.id])
+
+    assert resolved[project.id].source == "none"
+    assert (await resolve_for_project(db_session, project.id)).source == "none"
