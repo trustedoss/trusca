@@ -9,6 +9,8 @@ Read-only endpoints backing the app-root Dashboard page::
     GET /v1/dashboard/action-queue  → ActionQueue
     GET /v1/dashboard/trends        → DashboardTrends
     GET /v1/dashboard/portfolio     → DashboardPortfolio
+    GET /v1/dashboard/devsecops     → DevSecOpsDashboard
+    GET /v1/dashboard/evidence/iso-18974 → OrganizationEvidence
 
 Auth: requires :func:`get_current_user` (JWT). There is no ``team_id`` /
 ``project_id`` path parameter — the caller's identity *is* the scope. The
@@ -38,10 +40,18 @@ from schemas.action_queue import ActionQueue
 from schemas.dashboard import DashboardSummary
 from schemas.dashboard_portfolio import DashboardPortfolio
 from schemas.dashboard_trends import DashboardTrends, TrendWindow
+from schemas.devsecops_dashboard import DevSecOpsDashboard
+from schemas.iso18974_evidence import OrganizationEvidence
 from services.action_queue_service import get_action_queue
 from services.dashboard_portfolio_service import get_dashboard_portfolio
 from services.dashboard_service import get_dashboard_summary
 from services.dashboard_trends_service import get_dashboard_trends
+from services.devsecops_dashboard_service import (
+    DEFAULT_FAILURE_WINDOW_DAYS,
+    MAX_FAILURE_WINDOW_DAYS,
+    get_devsecops_dashboard,
+)
+from services.iso18974_evidence_service import organization_evidence
 
 router = APIRouter(prefix="/v1/dashboard", tags=["dashboard"])
 
@@ -160,3 +170,55 @@ async def get_dashboard_portfolio_endpoint(
     invite the reader to conclude the rest is clean.
     """
     return await get_dashboard_portfolio(session, actor=actor)
+
+
+@router.get(
+    "/devsecops",
+    response_model=DevSecOpsDashboard,
+    status_code=status.HTTP_200_OK,
+    summary="Security checks of the caller's projects, by team (auth required)",
+)
+@limiter.limit(api_read_rate_limit, key_func=_authenticated_user_key)
+async def get_devsecops_dashboard_endpoint(
+    request: Request,
+    days: Annotated[
+        int,
+        Query(
+            ge=1,
+            le=MAX_FAILURE_WINDOW_DAYS,
+            description="Days of recent failures to list, inclusive of today.",
+        ),
+    ] = DEFAULT_FAILURE_WINDOW_DAYS,
+    session: AsyncSession = Depends(get_db),
+    actor: CurrentUser = Depends(get_current_user),
+) -> DevSecOpsDashboard:
+    """The project by check matrix grouped by team, the maturity distribution
+    (level 3 split by whether a required check was declared not applicable),
+    recent failures and the ISO/IEC 18974 evidence summary.
+
+    Same scoping contract as the other dashboard routes. Totals, the
+    distribution, the failure count and the evidence summary are over every
+    visible project; only the matrix and the failure list are capped, and the
+    response reports the cut. ``days`` is bounded so one request cannot walk
+    the whole run history.
+    """
+    return await get_devsecops_dashboard(session, actor=actor, failure_window_days=days)
+
+
+@router.get(
+    "/evidence/iso-18974",
+    response_model=OrganizationEvidence,
+    status_code=status.HTTP_200_OK,
+    summary="ISO/IEC 18974 evidence across the caller's projects (auth required)",
+)
+@limiter.limit(api_read_rate_limit, key_func=_authenticated_user_key)
+async def get_organization_evidence_endpoint(
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    actor: CurrentUser = Depends(get_current_user),
+) -> OrganizationEvidence:
+    """For each item of the catalog, how many visible projects have the records
+    and how many were counted. Not a certification: the response carries a
+    notice saying so in English and Korean.
+    """
+    return await organization_evidence(session, actor=actor)

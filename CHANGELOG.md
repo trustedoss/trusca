@@ -7,6 +7,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- Three read endpoints for the company-wide DevSecOps view, for the screens
+  that follow. `GET /v1/dashboard/devsecops` returns the six check states of
+  every visible project grouped by team, the maturity distribution with level
+  3 split by whether a required check was declared not applicable, recent
+  failures and an ISO/IEC 18974 summary, and reports what its matrix leaves
+  out. `GET /v1/dashboard/evidence/iso-18974` and
+  `GET /v1/projects/{project_id}/evidence/iso-18974` show, for each 18974
+  item, whether the portal keeps records for it, from a catalog that follows
+  the Trusted OSS requirements matrix. Every evidence response says it is not
+  a certification.
+
 ## [0.27.1] - 2026-12-12
 
 ### Added

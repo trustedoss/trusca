@@ -46,7 +46,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.config import devsecops_applied_window_days, devsecops_maturity_max_age_days
 from models import ProjectSecurityCheckSetting, Scan, SecurityCheckRun
 from models.security_check_vocab import CHECK_TYPE_VALUES
-from services.scan_schedule_service import ResolvedScanSchedule, resolve_for_project
+from services.dashboard_service import _among as among
+from services.scan_schedule_service import ResolvedScanSchedule, resolve_for_projects
 
 CATALOG_PATH = Path(__file__).with_name("devsecops_maturity.json")
 
@@ -188,21 +189,58 @@ def _later(current: dict[str, datetime], key: str, value: datetime | None) -> No
         current[key] = value
 
 
-async def load_signals(
-    session: AsyncSession, project_id: uuid.UUID
-) -> tuple[dict[str, GateSignals], ResolvedScanSchedule]:
-    """Three queries and the schedule lookup, whatever the number of runs."""
+@dataclass(frozen=True)
+class ProjectCoverage:
+    """One project's six checks, its maturity, and the schedule they were judged by."""
+
+    gates: dict[str, GateCoverage]
+    maturity: Maturity
+    schedule: ResolvedScanSchedule
+
+
+@dataclass
+class _Seen:
+    """Newest success and failure per project and check type."""
+
+    success_at: dict[uuid.UUID, dict[str, datetime]]
+    success_source: dict[uuid.UUID, dict[str, str]]
+    failure_at: dict[uuid.UUID, dict[str, datetime]]
+
+    @classmethod
+    def empty(cls, project_ids: list[uuid.UUID]) -> _Seen:
+        return cls(
+            {p: {} for p in project_ids}, {p: {} for p in project_ids}, {p: {} for p in project_ids}
+        )
+
+    def quiet(self, project_id: uuid.UUID, check_type: str) -> bool:
+        return (
+            check_type not in self.success_at[project_id]
+            and check_type not in self.failure_at[project_id]
+        )
+
+
+async def _gather(
+    session: AsyncSession,
+    project_ids: list[uuid.UUID],
+    seen: _Seen,
+    *,
+    since: datetime,
+    recent: bool,
+) -> None:
+    """Two grouped queries over the rows on one side of ``since``."""
+    received = SecurityCheckRun.received_at
     runs = await session.execute(
         select(
+            SecurityCheckRun.project_id,
             SecurityCheckRun.check_type,
             SecurityCheckRun.source,
-            func.max(SecurityCheckRun.received_at)
+            func.max(received)
             .filter(
                 SecurityCheckRun.processing_status == "completed",
                 SecurityCheckRun.tool_execution_failed.is_(False),
             )
             .label("last_success_at"),
-            func.max(SecurityCheckRun.received_at)
+            func.max(received)
             .filter(
                 (SecurityCheckRun.processing_status == "failed")
                 | (
@@ -212,78 +250,158 @@ async def load_signals(
             )
             .label("last_failure_at"),
         )
-        .where(SecurityCheckRun.project_id == project_id)
-        .group_by(SecurityCheckRun.check_type, SecurityCheckRun.source)
+        .where(
+            among(SecurityCheckRun.project_id, project_ids),
+            received >= since if recent else received < since,
+        )
+        .group_by(SecurityCheckRun.project_id, SecurityCheckRun.check_type, SecurityCheckRun.source)
     )
-    success_at: dict[str, datetime] = {}
-    success_source: dict[str, str] = {}
-    failure_at: dict[str, datetime] = {}
-    for check_type, source, last_success, last_failure in runs.all():
-        if last_success is not None and (
-            check_type not in success_at or last_success > success_at[check_type]
-        ):
-            success_at[check_type] = last_success
-            success_source[check_type] = source
-        _later(failure_at, check_type, last_failure)
+    for project_id, check_type, source, last_success, last_failure in runs.all():
+        best = seen.success_at[project_id]
+        if last_success is not None and (check_type not in best or last_success > best[check_type]):
+            best[check_type] = last_success
+            seen.success_source[project_id][check_type] = source
+        _later(seen.failure_at[project_id], check_type, last_failure)
 
     check_of_scan = case((cast(Scan.kind, String) == "container", "container"), else_="sca")
+    failed_at = func.coalesce(Scan.completed_at, Scan.created_at)
     scans = await session.execute(
-        select(
-            check_of_scan.label("check_type"),
-            func.max(func.coalesce(Scan.completed_at, Scan.created_at)).label("last_failed_at"),
-        )
+        select(Scan.project_id, check_of_scan.label("check_type"), func.max(failed_at))
         .where(
-            Scan.project_id == project_id,
+            among(Scan.project_id, project_ids),
             cast(Scan.kind, String).in_(_SELF_SCAN_KINDS),
             cast(Scan.status, String).in_(("failed", "cancelled")),
+            failed_at >= since if recent else failed_at < since,
         )
-        .group_by(check_of_scan)
+        .group_by(Scan.project_id, check_of_scan)
     )
-    for check_type, last_failed in scans.all():
-        _later(failure_at, check_type, last_failed)
+    for project_id, check_type, last_failed in scans.all():
+        _later(seen.failure_at[project_id], check_type, last_failed)
 
-    declared = set(
-        (
-            await session.execute(
-                select(ProjectSecurityCheckSetting.check_type).where(
-                    ProjectSecurityCheckSetting.project_id == project_id,
-                    ProjectSecurityCheckSetting.not_applicable.is_(True),
-                )
-            )
-        ).scalars()
+
+async def load_signals_many(
+    session: AsyncSession, project_ids: list[uuid.UUID], *, since: datetime
+) -> dict[uuid.UUID, dict[str, GateSignals]]:
+    """A fixed number of queries whatever the number of projects or runs.
+
+    The grouped reads cover only rows newer than ``since``, which callers set
+    to the longer of the applied window and the maturity age. A check type
+    with nothing at all since then is read again from the older rows of its
+    project, so a run beyond that age still makes the check ``stale`` (or
+    ``failed``) and not ``never``. Where something newer exists, an older
+    success or failure cannot change the state, so it is not read: the
+    reported time is then the newest one inside the bound.
+
+    Every id asked for has all six check types, so a project with no runs
+    reads ``never`` rather than going missing.
+    """
+    wanted = list(dict.fromkeys(project_ids))
+    declared: dict[uuid.UUID, set[str]] = {p: set() for p in wanted}
+    if not wanted:
+        return {}
+
+    seen = _Seen.empty(wanted)
+    await _gather(session, wanted, seen, since=since, recent=True)
+    quiet = {p: [c for c in CHECK_TYPE_VALUES if seen.quiet(p, c)] for p in wanted}
+    older_ids = [p for p, checks in quiet.items() if checks]
+    if older_ids:
+        older = _Seen.empty(older_ids)
+        await _gather(session, older_ids, older, since=since, recent=False)
+        for project_id in older_ids:
+            for check_type in quiet[project_id]:
+                for mine, theirs in (
+                    (seen.success_at, older.success_at),
+                    (seen.success_source, older.success_source),
+                    (seen.failure_at, older.failure_at),
+                ):
+                    value = theirs[project_id].get(check_type)
+                    if value is not None:
+                        mine[project_id][check_type] = value  # type: ignore[assignment]
+
+    settings = await session.execute(
+        select(
+            ProjectSecurityCheckSetting.project_id, ProjectSecurityCheckSetting.check_type
+        ).where(
+            among(ProjectSecurityCheckSetting.project_id, wanted),
+            ProjectSecurityCheckSetting.not_applicable.is_(True),
+        )
     )
-    signals = {
-        check_type: GateSignals(
-            last_success_at=success_at.get(check_type),
-            last_success_source=success_source.get(check_type),
-            last_failure_at=failure_at.get(check_type),
-            not_applicable=check_type in declared,
+    for project_id, check_type in settings.all():
+        declared[project_id].add(check_type)
+
+    return {
+        project_id: {
+            check_type: GateSignals(
+                last_success_at=seen.success_at[project_id].get(check_type),
+                last_success_source=seen.success_source[project_id].get(check_type),
+                last_failure_at=seen.failure_at[project_id].get(check_type),
+                not_applicable=check_type in declared[project_id],
+            )
+            for check_type in CHECK_TYPE_VALUES
+        }
+        for project_id in wanted
+    }
+
+
+def signal_bound(now: datetime) -> datetime:
+    """Rows older than this are read only for a check with nothing newer."""
+    window = timedelta(days=devsecops_applied_window_days())
+    max_age = timedelta(days=devsecops_maturity_max_age_days())
+    return now - max(window, max_age)
+
+
+def judge_project(
+    signals: dict[str, GateSignals],
+    schedule: ResolvedScanSchedule,
+    *,
+    now: datetime,
+    applied_window: timedelta,
+    maturity_max_age: timedelta,
+) -> ProjectCoverage:
+    window = schedule_window(schedule)
+    gates = {
+        check_type: classify_gate(
+            check_type,
+            signals[check_type],
+            now=now,
+            applied_window=applied_window,
+            schedule=window,
+            maturity_max_age=maturity_max_age,
         )
         for check_type in CHECK_TYPE_VALUES
     }
-    return signals, await resolve_for_project(session, project_id)
+    return ProjectCoverage(gates=gates, maturity=compute_maturity(gates), schedule=schedule)
+
+
+async def coverage_for_projects(
+    session: AsyncSession, project_ids: list[uuid.UUID], *, now: datetime | None = None
+) -> dict[uuid.UUID, ProjectCoverage]:
+    """The six checks and the maturity of many projects, in a fixed number of
+    queries. The project summary goes through here with one id, so the
+    company-wide dashboard and a project's own tab give the same answer."""
+    moment = now or datetime.now(tz=UTC)
+    signals = await load_signals_many(session, project_ids, since=signal_bound(moment))
+    schedules = await resolve_for_projects(session, list(signals))
+    window = timedelta(days=devsecops_applied_window_days())
+    max_age = timedelta(days=devsecops_maturity_max_age_days())
+    return {
+        project_id: judge_project(
+            signals[project_id],
+            schedules[project_id],
+            now=moment,
+            applied_window=window,
+            maturity_max_age=max_age,
+        )
+        for project_id in signals
+    }
 
 
 async def project_coverage(
     session: AsyncSession, project_id: uuid.UUID, *, now: datetime | None = None
 ) -> tuple[dict[str, GateCoverage], Maturity]:
     """Applicability of the six checks and the maturity level of one project."""
-    moment = now or datetime.now(tz=UTC)
-    signals, schedule = await load_signals(session, project_id)
-    window = timedelta(days=devsecops_applied_window_days())
-    max_age = timedelta(days=devsecops_maturity_max_age_days())
-    gates = {
-        check_type: classify_gate(
-            check_type,
-            signals[check_type],
-            now=moment,
-            applied_window=window,
-            schedule=schedule_window(schedule),
-            maturity_max_age=max_age,
-        )
-        for check_type in CHECK_TYPE_VALUES
-    }
-    return gates, compute_maturity(gates)
+    result = (await coverage_for_projects(session, [project_id], now=now))[project_id]
+    return result.gates, result.maturity
 
 
 __all__ = [
@@ -294,10 +412,14 @@ __all__ = [
     "GateCoverage",
     "GateSignals",
     "Maturity",
+    "ProjectCoverage",
     "classify_gate",
     "compute_maturity",
-    "load_signals",
+    "coverage_for_projects",
+    "judge_project",
+    "load_signals_many",
     "maturity_catalog",
     "project_coverage",
     "schedule_window",
+    "signal_bound",
 ]
