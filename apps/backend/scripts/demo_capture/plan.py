@@ -191,6 +191,14 @@ SOURCES: Mapping[str, Source] = {
         fields={"scan_id": "id"},
         where={"kind": "source"},
     ),
+    # The demo seed issues one evidence key (the DevSecOps history), and the
+    # integrations screen asks each listed key for its refused uploads.
+    "api_key": Source(
+        request="/v1/api-keys?page=1&page_size=20",
+        items="items",
+        fields={"api_key_id": "id"},
+        may_be_empty=True,
+    ),
     "project_security_run": Source(
         parent="project",
         request="/v1/projects/{project_id}/security-checks/runs?limit=100",
@@ -553,6 +561,7 @@ CAPTURES: tuple[Capture, ...] = (
         note="Service accounts are for group admins; a developer gets the hiding 404.",
     ),
     Capture("/v1/api-keys", both(), queries=("page=1&page_size=1", "page=1&page_size=20")),
+    Capture("/v1/api-keys/{api_key_id}/upload-rejections", both(), source="api_key"),
     # Administration.
     Capture("/v1/admin/health", ADMIN),
     Capture("/v1/admin/disk", ADMIN, blank=("path",)),
@@ -600,9 +609,6 @@ EXCLUDED: Mapping[str, str] = {
     "/v1/inventory/components/export.csv": "Filtered CSV export; filters are a later PR.",
     "/v1/projects/{project_id}/security-checks/upload-keys": (
         "Upload keys belong to the CI set-up view, which the read-only demo does not offer."
-    ),
-    "/v1/api-keys/{api_key_id}/upload-rejections": (
-        "Neither the seed nor the data step issues API keys; the uploads sign in."
     ),
 }
 
