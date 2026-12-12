@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal — backend (production) container entrypoint.
+# BomLens Portal - backend (production) container entrypoint.
 #
 # Purpose (v2.1): make "from clone to running" / "no-clone one-command install"
 # truly one command by applying Alembic migrations automatically when the

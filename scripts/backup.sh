@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal — point-in-time backup.
+# BomLens Portal - point-in-time backup.
 #
 # Output: backups/YYYY-MM-DD-HHMMSS/
 #   - postgres.sql.gz       (pg_dump --clean --if-exists | gzip)

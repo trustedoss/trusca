@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TRUSCA - fail unless the local buildx is at or above a verified floor (ER18).
+# BomLens Portal - fail unless the local buildx is at or above a verified floor (ER18).
 #
 # Usage:
 #   scripts/assert-buildx-version.sh <minimum-version>   # e.g. 0.33.0

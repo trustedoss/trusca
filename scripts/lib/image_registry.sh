@@ -128,6 +128,7 @@ image_registry_check() {
   printf '  Releases after the move publish the portal images as\n' >&2
   printf '  %s/{bomlens-portal-backend,bomlens-portal-backend-worker,bomlens-portal-frontend}.\n' \
     "$IMAGE_REGISTRY_NEW_DEFAULT" >&2
+  # former-name-allow: names the images that releases before the move published
   printf '  The old trusca-* names stop at the last release before the move. Mirror the\n' >&2
   printf '  bomlens-portal-* images for tag %s into %s, then re-run.\n' "$tag" "$registry" >&2
   return 1

@@ -294,6 +294,18 @@ If the value was a real credential, rotate it. It reached a remote, so treat it 
 
 Only add a value to `.gitleaks.toml` when you can prove it is not a secret, and record the proof in the comment beside it. "It is only used in CI" is context, not proof.
 
+## The former product name stays out {#former-name}
+
+The product was called TRUSCA up to 0.26.0, and TrustedOSS Portal before that. CI runs `node tools/former-name/lint.mjs --all`, which fails on either name, in any case, anywhere in the tracked tree. `Trusted OSS`, `trustedoss` on its own (the database user, the chart directory, the demo domain) and `trustedoss-portal` do not match.
+
+Some occurrences stay on purpose: history (released changelog sections, past release notes, applied migrations), recorded tool output, and identifiers kept so an upgraded installation still works, such as the `TRUSCA_INSTANCE_ID` fallback or a label the reaper still reads. Each is listed in `tools/former-name/allowed.json` with a reason. If you add one of your own, choose by scope:
+
+- For one line in a file that takes comments, put `former-name-allow: <reason>` on the line or the line above. The reason needs four words or more.
+- For an identifier that recurs, add an entry with the files and a pattern that matches the identifier itself. The pattern is removed from the line before the check, so prose on the same line is still checked.
+- In `CHANGELOG.md`, released sections are not checked. Under `[Unreleased]`, write the old name only inside a code span, as the identifier that changed.
+
+`--all` also fails when an allowlist entry no longer allows anything, so remove the entry in the change that removes its last occurrence. Locally, `node tools/former-name/lint.mjs` checks only the lines you added since `origin/main`. See the [former-name README](https://github.com/bomlens/bomlens-portal/blob/main/tools/former-name/README.md).
+
 ## AI review comments — advisory, never a gate
 
 A pull request may pick up a comment headed **AI security review (findings-driven)**. It comes from `.github/workflows/ai-review.yml`, which re-runs `semgrep` over the files you changed — without the severity filter and the `--error` flag the SAST gate uses — and asks a model to sort what it flagged into true and false positives.

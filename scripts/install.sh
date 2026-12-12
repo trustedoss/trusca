@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TRUSCA — interactive install wizard.
+# BomLens Portal - interactive install wizard.
 #
 # Targets a fresh host (Linux) with docker-compose V1 (hyphen). Generates
 # .env, brings the stack up, runs alembic upgrade head, and creates the

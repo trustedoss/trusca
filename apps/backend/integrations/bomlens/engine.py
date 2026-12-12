@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-"""TRUSCA's side of the BomLens engine runner (``bomlens-runner``).
+"""BomLens Portal's side of the BomLens engine runner (``bomlens-runner``).
 
 The package runs the engine's execution plan, stage 1 and stage 2 or the image
 scan in containers and removes them again. This module is the only place that

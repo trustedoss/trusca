@@ -12,7 +12,7 @@ sidebar_position: 12
 
 ## 시작하기 {#getting-started}
 
-### BomLens Portal은 무엇을 하나요? {#what-is-trusca}
+### BomLens Portal은 무엇을 하나요? {#what-is-bomlens-portal}
 
 프로젝트에서 오픈소스 컴포넌트를 스캔하고, 라이선스를 분류하고, 알려진 취약점(CVE)을 매칭하며, 금지 라이선스나 Critical 취약점이 있으면 CI 빌드를 실패시킬 수 있습니다. 자체 호스팅하는 소프트웨어 구성 분석(SCA) 포털입니다. [소개](../intro.md)를 참고하세요.
 

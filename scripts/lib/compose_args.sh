@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal - shared docker-compose file-selection helper.
+# BomLens Portal - shared docker-compose file-selection helper.
 #
 # Exposes ``compose_args_from_env`` which sets the caller's ``COMPOSE_ARGS``
 # array to the ``-f`` flags a deployment's overlay actually needs.

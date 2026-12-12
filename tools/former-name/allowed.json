@@ -1,0 +1,399 @@
+{
+  "$comment": [
+    "Where the former product name may stay. Every entry needs a reason.",
+    "",
+    "An entry without `patterns` exempts whole files: use it only for history",
+    "and recordings, text nobody edits. An entry with `patterns` exempts",
+    "occurrences: the matches are removed from the line and the line passes",
+    "only if no former name is left. Patterns are JavaScript regular",
+    "expressions, case-sensitive, written to match the identifier itself.",
+    "",
+    "For a single line in a file that takes comments, prefer a",
+    "`former-name-allow: <reason>` marker on the line or the line above.",
+    "",
+    "CHANGELOG.md is handled in lint.mjs, not here: released sections are",
+    "history, and the header and [Unreleased] may name the old identifiers only",
+    "inside code spans. See README.md.",
+    "",
+    "`--all` fails when an entry, path, glob or pattern no longer allows",
+    "anything. Remove it in the change that removes its last occurrence."
+  ],
+
+  "past_release_notes": {
+    "$reason": "Release notes of 0.26.0 and earlier describe releases that shipped under the old name. They are history and stay as published.",
+    "globs": [
+      "docs-site/docs/release-notes/v0.1[0-9].*.md",
+      "docs-site/docs/release-notes/v0.2[0-6].*.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/release-notes/v0.1[0-9].*.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/release-notes/v0.2[0-6].*.md"
+    ]
+  },
+
+  "applied_migrations": {
+    "$reason": "Alembic revisions up to 0103 were applied by installations running under the old name. Migrations are forward-only and are not edited after release.",
+    "globs": [
+      "apps/backend/alembic/versions/00[0-9][0-9]_*.py",
+      "apps/backend/alembic/versions/010[0-3]_*.py"
+    ]
+  },
+
+  "service_account_domain_migration": {
+    "$reason": "Revision 0104 and its test rewrite service account addresses from the old domain, so they have to spell it, and the scrub setting the 0103 revision renamed.",
+    "paths": [
+      "apps/backend/alembic/versions/0104_service_account_email_domain.py",
+      "apps/backend/tests/integration/test_operational_rename_migrations.py"
+    ],
+    "patterns": [
+      "svc\\.trusca\\.internal",
+      "\"trusca\\.audit_scrub\"",
+      "\"trusca\\.\" not in body"
+    ]
+  },
+
+  "verification_specs": {
+    "$reason": "The verification team's specs are kept byte-faithful to their snapshot by agreement (tests/verify-specs/PROVENANCE.md). No edits of any kind.",
+    "globs": [
+      "tests/verify-specs/**"
+    ]
+  },
+
+  "recorded_engine_output": {
+    "$reason": "Engine comparison runs recorded before the rename. The logs carry the container names the runner used then, and the provenance file names the repository the artifacts were downloaded from.",
+    "globs": [
+      "apps/backend/tests/fixtures/engine_comparison/**"
+    ]
+  },
+
+  "recorded_engine_container_names": {
+    "$reason": "The report parser reads container names from recorded runs, which carry the prefix the runner used before the rename. The tests feed it the same shape.",
+    "paths": [
+      "apps/backend/tests/e2e/golden/shadow_report.py",
+      "apps/backend/tests/unit/test_engine_comparison_containers.py",
+      "apps/backend/tests/unit/test_golden_shadow.py"
+    ],
+    "patterns": [
+      "trusca-bomlens-"
+    ]
+  },
+
+  "formerly_named_notice": {
+    "$reason": "The one line the rename keeps on purpose: NOTICE and README say the product was formerly TRUSCA, and the tests pin that line and the absence of the old holder name.",
+    "paths": [
+      "NOTICE",
+      "apps/backend/NOTICE",
+      "apps/frontend/NOTICE",
+      "charts/trustedoss/NOTICE",
+      "README.md",
+      "tools/license-header/excluded.json",
+      "apps/backend/tests/unit/test_license_distribution.py"
+    ],
+    "patterns": [
+      "^BomLens Portal \\(formerly TRUSCA\\)$",
+      ", formerly published as TRUSCA$",
+      "^\\(https://github\\.com/trustedoss/trusca\\)\\.$",
+      "^BomLens Portal was formerly named TRUSCA\\.$",
+      "BomLens Portal \\(formerly TRUSCA\\)",
+      "\"formerly TRUSCA\" in notice",
+      "\"(TRUSCA|TrustedOSS Portal) contributors\" not in"
+    ]
+  },
+
+  "former_holder_selftest": {
+    "$reason": "The license-header selftest proves the gate rejects the copyright holder used before the rename.",
+    "paths": [
+      "tools/license-header/selftest.mjs"
+    ],
+    "patterns": [
+      "Copyright 2026 TRUSCA contributors"
+    ]
+  },
+
+  "rename_guide": {
+    "$reason": "The rename page exists to map every old name to the new one, for operators upgrading from 0.26.0.",
+    "paths": [
+      "docs-site/docs/installation/rename.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/installation/rename.md"
+    ]
+  },
+
+  "output_name_assertions": {
+    "$reason": "Tests that the product's outputs no longer carry the old name, and that documents written before 0.27.0 are still read. They have to spell what they check for.",
+    "paths": [
+      "apps/backend/tests/unit/test_output_names.py"
+    ],
+    "patterns": [
+      "\"(TRUSCA|TrustedOSS Portal)\" not in",
+      "\\[\"trusca\", \"bomlens-portal\"\\]",
+      "\\[\"TRUSCA\", \"BomLens Portal\"\\]",
+      "\\(\"TrustedOSS\", \"TRUSCA\"\\)"
+    ]
+  },
+
+  "sbom_property_namespace": {
+    "$reason": "SBOMs exported before 0.27.0 carry the trusca: property namespace. The readers still accept it, so code, comments and tests name it.",
+    "paths": [
+      "apps/backend/core/product_identity.py",
+      "apps/backend/services/cisa_conformance.py",
+      "apps/backend/services/sbom_export.py",
+      "apps/backend/tests/unit/services/test_cisa_conformance.py",
+      "apps/backend/tests/unit/test_output_names.py"
+    ],
+    "patterns": [
+      "``?trusca:[A-Za-z_*-]*``?",
+      "\"trusca:[A-Za-z_-]+\"",
+      "LEGACY_PROPERTY_NAMESPACE: Final = \"trusca\"",
+      "The product was called TRUSCA before 0\\.27\\.0\\."
+    ]
+  },
+
+  "notification_ledger_keys": {
+    "$reason": "Redis delivery ledger keys written by 0.26 are still read, so a retry that spans the upgrade does not deliver twice.",
+    "paths": [
+      "apps/backend/notifications/delivery_ledger.py",
+      "apps/backend/tests/unit/tasks/test_notify_retry_idempotency.py"
+    ],
+    "patterns": [
+      "trusca:notify:delivery"
+    ]
+  },
+
+  "instance_id_fallback": {
+    "$reason": "TRUSCA_INSTANCE_ID is still read when BOMLENS_PORTAL_INSTANCE_ID is unset, for one release, so an existing .env keeps its value.",
+    "paths": [
+      ".env.example",
+      "docker-compose.yml",
+      "apps/backend/core/config.py",
+      "apps/backend/tests/unit/core/test_renamed_env.py",
+      "apps/backend/tests/unit/test_config_key_contract.py",
+      "docs-site/docs/reference/env-variables.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/reference/env-variables.md",
+      "docs-site/docs/admin-guide/dynamic-scan-executor.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/admin-guide/dynamic-scan-executor.md"
+    ],
+    "patterns": [
+      "TRUSCA_INSTANCE_ID"
+    ]
+  },
+
+  "engine_container_labels": {
+    "$reason": "Containers started by 0.26 carry trusca.instance and trusca.role labels. The reaper still lists them so it can remove them after the upgrade.",
+    "paths": [
+      "apps/backend/integrations/bomlens/engine.py",
+      "apps/backend/tasks/bomlens_engine_reaper.py",
+      "apps/backend/tests/integration/scan/test_bomlens_engine_reaper.py",
+      "docs-site/docs/admin-guide/dynamic-scan-executor.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/admin-guide/dynamic-scan-executor.md"
+    ],
+    "patterns": [
+      "trusca\\.(instance|role)"
+    ]
+  },
+
+  "registry_config_dir": {
+    "$reason": "The registry settings directory is also mounted at its 0.26 path for one release, so build arguments in an existing .env that name it keep working.",
+    "paths": [
+      ".env.example",
+      "docker-compose.yml",
+      "docker-compose.dev.yml",
+      "apps/backend/integrations/_subprocess_env.py",
+      "apps/backend/tests/unit/test_registry_mount_paths.py",
+      "apps/backend/tests/unit/integrations/test_subprocess_env.py",
+      "docs-site/docs/admin-guide/private-registries.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/admin-guide/private-registries.md"
+    ],
+    "patterns": [
+      "/etc/trusca/registry",
+      "tmp_path / \"trusca\" / \"registry\""
+    ]
+  },
+
+  "registry_auth_temp_dir": {
+    "$reason": "Temporary registry credential directories left by 0.26 are cleaned up by their old prefix.",
+    "paths": [
+      "apps/backend/tasks/_registry_auth.py",
+      "apps/backend/tests/unit/tasks/test_registry_auth.py"
+    ],
+    "patterns": [
+      "trusca-registry-auth-"
+    ]
+  },
+
+  "request_id_header": {
+    "$reason": "Celery messages queued by 0.26 carry the request id under its old header name, which the worker still reads.",
+    "paths": [
+      "apps/backend/tasks/log_context.py",
+      "apps/backend/tests/unit/tasks/test_log_context.py"
+    ],
+    "patterns": [
+      "trusca_request_id"
+    ]
+  },
+
+  "browser_storage_keys": {
+    "$reason": "Browsers that used 0.26 hold the theme and the sign-out broadcast under the old keys. The app reads them once so the user keeps the theme and the tabs stay in sync.",
+    "paths": [
+      "apps/frontend/index.html",
+      "apps/frontend/src/lib/authBroadcast.ts",
+      "apps/frontend/src/lib/theme.ts"
+    ],
+    "patterns": [
+      "\"trusca-(theme|auth|auth-event)\""
+    ]
+  },
+
+  "python_sdk_alias": {
+    "$reason": "The Python SDK wheel ships a deprecated trusca_client alias, so scripts written for 0.26 still import. The alias module, its generator, its test and the SDK page name it.",
+    "globs": [
+      "tools/python-sdk/**"
+    ],
+    "paths": [
+      "apps/backend/tests/unit/test_python_sdk_tooling.py",
+      "docs-site/docs/reference/python-sdk.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/reference/python-sdk.md"
+    ],
+    "patterns": [
+      "trusca_client"
+    ]
+  },
+
+  "scan_bench_column": {
+    "$reason": "Benchmark warehouses created by 0.26 have a trusca_commit column, which opening renames in place.",
+    "paths": [
+      "scripts/scan-bench/warehouse.py",
+      "scripts/scan-bench/tests/test_warehouse.py"
+    ],
+    "patterns": [
+      "trusca_commit"
+    ]
+  },
+
+  "prometheus_series": {
+    "$reason": "Metric series were named trusca_* before 0.27.0. The alert rules and their contract test say so, because rules copied from an older release match nothing.",
+    "paths": [
+      "apps/backend/tests/unit/test_alert_rules_contract.py",
+      "docs-site/static/prometheus/bomlens-portal-alerts.rules.yml"
+    ],
+    "patterns": [
+      "``trusca_\\*``",
+      "trusca_\\*",
+      "\\(\\?:bomlens_portal\\|trusca\\)_"
+    ]
+  },
+
+  "sarif_ci_environments": {
+    "$reason": "The CI environments, job names and template markers keep their old names, because existing pipelines and their protection rules are configured against them (see the rename page).",
+    "globs": [
+      "templates/**"
+    ],
+    "paths": [
+      "apps/backend/tests/_sarif_templates.py",
+      "apps/backend/tests/unit/test_sarif_upload_templates.py",
+      "docs-site/docs/ci-integration/sarif-upload.md",
+      "docs-site/docs/ci-integration/gitlab-ci.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/ci-integration/sarif-upload.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/ci-integration/gitlab-ci.md"
+    ],
+    "patterns": [
+      "trusca-(upload|baseline|sarif)"
+    ]
+  },
+
+  "sarif_old_step_name": {
+    "$reason": "Templates copied before 0.27.0 name their upload step after the old product. The template reader still finds that step, and its test covers both names.",
+    "paths": [
+      "apps/backend/tests/_sarif_templates.py",
+      "apps/backend/tests/unit/test_sarif_upload_templates.py"
+    ],
+    "patterns": [
+      "\"Upload SARIF to TRUSCA\""
+    ]
+  },
+
+  "sarif_old_tool_name": {
+    "$reason": "GitHub code scanning keeps analyses uploaded under the old tool name and fingerprint key. The guide tells the user how to find and delete them, and the constants say what they replaced.",
+    "paths": [
+      "apps/backend/services/gate_sarif.py",
+      "docs-site/docs/ci-integration/github-actions.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/ci-integration/github-actions.md"
+    ],
+    "patterns": [
+      "truscaFindingId",
+      "tool_name=TRUSCA",
+      "`TRUSCA`",
+      "It was \"TRUSCA\" before"
+    ]
+  },
+
+  "pr_comment_markers": {
+    "$reason": "Review comments posted before the rename carry the old HTML marker. The workflows still match it so they update their own comment instead of adding a second one.",
+    "paths": [
+      ".github/workflows/ai-review.yml",
+      ".github/workflows/external-pr-review.yml"
+    ],
+    "patterns": [
+      "<!-- trusca:(ai-review|external-pr-review) -->"
+    ]
+  },
+
+  "pre_move_repository": {
+    "$reason": "Releases up to 0.26.0 were built in trustedoss/trusca and published as ghcr.io/trustedoss/trusca-*. Verification commands for those releases and the release-refs pattern that still recognises the old path have to name it.",
+    "globs": [
+      "tools/release-refs/**"
+    ],
+    "paths": [
+      ".env.example",
+      ".github/workflows/release.yml",
+      "apps/backend/tests/unit/test_image_registry_script.py",
+      "docs-site/docs/ci-integration/release-verification.md",
+      "docs-site/docs/ci-integration/sbom-signature-verification.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/ci-integration/release-verification.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/ci-integration/sbom-signature-verification.md"
+    ],
+    "patterns": [
+      "trustedoss(\\\\?/)trusca",
+      "ghcr\\.io/trustedoss: trusca-\\*"
+    ]
+  },
+
+  "pre_rename_artifact_names": {
+    "$reason": "Artifacts of 0.26.0 and earlier keep the names they were published under: the offline bundle, the release SBOM, and the Helm fullnameOverride the old guides suggested, with the object names it produces.",
+    "paths": [
+      "scripts/bundle-offline.sh",
+      "docs-site/docs/admin-guide/offline-install.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/admin-guide/offline-install.md",
+      "docs-site/docs/contributor-guide/releasing.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/contributor-guide/releasing.md",
+      "docs-site/docs/installation/helm.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/installation/helm.md"
+    ],
+    "patterns": [
+      "trusca-offline-bundle-<tag>\\.tar",
+      "trusca-X\\.Y\\.Z\\.cdx\\.json",
+      "fullnameOverride=trusca",
+      "`trusca(-backend|-migrate)?`"
+    ]
+  },
+
+  "check_documentation": {
+    "$reason": "The contributor guide section that documents this check has to say which names it looks for and give the fallback variable as an example.",
+    "paths": [
+      "docs-site/docs/contributor-guide/coding-standards.md",
+      "docs-site/i18n/ko/docusaurus-plugin-content-docs/current/contributor-guide/coding-standards.md"
+    ],
+    "patterns": [
+      "was called TRUSCA up to 0\\.26\\.0, and TrustedOSS Portal before that",
+      "0\\.26\\.0까지 TRUSCA, 그 이전에는 TrustedOSS Portal이라는",
+      "`TRUSCA_INSTANCE_ID`"
+    ]
+  },
+
+  "internal_docs_directory": {
+    "$reason": "Path of the maintainers' internal documents outside the repository. The directory keeps its name so session records and references resolve.",
+    "globs": [
+      "**"
+    ],
+    "patterns": [
+      "trusca-internal"
+    ]
+  }
+}

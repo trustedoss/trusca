@@ -77,6 +77,7 @@ _KEY_PREFIX = "login-throttle:v1:"
 #: does), but the distance between "not reachable" and "safe" is one refactor
 #: that passes a username instead of an address. Deriving a subkey costs one
 #: hash and removes the question.
+# former-name-allow: HKDF info string, renaming it resets every lockout counter
 _KEY_INFO = b"trusca/login-throttle/v1"
 
 #: A blocked Redis call sits on the pre-authentication path, so it gets a short

@@ -426,7 +426,7 @@
         },
         "properties": {
           "copyright": {
-            "description": "TRUSCA's own copyright line.",
+            "description": "BomLens Portal's own copyright line.",
             "title": "Copyright",
             "type": "string"
           },
@@ -452,7 +452,7 @@
             "type": "string"
           },
           "license_spdx_id": {
-            "description": "SPDX identifier of TRUSCA's license.",
+            "description": "SPDX identifier of BomLens Portal's license.",
             "title": "License Spdx Id",
             "type": "string"
           },

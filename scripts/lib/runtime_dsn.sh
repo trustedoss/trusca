@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TRUSCA - give the runtime database DSN a value docker-compose 1.29 can read.
+# BomLens Portal - give the runtime database DSN a value docker-compose 1.29 can read.
 #
 # docker-compose.yml passes `${DATABASE_URL_APP:-$DATABASE_URL}` to the
 # containers. docker-compose 1.29 does not expand the variable inside the

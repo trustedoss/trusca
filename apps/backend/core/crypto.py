@@ -199,6 +199,7 @@ def purpose_cipher(purpose: str, key: bytes) -> Fernet:
     """
     subkey = hmac.new(
         base64.urlsafe_b64decode(key),
+        # former-name-allow: HKDF info string, renaming it changes every stored subkey
         f"trusca/secret/{purpose}/v1".encode(),
         hashlib.sha256,
     ).digest()

@@ -416,6 +416,19 @@ jobs:
         if: matrix.target == 'frontend'
         run: node tools/release-refs/lint.mjs
 
+      # The product was renamed in 0.27.0. The former names may stay only
+      # where tools/former-name/allowed.json or a `former-name-allow:` marker
+      # says why (history, recordings, upgrade fallbacks). `--all` rather than
+      # a diff for the reason the license-header gate gives above, and because
+      # a stale allowlist entry is only visible against the whole tree.
+      - name: Run former-name selftest
+        if: matrix.target == 'frontend'
+        run: node tools/former-name/selftest.mjs
+
+      - name: Run former-name gate
+        if: matrix.target == 'frontend'
+        run: node tools/former-name/lint.mjs --all
+
   # -------------------------------------------------------------------------
   # 1b) Shellcheck — install/backup/restore/upgrade/release wrappers.
   #

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-"""BomLens as TRUSCA's scan engine (preview, ``SCAN_ENGINE=bomlens``).
+"""BomLens as BomLens Portal's scan engine (preview, ``SCAN_ENGINE=bomlens``).
 
 BomLens runs as a published image and writes an output folder: a CycloneDX
 SBOM, Trivy's own JSON report, and a result manifest (``bomlens-result.json``)

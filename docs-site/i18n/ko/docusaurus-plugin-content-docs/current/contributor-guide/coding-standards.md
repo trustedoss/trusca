@@ -257,6 +257,18 @@ git push --force-with-lease
 
 `.gitleaks.toml`에 값을 추가하는 것은 그것이 시크릿이 아님을 증명할 수 있을 때만이고, 근거를 옆 주석에 남깁니다. "CI에서만 쓴다"는 것은 정황이지 증명이 아닙니다.
 
+## 옛 제품 이름은 쓰지 않습니다 {#former-name}
+
+이 제품은 0.26.0까지 TRUSCA, 그 이전에는 TrustedOSS Portal이라는 이름을 썼습니다. CI는 `node tools/former-name/lint.mjs --all`을 실행하고, 추적되는 파일 어디에든 두 이름 가운데 하나가 대소문자와 상관없이 나오면 실패합니다. `Trusted OSS`, 단독으로 쓴 `trustedoss`(데이터베이스 사용자, 차트 디렉터리, 데모 도메인), `trustedoss-portal`은 검사 대상이 아닙니다.
+
+일부러 남겨 둔 곳도 있습니다. 이력(릴리스된 변경 기록 절, 지난 릴리스 노트, 이미 적용된 마이그레이션), 기록해 둔 도구 출력, 그리고 업그레이드한 설치본이 계속 동작하도록 남긴 식별자(`TRUSCA_INSTANCE_ID` 대체 읽기, 정리 작업이 아직 읽는 레이블 등)입니다. 이것들은 `tools/former-name/allowed.json`에 이유와 함께 적혀 있습니다. 새로 남겨야 할 곳이 생기면 범위에 따라 고릅니다.
+
+- 주석을 쓸 수 있는 파일의 한 줄이면 그 줄이나 바로 윗줄에 `former-name-allow: <이유>`를 적습니다. 이유는 네 단어 이상이어야 합니다.
+- 여러 곳에 나오는 식별자면 파일 목록과, 식별자 자체에 맞는 패턴을 담은 항목을 추가합니다. 검사 전에 패턴에 맞는 부분만 줄에서 지우므로 같은 줄의 본문은 계속 검사됩니다.
+- `CHANGELOG.md`에서 릴리스된 절은 검사하지 않습니다. `[Unreleased]` 아래에서는 바뀐 식별자로서 코드 스팬 안에만 옛 이름을 씁니다.
+
+`--all`은 더 이상 아무것도 허용하지 않는 항목이 있어도 실패합니다. 마지막으로 남은 곳을 지우는 변경에서 그 항목도 함께 지우세요. 로컬에서 `node tools/former-name/lint.mjs`를 실행하면 `origin/main` 이후 추가한 줄만 검사합니다. 자세한 내용은 [former-name README](https://github.com/bomlens/bomlens-portal/blob/main/tools/former-name/README.md)를 보세요.
+
 ## AI 리뷰 코멘트 — 참고용이며 게이트가 아닙니다
 
 PR에 **AI security review (findings-driven)** 제목의 코멘트가 붙을 수 있습니다. `.github/workflows/ai-review.yml`이 남기는 것으로, 바뀐 파일만 대상으로 `semgrep`을 다시 돌린 뒤 — SAST 게이트가 쓰는 severity 필터와 `--error` 플래그는 빼고 — 탐지된 항목을 모델이 실제 취약점과 오탐으로 나눈 결과입니다.

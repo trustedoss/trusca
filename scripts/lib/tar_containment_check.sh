@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TRUSCA - pre-extraction member-path check (#400, security review finding
+# BomLens Portal - pre-extraction member-path check (#400, security review finding
 # #400-S3).
 #
 # Exposes `verify_bundle_members_are_contained <bundle.tar>`.

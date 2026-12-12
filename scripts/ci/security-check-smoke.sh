@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TRUSCA - upload a security check through the reverse proxy of a running
+# BomLens Portal - upload a security check through the reverse proxy of a running
 # production stack, wait for the worker, back it up, and report the worker's
 # peak memory.
 #

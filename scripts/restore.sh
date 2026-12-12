@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal — restore from a backup directory.
+# BomLens Portal - restore from a backup directory.
 #
 # Usage:
 #   bash scripts/restore.sh backups/2026-05-08-143000

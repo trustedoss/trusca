@@ -59,10 +59,10 @@ _KNOWN_HASH_ALG = re.compile(
 )
 
 #: Property-name suffixes, matched without their namespace on purpose. BomLens Portal
-#: writes ``trusca:*`` on the SBOMs it exports; a document produced by the
-#: sibling upstream tool carries ``bomlens:*``. Both state the same fact, and a
-#: baseline that only recognised our own spelling would score a supplier's
-#: honest declaration as a gap.
+#: writes ``bomlens-portal:*`` on the SBOMs it exports (``trusca:*`` before 0.27.0),
+#: and a document produced by the sibling upstream tool carries ``bomlens:*``. All
+#: state the same fact, and a baseline that only recognised our own spelling
+#: would score a supplier's honest declaration as a gap.
 _EVIDENCE_GRADE_SUFFIX = "evidenceGrade"
 _UNDECLARED_FIELDS_SUFFIX = "undeclared-fields"
 

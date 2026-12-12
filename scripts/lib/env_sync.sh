@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 BomLens Portal contributors
-# TrustedOSS Portal — shared .env sync helper (W6-chore-seed B).
+# BomLens Portal - shared .env sync helper (W6-chore-seed B).
 #
 # Exposes ``env_append_only_sync <example_file> <target_env_file>``.
 #
