@@ -378,7 +378,7 @@ A release tag names one commit today, but a tag can be moved or deleted.
 Pin to the commit itself for reproducibility:
 
 ```yaml
-- uses: bomlens/bomlens-portal/actions/scan@1137014273e2cfc9ae526211c51fa741c4bc1045  # v0.28.0
+- uses: bomlens/bomlens-portal/actions/scan@15b37f7182accb6bbf1ffb7546569294e279eac8  # v0.28.0
 ```
 
 ## What the ref does {#how-the-ref-becomes-a-retention-key}
