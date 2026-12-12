@@ -7,6 +7,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-12
+
+### Added
+
+- Korean text is set in Pretendard 1.3.9 instead of the operating system's
+  face, so Korean screens look the same on every platform. The font is served
+  from the portal's own origin as a dynamic subset, so the browser fetches only
+  the character ranges a screen shows and air-gapped installs need nothing
+  extra. Its OFL-1.1 notice is in `THIRD_PARTY_NOTICES.md`, and the CSS budget
+  is raised to 76 KB.
+
 ### Changed
 
 - The neutral colours in both themes now match BomLens: a white page in light
@@ -15,6 +26,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   button, control outlines, the destructive red and the severity colours are
   unchanged. The shared values are checked against a pinned copy of BomLens's
   token file.
+- The commit-pinned scan action example in the GitHub Actions guide and the
+  action README names the 0.27.0 release commit.
 
 ## [0.27.0] - 2026-12-12
 
