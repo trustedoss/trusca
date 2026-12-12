@@ -240,6 +240,22 @@ CHECKS: list[Check] = [
         ["node"],
     ),
     Check(
+        "Run former-name selftest",
+        "frontend",
+        ["node", "tools/former-name/selftest.mjs"],
+        REPO_ROOT,
+        "tools/former-name/selftest.mjs",
+        ["node"],
+    ),
+    Check(
+        "Run former-name gate",
+        "frontend",
+        ["node", "tools/former-name/lint.mjs", "--all"],
+        REPO_ROOT,
+        "tools/former-name/lint.mjs",
+        ["node"],
+    ),
+    Check(
         "Run shellcheck (severity=warning)",
         "scripts",
         [
