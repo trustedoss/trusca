@@ -26,7 +26,7 @@ BomLens Portal is a **risk-first, information-dense, modern enterprise SCA** too
 
 1. **Communicate severity at a glance.** Risk colours (Critical / High / Medium / Low / Info) appear next to a textual label and an icon or dot — colour is never the sole signal.
 2. **Pack data without feeling cramped.** Compact 40 px table rows; 256 px sidebar; 56 px global bar; 16 / 20 / 24 px card padding scale.
-3. **Read as a modern enterprise product.** Warm near-black (`#18181b`) text and global bar; a navy accent (`#1d4ed8`) shared by the primary button, the focus ring and active marks; off-white canvas (`#fafafa`) so cards lift visually; subtle shadows; semibold headings; visible focus rings.
+3. **Read as a modern enterprise product.** Warm near-black (`#18181b`) text and global bar; a navy accent (`#1d4ed8`) shared by the primary button, the focus ring and active marks; a white canvas and card shared with BomLens, the card marked by a hairline border and a subtle shadow; semibold headings; visible focus rings.
 4. **Move only as much as needed.** Motion is short and ease-out — 150 ms for hover / focus, 200 ms for drawer slide, 250 ms for page-level chrome. No bounce, no fade-in delays.
 
 ### W11 (2026-05-27) — visual refresh
@@ -56,10 +56,10 @@ All colour decisions reference the CSS custom properties declared in `index.css`
 
 | Token | Hex | HSL | Use |
 |---|---|---|---|
-| `--background` | `#fafafa` | `0 0% 98%` | Page canvas. Lets cards lift visually. |
+| `--background` | `#ffffff` | `0 0% 100%` | Page canvas. The same white as the card; the card edge is the border and `--shadow-sm`. |
 | `--card` | `#ffffff` | `0 0% 100%` | Elevated surfaces — cards, popovers, drawer body, tooltip. |
 | `--foreground` | `#18181b` | `240 6% 10%` | Body text. Warm near-black, not navy. |
-| `--muted` | `#f4f4f5` | `240 5% 96%` | Subtle fills — table headers, sidebar tint, placeholder backgrounds, disabled inputs. |
+| `--muted` | `#f5f7fa` | `210 29% 97%` | Subtle fills: table headers, sidebar tint, placeholder backgrounds, disabled inputs. |
 | `--muted-foreground` | `#6c6c75` | `240 4% 44%` | Secondary text, captions, table column headers. |
 | `--border` | `#e7e7e9` | `240 5% 91%` | Hairline borders. Decorative separator only — never the sole means of identifying a UI region. |
 | `--input` | `#85858e` | `240 4% 54%` | Control boundary: input and button outline, the switch off track. 3:1 or more on `--card` and `--background` (WCAG 1.4.11). |
@@ -67,7 +67,7 @@ All colour decisions reference the CSS custom properties declared in `index.css`
 | `--primary-foreground` | `#ffffff` | `0 0% 100%` | Text on primary, 6.70:1. |
 | `--destructive` | `#dc2626` | `0 72% 50.6%` | Destructive CTA. Aligned with `--risk-critical` so destructive buttons share severity-badge visual language. The decimal is load-bearing — `51%` renders `#dc2828`, which is not that hex. |
 | `--destructive-foreground` | `#fafafa` | `0 0% 98%` | Text on destructive. |
-| `--ring` | `#1d4ed8` | `224.3 76.3% 48%` | Focus ring. The same navy as the primary fill, so the outline reads as "the same action this is". 6.42:1 on `--background`. |
+| `--ring` | `#1d4ed8` | `224.3 76.3% 48%` | Focus ring. The same navy as the primary fill, so the outline reads as "the same action this is". 6.70:1 on `--background`. |
 | `--overlay` | `#18181b` | `240 6% 10%` | Scrim behind a dialog or drawer, used at 40 %. Its own token rather than `--foreground`, because a scrim is darker than what it covers in both themes and text is not. |
 
 ### Risk severity (domain semantics)
@@ -100,15 +100,15 @@ The opacity modifier works because `tailwind.config.ts` wraps each severity toke
 
 Severity fills are chart colours; text sitting **on** a severity tint needs its own darker shade. Each severity therefore ships a `-foreground` companion. Use it — do not reach for a Tailwind palette class, which is how the same state ended up rendered as `text-yellow-800` in one file and `text-amber-900` in the next.
 
-Contrast is quoted against the worst case a foreground has to survive: the densest tint (`/20`) composited over the page ground (`--background`, the darker of the two surfaces a tint sits on). On the ordinary `/10` step over a card each figure is roughly 1 point higher.
+Contrast is quoted against the worst case a foreground has to survive: the densest tint (`/20`) composited over the page ground (`--background`, which since 2026-12 is the same white as the card). On the ordinary `/10` step each figure is roughly 1 point higher.
 
 | Token | Hex | Contrast on `bg-risk-X/20` |
 |---|---|---|
-| `--risk-critical-foreground` | `#b91c1c` | 4.55:1 |
-| `--risk-high-foreground` | `#9a3412` | 5.51:1 |
-| `--risk-medium-foreground` | `#854d0e` | 5.43:1 |
-| `--risk-low-foreground` | `#155e75` | 5.51:1 |
-| `--risk-info-foreground` | `#52525b` | 5.80:1 |
+| `--risk-critical-foreground` | `#b91c1c` | 4.73:1 |
+| `--risk-high-foreground` | `#9a3412` | 5.72:1 |
+| `--risk-medium-foreground` | `#854d0e` | 5.63:1 |
+| `--risk-low-foreground` | `#155e75` | 5.72:1 |
+| `--risk-info-foreground` | `#52525b` | 6.03:1 |
 
 ```tsx
 // Do
@@ -137,19 +137,25 @@ Two tokens, because one colour cannot do both jobs: the navy accent disappears o
 
 `--brand-strong` (teal-700, accent as text) was declared in W14 and removed again: nothing painted with it, and `tokenConsumers.test.ts` fails on a token no call site uses — an unused colour is vocabulary whose contrast has never been checked against a real surface. Declare it again when a call site needs it, and measure it then.
 
+#### Shared with BomLens {#shared-with-bomlens}
+
+The neutral surfaces in both themes (`--background`, `--foreground`, `--card`, `--popover`, `--muted`, `--muted-foreground`, `--border`, `--secondary`, `--accent` and their foregrounds) and `--ring` hold the values BomLens publishes in `docker/shared/bomlens-tokens.css`. The portal keeps a byte-identical copy of that file in `apps/frontend/design-tokens/bomlens-tokens.css`, pinned to an upstream commit by the sidecar `bomlens-tokens.provenance.json` (repository, path, commit, sha256). The copy is not loaded by the app: it declares some of the same names with other meanings (BomLens's `--primary` is a near-black fill), so `index.css` keeps its own declarations and `tests/unit/design/bomlensTokenParity.test.ts` holds them to the copy.
+
+That test lists every token the two files share, either as agreeing or as a recorded gap with both values pinned. The portal keeps its own value for `--primary` and `--primary-foreground` (the navy CTA), `--input` (the 3:1 control boundary), `--destructive` (exactly `--risk-critical` in light, lightened in dark), and the severity colours listed under [Risk severity](#risk-severity-domain-semantics). To take a newer upstream version, see [Shared design tokens](../contributor-guide/coding-standards.md#shared-design-tokens) in the coding standards.
+
 **Never accented**: the risk scale and `--destructive`. Severity is domain meaning; tinting it with the accent would blur the signal. The primary CTA and the focus ring share the accent's hue by design (2026-11). And in every case above the accent is a *second* marker (the active row keeps an ink label, the active tab keeps an ink title), so state never depends on colour alone.
 
 ### Global bar (W14)
 
-The shell's top edge spans the full width, above both the sidebar and the content. Since the 2026-11 redesign it sits on the card plane with a bottom border in light, so the chrome and the page share one surface family; dark keeps the slate plane. The bar has its own `--bar-*` scale, resolved per theme.
+The shell's top edge spans the full width, above both the sidebar and the content. Since the 2026-11 redesign it sits on the card plane with a bottom border in light, so the chrome and the page share one surface family; dark puts it on the popover plane. The bar has its own `--bar-*` scale, resolved per theme.
 
 | Token | Light | Use |
 |---|---|---|
 | `--bar` | `#ffffff` | Bar background (the card plane). |
-| `--bar-foreground` | `#18181b` | Primary text and icons: 16.97:1 |
+| `--bar-foreground` | `#18181b` | Primary text and icons: 17.72:1 |
 | `--bar-muted-foreground` | `#52525b` | Secondary text: 7.73:1 |
 | `--bar-border` | `#e7e7e9` | Bottom edge, control outlines |
-| `--bar-accent` | `#f4f4f5` | Hover and chip grounds on the bar |
+| `--bar-accent` | `#f5f7fa` | Hover and chip grounds on the bar |
 
 The `--topbar-*` family stays as the ink scale for the gateway's brand panel only:
 
@@ -181,7 +187,7 @@ Every status exposes four tokens:
 | `danger` | `#dc2626` | `#fef2f2` | `#fca5a5` | `#b91c1c` | 5.91:1 |
 | `info` | `#1d4ed8` | `#eff6ff` | `#93c5fd` | `#1d4ed8` | 6.16:1 |
 
-A solid is declared only where something paints a non-text mark with it: the finished-scan progress bar for `success`, the dashboard trend's "new findings" bars for `danger`, the running-scan dot for `info`. `info` is the in-progress state (a running scan, a review under way) and shares the accent's blue by design; badges take it through the `progress` tone. `tokenConsumers.test.ts` fails on a declared token nothing consumes, because a colour nobody paints with is a contrast promise nobody has checked against a real surface. When a warning dot appears, declare that solid then and measure it then; amber-600 will not do, having measured 3.05:1 against `#fafafa`, a knife-edge over the 3:1 floor.
+A solid is declared only where something paints a non-text mark with it: the finished-scan progress bar for `success`, the dashboard trend's "new findings" bars for `danger`, the running-scan dot for `info`. `info` is the in-progress state (a running scan, a review under way) and shares the accent's blue by design; badges take it through the `progress` tone. `tokenConsumers.test.ts` fails on a declared token nothing consumes, because a colour nobody paints with is a contrast promise nobody has checked against a real surface. When a warning dot appears, declare that solid then and measure it then; amber-600 will not do, having measured 3.19:1 against the white canvas, a knife-edge over the 3:1 floor.
 
 `--status-danger` deliberately equals `--risk-critical` and the destructive hex. The vocabularies stay separate in *name* because they answer different questions — a finding's severity versus an operation's state — but a red meaning "this went badly" should not be a second, slightly different red.
 
@@ -200,49 +206,49 @@ A solid is declared only where something paints a non-text mark with it: the fin
 
 ## Dark theme (W18)
 
-Slate, not zinc. The light theme is zinc — hue 240, a neutral grey — and mirroring it darker lands on the dark palette that ships with every shadcn application. This one takes the hue of the brand's dark slate `#0f172a`, so the theme reads as this product rather than as "dark mode was switched on".
+The neutral surfaces are BomLens's dark palette (2026-12), held to the same pinned copy as the light ones (see [Shared with BomLens](#shared-with-bomlens)). They replaced a slate palette of the portal's own (canvas `#080c16`, card `#11192d`), so the two products read as one family. What stays the portal's own in dark is the accent, the primary fill, the control boundary and the destructive red.
 
 Selected with the `.dark` class on `<html>`. The preference is resolved by an inline script in `index.html` before the bundle loads, because resolving it in React means the first painted frame is light and the app flashes white on every reload. Three states — light, dark, and follow-the-system — cycled from the global bar.
 
 ### What the theme does not change
 
-- **The five severity hexes.** They are domain semantics, not decoration. On both dark surfaces they still clear the 3:1 that WCAG 1.4.11 asks of a non-text mark; the tightest are `--risk-critical` and `--risk-info` on `--card` at 3.62:1.
+- **The five severity hexes.** They are domain semantics, not decoration. On the dark canvas and card they still clear the 3:1 that WCAG 1.4.11 asks of a non-text mark; the tightest are `--risk-critical` and `--risk-info` at 3.92:1.
 - **Layout, radius and motion tokens.** A theme has no opinion about geometry or timing.
 
 ### What a light theme gets for free
 
 Two things carry over silently in light and have to be earned in dark.
 
-A **shadow** lifts a card off the canvas in light. On a dark ground it is a dark smudge and does nothing, so `--border` carries the card edge instead: 1.51:1 against `--card` here, against 1.23:1 in light. The border is doing a job it only decorated before.
+A **shadow** lifts a card off the canvas in light. On a dark ground it is a dark smudge and does nothing, and the dark card is the canvas colour, so `--border` carries the card edge alone: 1.70:1 against `--card` here, against 1.23:1 in light. The border is doing a job it only decorated before.
 
-**Text on a tint** flips direction. Light darkens the severity hue; dark has to lighten it, so the `-foreground` shades are the 400-level ones. Worst case across both grounds and both tint steps is 5.49:1.
+**Text on a tint** flips direction. Light darkens the severity hue; dark has to lighten it, so the `-foreground` shades are the 400-level ones. Worst case across both grounds and both tint steps is 5.94:1.
 
 ### Neutral palette
 
 | Token | Dark | HSL | Note |
 |---|---|---|---|
-| `--background` | `#080c16` | `223 47% 6%` | Canvas, below the card. |
-| `--foreground` | `#f1f5f9` | `210 40% 96%` | Body text — 17.84:1 on the canvas. |
-| `--card` | `#11192d` | `221 46% 12%` | The brand's dark slate. Raised. |
-| `--card-foreground` | `#f1f5f9` | `210 40% 96%` | |
-| `--popover` | `#17213a` | `223 43% 16%` | Above the card, so a dialog over a card over the page reads as three layers without a shadow. |
-| `--popover-foreground` | `#f1f5f9` | `210 40% 96%` | |
-| `--muted` | `#1c2740` | `222 39% 18%` | Table headers, sidebar tint, disabled inputs. |
-| `--muted-foreground` | `#94a3b8` | `215 20% 65%` | 7.62:1 on the canvas, 6.76:1 on a card, 5.79:1 on `--muted` — the surface the light theme was caught out on. |
-| `--border` | `#2d3b53` | `218 30% 25%` | Carries the card edge. |
-| `--input` | `#566b8f` | `218 25% 45%` | Control boundary, 3:1 or more on `--card` and `--background`. |
+| `--background` | `#0d1117` | `216 28% 7%` | Canvas. |
+| `--foreground` | `#fafafa` | `0 0% 98%` | Body text, 18.13:1 on the canvas. |
+| `--card` | `#0d1117` | `216 28% 7%` | The canvas colour; the border marks the card. |
+| `--card-foreground` | `#fafafa` | `0 0% 98%` | |
+| `--popover` | `#151b23` | `214 25% 11%` | One step above the card, so a dialog over the page still reads as a layer. |
+| `--popover-foreground` | `#fafafa` | `0 0% 98%` | |
+| `--muted` | `#151b23` | `214 25% 11%` | Table headers, sidebar tint, disabled inputs. |
+| `--muted-foreground` | `#a1a1aa` | `240 5% 65%` | 7.38:1 on the canvas and a card, 6.76:1 on `--muted`, the surface the light theme was caught out on. |
+| `--border` | `#3b3b40` | `240 4% 24%` | Carries the card edge. |
+| `--input` | `#566b8f` | `218 25% 45%` | Control boundary, 3.51:1 on `--card` and `--background`. Not BomLens's value, which is the divider colour and under 3:1. |
 | `--primary` | `#1d4ed8` | `224.3 76.3% 48%` | Not inverted: the same navy fill and white label as light, 6.70:1. Accent text on a dark ground uses `--brand`, because navy text on a card measures 2.61:1. |
 | `--primary-foreground` | `#ffffff` | `0 0% 100%` | |
-| `--secondary` | `#1c2740` | `222 39% 18%` | |
-| `--secondary-foreground` | `#f1f5f9` | `210 40% 96%` | |
-| `--accent` | `#1c2740` | `222 39% 18%` | |
-| `--accent-foreground` | `#f1f5f9` | `210 40% 96%` | |
+| `--secondary` | `#1b2027` | `215 18% 13%` | |
+| `--secondary-foreground` | `#fafafa` | `0 0% 98%` | |
+| `--accent` | `#1b2027` | `215 18% 13%` | |
+| `--accent-foreground` | `#fafafa` | `0 0% 98%` | |
 | `--destructive` | `#f87171` | `0 90.6% 70.8%` | Inverted. See below. |
-| `--destructive-foreground` | `#11192d` | `221 46% 12%` | |
-| `--ring` | `#60a5fa` | `213.1 93.9% 67.8%` | The dark accent rather than `--primary`: 6.88:1 on a card, where the navy fill would measure 2.61:1. A 2 px outline nobody can see is not a focus indicator. |
+| `--destructive-foreground` | `#0d1117` | `216 28% 7%` | The card colour. |
+| `--ring` | `#60a5fa` | `213.1 93.9% 67.8%` | The dark accent rather than `--primary`: 7.44:1 on a card, where the navy fill would measure 2.61:1. A 2 px outline nobody can see is not a focus indicator. |
 | `--overlay` | `#000000` | `0 0% 0%` | Pure black, not the canvas: the canvas is already dark, so a 40 % scrim made of it would barely register. |
 
-`--destructive` is two things at once — the fill of a destructive button and, through shadcn's `text-destructive`, the colour of an error sentence. `#dc2626` does both in light; on a dark card it measures 3.62:1 as text. Lightening it fixes the text and keeps the fill idiomatic, and the alignment survives: light pairs it with `--risk-critical`, dark with `--risk-critical-foreground` — the same red at the lightness dark text needs.
+`--destructive` is two things at once: the fill of a destructive button and, through shadcn's `text-destructive`, the colour of an error sentence. `#dc2626` does both in light; on a dark card it measures 3.92:1 as text. Lightening it fixes the text and keeps the fill idiomatic, and the alignment survives: light pairs it with `--risk-critical`, dark with `--risk-critical-foreground`, the same red at the lightness dark text needs.
 
 ### Risk tint foregrounds
 
@@ -250,11 +256,11 @@ The severity fills are unchanged; only the text shade inverts.
 
 | Token | Dark | Worst measured |
 |---|---|---|
-| `--risk-critical-foreground` | `#f87171` | 5.49:1 |
-| `--risk-high-foreground` | `#fb923c` | 6.20:1 |
-| `--risk-medium-foreground` | `#facc15` | 8.54:1 |
-| `--risk-low-foreground` | `#22d3ee` | 7.48:1 |
-| `--risk-info-foreground` | `#a1a1aa` | 5.51:1 |
+| `--risk-critical-foreground` | `#f87171` | 5.94:1 |
+| `--risk-high-foreground` | `#fb923c` | 6.72:1 |
+| `--risk-medium-foreground` | `#facc15` | 9.35:1 |
+| `--risk-low-foreground` | `#22d3ee` | 8.22:1 |
+| `--risk-info-foreground` | `#a1a1aa` | 6.06:1 |
 
 Worst measured is across both dark grounds and both tint steps that carry text (`/10`, `/20`).
 
@@ -271,23 +277,23 @@ If it draws letters it takes the `-foreground`; if it is an icon or a decorative
 | `danger` | `#dc2626` | `#3a0d0d` | `#b91c1c` | `#f87171` | 6.11:1 |
 | `info` | `#60a5fa` | `#0a1a2e` | `#1d4ed8` | `#60a5fa` | 6.88:1 |
 
-The success and danger solids do not move and still clear 3:1 as non-text marks (success 5.19:1, danger 4.05:1). The info solid lightens with the accent, 7.69:1 on the canvas. Borders stay decorative and ungated, as in light.
+The success and danger solids do not move and still clear 3:1 as non-text marks (success 5.02:1, danger 3.92:1). The info solid lightens with the accent, 7.44:1 on the canvas. Borders stay decorative and ungated, as in light.
 
 ### Brand accent and the global bar
 
 | Token | Dark | Note |
 |---|---|---|
-| `--brand` | `#60a5fa` | The navy lightens to blue-400: 6.88:1 on a card, where light's `#1d4ed8` measures 2.61:1. |
-| `--brand-subtle` | `#0a1a2e` | Active nav ground. Body text 15.97:1, accent 6.88:1. |
+| `--brand` | `#60a5fa` | The navy lightens to blue-400: 7.44:1 on a card, where light's `#1d4ed8` measures 2.61:1. |
+| `--brand-subtle` | `#0a1a2e` | Active nav ground. Body text 16.76:1, accent 6.88:1. |
 | `--brand-on-ink` | `#2dd4bf` | The logo's teal, unchanged from light. |
-| `--topbar` | `#17213a` | On the popover plane. `#18181b` measured 1.06:1 against this canvas — the bar vanished. |
-| `--topbar-foreground` | `#f1f5f9` | |
-| `--topbar-muted-foreground` | `#94a3b8` | |
-| `--bar` | `#17213a` | The global bar, same plane as `--topbar` in dark. |
-| `--bar-foreground` | `#f1f5f9` | |
-| `--bar-muted-foreground` | `#94a3b8` | |
-| `--bar-border` | `#2d3b53` | |
-| `--bar-accent` | `#1c2740` | Hover ground inside the bar. |
+| `--topbar` | `#151b23` | On the popover plane. `#18181b` measured 1.06:1 against the earlier canvas and the bar vanished. |
+| `--topbar-foreground` | `#fafafa` | |
+| `--topbar-muted-foreground` | `#a1a1aa` | |
+| `--bar` | `#151b23` | The global bar, same plane as `--topbar` in dark. Its lift over the canvas is slight (1.09:1), so the bottom border (1.70:1 on the canvas) marks the edge. |
+| `--bar-foreground` | `#fafafa` | |
+| `--bar-muted-foreground` | `#a1a1aa` | |
+| `--bar-border` | `#3b3b40` | |
+| `--bar-accent` | `#1b2027` | Hover ground inside the bar (`--accent`). |
 
 The names still hold: `--brand` is "the accent, whatever the theme decides that is", and `--brand-on-ink` is "the teal on the bar".
 
@@ -295,8 +301,8 @@ The names still hold: `--brand` is "the accent, whatever the theme decides that 
 
 BomLens Portal and BomLens share a lineage and are reviewed against each other. That review has a boundary, and it runs here:
 
-- **Neutral tokens are family assets.** Canvas, card, border, muted, the shadcn semantic set — these are conventions, and matching them is not imitation.
-- **The accent, the dark palette and the shell skeleton are product identity.** The navy accent with the teal logo, the slate dark theme, the ink global bar, the sidebar grouping. These are deliberately not mirrored in either direction, and a parity review that proposes converging them is proposing to delete the difference the product is being built to have.
+- **Neutral tokens are shared.** Canvas, card, popover, border, muted and their text colours, in both themes, are BomLens's values and are tested against its published token file ([Shared with BomLens](#shared-with-bomlens)). The dark palette was the portal's own slate until 2026-12; it now follows BomLens as well.
+- **The accent and the shell skeleton are product identity.** The navy accent and primary fill with the teal logo, the sidebar grouping. These are deliberately not mirrored in either direction, and a parity review that proposes converging them is proposing to delete the difference the product is being built to have.
 
 `bomlens-parity-review.md` carries the same line in one sentence.
 
@@ -542,15 +548,15 @@ The portal targets **WCAG 2.1 Level AA**. Three policies make this concrete.
 
 | Pair | Ratio | Note |
 |---|---|---|
-| `--foreground` on `--background` | 16.97:1 | Body text. AAA. |
+| `--foreground` on `--background` | 17.72:1 | Body text. AAA. |
 | `--foreground` on `--card` | 17.72:1 | Body text on card. AAA. |
-| `--muted-foreground` on `--background` | 4.98:1 | Captions, secondary text. AA. |
+| `--muted-foreground` on `--background` | 5.20:1 | Captions, secondary text. AA. |
 | `--muted-foreground` on `--card` | 5.20:1 | Captions on card. AA. |
 | `--primary-foreground` on `--primary` | 6.70:1 | Primary button label. AA. |
 | `--destructive-foreground` on `--destructive` | 4.63:1 | Destructive button label. AA. |
-| `--ring` on `--background` | 6.42:1 | Focus ring. |
+| `--ring` on `--background` | 6.70:1 | Focus ring. |
 
-Decorative borders (`--border` on `--background`, 1.20:1) are **intentionally low-contrast** — they are visual separators, not informative UI elements, and WCAG 1.4.11 exempts them.
+Decorative borders (`--border` on `--background`, 1.23:1) are **intentionally low-contrast**. They are visual separators, not informative UI elements, and WCAG 1.4.11 exempts them.
 
 ### Severity colour accessibility
 
@@ -568,7 +574,7 @@ Until G0-7 these were spelled as raw Tailwind palette classes (`text-red-700`) w
 
 The **dot indicators** (in `SeverityBadge`, chart legends, status pills) continue to use the raw `bg-risk-X` token - colour identity stays recognisable; only text shade is darkened. The reference implementation is `apps/frontend/src/components/primer/badge.tsx`.
 
-One consequence worth stating plainly: `--muted-foreground` clears AA on the page ground by 0.03, so it does **not** clear AA on a risk tint. Secondary text inside a tinted callout takes `text-foreground` and relies on size and weight for hierarchy.
+One consequence worth stating plainly: `--muted-foreground` has a small margin on the page ground (5.20:1), so it does **not** clear AA on a risk tint (3.80:1 on the critical `/20` tint). Secondary text inside a tinted callout takes `text-foreground` and relies on size and weight for hierarchy.
 
 ### Colour is not the only signal
 
@@ -619,6 +625,7 @@ All interactive elements are reachable by `Tab` and operable by `Enter` / `Space
 | W12-E/F | 2026-06-12 | **Craft elevation — guardrails + docs.** Grew `/dev/design-preview` into a living component reference (typography, badges, empty / loading, feedback) and added a "Frontend UI" section to the contributor coding standards. Visual-regression baseline expansion (4 → ~15) is a CI / operator follow-up — correct linux baselines cannot be generated from a darwin dev box. |
 | Primer | 2026-11 | **Primer component move.** Every screen now uses Primer React through the shared components in `components/primer`; the shadcn primitives under `components/ui` and the lucide icons are removed in favour of Octicons. Drawers and dialogs share one `PrimerDialog`; selects, menus and the picker use Primer's select, action menu and anchored overlay. Raw palette tints in the project, scan, admin and policy views moved to status and risk tokens, so dark mode follows them. |
 | Accent | 2026-11 | **Navy accent and cyan Low.** `--brand`, `--primary` and `--ring` move to navy `#1d4ed8` (dark `--brand`/`--ring` `#60a5fa`); teal stays only in the logo (`--brand-on-ink`). `--risk-low` moves from `#2563eb` to `#0891b2` so Low no longer shares the accent's hue; its foregrounds become `#155e75` / `#22d3ee`. Non-severity call sites that borrowed the Low colour move to the new `accent` and `progress` badge tones, `--brand`, or the status tokens. |
+| Shared tokens | 2026-12 | **Neutral palette shared with BomLens.** The neutral surfaces in both themes move to the values in BomLens's `bomlens-tokens.css`, pinned as a byte-identical copy and checked by `bomlensTokenParity.test.ts`. Light: `--background` `#fafafa` → `#ffffff`, `--muted`/`--secondary`/`--accent` `#f4f4f5` → `#f5f7fa`. Dark: canvas `#080c16` → `#0d1117`, card `#11192d` → `#0d1117`, popover `#17213a` → `#151b23`, foreground `#f1f5f9` → `#fafafa`, border `#2d3b53` → `#3b3b40`, muted-foreground `#94a3b8` → `#a1a1aa`; the global bar follows. Accent, primary, `--input`, destructive and the severity colours are unchanged. |
 
 The previous "enterprise-style 2015" aesthetic (`#0f172a` navy, pure white canvas, uniform 8 px radius, no shadow, default browser easing) is fully retired by W11.
 

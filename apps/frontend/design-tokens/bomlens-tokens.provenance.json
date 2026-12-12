@@ -1,0 +1,13 @@
+{
+  "$comment": [
+    "Provenance of bomlens-tokens.css, a byte-identical copy of BomLens's shared design tokens.",
+    "Copyright 2026 SK Telecom Co., Ltd., Apache-2.0; attributed in THIRD_PARTY_NOTICES.md section 1.",
+    "Do not edit the copy. Re-pin with `node scripts/refresh-bomlens-tokens.mjs --ref <ref>` in apps/frontend.",
+    "tests/unit/design/bomlensTokenParity.test.ts checks the sha256 below and holds src/index.css to the copy."
+  ],
+  "repository": "https://github.com/sktelecom/bomlens",
+  "path": "docker/shared/bomlens-tokens.css",
+  "ref": "main",
+  "commit": "0d4a1063227c395943056fd1c284e1a0a1cba8a7",
+  "sha256": "43cc19bffec6997d1eb30ece5a56b861d8eba1f8d0bc91f87f2f79d2a060d93d"
+}

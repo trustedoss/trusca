@@ -91,11 +91,12 @@ function token(name: string): string {
  * The same extraction for the `.dark` block (W18), and for HSL as well as
  * hex.
  *
- * The light half of this file hardcodes `#fafafa` and friends because the
- * neutral tokens are HSL triplets and it had one or two of them to deal
- * with. Dark doubles the count and inverts every one, so it reads them
- * properly instead — a hardcoded hex beside an HSL declaration is the exact
- * drift G0-8 found four instances of in the design-system doc.
+ * Both halves read the neutral HSL triplets through `resolve` rather than
+ * hardcoding their hex. The light half used to write `#fafafa` beside the
+ * declaration, and when the canvas moved to white (2026-12) those copies
+ * would have kept measuring a surface the app no longer paints. A hardcoded
+ * hex beside an HSL declaration is the drift G0-8 found four instances of
+ * in the design-system doc.
  */
 function hslToHex(h: number, s: number, l: number): string {
   const sat = s / 100;
@@ -179,7 +180,7 @@ const RISKS = ["critical", "high", "medium", "low", "info"] as const;
  * measured here had never once been rendered. It renders now.
  */
 const RISK_TINT_ALPHA = 0.2;
-const RISK_TINT_GROUND = "#fafafa";
+const RISK_TINT_GROUND = token("background");
 
 describe("status token contrast", () => {
   it.each(STATUSES)(
@@ -196,8 +197,7 @@ describe("status token contrast", () => {
   it.each(SOLID_STATUSES)(
     "--status-%s solid clears the 3:1 non-text floor on --background",
     (name) => {
-      // --background is an HSL triplet (0 0% 98%) → #fafafa.
-      const ratio = contrast(token(`status-${name}`), "#fafafa");
+      const ratio = contrast(token(`status-${name}`), token("background"));
       expect(ratio).toBeGreaterThanOrEqual(3);
     },
   );
@@ -212,7 +212,7 @@ describe("brand accent and global bar (W14)", () => {
     ["--brand-subtle (active nav indicator)", "brand-subtle"],
     ["--muted (progress track)", null],
   ] as const)("--brand clears 3:1 on %s", (_label, surfaceToken) => {
-    const surface = surfaceToken ? token(surfaceToken) : "#f4f4f5";
+    const surface = token(surfaceToken ?? "muted");
     expect(contrast(token("brand"), surface)).toBeGreaterThanOrEqual(3);
   });
 
@@ -221,7 +221,7 @@ describe("brand accent and global bar (W14)", () => {
     // and to the non-text floor on both light grounds.
     expect(token("ring")).toBe(token("primary"));
     expect(token("ring")).toBe(token("brand"));
-    for (const ground of ["#fafafa", "#ffffff"]) {
+    for (const ground of [token("background"), token("card")]) {
       expect(contrast(token("ring"), ground)).toBeGreaterThanOrEqual(3);
     }
   });
@@ -229,7 +229,7 @@ describe("brand accent and global bar (W14)", () => {
   it("makes --brand readable as link text on the light grounds", () => {
     // Links (and every former `text-primary`) take `text-brand`, so the
     // accent owes text contrast, not just the 3:1 a mark owes.
-    for (const ground of ["#fafafa", "#ffffff", token("brand-subtle")]) {
+    for (const ground of [token("background"), token("card"), token("brand-subtle")]) {
       expect(contrast(token("brand"), ground)).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -237,7 +237,7 @@ describe("brand accent and global bar (W14)", () => {
   it("keeps body text readable on the active nav row", () => {
     // The row tints its ground; the label must not need the accent to be
     // legible, which is also why the label stays ink rather than teal.
-    expect(contrast("#18181b", token("brand-subtle"))).toBeGreaterThanOrEqual(
+    expect(contrast(token("foreground"), token("brand-subtle"))).toBeGreaterThanOrEqual(
       4.5,
     );
   });
@@ -275,25 +275,14 @@ describe("neutral text contrast", () => {
   // The comment on --muted-foreground used to assert "passes AA on --muted"
   // while the value measured 4.40:1. A claim in a comment is not a check;
   // this is.
-  const SURFACES = [
-    ["--background", "#fafafa"],
-    ["--card", "#ffffff"],
-    ["--muted", "#f4f4f5"],
-  ] as const;
+  const SURFACES = ["background", "card", "muted"] as const;
 
-  it.each(SURFACES)("--muted-foreground clears AA on %s", (_name, surface) => {
-    // HSL triplet in index.css → the hex it resolves to.
-    expect(contrast("#6c6c75", surface)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("still declares the lightness those numbers were computed from", () => {
-    // Guards the pair above: if someone retunes the triplet, the hardcoded
-    // hex would keep passing while the app renders something else.
-    const rootBlock = css.slice(
-      css.indexOf(":root {"),
-      css.indexOf(".dark {", css.indexOf(":root {")),
-    );
-    expect(rootBlock).toContain("--muted-foreground: 240 4% 44%");
+  it.each(SURFACES)("--muted-foreground clears AA on --%s", (surface) => {
+    // Both sides read from index.css, so a retune of either the text or a
+    // surface is measured as it ships.
+    expect(
+      contrast(token("muted-foreground"), token(surface)),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -440,20 +429,24 @@ describe("dark theme contrast", () => {
 
   it("separates the card from the canvas without leaning on a shadow", () => {
     // The light theme gets this from `--shadow-sm`, which is invisible on a
-    // dark ground. Two things have to carry it instead, and both are weaker
-    // than a shadow, so both are checked: the surfaces differ at all, and
-    // the border is meaningfully more visible than it is in light.
-    expect(contrast(dark("card"), dark("background"))).toBeGreaterThan(1.1);
+    // dark ground. Since 2026-12 the card is the canvas colour (BomLens's
+    // palette), so the border carries the edge alone and has to be
+    // meaningfully more visible than it is in light.
+    expect(contrast(dark("border"), dark("card"))).toBeGreaterThan(1.5);
     expect(contrast(dark("border"), dark("card"))).toBeGreaterThan(
-      contrast(token("border"), "#ffffff"),
+      contrast(token("border"), token("card")),
     );
   });
 
   it("keeps the global bar distinguishable from the canvas", () => {
-    // `--topbar: #18181b` measured 1.06:1 against this canvas — the bar
-    // vanished. It sits on the card plane now, so what has to be true is
-    // that the bar reads as a surface and its border reads as an edge.
-    expect(contrast(dark("bar"), dark("background"))).toBeGreaterThan(1.1);
+    // `--topbar: #18181b` measured 1.06:1 against the old canvas and the
+    // bar vanished. It sits on the popover plane, which lifts it only
+    // slightly off the canvas, so the bottom border is what has to read as
+    // an edge: against the canvas below and against the bar itself.
+    expect(relLuminance(hexToRgb(dark("bar")))).toBeGreaterThan(
+      relLuminance(hexToRgb(dark("background"))),
+    );
+    expect(contrast(dark("bar-border"), dark("background"))).toBeGreaterThan(1.3);
     expect(contrast(dark("bar-border"), dark("bar"))).toBeGreaterThan(1.3);
   });
 

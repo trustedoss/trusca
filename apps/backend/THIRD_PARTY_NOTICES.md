@@ -49,6 +49,7 @@ revision is the contract, not tracking upstream's HEAD.
 | BomLens Portal path | Upstream path |
 |---|---|
 | `apps/backend/services/eol/eol_purl_map.json` | `docker/lib/eol-purl-map.json` |
+| `apps/frontend/design-tokens/bomlens-tokens.css` | `docker/shared/bomlens-tokens.css` (commit and sha256 in `bomlens-tokens.provenance.json` beside it; the file keeps upstream's own copyright and SPDX lines) |
 
 **Data files adapted from upstream.** These began as copies and carry upstream's
 structure, element definitions and interpretive judgements, but BomLens Portal has

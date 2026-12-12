@@ -347,6 +347,18 @@ The frontend has a single design system; the [Design system reference](../refere
 
 Eyeball every primitive at `/dev/design-preview` (the living reference); new shared primitives should be added there.
 
+## Shared design tokens {#shared-design-tokens}
+
+The neutral palette comes from BomLens. `apps/frontend/design-tokens/bomlens-tokens.css` is a byte-identical copy of BomLens's `docker/shared/bomlens-tokens.css`, and `bomlens-tokens.provenance.json` beside it records the upstream repository, path, commit and sha256. Do not edit the copy: `tests/unit/design/bomlensTokenParity.test.ts` fails when its sha256 no longer matches the sidecar.
+
+To take a newer upstream version, run this in `apps/frontend` (the default ref is `main`):
+
+```bash
+node scripts/refresh-bomlens-tokens.mjs --ref <branch, tag or commit>
+```
+
+The script resolves the ref to a commit, downloads the file at that commit and rewrites both files. Then run `npx vitest run tests/unit/design/bomlensTokenParity.test.ts`. A failure there means a shared value moved upstream or a new token name now appears in both files. For each one, either change `src/index.css` to follow it or record the portal's own value as a gap in the test, then update the [design system reference](../reference/design-system.md#shared-with-bomlens) in English and Korean.
+
 ## See also
 
 - [Design system](../reference/design-system.md) — tokens, components, motion, accessibility.
