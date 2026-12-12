@@ -221,9 +221,11 @@
       "level3_note": "수준 3은 시크릿 탐지, SCA, SAST, 컨테이너, IaC가 모두 적용된 상태입니다.",
       "never": "실행 기록 없는 칸",
       "cells": "{{count}}칸",
+      "cells_other": "{{count}}칸",
       "never_note": "결과 0건이 아니라 상태를 모르는 칸입니다.",
       "failures": "최근 {{days}}일 실패",
       "runs": "{{count}}건",
+      "runs_other": "{{count}}건",
       "failures_note": "마지막 실행이 실패한 칸: {{count}}칸"
     },
     "matrix": {
@@ -236,6 +238,7 @@
       "last_success": "마지막 성공",
       "no_success": "아직 없음",
       "team_projects": "프로젝트 {{count}}개",
+      "team_projects_other": "프로젝트 {{count}}개",
       "team_truncated": "{{total}}개 중 {{shown}}개 표시"
     },
     "filter": {
@@ -248,6 +251,7 @@
       "all_states": "모든 상태",
       "has_state": "{{state}} 게이트가 있음",
       "count": "프로젝트 {{count}}개",
+      "count_other": "프로젝트 {{count}}개",
       "no_match": "필터에 맞는 프로젝트가 없습니다."
     },
     "distribution": {
@@ -283,6 +287,7 @@
     "load_failed": "ISO/IEC 18974 증적을 불러오지 못했습니다.",
     "scope": "접근할 수 있고 보관되지 않은 프로젝트 {{count}}개를 기준으로 셉니다. 카탈로그 버전은 {{version}}입니다.",
     "items_count": "{{count}}개 항목",
+    "items_count_other": "{{count}}개 항목",
     "state": {
       "recorded": "기록 있음",
       "partial": "일부 있음",

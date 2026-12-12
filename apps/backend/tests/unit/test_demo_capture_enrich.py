@@ -20,7 +20,7 @@ import pytest
 
 from scripts.demo_capture import enrich
 from scripts.demo_capture.capture import CaptureError
-from scripts.demo_capture.datasets import DATASETS, SEEDED_PROJECT_SARIF, Dataset, SarifUpload
+from scripts.demo_capture.datasets import DATASETS, Dataset, SarifUpload
 from scripts.demo_capture.enrich import Enricher
 
 
@@ -105,15 +105,9 @@ def _enricher(api: FakeApi, **kwargs: Any) -> tuple[Enricher, list[float]]:
     return Enricher(client, "tok-0123456789", sleep=slept.append, **kwargs), slept
 
 
-def _seeded(tmp_path: Path) -> dict[str, tuple[SarifUpload, ...]]:
-    sarif = tmp_path / "seeded.sarif"
-    sarif.write_text("{}", encoding="utf-8")
-    return {"portal-api": (SarifUpload("dast", sarif),)}
-
-
 def test_a_run_creates_uploads_and_waits(api: FakeApi, tmp_path: Path) -> None:
     enricher, slept = _enricher(api, interval=0.5)
-    summary = enrich.enrich(enricher, [_dataset(tmp_path)], _seeded(tmp_path))
+    summary = enrich.enrich(enricher, [_dataset(tmp_path)])
 
     created = json.loads(api.posted("/v1/projects")[0].content)
     assert created == {
@@ -133,26 +127,23 @@ def test_a_run_creates_uploads_and_waits(api: FakeApi, tmp_path: Path) -> None:
     # One poll found the scan running, so the step waited once.
     assert slept == [0.5]
 
+    # Only the dataset's own project: the seeded projects' runs come from the
+    # seed, which can date them.
     uploads = api.posted("/security-checks/sarif")
-    assert [r.url.path for r in uploads] == [
-        "/v1/projects/p-app/security-checks/sarif",
-        "/v1/projects/p-seed/security-checks/sarif",
-    ]
-    first, seeded = (r.content.decode() for r in uploads)
+    assert [r.url.path for r in uploads] == ["/v1/projects/p-app/security-checks/sarif"]
+    first = uploads[0].content.decode()
     assert 'name="check_type"\r\n\r\niac' in first
     assert f'name="commit_sha"\r\n\r\n{"a" * 40}' in first
-    assert 'name="check_type"\r\n\r\ndast' in seeded
-    assert "commit_sha" not in seeded
 
     assert "| app | 12 | 34 | 1 |" in summary
-    assert "2 security check runs in all, 1 of them in seeded projects." in summary
+    assert "1 security check runs in all." in summary
 
 
 def test_a_tag_ref_sets_no_default_branch(api: FakeApi, tmp_path: Path) -> None:
     dataset = _dataset(tmp_path)
     tagged = Dataset(**{**dataset.__dict__, "ref": "refs/tags/v1.0.0"})
     enricher, _ = _enricher(api)
-    enrich.enrich(enricher, [tagged], {})
+    enrich.enrich(enricher, [tagged])
     assert json.loads(api.posted("/v1/projects")[0].content)["default_branch"] is None
 
 
@@ -163,7 +154,7 @@ def test_a_scan_that_does_not_succeed_stops_the_step(
     api.scan_end = end
     enricher, _ = _enricher(api)
     with pytest.raises(CaptureError) as exc:
-        enrich.enrich(enricher, [_dataset(tmp_path)], {})
+        enrich.enrich(enricher, [_dataset(tmp_path)])
     assert exc.value.problems == [f"app: the SBOM scan ended {end}"]
     assert not api.posted("/security-checks/sarif")
 
@@ -172,7 +163,7 @@ def test_a_run_that_fails_stops_the_step(api: FakeApi, tmp_path: Path) -> None:
     api.run_end = "failed"
     enricher, _ = _enricher(api)
     with pytest.raises(CaptureError) as exc:
-        enrich.enrich(enricher, [_dataset(tmp_path)], {})
+        enrich.enrich(enricher, [_dataset(tmp_path)])
     assert exc.value.problems == ["app: the iac run ended failed"]
 
 
@@ -186,7 +177,7 @@ def test_a_scan_that_never_finishes_times_out(api: FakeApi, tmp_path: Path) -> N
 
     enricher, slept = _enricher(api, timeout=10.0, clock=clock)
     with pytest.raises(CaptureError) as exc:
-        enrich.enrich(enricher, [_dataset(tmp_path)], {})
+        enrich.enrich(enricher, [_dataset(tmp_path)])
     assert exc.value.problems == ["/v1/scans/s1 still running after 10 seconds"]
     assert len(slept) == 2
 
@@ -195,7 +186,7 @@ def test_a_refused_upload_stops_the_step_with_its_reason(api: FakeApi, tmp_path:
     api.refuse["/v1/projects/p-app/security-checks"] = 503
     enricher, _ = _enricher(api)
     with pytest.raises(CaptureError) as exc:
-        enrich.enrich(enricher, [_dataset(tmp_path)], {})
+        enrich.enrich(enricher, [_dataset(tmp_path)])
     assert exc.value.problems == [
         "POST /v1/projects/p-app/security-checks/sarif answered 503, expected 202: refused"
     ]
@@ -205,7 +196,7 @@ def test_a_failed_read_stops_the_step(api: FakeApi, tmp_path: Path) -> None:
     api.refuse["/v1/groups"] = 500
     enricher, _ = _enricher(api)
     with pytest.raises(CaptureError) as exc:
-        enrich.enrich(enricher, [_dataset(tmp_path)], {})
+        enrich.enrich(enricher, [_dataset(tmp_path)])
     assert exc.value.problems == ["GET /v1/groups?page=1&page_size=50 answered 500"]
 
 
@@ -213,30 +204,20 @@ def test_a_database_that_has_the_projects_is_refused(api: FakeApi, tmp_path: Pat
     api.projects["app"] = "p-old"
     enricher, _ = _enricher(api)
     with pytest.raises(CaptureError) as exc:
-        enrich.enrich(enricher, [_dataset(tmp_path)], {})
+        enrich.enrich(enricher, [_dataset(tmp_path)])
     assert exc.value.problems == ["the database already has the dataset projects ['app']"]
     assert not api.posted("/v1/projects")
 
 
-def test_a_seed_without_the_group_or_project_is_refused(api: FakeApi, tmp_path: Path) -> None:
-    sarif = tmp_path / "x.sarif"
-    sarif.write_text("{}", encoding="utf-8")
+def test_a_seed_without_the_group_is_refused(api: FakeApi, tmp_path: Path) -> None:
     enricher, _ = _enricher(api)
     with pytest.raises(CaptureError) as exc:
-        enrich.enrich(
-            enricher,
-            [_dataset(tmp_path, group="mobile")],
-            {"nowhere": (SarifUpload("sast", sarif),)},
-        )
-    assert exc.value.problems == [
-        "the seed has no group or project mobile",
-        "the seed has no group or project nowhere",
-    ]
+        enrich.enrich(enricher, [_dataset(tmp_path, group="mobile")])
+    assert exc.value.problems == ["the seed has no group mobile"]
+    assert not api.posted("/v1/projects")
 
 
 def test_the_default_datasets_reach_every_project(api: FakeApi) -> None:
-    api.projects.update({slug: f"p-{slug}" for slug in SEEDED_PROJECT_SARIF})
-
     def groups(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/groups":
             items = [{"id": f"g-{d.group_slug}", "slug": d.group_slug} for d in DATASETS]
@@ -256,7 +237,6 @@ def test_main_signs_in_and_writes_the_summary(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setattr(enrich, "DATASETS", (_dataset(tmp_path),))
-    monkeypatch.setattr(enrich, "SEEDED_PROJECT_SARIF", {})
     monkeypatch.setattr(httpx, "Client", _patched_client(api))
     monkeypatch.setenv("DEMO_SUPER_ADMIN_PASSWORD", "pinned-password-1")
     summary = tmp_path / "summary.md"

@@ -101,6 +101,9 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     // Three unread notifications spread across 3 distinct kinds so the
     // bell badge renders "3" and the inbox preview shows mixed icons.
     notificationCount: 3,
+    // Security check runs from recorded tool outputs, so the DevSecOps tab
+    // and the /devsecops screens show real states rather than "No runs".
+    withSecurityChecks: true,
   });
 
   const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";

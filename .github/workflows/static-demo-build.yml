@@ -162,7 +162,11 @@ jobs:
         run: |
           set -euo pipefail
           alembic upgrade head
-          python scripts/seed_demo.py --demo-only
+          python scripts/seed_demo.py --demo-only | tee /tmp/seed-demo.json
+          # The seed skips the DevSecOps history when its fixtures or the
+          # security check storage are missing. A demo built that way shows
+          # empty matrices, so refuse it here instead of shipping it.
+          tail -n 1 /tmp/seed-demo.json | python -c 'import json,sys; s=json.load(sys.stdin).get("security_checks") or {}; sys.exit("seed_demo skipped the DevSecOps history: %s" % s["skipped"]) if "skipped" in s else None'
 
       # Real scan data (scripts/demo_capture/data/README.md): SBOMs and SARIF
       # documents kept in the repository, uploaded through the API while the

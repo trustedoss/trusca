@@ -69,10 +69,12 @@ their product names, which the public demo does not show.
 
 ## Seeded projects
 
-The seed's `portal-api` project gets four documents from
-`apps/backend/tests/fixtures/sarif/` (SAST, secret detection, container and
-DAST runs; provenance in that folder's README). They are real tool output on
-a throwaway sample repository and image, which suits a made-up project.
+The seed's own five projects get their security check history from
+`seed_demo` (`scripts/security_check_seed.py`), not from this step: real tool
+output from `apps/backend/tests/fixtures/sarif/` (provenance in that folder's
+README), sent through the upload's functions and dated back so the
+DevSecOps matrix shows covered, stale, failed, never and not applicable
+checks. A run uploaded here would be dated at capture time.
 
 ## Updating
 

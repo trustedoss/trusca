@@ -27,6 +27,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   project's DevSecOps tab gains an Evidence view. Both say they are not a
   certification, and list secret detection apart from the checks beyond the
   standard.
+- The demo seed (`seed_demo`) gives the five demo projects security check
+  history made from recorded tool output, sent through the upload and
+  processing code and dated back so the static demo's DevSecOps tab, matrix
+  and evidence view show every state: maturity levels 1 to 3, a level 3
+  project with checks declared not applicable, a stale check, a failed run,
+  checks that never ran and runs from a designated evidence key. The seed
+  skips this part, and says so, when the upload storage is not writable.
+  `seed_e2e_user --with-security-checks` does the same for the UI gates'
+  projects, and `/devsecops` and `/devsecops/evidence` join the visual
+  baseline set.
 
 ## [0.27.1] - 2026-12-12
 

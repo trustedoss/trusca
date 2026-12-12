@@ -7,7 +7,8 @@ capture job adds real ones before it switches the backend to read-only
 (``python -m scripts.demo_capture.enrich``): for each dataset a project is
 created, its SBOM is uploaded through the SBOM ingest API and matched by
 Trivy, and its SARIF documents are uploaded through the security check API.
-Uploads into seeded projects give their security check tabs runs as well.
+The seeded projects get their security check history from the seed itself
+(``scripts.security_check_seed``), where run times can be set.
 
 Every file is in this repository, so a capture does not depend on a remote
 repository staying as it was; only the vulnerability matches change with
@@ -24,8 +25,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-REPO_ROOT = Path(__file__).resolve().parents[4]
-SARIF_FIXTURES = REPO_ROOT / "apps/backend/tests/fixtures/sarif"
 
 
 @dataclass(frozen=True)
@@ -109,20 +108,5 @@ DATASETS: tuple[Dataset, ...] = (
         ),
     ),
 )
-
-# Real tool output on a throwaway sample repository and image (the SARIF
-# fixtures' README), uploaded into a seeded project: the seed's projects are
-# made up, and these are the checks no public repository above was run with.
-SEEDED_PROJECT_SARIF: dict[str, tuple[SarifUpload, ...]] = {
-    "portal-api": (
-        SarifUpload("sast", SARIF_FIXTURES / "semgrep-1.187.0_p-python_base.sarif"),
-        SarifUpload("secret_detection", SARIF_FIXTURES / "semgrep-1.187.0_p-secrets_base.sarif"),
-        SarifUpload(
-            "container",
-            SARIF_FIXTURES / "trivy-0.76.1_image_default-scanners_direct.trimmed.sarif",
-        ),
-        SarifUpload("dast", SARIF_FIXTURES / "zap-2.17.0_af-sarif-json_baseline.sarif.json"),
-    ),
-}
 
 DATA_PROJECT_SLUGS = frozenset(d.slug for d in DATASETS)

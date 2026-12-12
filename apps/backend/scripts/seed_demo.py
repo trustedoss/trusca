@@ -37,6 +37,9 @@ Dataset shape
   * 2 of 5 projects       — 10 fake CVEs each (2 critical / 3 high / 3 medium / 2 low)
                             + 5 license findings (mix of permissive / copyleft / forbidden)
   * 1 of 5 projects       — 3 in-app notifications (mix read / unread)
+  * 5 of 5 projects       - security check runs from recorded tool output
+                            (``_DEMO_SECURITY_CHECKS``; skipped without a
+                            writable SECURITY_CHECK_STORAGE_PATH)
 
 Output
 ------
@@ -79,6 +82,10 @@ if str(BACKEND_ROOT) not in sys.path:
 # Imported at module level (after the sys.path insertion above) and re-exported
 # here for the shared-vocabulary contract test. This pulls only ORM class
 # definitions — no DB connection — so ``seed_demo --help`` still works env-free.
+# The security check seed module holds plain dataclasses and file names here;
+# its database work is imported lazily.
+from scripts import security_check_seed as scs  # noqa: E402
+from scripts.security_check_seed import SeedProject, SeedRun  # noqa: E402
 from services.demo_scope import DEMO_ORG_SLUG  # noqa: E402
 from services.scan_service import (  # noqa: E402
     DEMO_SANDBOX_PROJECT_NAME as DEMO_SANDBOX_PROJECT_NAME,
@@ -316,6 +323,72 @@ _OBLIGATION_BANK: tuple[tuple[str, str, str], ...] = (
 )
 
 
+# DevSecOps history of the five demo projects (scripts.security_check_seed).
+# Each run is a recorded tool output; ``days_ago`` places it against
+# DEVSECOPS_APPLIED_WINDOW_DAYS (30 by default). Every seeded project also gets
+# its ``sca`` run from its seeded scan. With the default windows the matrix
+# reads:
+#
+#   portal-api     level 3, every check covered, DAST included; the secret
+#                  detection and SAST runs on main come from a designated
+#                  evidence key
+#   portal-web     level 3 with container and IaC declared not applicable
+#   scan-pipeline  level 3 with a stale container check (45 days)
+#   portal-mobile  level 2: SAST failed yesterday after a success, container
+#                  and IaC never ran
+#   vuln-feed      level 1: no secret detection run
+#
+# tests/integration/test_seed_demo_security_checks_db.py holds these states
+# against the dashboard service.
+_DEMO_SECURITY_CHECKS: dict[str, SeedProject] = {
+    "portal-api": SeedProject(
+        runs=(
+            SeedRun("secret_detection", (scs.GITLEAKS_PR,), 3, trigger="pull_request"),
+            SeedRun("secret_detection", (scs.GITLEAKS_SQUASH,), 2, evidence_key=True),
+            SeedRun("sast", (scs.SEMGREP,), 20),
+            SeedRun("sast", (scs.SEMGREP_SHIFT,), 2, evidence_key=True),
+            SeedRun("container", (scs.TRIVY_IMAGE,), 2, reported_outcome="failed"),
+            SeedRun("iac", (scs.CHECKOV,), 6),
+            SeedRun("dast", (scs.ZAP,), 4, trigger="schedule"),
+        ),
+        evidence_checks=("secret_detection", "sast"),
+    ),
+    "portal-web": SeedProject(
+        runs=(
+            SeedRun("secret_detection", (scs.GITLEAKS_SHIFT,), 1),
+            SeedRun("sast", (scs.SEMGREP_PARSE_ERROR,), 1),
+        ),
+        not_applicable={
+            "container": "Published as static files to a CDN; no container image is built.",
+            "iac": "No infrastructure code in this repository; hosting is managed centrally.",
+        },
+    ),
+    "scan-pipeline": SeedProject(
+        runs=(
+            SeedRun("secret_detection", (scs.GITLEAKS_DIR,), 5),
+            SeedRun("sast", (scs.SEMGREP,), 6),
+            SeedRun("container", (scs.GRYPE_IMAGE,), 45),
+            SeedRun("iac", (scs.CHECKOV_SHIFT,), 4),
+        ),
+    ),
+    "portal-mobile": SeedProject(
+        runs=(
+            SeedRun("secret_detection", (scs.GITLEAKS_SWAP,), 1),
+            SeedRun("sast", (scs.SEMGREP,), 12),
+            # A job that merged its SAST and IaC outputs into one file.
+            SeedRun("sast", (scs.SEMGREP_SHIFT, scs.CHECKOV), 1, reported_outcome="failed"),
+        ),
+    ),
+    "vuln-feed": SeedProject(
+        runs=(
+            SeedRun("sast", (scs.SEMGREP_SHIFT,), 5),
+            SeedRun("sca", (scs.GRYPE_DIR,), 3),
+            SeedRun("container", (scs.GRYPE_IMAGE,), 3),
+        ),
+    ),
+}
+
+
 def _refuse_outside_safe_env() -> None:
     """Refuse to run when ``APP_ENV`` is not in the allow-list.
 
@@ -440,6 +513,7 @@ async def _seed(demo_only: bool = False) -> dict[str, Any]:  # noqa: PLR0915 —
                 sandbox_id = await _seed_demo_sandbox(session)
                 fixed_versions_updated = await _backfill_demo_fixed_versions(session)
                 await session.commit()
+                security_checks = await _seed_demo_security_checks(session)
                 baseline = (
                     None if demo_only else await _seed_verify_baseline(session)
                 )
@@ -447,6 +521,7 @@ async def _seed(demo_only: bool = False) -> dict[str, Any]:  # noqa: PLR0915 —
                 existing_summary["verify_baseline"] = baseline
                 existing_summary["demo_sandbox"] = sandbox_id
                 existing_summary["fixed_versions_updated"] = fixed_versions_updated
+                existing_summary["security_checks"] = security_checks
                 return existing_summary
 
             # ── Organization ───────────────────────────────────────────────
@@ -860,6 +935,9 @@ async def _seed(demo_only: bool = False) -> dict[str, Any]:  # noqa: PLR0915 —
 
             await session.commit()
 
+            # ── DevSecOps history of the demo projects (idempotent). ──────
+            security_checks = await _seed_demo_security_checks(session)
+
             # ── Verification baseline (PR-4; idempotent). ─────────────────
             baseline = None if demo_only else await _seed_verify_baseline(session)
 
@@ -908,6 +986,7 @@ async def _seed(demo_only: bool = False) -> dict[str, Any]:  # noqa: PLR0915 —
                 "projects": projects_summary,
                 "verify_baseline": baseline,
                 "demo_sandbox": sandbox_id,
+                "security_checks": security_checks,
                 "ok": True,
             }
     finally:
@@ -1012,6 +1091,70 @@ async def _collect_existing_summary(session: Any, org: Any) -> dict[str, Any]:
         "projects": projects_summary,
         "ok": True,
     }
+
+
+async def _seed_demo_security_checks(session: Any) -> dict[str, Any]:
+    """Give the demo projects the DevSecOps history in ``_DEMO_SECURITY_CHECKS``.
+
+    Runs on both the fresh and the already-seeded path (idempotent through run
+    keys, see ``scripts.security_check_seed``), so an existing demo stack gains
+    the history on upgrade. The uploads, declarations and evidence key are made
+    as each project's group admin. Needs the recorded tool outputs under
+    ``tests/fixtures/sarif`` and a writable ``SECURITY_CHECK_STORAGE_PATH``;
+    without either this part is skipped, on stderr and in the summary (a test
+    runner has no storage volume, so the suites that reseed the demo stay
+    fast and only the test that sets one pays for the processing).
+    """
+    from sqlalchemy import select
+
+    from models import Organization, Project, Team, User
+
+    if not scs.fixtures_available(_DEMO_SECURITY_CHECKS.values()):
+        print(
+            "seed_demo: security check fixtures not found under "
+            f"{scs.FIXTURES_DIR}; the demo projects get no DevSecOps runs.",
+            file=sys.stderr,
+        )
+        return {"skipped": "fixtures_missing"}
+    if not scs.storage_writable():
+        print(
+            "seed_demo: SECURITY_CHECK_STORAGE_PATH is not writable here; "
+            "the demo projects get no DevSecOps runs.",
+            file=sys.stderr,
+        )
+        return {"skipped": "storage_not_writable"}
+
+    org = (
+        await session.execute(select(Organization).where(Organization.slug == _DEMO_ORG_SLUG))
+    ).scalar_one()
+    teams = {
+        team.id: team
+        for team in (
+            await session.execute(select(Team).where(Team.organization_id == org.id))
+        ).scalars()
+    }
+    projects = {
+        project.slug: project
+        for project in (
+            await session.execute(
+                select(Project).where(
+                    Project.team_id.in_(list(teams)),
+                    Project.slug.in_(list(_DEMO_SECURITY_CHECKS)),
+                )
+            )
+        ).scalars()
+    }
+    report = scs.SeedReport()
+    for slug, plan in _DEMO_SECURITY_CHECKS.items():
+        project = projects[slug]
+        admin_email = f"{teams[project.team_id].slug}-admin@demo.trustedoss.dev"
+        admin_id = (
+            await session.execute(select(User.id).where(User.email == admin_email))
+        ).scalar_one()
+        await scs.seed_project_checks(
+            session, project, admin_id, plan, report, run_key_prefix="seed-demo"
+        )
+    return report.as_dict()
 
 
 async def _seed_demo_sandbox(session: Any) -> str | None:

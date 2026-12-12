@@ -13,8 +13,11 @@ super admin, so the rows are the ones a real upload makes:
 
 1. each dataset's project is created in its seeded group;
 2. its SBOM is uploaded to ``sbom-ingest`` and the scan is waited for;
-3. its SARIF documents, and the ones for seeded projects, are uploaded to
-   ``security-checks/sarif`` and each run is waited for.
+3. its SARIF documents are uploaded to ``security-checks/sarif`` and each
+   run is waited for.
+
+The seeded projects' security check runs come from the seed
+(``scripts.security_check_seed``), not from here.
 
 A scan or a run that does not finish as succeeded/completed fails the step.
 The summary (components and vulnerability findings per project) goes to
@@ -35,12 +38,7 @@ from typing import Any, Protocol
 import httpx
 
 from scripts.demo_capture.capture import CaptureError, Response
-from scripts.demo_capture.datasets import (
-    DATASETS,
-    SEEDED_PROJECT_SARIF,
-    Dataset,
-    SarifUpload,
-)
+from scripts.demo_capture.datasets import DATASETS, Dataset, SarifUpload
 from scripts.demo_capture.plan import ACCOUNTS, SEED_DEFAULT_PASSWORD
 
 SCAN_DONE = frozenset({"succeeded", "failed", "cancelled"})
@@ -183,23 +181,17 @@ class Enricher:
         return int(components["total"]), int(findings["total"])
 
 
-def enrich(
-    enricher: Enricher,
-    datasets: Sequence[Dataset] | None = None,
-    seeded_sarif: Mapping[str, Sequence[SarifUpload]] | None = None,
-) -> str:
-    """Add *datasets* and *seeded_sarif* (by default the module's); returns a summary."""
+def enrich(enricher: Enricher, datasets: Sequence[Dataset] | None = None) -> str:
+    """Add *datasets* (by default the module's); returns a summary."""
     datasets = DATASETS if datasets is None else datasets
-    seeded_sarif = SEEDED_PROJECT_SARIF if seeded_sarif is None else seeded_sarif
     groups = enricher.group_ids()
     existing = enricher.project_ids()
     clash = sorted({d.slug for d in datasets} & set(existing))
     if clash:
         raise CaptureError([f"the database already has the dataset projects {clash}"])
     missing = sorted({d.group_slug for d in datasets} - set(groups))
-    missing += sorted(set(seeded_sarif) - set(existing))
     if missing:
-        raise CaptureError([f"the seed has no group or project {name}" for name in missing])
+        raise CaptureError([f"the seed has no group {name}" for name in missing])
 
     rows: list[str] = []
     runs = 0
@@ -216,10 +208,6 @@ def enrich(
             runs += 1
         components, findings = enricher.counts(project_id)
         rows.append(f"| {dataset.slug} | {components} | {findings} | {len(dataset.sarif)} |")
-    for slug, uploads in seeded_sarif.items():
-        for upload in uploads:
-            enricher.upload_sarif(existing[slug], slug, upload, {})
-            runs += 1
     lines = [
         "## Demo data added",
         "",
@@ -227,8 +215,7 @@ def enrich(
         "|---|---|---|---|",
         *rows,
         "",
-        f"{runs} security check runs in all, "
-        f"{sum(len(u) for u in seeded_sarif.values())} of them in seeded projects.",
+        f"{runs} security check runs in all.",
     ]
     return "\n".join(lines) + "\n"
 
