@@ -22,6 +22,7 @@ from dataclasses import dataclass
 import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from core.authz import can_access_group, super_admin_reaches
 from core.security import _ROLE_PRIORITY, CurrentUser
@@ -108,9 +109,7 @@ async def _project_team_and_org(
     return (row[0], row[1]) if row is not None else None
 
 
-async def resolve_for_project(
-    session: AsyncSession, project_id: uuid.UUID
-) -> ResolvedScanSchedule:
+async def resolve_for_project(session: AsyncSession, project_id: uuid.UUID) -> ResolvedScanSchedule:
     """Return the schedule that applies to ``project_id``.
 
     A project row (active or not) always wins over the organization default;
@@ -119,30 +118,54 @@ async def resolve_for_project(
     organization's cadence outright, but a project that has decided anything
     (even "off") is not blended with it.
     """
-    scope = await _project_team_and_org(session, project_id)
-    if scope is None:
-        return _NONE
-    _team_id, organization_id = scope
+    return (await resolve_for_projects(session, [project_id]))[project_id]
 
-    rows = (
-        await session.execute(
-            select(ScanSchedule).where(
-                ScanSchedule.organization_id == organization_id,
-                (ScanSchedule.project_id == project_id) | (ScanSchedule.project_id.is_(None)),
+
+async def resolve_for_projects(
+    session: AsyncSession, project_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, ResolvedScanSchedule]:
+    """:func:`resolve_for_project` for many projects in two queries.
+
+    Every id asked for has an entry; a project that has vanished resolves to
+    no schedule. The single-project form calls this, so the company-wide
+    DevSecOps dashboard and a project's own page cannot disagree.
+    """
+    from models import Team
+    from services.dashboard_service import _ID_INLINE_LIMIT
+    from services.dashboard_service import _among as among
+
+    wanted = list(dict.fromkeys(project_ids))
+    resolved: dict[uuid.UUID, ResolvedScanSchedule] = dict.fromkeys(wanted, _NONE)
+    if not wanted:
+        return resolved
+    org_of = {
+        row[0]: row[1]
+        for row in (
+            await session.execute(
+                select(Project.id, Team.organization_id)
+                .join(Team, Project.team_id == Team.id)
+                .where(among(Project.id, wanted))
             )
+        ).all()
+    }
+    if not org_of:
+        return resolved
+    scope: ColumnElement[bool] = ScanSchedule.organization_id.in_(set(org_of.values()))
+    if len(org_of) <= _ID_INLINE_LIMIT:
+        # Past the limit the organizations' rows are read whole: their count is
+        # bounded by the projects anyway, and the lookup below ignores the rest.
+        scope = scope & (
+            ScanSchedule.project_id.in_(list(org_of)) | ScanSchedule.project_id.is_(None)
         )
-    ).scalars().all()
-    if not rows:
-        return _NONE
-
-    project_row = next((r for r in rows if r.project_id == project_id), None)
-    if project_row is not None:
-        return _from_row(project_row, source="project")
-
-    org_row = next((r for r in rows if r.project_id is None), None)
-    if org_row is not None:
-        return _from_row(org_row, source="organization")
-    return _NONE
+    rows = (await session.execute(select(ScanSchedule).where(scope))).scalars().all()
+    own = {row.project_id: row for row in rows if row.project_id is not None}
+    default = {row.organization_id: row for row in rows if row.project_id is None}
+    for project_id, organization_id in org_of.items():
+        if project_id in own:
+            resolved[project_id] = _from_row(own[project_id], source="project")
+        elif organization_id in default:
+            resolved[project_id] = _from_row(default[organization_id], source="organization")
+    return resolved
 
 
 # ---------------------------------------------------------------------------
@@ -305,6 +328,7 @@ __all__ = [
     "delete_project_schedule",
     "get_project_schedule",
     "resolve_for_project",
+    "resolve_for_projects",
     "upsert_org_schedule",
     "upsert_project_schedule",
 ]

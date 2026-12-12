@@ -387,6 +387,16 @@
     },
     {
       "method": "GET",
+      "path": "/v1/dashboard/devsecops",
+      "gate": "authed"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/dashboard/evidence/iso-18974",
+      "gate": "authed"
+    },
+    {
+      "method": "GET",
       "path": "/v1/dashboard/summary",
       "gate": "authed"
     },
@@ -1167,6 +1177,11 @@
       "path": "/ws/scans/{scan_id}",
       "gate": "authed",
       "note": "Not an APIRoute: authentication is an in-band auth frame carrying the same access token, followed by a team-membership check on the scan's project. Declared here so the WebSocket surface is not a blind spot in the inventory."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}/evidence/iso-18974",
+      "gate": "role>=viewer"
     },
     {
       "method": "GET",

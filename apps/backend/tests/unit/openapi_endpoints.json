@@ -202,6 +202,10 @@
     "component_id"
   ],
   "GET /v1/dashboard/action-queue": [],
+  "GET /v1/dashboard/devsecops": [
+    "days"
+  ],
+  "GET /v1/dashboard/evidence/iso-18974": [],
   "GET /v1/dashboard/portfolio": [],
   "GET /v1/dashboard/summary": [],
   "GET /v1/dashboard/trends": [
@@ -401,6 +405,9 @@
     "base",
     "project_id",
     "target"
+  ],
+  "GET /v1/projects/{project_id}/evidence/iso-18974": [
+    "project_id"
   ],
   "GET /v1/projects/{project_id}/gate-result": [
     "project_id",
