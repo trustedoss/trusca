@@ -456,6 +456,32 @@ def _fallback_files(name: str) -> list[Path]:
     return candidates
 
 
+#: Fonts that arrive as npm packages rather than files under `public/fonts`.
+#: `test_every_vendored_font_is_registered` cannot see them: Vite emits their
+#: woff2 files into `dist/assets` from `node_modules`. Name -> the family
+#: THIRD_PARTY_NOTICES.md must name.
+NPM_FONT_PACKAGES = {"pretendard": "Pretendard"}
+
+
+def test_npm_font_packages_are_attributed(notices_text: str) -> None:
+    """A font package in the bundle has a notice entry and its OFL text.
+
+    The pretendard tarball keeps its licence under `dist/`, where the
+    collector does not look, so the committed fallback is what puts the
+    copyright line into the generated notices.
+    """
+    packages = _lock_production_packages()
+    for name, family in NPM_FONT_PACKAGES.items():
+        assert packages.get(name) == "OFL-1.1", (name, packages.get(name))
+        assert f"### {family}" in notices_text, f"{family} has no THIRD_PARTY_NOTICES.md entry"
+        assert f"`{name}` npm package" in notices_text
+        fallback = _fallback_files(name)[0]
+        assert fallback.is_file(), f"{fallback} is missing"
+        text = fallback.read_text(encoding="utf-8")
+        assert "SIL OPEN FONT LICENSE" in text.upper()
+        assert "Copyright" in text
+
+
 def test_lockfile_lists_primer_and_its_bsd_dependencies() -> None:
     """The packages the notices must cover are really in the production tree.
 

@@ -26,6 +26,15 @@
  *
  * `font-display: swap` matches what the CDN link asked for, so first paint
  * behaves as it did.
+ *
+ * Pretendard, the Korean face, is not declared here. It comes from the
+ * `pretendard` npm package (`main.tsx`), whose dynamic-subset stylesheet
+ * splits the variable font into 92 unicode-range files of about 30 KB each,
+ * where the whole face would be one 2 MB file. Vite copies the files into
+ * `dist/assets`, so they are still served from this origin and work in an
+ * air-gapped install. The subsets are the upstream author's own and each
+ * carries the copyright and licence records (name IDs 0 and 13), so the
+ * licensing argument above holds for them too.
  */
 
 @font-face {

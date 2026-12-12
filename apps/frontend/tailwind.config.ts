@@ -17,7 +17,7 @@ import animate from "tailwindcss-animate";
  *
  * What did NOT change:
  *   - Risk severity color tokens (Critical / High / Medium / Low / Info).
- *   - Inter + JetBrains Mono font stack.
+ *   - Inter + JetBrains Mono font stack (Pretendard for Korean since 2026-12).
  *   - Layout density vars (sidebar / header / row).
  *
  * Dark mode is wired up (`darkMode: ["class"]`) but no `.dark` tokens are
@@ -176,7 +176,7 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ["Inter", "Pretendard Variable", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       spacing: {

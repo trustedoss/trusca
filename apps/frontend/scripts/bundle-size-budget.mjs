@@ -39,6 +39,14 @@
  * measured value up to the next 2 KB gives 42 KB, but the plan sets a floor of
  * 60 KB, because a spike with the first components in place measured 55.9 KB
  * and the budget has to leave room for them; so the budget is 60 KB.
+ *
+ * Pretendard (2026-12-12): the Korean face's dynamic-subset stylesheet is 92
+ * `@font-face` rules, one per unicode-range file, and it lands in the entry
+ * stylesheet. Measured on that branch: 69.5 KB gzip (404.2 KB raw) against
+ * 54.4 KB before, so the rules cost 15.1 KB gzip. The font files themselves
+ * are not CSS and are fetched only for the ranges a screen shows. The budget
+ * moves to 76 KB, keeping the 5.6 KB of headroom the 60 KB budget had over
+ * the last measurement.
  */
 import { gzipSync } from "node:zlib";
 import { readdirSync, readFileSync } from "node:fs";
@@ -47,7 +55,7 @@ import { fileURLToPath } from "node:url";
 
 const DIST_DIR = fileURLToPath(new URL("../dist/", import.meta.url));
 const BUDGET_GZIP_BYTES = 400 * 1024;
-const CSS_BUDGET_GZIP_BYTES = 60 * 1024;
+const CSS_BUDGET_GZIP_BYTES = 76 * 1024;
 
 /** Total gzip size of every stylesheet Vite emitted. */
 function measureCss() {

@@ -21,7 +21,7 @@
 
 [data-color-mode][data-light-theme][data-dark-theme] {
   /* Our typefaces, not Primer's. */
-  --fontStack-sansSerif: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --fontStack-sansSerif: "Inter", "Pretendard Variable", ui-sans-serif, system-ui, sans-serif;
   --fontStack-sansSerifDisplay: var(--fontStack-sansSerif);
   --fontStack-system: var(--fontStack-sansSerif);
   --fontStack-monospace: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
