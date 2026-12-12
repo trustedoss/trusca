@@ -302,10 +302,12 @@ app = FastAPI(
     title="BomLens Portal API",
     version="2.2.0",
     description=(
-        "Open-source self-hosted SCA portal — CVE, license compliance, and SBOM "
+        "Open-source SCA and security posture: dependencies, pipeline results, "
+        "and evidence in one place. CVE, license compliance, and SBOM "
         "management with EPSS prioritization, VEX consumption, CI build gating, "
         "and Trivy-backed CVE matching with weekly DB refresh + automatic "
-        "re-matching on new vulnerability data."
+        "re-matching on new vulnerability data, plus DevSecOps posture from "
+        "SARIF results uploaded by CI."
     ),
     lifespan=lifespan,
 )

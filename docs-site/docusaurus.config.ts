@@ -10,7 +10,8 @@ import type * as Preset from "@docusaurus/preset-classic";
 
 const config: Config = {
   title: "BomLens Portal",
-  tagline: "Open-source SCA platform — CVEs, licenses, and SBOMs in one place",
+  tagline:
+    "Open-source SCA and security posture: dependencies, pipeline results, and evidence in one place",
   favicon: "img/favicon.svg",
 
   url: "https://bomlens.github.io",

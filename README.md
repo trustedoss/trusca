@@ -4,16 +4,16 @@
 
 <h1 align="center">BomLens Portal</h1>
 
-<p align="center"><em>Open-source software composition analysis</em></p>
+<p align="center"><em>Open-source SCA and security posture: dependencies, pipeline results, and evidence in one place</em></p>
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v0.27.1-0f766e.svg)](CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/docs-bomlens.github.io-0f172a.svg)](https://bomlens.github.io/bomlens-portal/)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13060/badge)](https://www.bestpractices.dev/projects/13060)
 
-> Open-source enterprise SCA portal — manage CVEs, license compliance, and SBOMs in one self-hosted UI.
+> BomLens Portal, the self-hosted SCA and DevSecOps posture portal of the BomLens project.
 
-**BomLens Portal** is an Apache-2.0 licensed, self-hosted alternative to commercial Software Composition Analysis (SCA) products. It unifies vulnerability tracking (CVE), license compliance, and Software Bill of Materials (SBOM) management for engineering and legal teams.
+**BomLens Portal** is an Apache-2.0 licensed, self-hosted alternative to commercial Software Composition Analysis (SCA) products. It unifies vulnerability tracking (CVE), license compliance, and Software Bill of Materials (SBOM) management for engineering and legal teams. It also tracks DevSecOps posture: CI pipelines upload their security tool results as SARIF, and the portal rolls them up into a maturity level per project and evidence for ISO/IEC 18974.
 
 BomLens Portal was formerly named TRUSCA.
 
