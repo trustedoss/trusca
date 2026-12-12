@@ -42,8 +42,8 @@ export function SandboxScanNotice({ onUploadSbom }: SandboxScanNoticeProps) {
       <div className="flex items-start gap-2.5">
         <BeakerIcon size={16} className="mt-0.5 shrink-0 text-status-info" />
         {/* G0-7 — the secondary lines below are `text-foreground`, not the
-            muted grey they read as. The notice sits on the page ground
-            (#fafafa) where the muted token clears AA by 0.03, and the tint
+            muted grey they read as. The notice sits on the page ground,
+            where the muted token has little margin over AA, and the tint
             this banner now actually paints takes it under. Size and weight
             still carry the hierarchy. */}
         <div className="space-y-1">

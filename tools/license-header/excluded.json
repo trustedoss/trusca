@@ -13,7 +13,8 @@
     "paths": [
       "apps/backend/services/g7_registry.json",
       "apps/backend/services/eol/eol_purl_map.json",
-      "apps/backend/services/regulation_crosswalk.json"
+      "apps/backend/services/regulation_crosswalk.json",
+      "apps/frontend/design-tokens/bomlens-tokens.css"
     ]
   },
   "vendored_specs": {

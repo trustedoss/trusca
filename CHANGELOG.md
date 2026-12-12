@@ -7,6 +7,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- The neutral colours in both themes now match BomLens: a white page in light
+  (`#fafafa` before) and a neutral near-black in dark (canvas and card
+  `#0d1117`, popover and global bar `#151b23`). The accent, the primary
+  button, control outlines, the destructive red and the severity colours are
+  unchanged. The shared values are checked against a pinned copy of BomLens's
+  token file.
+
 ## [0.27.0] - 2026-12-12
 
 ### Upgrade notes

@@ -191,6 +191,9 @@ VENDORED_DATA = {
     Path("apps/backend/services/regulation_crosswalk.json"): "BomLens",
     Path("apps/backend/services/cisa_registry.json"): "BomLens",
     Path("apps/backend/services/license_compat.json"): "BomLens",
+    # Not matched by the globs below (a stylesheet, not under services/), so
+    # registered by hand. Pinned byte-identical by bomlensTokenParity.test.ts.
+    Path("apps/frontend/design-tokens/bomlens-tokens.css"): "BomLens",
 }
 
 #: Files matching this shape must be registered above. Without it the registry

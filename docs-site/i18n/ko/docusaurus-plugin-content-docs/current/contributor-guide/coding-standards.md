@@ -310,6 +310,18 @@ PR에 **AI security review (findings-driven)** 제목의 코멘트가 붙을 수
 
 모든 프리미티브는 `/dev/design-preview`(살아있는 레퍼런스)에서 눈으로 확인하세요. 새 공용 프리미티브는 거기에 추가합니다.
 
+## 공유 디자인 토큰 {#shared-design-tokens}
+
+중립 팔레트는 BomLens에서 가져옵니다. `apps/frontend/design-tokens/bomlens-tokens.css`는 BomLens의 `docker/shared/bomlens-tokens.css`를 바이트 단위로 그대로 복사한 파일이고, 옆의 `bomlens-tokens.provenance.json`에 원본 저장소, 경로, 커밋, sha256을 기록합니다. 복사본은 직접 고치지 않습니다. sha256이 기록과 달라지면 `tests/unit/design/bomlensTokenParity.test.ts`가 실패합니다.
+
+원본의 새 버전을 가져오려면 `apps/frontend`에서 다음 명령을 실행합니다(ref를 생략하면 `main`입니다).
+
+```bash
+node scripts/refresh-bomlens-tokens.mjs --ref <브랜치, 태그 또는 커밋>
+```
+
+스크립트는 ref를 커밋으로 확인하고, 그 커밋의 파일을 내려받아 두 파일을 다시 씁니다. 그다음 `npx vitest run tests/unit/design/bomlensTokenParity.test.ts`를 실행합니다. 여기서 실패하면 원본에서 공유 값이 바뀌었거나, 새 토큰 이름이 두 파일에 함께 나타난 것입니다. 항목마다 `src/index.css`를 원본에 맞추거나, 포털 고유 값으로 남기고 테스트에 차이로 기록합니다. 그런 다음 [디자인 시스템 레퍼런스](../reference/design-system.md#shared-with-bomlens)의 영어판과 한국어판을 함께 고칩니다.
+
 ## 함께 보기
 
 - [디자인 시스템](../reference/design-system.md) — 토큰, 컴포넌트, 모션, 접근성.

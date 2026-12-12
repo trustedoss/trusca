@@ -26,7 +26,7 @@ BomLens Portal은 **리스크 우선 · 정보 밀도 · 모던 엔터프라이�
 
 1. **한눈에 심각도 전달.** Severity 색 (Critical / High / Medium / Low / Info)은 항상 텍스트 라벨 + 아이콘/dot와 함께 — 색은 신호의 단독 수단이 아닙니다.
 2. **답답하지 않게 데이터 밀도.** 40 px compact 행 · 256 px 사이드바 · 56 px 글로벌 바 · 16/20/24 px 카드 padding 표준화.
-3. **모던 엔터프라이즈 제품 톤.** 텍스트와 글로벌 바는 warm near-black `#18181b` · primary 버튼, focus ring, 활성 표식은 네이비 액센트 `#1d4ed8` · 순수 흰색이 아닌 off-white canvas `#fafafa` · subtle shadow · semibold heading · 가시 focus ring.
+3. **모던 엔터프라이즈 제품 톤.** 텍스트와 글로벌 바는 warm near-black `#18181b` · primary 버튼, focus ring, 활성 표식은 네이비 액센트 `#1d4ed8` · BomLens와 같은 흰색 캔버스와 카드(카드는 hairline border와 subtle shadow로 구분) · subtle shadow · semibold heading · 가시 focus ring.
 4. **필요한 만큼만 움직임.** Hover/focus 150 ms · drawer slide 200 ms · 페이지 크롬 250 ms. ease-out 만. Bounce 없음, fade-in delay 없음.
 
 ### W11 (2026-05-27) — 시각 재정의
@@ -56,10 +56,10 @@ W11은 Severity 팔레트 (Critical / High / Medium / Low / Info)를 바꾸지 �
 
 | 토큰 | Hex | HSL | 용도 |
 |---|---|---|---|
-| `--background` | `#fafafa` | `0 0% 98%` | 페이지 canvas. 카드가 시각적으로 뜨도록. |
+| `--background` | `#ffffff` | `0 0% 100%` | 페이지 canvas. 카드와 같은 흰색이며, 카드 경계는 border와 `--shadow-sm`이 맡습니다. |
 | `--card` | `#ffffff` | `0 0% 100%` | Elevated surface — 카드 · popover · 드로어 본문 · 툴팁. |
 | `--foreground` | `#18181b` | `240 6% 10%` | 본문 텍스트. Warm near-black (navy 아님). |
-| `--muted` | `#f4f4f5` | `240 5% 96%` | 미묘한 fill — 테이블 헤더 · 사이드바 tint · placeholder · disabled input. |
+| `--muted` | `#f5f7fa` | `210 29% 97%` | 미묘한 fill. 테이블 헤더 · 사이드바 tint · placeholder · disabled input. |
 | `--muted-foreground` | `#6c6c75` | `240 4% 44%` | 보조 텍스트 · caption · 테이블 컬럼 헤더. |
 | `--border` | `#e7e7e9` | `240 5% 91%` | Hairline border. 장식용 separator 만 — UI 영역 식별의 유일한 수단이 되지 않습니다. |
 | `--input` | `#85858e` | `240 4% 54%` | 컨트롤 경계선: 입력창·버튼 윤곽선, 스위치 꺼짐 트랙. `--card`와 `--background` 위에서 3:1 이상(WCAG 1.4.11). |
@@ -67,8 +67,14 @@ W11은 Severity 팔레트 (Critical / High / Medium / Low / Info)를 바꾸지 �
 | `--primary-foreground` | `#ffffff` | `0 0% 100%` | Primary 위 텍스트, 6.70:1. |
 | `--destructive` | `#dc2626` | `0 72% 50.6%` | Destructive CTA. `--risk-critical`와 같아서 destructive 버튼이 severity와 같은 시각 언어. 소수점이 의미를 갖습니다 — `51%`는 `#dc2828`로 렌더되어 그 hex가 아닙니다. |
 | `--destructive-foreground` | `#fafafa` | `0 0% 98%` | Destructive 위 텍스트. |
-| `--ring` | `#1d4ed8` | `224.3 76.3% 48%` | Focus ring. primary 채움과 같은 네이비라서 outline이 액션과 같은 색 패밀리로 읽힙니다. `--background` 위 6.42:1. |
+| `--ring` | `#1d4ed8` | `224.3 76.3% 48%` | Focus ring. primary 채움과 같은 네이비라서 outline이 액션과 같은 색 패밀리로 읽힙니다. `--background` 위 6.70:1. |
 | `--overlay` | `#18181b` | `240 6% 10%` | 다이얼로그·드로어 뒤의 스크림, 40 % 로 씁니다. `--foreground`가 아니라 별도 토큰인 이유는 스크림이 두 테마 모두에서 덮는 것보다 어두워야 하기 때문입니다. 텍스트는 그렇지 않습니다. |
+
+#### BomLens와 공유하는 토큰 {#shared-with-bomlens}
+
+두 테마의 중립 표면(`--background`, `--foreground`, `--card`, `--popover`, `--muted`, `--muted-foreground`, `--border`, `--secondary`, `--accent`와 각 foreground)과 `--ring`은 BomLens가 `docker/shared/bomlens-tokens.css`로 공개하는 값을 씁니다. 포털은 이 파일을 바이트 단위로 그대로 복사해 `apps/frontend/design-tokens/bomlens-tokens.css`에 두고, 옆의 `bomlens-tokens.provenance.json`에 원본 커밋을 고정합니다(저장소, 경로, 커밋, sha256). 앱은 이 복사본을 불러오지 않습니다. 같은 이름을 다른 뜻으로 선언하는 토큰이 있기 때문입니다(BomLens의 `--primary`는 거의 검은 채움입니다). 그래서 `index.css`는 자체 선언을 유지하고, `tests/unit/design/bomlensTokenParity.test.ts`가 그 값을 복사본과 대조합니다.
+
+이 테스트는 두 파일이 함께 가진 토큰을 모두 나열하고, 각각을 일치 항목 또는 양쪽 값을 고정한 차이 항목으로 분류합니다. 포털이 자체 값을 유지하는 토큰은 `--primary`와 `--primary-foreground`(네이비 CTA), `--input`(3:1 컨트롤 경계선), `--destructive`(라이트에서는 `--risk-critical`과 정확히 같고 다크에서는 밝게 바꿈), 그리고 아래 Severity 절의 severity 색입니다. 원본의 새 버전을 가져오는 방법은 코딩 표준의 [공유 디자인 토큰](../contributor-guide/coding-standards.md#shared-design-tokens)을 보세요.
 
 ### Severity (도메인 의미)
 
@@ -100,15 +106,15 @@ Tint 단계는 정확히 셋이며, 표면은 이 밖의 값을 쓰지 않습니
 
 Severity hex는 차트용 색입니다. tint **위에** 얹는 텍스트는 별도의 짙은 shade가 필요하므로, severity 마다 `-foreground` 짝을 제공합니다. 이 토큰을 쓰고 Tailwind 팔레트 클래스를 직접 쓰지 않습니다 — 같은 상태가 어떤 파일에서는 `text-yellow-800`, 다른 파일에서는 `text-amber-900`으로 갈린 것이 그 방식의 결과입니다.
 
-대비 수치는 전경색이 견뎌야 하는 가장 불리한 조건, 곧 가장 짙은 tint(`/20`)를 페이지 바탕(`--background`, tint가 얹히는 두 표면 중 어두운 쪽) 위에 합성한 값입니다. 일반적인 `/10` 단계를 카드 위에 올리면 각 수치는 대략 1 정도 높아집니다.
+대비 수치는 전경색이 견뎌야 하는 가장 불리한 조건, 곧 가장 짙은 tint(`/20`)를 페이지 바탕(`--background`, 2026-12부터 카드와 같은 흰색) 위에 합성한 값입니다. 일반적인 `/10` 단계에서는 각 수치가 대략 1 정도 높아집니다.
 
 | 토큰 | Hex | `bg-risk-X/20` 위 대비 |
 |---|---|---|
-| `--risk-critical-foreground` | `#b91c1c` | 4.55:1 |
-| `--risk-high-foreground` | `#9a3412` | 5.51:1 |
-| `--risk-medium-foreground` | `#854d0e` | 5.43:1 |
-| `--risk-low-foreground` | `#155e75` | 5.51:1 |
-| `--risk-info-foreground` | `#52525b` | 5.80:1 |
+| `--risk-critical-foreground` | `#b91c1c` | 4.73:1 |
+| `--risk-high-foreground` | `#9a3412` | 5.72:1 |
+| `--risk-medium-foreground` | `#854d0e` | 5.63:1 |
+| `--risk-low-foreground` | `#155e75` | 5.72:1 |
+| `--risk-info-foreground` | `#52525b` | 6.03:1 |
 
 ```tsx
 // 권장
@@ -143,15 +149,15 @@ W14에서 인터페이스에 액센트가 생겼고, 전면이 아니라 **화�
 
 ### 글로벌 바 (W14)
 
-셸의 상단이 전체 폭을 차지하며 사이드바와 콘텐츠 위에 놓입니다. 2026-11 개편 이후 라이트에서는 카드 평면에 하단 경계선을 두어 바와 페이지가 같은 표면 계열을 이루고, 다크는 슬레이트 평면을 유지합니다. 바는 테마별로 정해지는 자체 `--bar-*` 계열을 갖습니다.
+셸의 상단이 전체 폭을 차지하며 사이드바와 콘텐츠 위에 놓입니다. 2026-11 개편 이후 라이트에서는 카드 평면에 하단 경계선을 두어 바와 페이지가 같은 표면 계열을 이루고, 다크에서는 popover 평면에 둡니다. 바는 테마별로 정해지는 자체 `--bar-*` 계열을 갖습니다.
 
 | 토큰 | 라이트 | 용도 |
 |---|---|---|
 | `--bar` | `#ffffff` | 바 배경(카드 평면). |
-| `--bar-foreground` | `#18181b` | 주 텍스트·아이콘: 16.97:1 |
+| `--bar-foreground` | `#18181b` | 주 텍스트·아이콘: 17.72:1 |
 | `--bar-muted-foreground` | `#52525b` | 보조 텍스트: 7.73:1 |
 | `--bar-border` | `#e7e7e9` | 하단 경계, 컨트롤 외곽선 |
-| `--bar-accent` | `#f4f4f5` | 바 위의 hover·칩 배경 |
+| `--bar-accent` | `#f5f7fa` | 바 위의 hover·칩 배경 |
 
 `--topbar-*` 계열은 게이트웨이 브랜드 패널 전용 잉크 계열로 남습니다.
 
@@ -183,7 +189,7 @@ status 마다 토큰 4종을 제공합니다.
 | `danger` | `#dc2626` | `#fef2f2` | `#fca5a5` | `#b91c1c` | 5.91:1 |
 | `info` | `#1d4ed8` | `#eff6ff` | `#93c5fd` | `#1d4ed8` | 6.16:1 |
 
-solid은 그 색으로 텍스트가 아닌 표식을 실제로 그리는 곳이 있을 때만 선언합니다. `success`는 스캔 완료 진행 바, `danger`는 대시보드 추이 패널의 "신규" 막대, `info`는 실행 중인 스캔의 dot이 그 자리입니다. `info`는 진행 중 상태(실행 중인 스캔, 검토 중인 승인)를 뜻하며 의도적으로 액센트와 같은 파랑을 씁니다. 배지에서는 `progress` 톤으로 씁니다. `tokenConsumers.test.ts`는 아무도 쓰지 않는 토큰 선언을 실패로 처리합니다. 그리는 곳이 없는 색은 실제 표면에서 대비를 확인한 적이 없는 약속이기 때문입니다. warning dot이 생기면 그때 solid를 선언하고 그때 측정합니다. 이때 amber-600은 쓸 수 없습니다. `#fafafa` 대비 3.05:1로 3:1 기준선에 너무 가깝습니다.
+solid은 그 색으로 텍스트가 아닌 표식을 실제로 그리는 곳이 있을 때만 선언합니다. `success`는 스캔 완료 진행 바, `danger`는 대시보드 추이 패널의 "신규" 막대, `info`는 실행 중인 스캔의 dot이 그 자리입니다. `info`는 진행 중 상태(실행 중인 스캔, 검토 중인 승인)를 뜻하며 의도적으로 액센트와 같은 파랑을 씁니다. 배지에서는 `progress` 톤으로 씁니다. `tokenConsumers.test.ts`는 아무도 쓰지 않는 토큰 선언을 실패로 처리합니다. 그리는 곳이 없는 색은 실제 표면에서 대비를 확인한 적이 없는 약속이기 때문입니다. warning dot이 생기면 그때 solid를 선언하고 그때 측정합니다. 이때 amber-600은 쓸 수 없습니다. 흰색 캔버스 대비 3.19:1로 3:1 기준선에 너무 가깝습니다.
 
 `--status-danger`는 `--risk-critical` 및 destructive와 같은 hex 입니다. finding의 심각도와 동작의 상태는 서로 다른 질문이므로 이름은 계속 구분하지만, "잘못됐다"를 뜻하는 빨강이 미묘하게 다른 두 가지 빨강일 이유는 없습니다.
 
@@ -202,49 +208,49 @@ solid은 그 색으로 텍스트가 아닌 표식을 실제로 그리는 곳이 
 
 ## 다크 테마 (W18)
 
-Zinc가 아니라 slate 입니다. 라이트 테마는 zinc(hue 240, 중립 회색)인데 이것을 그대로 어둡게 옮기면 shadcn을 쓰는 모든 애플리케이션이 함께 쓰는 다크 팔레트가 됩니다. 이 테마는 브랜드의 다크 슬레이트 `#0f172a`의 hue를 물려받아, "다크 모드를 켰다"가 아니라 이 제품으로 읽히게 했습니다.
+중립 표면은 BomLens의 다크 팔레트이며(2026-12), 라이트와 같은 고정 복사본과 대조합니다([BomLens와 공유하는 토큰](#shared-with-bomlens) 참조). 이전에는 포털 고유의 슬레이트 팔레트(캔버스 `#080c16`, 카드 `#11192d`)를 썼고, 두 제품이 한 계열로 보이도록 이를 바꿨습니다. 다크에서도 포털 고유 값으로 남는 것은 액센트, primary 채움, 컨트롤 경계선, destructive 빨강입니다.
 
 `<html>`의 `.dark` 클래스로 전환합니다. 사용자 설정은 번들이 로드되기 전에 `index.html`의 인라인 스크립트가 해석합니다. React 안에서 해석하면 첫 프레임이 라이트로 그려져 새로 고침마다 화면이 하얗게 번쩍이기 때문입니다. 상태는 셋(라이트 · 다크 · 시스템 따라가기)이고 글로벌 바에서 순환합니다.
 
 ### 테마가 바꾸지 않는 것
 
-- **severity 5색 hex.** 장식이 아니라 도메인 의미입니다. 다크의 두 표면 모두에서 WCAG 1.4.11이 비텍스트 마크에 요구하는 3:1을 넘습니다. 가장 빠듯한 것은 `--card` 위의 `--risk-critical`과 `--risk-info`로 3.62:1 입니다.
+- **severity 5색 hex.** 장식이 아니라 도메인 의미입니다. 다크의 캔버스와 카드 위에서 WCAG 1.4.11이 비텍스트 마크에 요구하는 3:1을 넘습니다. 가장 빠듯한 것은 `--risk-critical`과 `--risk-info`로 3.92:1 입니다.
 - **레이아웃 · radius · 모션 토큰.** 테마는 형태나 타이밍에 관여하지 않습니다.
 
 ### 라이트가 거저 얻는 것
 
 라이트에서는 조용히 따라오지만 다크에서는 따로 만들어야 하는 것이 둘 있습니다.
 
-라이트에서 카드를 캔버스 위로 띄우는 것은 **그림자**입니다. 어두운 바탕에서 그림자는 어두운 얼룩이라 아무 일도 하지 않으므로, 카드의 경계는 `--border`가 맡습니다 — 여기서는 `--card` 대비 1.51:1, 라이트에서는 1.23:1 입니다. 라이트에서 장식이던 것이 다크에서는 역할을 갖습니다.
+라이트에서 카드를 캔버스 위로 띄우는 것은 **그림자**입니다. 어두운 바탕에서 그림자는 어두운 얼룩이라 아무 일도 하지 않고, 다크의 카드는 캔버스와 같은 색이므로 카드의 경계는 `--border` 혼자 맡습니다. 여기서는 `--card` 대비 1.70:1, 라이트에서는 1.23:1 입니다. 라이트에서 장식이던 것이 다크에서는 역할을 갖습니다.
 
-**tint 위 텍스트**는 방향이 뒤집힙니다. 라이트는 severity hue를 짙게 만들고 다크는 밝게 만들어야 하므로, `-foreground`는 400 단계 shade 입니다. 두 바탕과 텍스트를 담는 두 tint 단계를 통틀어 최악이 5.49:1 입니다.
+**tint 위 텍스트**는 방향이 뒤집힙니다. 라이트는 severity hue를 짙게 만들고 다크는 밝게 만들어야 하므로, `-foreground`는 400 단계 shade 입니다. 두 바탕과 텍스트를 담는 두 tint 단계를 통틀어 최악이 5.94:1 입니다.
 
 ### 중립 팔레트
 
 | 토큰 | 다크 | HSL | 설명 |
 |---|---|---|---|
-| `--background` | `#080c16` | `223 47% 6%` | 캔버스. 카드 아래. |
-| `--foreground` | `#f1f5f9` | `210 40% 96%` | 본문 텍스트 — 캔버스 위 17.84:1. |
-| `--card` | `#11192d` | `221 46% 12%` | 브랜드의 다크 슬레이트. 떠 있는 면. |
-| `--card-foreground` | `#f1f5f9` | `210 40% 96%` | |
-| `--popover` | `#17213a` | `223 43% 16%` | 카드보다 위. 페이지 위 카드, 그 위 다이얼로그가 그림자 없이 세 층으로 읽힙니다. |
-| `--popover-foreground` | `#f1f5f9` | `210 40% 96%` | |
-| `--muted` | `#1c2740` | `222 39% 18%` | 테이블 헤더 · 사이드바 tint · disabled input. |
-| `--muted-foreground` | `#94a3b8` | `215 20% 65%` | 캔버스 위 7.62:1, 카드 위 6.76:1, `--muted` 위 5.79:1 — 라이트 테마가 걸렸던 그 표면입니다. |
-| `--border` | `#2d3b53` | `218 30% 25%` | 카드 경계를 맡습니다. |
-| `--input` | `#566b8f` | `218 25% 45%` | 컨트롤 경계선, `--card`와 `--background` 위에서 3:1 이상. |
+| `--background` | `#0d1117` | `216 28% 7%` | 캔버스. |
+| `--foreground` | `#fafafa` | `0 0% 98%` | 본문 텍스트, 캔버스 위 18.13:1. |
+| `--card` | `#0d1117` | `216 28% 7%` | 캔버스와 같은 색이며 border가 카드를 구분합니다. |
+| `--card-foreground` | `#fafafa` | `0 0% 98%` | |
+| `--popover` | `#151b23` | `214 25% 11%` | 카드보다 한 단계 위라서 페이지 위 다이얼로그가 한 층으로 읽힙니다. |
+| `--popover-foreground` | `#fafafa` | `0 0% 98%` | |
+| `--muted` | `#151b23` | `214 25% 11%` | 테이블 헤더 · 사이드바 tint · disabled input. |
+| `--muted-foreground` | `#a1a1aa` | `240 5% 65%` | 캔버스와 카드 위 7.38:1, `--muted` 위 6.76:1. `--muted`는 라이트 테마가 걸렸던 그 표면입니다. |
+| `--border` | `#3b3b40` | `240 4% 24%` | 카드 경계를 맡습니다. |
+| `--input` | `#566b8f` | `218 25% 45%` | 컨트롤 경계선, `--card`와 `--background` 위 3.51:1. BomLens 값은 구분선 색이라 3:1에 못 미쳐 따르지 않습니다. |
 | `--primary` | `#1d4ed8` | `224.3 76.3% 48%` | 반전하지 않습니다. 라이트와 같은 네이비 채움과 흰 라벨이며 6.70:1 입니다. 어두운 바탕 위 액센트 텍스트는 `--brand`를 씁니다. 네이비 텍스트는 카드 위에서 2.61:1 입니다. |
 | `--primary-foreground` | `#ffffff` | `0 0% 100%` | |
-| `--secondary` | `#1c2740` | `222 39% 18%` | |
-| `--secondary-foreground` | `#f1f5f9` | `210 40% 96%` | |
-| `--accent` | `#1c2740` | `222 39% 18%` | |
-| `--accent-foreground` | `#f1f5f9` | `210 40% 96%` | |
+| `--secondary` | `#1b2027` | `215 18% 13%` | |
+| `--secondary-foreground` | `#fafafa` | `0 0% 98%` | |
+| `--accent` | `#1b2027` | `215 18% 13%` | |
+| `--accent-foreground` | `#fafafa` | `0 0% 98%` | |
 | `--destructive` | `#f87171` | `0 90.6% 70.8%` | 반전. 아래 설명 참조. |
-| `--destructive-foreground` | `#11192d` | `221 46% 12%` | |
-| `--ring` | `#60a5fa` | `213.1 93.9% 67.8%` | `--primary` 대신 다크 액센트를 씁니다. 카드 위 6.88:1 이고, 네이비 채움은 2.61:1 입니다. 보이지 않는 2 px outline은 focus 표시가 아닙니다. |
+| `--destructive-foreground` | `#0d1117` | `216 28% 7%` | 카드 색입니다. |
+| `--ring` | `#60a5fa` | `213.1 93.9% 67.8%` | `--primary` 대신 다크 액센트를 씁니다. 카드 위 7.44:1 이고, 네이비 채움은 2.61:1 입니다. 보이지 않는 2 px outline은 focus 표시가 아닙니다. |
 | `--overlay` | `#000000` | `0 0% 0%` | 캔버스가 아니라 순수 검정입니다. 캔버스는 이미 어두워서 그것으로 만든 40 % 스크림은 거의 드러나지 않습니다. |
 
-`--destructive`는 두 가지를 겸합니다 — destructive 버튼의 배경, 그리고 shadcn의 `text-destructive`를 통한 오류 문장의 색입니다. 라이트에서는 `#dc2626`이 둘 다 해내지만, 다크 카드 위에서 텍스트로는 3.62:1 입니다. 밝게 바꾸면 텍스트가 해결되고 배경도 관례에 맞으며, 설계 주장도 살아남습니다. 라이트는 `--risk-critical`과, 다크는 `--risk-critical-foreground`와 짝을 이룹니다 — 다크 텍스트에 필요한 밝기의 같은 빨강입니다.
+`--destructive`는 두 가지를 겸합니다. destructive 버튼의 배경, 그리고 shadcn의 `text-destructive`를 통한 오류 문장의 색입니다. 라이트에서는 `#dc2626`이 둘 다 해내지만, 다크 카드 위에서 텍스트로는 3.92:1 입니다. 밝게 바꾸면 텍스트가 해결되고 배경도 관례에 맞으며, 설계 주장도 살아남습니다. 라이트는 `--risk-critical`과, 다크는 `--risk-critical-foreground`와 짝을 이룹니다. 다크 텍스트에 필요한 밝기의 같은 빨강입니다.
 
 ### Risk tint foreground
 
@@ -252,11 +258,11 @@ severity 배경색은 그대로이고 텍스트 shade 만 뒤집힙니다.
 
 | 토큰 | 다크 | 최악 실측 |
 |---|---|---|
-| `--risk-critical-foreground` | `#f87171` | 5.49:1 |
-| `--risk-high-foreground` | `#fb923c` | 6.20:1 |
-| `--risk-medium-foreground` | `#facc15` | 8.54:1 |
-| `--risk-low-foreground` | `#22d3ee` | 7.48:1 |
-| `--risk-info-foreground` | `#a1a1aa` | 5.51:1 |
+| `--risk-critical-foreground` | `#f87171` | 5.94:1 |
+| `--risk-high-foreground` | `#fb923c` | 6.72:1 |
+| `--risk-medium-foreground` | `#facc15` | 9.35:1 |
+| `--risk-low-foreground` | `#22d3ee` | 8.22:1 |
+| `--risk-info-foreground` | `#a1a1aa` | 6.06:1 |
 
 최악 실측은 다크의 두 바탕과 텍스트를 담는 두 tint 단계(`/10`, `/20`)를 통틀어 잰 값입니다.
 
@@ -273,23 +279,23 @@ severity 배경색은 그대로이고 텍스트 shade 만 뒤집힙니다.
 | `danger` | `#dc2626` | `#3a0d0d` | `#b91c1c` | `#f87171` | 6.11:1 |
 | `info` | `#60a5fa` | `#0a1a2e` | `#1d4ed8` | `#60a5fa` | 6.88:1 |
 
-success와 danger solid는 값이 그대로이고 비텍스트 마크로서 3:1을 넘습니다(success 5.19:1, danger 4.05:1). info solid는 액센트를 따라 밝아지며 캔버스 위 7.69:1 입니다. border는 라이트와 마찬가지로 장식이며 게이트 대상이 아닙니다.
+success와 danger solid는 값이 그대로이고 비텍스트 마크로서 3:1을 넘습니다(success 5.02:1, danger 3.92:1). info solid는 액센트를 따라 밝아지며 캔버스 위 7.44:1 입니다. border는 라이트와 마찬가지로 장식이며 게이트 대상이 아닙니다.
 
 ### 브랜드 액센트와 글로벌 바
 
 | 토큰 | 다크 | 설명 |
 |---|---|---|
-| `--brand` | `#60a5fa` | 네이비가 blue-400으로 밝아집니다. 카드 위 6.88:1 이고, 라이트의 `#1d4ed8`은 2.61:1 입니다. |
-| `--brand-subtle` | `#0a1a2e` | 활성 내비게이션 바탕. 본문 텍스트 15.97:1, 액센트 6.88:1. |
+| `--brand` | `#60a5fa` | 네이비가 blue-400으로 밝아집니다. 카드 위 7.44:1 이고, 라이트의 `#1d4ed8`은 2.61:1 입니다. |
+| `--brand-subtle` | `#0a1a2e` | 활성 내비게이션 바탕. 본문 텍스트 16.76:1, 액센트 6.88:1. |
 | `--brand-on-ink` | `#2dd4bf` | 로고의 틸이며 라이트와 같습니다. |
-| `--topbar` | `#17213a` | popover 평면에 둡니다. `#18181b`은 이 캔버스에서 1.06:1로 바가 사라졌습니다. |
-| `--topbar-foreground` | `#f1f5f9` | |
-| `--topbar-muted-foreground` | `#94a3b8` | |
-| `--bar` | `#17213a` | 글로벌 바. 다크에서는 `--topbar`와 같은 평면입니다. |
-| `--bar-foreground` | `#f1f5f9` | |
-| `--bar-muted-foreground` | `#94a3b8` | |
-| `--bar-border` | `#2d3b53` | |
-| `--bar-accent` | `#1c2740` | 바 안쪽 hover 바탕. |
+| `--topbar` | `#151b23` | popover 평면에 둡니다. `#18181b`은 이전 캔버스에서 1.06:1로 바가 사라졌습니다. |
+| `--topbar-foreground` | `#fafafa` | |
+| `--topbar-muted-foreground` | `#a1a1aa` | |
+| `--bar` | `#151b23` | 글로벌 바. 다크에서는 `--topbar`와 같은 평면입니다. 캔버스와의 밝기 차이가 작아서(1.09:1) 하단 border(캔버스 위 1.70:1)가 경계를 표시합니다. |
+| `--bar-foreground` | `#fafafa` | |
+| `--bar-muted-foreground` | `#a1a1aa` | |
+| `--bar-border` | `#3b3b40` | |
+| `--bar-accent` | `#1b2027` | 바 안쪽 hover 바탕(`--accent`). |
 
 이름은 그대로 유효합니다. `--brand`는 "테마가 무엇으로 정하든 그 액센트" 이고, `--brand-on-ink`는 "바 위의 틸" 입니다.
 
@@ -297,8 +303,8 @@ success와 danger solid는 값이 그대로이고 비텍스트 마크로서 3:1�
 
 BomLens Portal과 BomLens는 계보를 공유하고 서로를 기준으로 검토됩니다. 그 검토에는 경계가 있고, 경계는 여기입니다.
 
-- **중립 토큰은 패밀리 공유 자산입니다.** 캔버스 · 카드 · border · muted · shadcn 시맨틱 세트 — 이것들은 관례이고, 맞춘다고 해서 모방이 아닙니다.
-- **액센트 · 다크 팔레트 · 셸 골격은 제품 정체성입니다.** 네이비 액센트와 틸 로고, 슬레이트 다크 테마, 잉크 글로벌 바, 사이드바 그룹 구성. 어느 방향으로도 미러링하지 않으며, 이것을 수렴시키자는 파리티 검토 제안은 제품이 만들려는 차이를 지우자는 제안입니다.
+- **중립 토큰은 공유합니다.** 두 테마의 캔버스, 카드, popover, border, muted와 그 위의 텍스트 색은 BomLens 값이며, BomLens가 공개하는 토큰 파일과 대조해 테스트합니다([BomLens와 공유하는 토큰](#shared-with-bomlens)). 다크 팔레트는 2026-12까지 포털 고유의 슬레이트였고, 지금은 이것도 BomLens를 따릅니다.
+- **액센트와 셸 골격은 제품 정체성입니다.** 네이비 액센트와 primary 채움, 틸 로고, 사이드바 그룹 구성. 어느 방향으로도 미러링하지 않으며, 이것을 수렴시키자는 파리티 검토 제안은 제품이 만들려는 차이를 지우자는 제안입니다.
 
 `bomlens-parity-review.md`에 같은 경계가 한 문장으로 들어가 있습니다.
 
@@ -544,15 +550,15 @@ W11-F polish phase가 모든 인터랙티브 transition의 타이밍 · easing�
 
 | 쌍 | 비율 | 비고 |
 |---|---|---|
-| `--foreground` on `--background` | 16.97:1 | 본문. AAA. |
+| `--foreground` on `--background` | 17.72:1 | 본문. AAA. |
 | `--foreground` on `--card` | 17.72:1 | 카드 위 본문. AAA. |
-| `--muted-foreground` on `--background` | 4.98:1 | Caption · 보조 텍스트. AA. |
+| `--muted-foreground` on `--background` | 5.20:1 | Caption · 보조 텍스트. AA. |
 | `--muted-foreground` on `--card` | 5.20:1 | 카드 위 caption. AA. |
 | `--primary-foreground` on `--primary` | 6.70:1 | Primary 버튼 라벨. AA. |
 | `--destructive-foreground` on `--destructive` | 4.63:1 | Destructive 버튼 라벨. AA. |
-| `--ring` on `--background` | 6.42:1 | Focus ring. |
+| `--ring` on `--background` | 6.70:1 | Focus ring. |
 
-장식용 border (`--border` on `--background`, 1.20:1)는 **의도적으로 저대비** — 시각 분리용일 뿐 정보성 UI 요소가 아니며 WCAG 1.4.11이 면제 대상.
+장식용 border (`--border` on `--background`, 1.23:1)는 **의도적으로 저대비**입니다. 시각 분리용일 뿐 정보성 UI 요소가 아니며 WCAG 1.4.11의 면제 대상입니다.
 
 ### Severity 색 접근성
 
@@ -570,7 +576,7 @@ G0-7 이전에는 이 색들을 Tailwind 팔레트 클래스(`text-red-700`)로 
 
 **Dot 인디케이터** (SeverityBadge · 차트 범례 · status pill)는 계속 raw `bg-risk-X` 토큰 사용 — 색 정체성은 그대로, 텍스트 shade 만 어둡게. 참조 구현은 `apps/frontend/src/components/primer/badge.tsx`.
 
-한 가지는 분명히 적어 둡니다. `--muted-foreground`는 페이지 바탕 위에서 AA를 0.03 차이로 통과하므로, risk tint 위에서는 통과하지 못합니다. tint를 입힌 콜아웃 안의 보조 텍스트는 `text-foreground`를 쓰고 위계는 크기와 굵기로 표현합니다.
+한 가지는 분명히 적어 둡니다. `--muted-foreground`는 페이지 바탕 위에서 여유가 작으므로(5.20:1), risk tint 위에서는 AA를 통과하지 못합니다(critical `/20` tint 위 3.80:1). tint를 입힌 콜아웃 안의 보조 텍스트는 `text-foreground`를 쓰고 위계는 크기와 굵기로 표현합니다.
 
 ### 색이 신호의 단독 수단 아님
 
@@ -621,6 +627,7 @@ Severity가 표시되는 모든 곳에서 색은 다음 중 하나와 짝지움:
 | W12-E/F | 2026-06-12 | **Craft 격상 — 가드레일 + 문서.** `/dev/design-preview`를 살아있는 컴포넌트 레퍼런스(타이포그래피 · 배지 · 빈 / 로딩 · 피드백)로 확장하고, 기여자 coding standards에 "프론트엔드 UI" 섹션 추가. 시각 회귀 베이스라인 확장(4 → ~15)은 CI / 운영자 후속 — darwin 개발 머신에서는 올바른 linux 베이스라인을 생성할 수 없음. |
 | Primer | 2026-11 | **Primer 컴포넌트 전환.** 모든 화면이 `components/primer`의 공용 컴포넌트를 거쳐 Primer React를 사용합니다. `components/ui`의 shadcn primitives와 lucide 아이콘은 없애고 Octicons로 바꿨습니다. 드로어와 대화상자는 하나의 `PrimerDialog`를 공유하고, select, 메뉴, 선택기는 Primer의 select, 액션 메뉴, 앵커 오버레이를 씁니다. 프로젝트 · 스캔 · 관리자 · 정책 화면의 원시 팔레트 색은 상태 · 위험 토큰으로 옮겨, 다크 모드가 그대로 따라갑니다. |
 | Accent | 2026-11 | **네이비 액센트와 청록 Low.** `--brand`, `--primary`, `--ring`을 네이비 `#1d4ed8`로 옮겼습니다(다크의 `--brand`·`--ring`은 `#60a5fa`). 틸은 로고(`--brand-on-ink`)에만 남습니다. `--risk-low`는 액센트와 색상이 겹치지 않도록 `#2563eb`에서 `#0891b2`로 옮겼고, foreground는 `#155e75` / `#22d3ee` 입니다. Low 색을 빌려 쓰던 심각도 외 호출부는 새 `accent`·`progress` 배지 톤, `--brand`, status 토큰으로 옮겼습니다. |
+| Shared tokens | 2026-12 | **BomLens와 공유하는 중립 팔레트.** 두 테마의 중립 표면을 BomLens `bomlens-tokens.css`의 값으로 옮겼습니다. 이 파일은 바이트 단위 복사본으로 고정하고 `bomlensTokenParity.test.ts`가 대조합니다. 라이트: `--background` `#fafafa` → `#ffffff`, `--muted`/`--secondary`/`--accent` `#f4f4f5` → `#f5f7fa`. 다크: 캔버스 `#080c16` → `#0d1117`, 카드 `#11192d` → `#0d1117`, popover `#17213a` → `#151b23`, foreground `#f1f5f9` → `#fafafa`, border `#2d3b53` → `#3b3b40`, muted-foreground `#94a3b8` → `#a1a1aa`이며 글로벌 바도 함께 바뀌었습니다. 액센트, primary, `--input`, destructive, severity 색은 그대로입니다. |
 
 이전 "enterprise-style 2015" 미감 (`#0f172a` navy · 순백 canvas · 일관 8 px radius · shadow 없음 · 브라우저 기본 easing)은 W11로 완전 은퇴.
 

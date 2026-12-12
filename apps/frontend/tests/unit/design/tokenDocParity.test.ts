@@ -282,8 +282,8 @@ describe("design-system doc / stylesheet parity", () => {
     // two tokens exist only in the dark block.
     expect(allDocTokens(DOC_EN, "dark").has("overlay")).toBe(true);
     expect(allDocTokens(DOC_KO, "dark").has("overlay")).toBe(true);
-    expect(allDocTokens(DOC_EN, "dark").get("topbar")).toBe("#17213a");
-    expect(allDocTokens(DOC_KO, "dark").get("topbar")).toBe("#17213a");
+    expect(allDocTokens(DOC_EN, "dark").get("topbar")).toBe("#151b23");
+    expect(allDocTokens(DOC_KO, "dark").get("topbar")).toBe("#151b23");
     // And the light half must NOT have picked up dark values.
     expect(en.get("topbar")).toBe("#18181b");
     expect(ko.get("topbar")).toBe("#18181b");
