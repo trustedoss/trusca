@@ -370,7 +370,7 @@ EPSS는 모든 CVE에 점수를 매기지 않아 동기화가 정상이어도 �
 재현성이 필요하면 커밋 자체에 고정하세요.
 
 ```yaml
-- uses: bomlens/bomlens-portal/actions/scan@c7ccfb027e70237443699119e489837d4d265366  # v0.27.0
+- uses: bomlens/bomlens-portal/actions/scan@1b822cc6f7be1ef2d42e97f37c02a4680c01edf9  # v0.27.0
 ```
 
 ## ref가 하는 일 {#how-the-ref-becomes-a-retention-key}
