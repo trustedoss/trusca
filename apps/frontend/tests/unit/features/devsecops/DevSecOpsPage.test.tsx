@@ -184,7 +184,7 @@ describe("DevSecOps page", () => {
     expect(screen.getByTestId("devsecops-matrix-count")).toHaveTextContent("3 projects");
 
     await user.selectOptions(screen.getByTestId("devsecops-filter-state"), "stale");
-    expect(screen.getByTestId("devsecops-matrix-count")).toHaveTextContent("1 projects");
+    expect(screen.getByTestId("devsecops-matrix-count")).toHaveTextContent(/^1 project$/);
     expect(screen.queryByTestId("devsecops-row-p1")).toBeNull();
     expect(screen.getByTestId("devsecops-row-p2")).toBeInTheDocument();
 

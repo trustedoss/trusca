@@ -224,10 +224,12 @@
       "of": "{{value}} / {{total}}",
       "level3_note": "Level 3 needs secret detection, SCA, SAST, container and IaC applied.",
       "never": "Cells with no runs",
-      "cells": "{{count}} cells",
+      "cells": "{{count}} cell",
+      "cells_other": "{{count}} cells",
       "never_note": "The state of these cells is unknown. They are not zero results.",
       "failures": "Failures, last {{days}} days",
-      "runs": "{{count}} runs",
+      "runs": "{{count}} run",
+      "runs_other": "{{count}} runs",
       "failures_note": "Cells whose last run failed: {{count}}"
     },
     "matrix": {
@@ -239,7 +241,8 @@
       "maturity": "Maturity",
       "last_success": "Last success",
       "no_success": "None yet",
-      "team_projects": "{{count}} projects",
+      "team_projects": "{{count}} project",
+      "team_projects_other": "{{count}} projects",
       "team_truncated": "Showing {{shown}} of {{total}}"
     },
     "filter": {
@@ -251,7 +254,8 @@
       "state": "Check state",
       "all_states": "All states",
       "has_state": "Has a check: {{state}}",
-      "count": "{{count}} projects",
+      "count": "{{count}} project",
+      "count_other": "{{count}} projects",
       "no_match": "No project matches the filters."
     },
     "distribution": {
@@ -286,7 +290,8 @@
     "title": "ISO/IEC 18974 evidence",
     "load_failed": "Could not load the ISO/IEC 18974 evidence.",
     "scope": "Counted over the {{count}} projects you can see that are not archived. Catalog version {{version}}.",
-    "items_count": "{{count}} items",
+    "items_count": "{{count}} item",
+    "items_count_other": "{{count}} items",
     "state": {
       "recorded": "Recorded",
       "partial": "Partly recorded",

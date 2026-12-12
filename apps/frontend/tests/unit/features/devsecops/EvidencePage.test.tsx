@@ -84,7 +84,7 @@ describe("organization evidence page", () => {
   it("totals the items by state", async () => {
     renderPage();
     expect(await screen.findByTestId("evidence-total-out_of_scope")).toHaveTextContent("5 items");
-    expect(screen.getByTestId("evidence-total-recorded")).toHaveTextContent("1 items");
+    expect(screen.getByTestId("evidence-total-recorded")).toHaveTextContent(/1 item$/);
   });
 
   it("keeps secret detection apart from the checks beyond the standard", async () => {
