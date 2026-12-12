@@ -1,7 +1,8 @@
 # BomLens Portal Helm chart
 
-Production-complete Kubernetes deployment of [BomLens Portal](https://github.com/bomlens/bomlens-portal)
-— enterprise open-source risk management (SCA: CVE, license compliance, SBOM).
+Production-complete Kubernetes deployment of [BomLens Portal](https://github.com/bomlens/bomlens-portal),
+open-source SCA and security posture: dependencies, pipeline results, and
+evidence in one place.
 
 - **Chart version:** see `Chart.yaml` `version`
 - **App version:** `appVersion` (the published container image tag)

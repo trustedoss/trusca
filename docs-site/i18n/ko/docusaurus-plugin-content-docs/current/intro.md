@@ -1,7 +1,7 @@
 ---
 id: intro
 title: 소개
-description: BomLens Portal — 자체 호스팅 가능한 Apache-2.0 SCA 포털. CVE, 라이선스 컴플라이언스, SBOM을 하나의 UI에서 관리합니다.
+description: 오픈소스 SCA와 보안 현황 관리 포털 BomLens Portal. 의존성, 파이프라인 결과, 증적을 자체 호스팅 UI 한곳에서 관리합니다.
 sidebar_label: 소개
 sidebar_position: 0
 slug: /intro
@@ -9,10 +9,13 @@ slug: /intro
 
 # BomLens Portal
 
-**BomLens Portal**은 자체 호스팅이 가능한
+BomLens 프로젝트의 자체 호스팅 SCA·DevSecOps 현황 관리 포털, **BomLens Portal**은
 Apache-2.0 라이선스의 SCA(Software Composition Analysis) 플랫폼입니다.
 CVE 추적, 라이선스 컴플라이언스, SBOM 관리를 한 화면에서 통합 제공하며,
 상용 제품과 달리 사용자 수에 따른 라이선스 비용 없이 운영할 수 있습니다.
+DevSecOps 현황도 보여 줍니다. CI가 보안 도구의 결과를 SARIF로 업로드하면 포털이
+이를 프로젝트별 성숙도와 ISO/IEC 18974 증적으로 정리합니다
+([DevSecOps 게이트](./user-guide/devsecops.md)).
 
 ## 시작 지점
 

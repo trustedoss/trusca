@@ -1,7 +1,7 @@
 ---
 id: intro
 title: Introduction
-description: BomLens Portal is a self-hosted, Apache-2.0 SCA portal that unifies CVEs, license compliance, and SBOMs in one UI.
+description: Open-source SCA and security posture with BomLens Portal. Dependencies, pipeline results, and evidence in one self-hosted UI.
 sidebar_label: Introduction
 sidebar_position: 0
 slug: /intro
@@ -9,10 +9,13 @@ slug: /intro
 
 # BomLens Portal
 
-**BomLens Portal** is a self-hosted, Apache-2.0 Software
-Composition Analysis (SCA) platform. It unifies CVE tracking, license compliance, and
-SBOM management in a single web UI — without the per-seat licensing of
-commercial products.
+**BomLens Portal**, the self-hosted SCA and DevSecOps posture portal of the
+BomLens project, is an Apache-2.0 Software Composition Analysis (SCA) platform. It
+unifies CVE tracking, license compliance, and SBOM management in a single web UI,
+without the per-seat licensing of commercial products. It also shows DevSecOps
+posture: CI uploads security tool results as SARIF, and the portal turns them into
+a maturity level per project and evidence for ISO/IEC 18974
+([DevSecOps checks](./user-guide/devsecops.md)).
 
 ## Where to start
 

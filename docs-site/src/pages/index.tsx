@@ -22,8 +22,8 @@ function HomepageHero(): ReactNode {
         <h1 className={styles.heroTitle}>{siteConfig.title}</h1>
         <p className={styles.heroSubtitle}>
           <Translate id="homepage.hero.subtitle">
-            Vulnerabilities, license compliance, and SBOMs in one self-hosted
-            UI. No per-seat licensing.
+            Open-source SCA and security posture: dependencies, pipeline
+            results, and evidence in one place. No per-seat licensing.
           </Translate>
         </p>
         <div className={styles.heroCtas}>
@@ -100,14 +100,17 @@ function HomepageHero(): ReactNode {
 }
 
 export default function Home(): ReactNode {
-  const { siteConfig } = useDocusaurusContext();
   return (
     <Layout
       title={translate({
         id: "homepage.meta.title",
-        message: "BomLens Portal - Enterprise OSS Risk Management",
+        message: "BomLens Portal - Open-source SCA and security posture",
       })}
-      description={siteConfig.tagline}
+      description={translate({
+        id: "homepage.meta.description",
+        message:
+          "Open-source SCA and security posture: dependencies, pipeline results, and evidence in one place",
+      })}
     >
       <HomepageHero />
       <main>

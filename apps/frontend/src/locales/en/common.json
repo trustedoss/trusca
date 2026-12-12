@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "BomLens Portal",
-    "tagline": "Open-source SCA platform: CVEs, licenses, and SBOMs in one place"
+    "tagline": "Open-source SCA and security posture: dependencies, pipeline results, and evidence in one place"
   },
   "language": {
     "label": "Language",

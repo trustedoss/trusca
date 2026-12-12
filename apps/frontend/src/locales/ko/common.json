@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "BomLens Portal",
-    "tagline": "오픈소스 SCA 플랫폼: CVE·라이선스·SBOM을 한곳에서"
+    "tagline": "오픈소스 SCA와 보안 현황 관리: 의존성, 파이프라인 결과, 증적을 한곳에서"
   },
   "language": {
     "label": "언어",

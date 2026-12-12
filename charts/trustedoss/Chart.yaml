@@ -3,8 +3,8 @@
 apiVersion: v2
 name: trustedoss
 description: >-
-  BomLens Portal: enterprise open-source risk management (SCA: CVE,
-  license compliance, SBOM). Production-complete chart: bundled-or-external
+  BomLens Portal: open-source SCA and security posture (dependencies,
+  pipeline results, and evidence in one place). Production-complete chart: bundled-or-external
   PostgreSQL & Redis, a frontend Deployment, an Ingress with cert-manager TLS,
   and a pre-install/pre-upgrade migration Job that runs `alembic upgrade head`
   as the owner DB role (pods run AUTO_MIGRATE=false). Vulnerability matching
