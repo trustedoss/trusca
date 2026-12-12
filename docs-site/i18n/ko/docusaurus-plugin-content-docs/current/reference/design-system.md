@@ -370,6 +370,7 @@ Vercel 톤의 subtle elevation. 가벼운 그림자만 — glow 없음.
 | Body | Inter | 14 px / regular | `letter-spacing: −0.005em` (Linear tight body). |
 | Heading 1 / 2 / 3 / 4 | Inter | 18 ~ 24 px / semibold | `tracking-tight`. Bold 아님 — semibold가 모던 엔터프라이즈 톤. |
 | Mono | JetBrains Mono | 13 px | 코드 · 해시 · CVE ID · PURL · JSON 스니펫. `letter-spacing: 0` — mono는 body tightening 상속 안 함. |
+| 한국어 | Pretendard Variable | 함께 놓인 라틴 문자와 같음 | sans 글꼴 목록(Primer `--fontStack-sansSerif`, Tailwind `font-sans`)에서 Inter 바로 다음에 둡니다. Inter에는 한글 글리프가 없으므로 한글은 운영체제 글꼴 대신 Pretendard로 표시됩니다. `pretendard` npm 패키지의 동적 서브셋을 쓰므로 브라우저는 화면에 나오는 유니코드 범위의 파일만 포털과 같은 출처에서 받습니다. |
 
 OpenType `rlig` · `calt`가 `body`에 활성화되어 Inter가 제대로 렌더링.
 

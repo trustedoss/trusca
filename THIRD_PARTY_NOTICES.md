@@ -253,6 +253,29 @@ JetBrains Mono declares no Reserved Font Name. "JetBrains Mono" is a trademark
 of JetBrains s.r.o.; it is named here because OFL-1.1 §2 requires the
 attribution and because the family name is functional.
 
+### Pretendard: the Korean typeface
+
+- **Source**: the `pretendard` npm package, version 1.3.9 (https://github.com/orioncactus/pretendard), `dist/web/variable/` dynamic subset
+- **Copyright**: Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard), with Reserved Font Name Pretendard
+- **License**: SIL Open Font License 1.1 (OFL-1.1)
+- **Covers**: the `PretendardVariable.subset.*.woff2` files Vite emits into `dist/assets/`
+
+Korean text is set in Pretendard, named right after Inter in the interface
+font stack. The package's dynamic-subset stylesheet splits the variable font
+into unicode-range files, and the browser fetches only the ranges a screen
+shows. The files are the package's own, unmodified (Vite renames them with a
+content hash and changes no bytes), and each carries the copyright notice and
+the licence in its `name` table, as Inter's do.
+
+The package ships its licence at `dist/LICENSE.txt` rather than at its root,
+so the text is committed at `apps/frontend/licenses/pretendard.txt` and the
+build reproduces it in `/licenses/frontend-third-party.txt`.
+
+Pretendard declares the Reserved Font Name "Pretendard". OFL-1.1 §3 forbids a
+Modified Version from using that name; the files here are not modified, so
+`font-family: "Pretendard Variable"` is the original name of the original
+font.
+
 OFL-1.1 §5 keeps modified fonts under OFL. It reaches the font files and
 nothing else: BomLens Portal remains Apache-2.0.
 

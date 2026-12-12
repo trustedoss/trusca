@@ -368,6 +368,7 @@ Short, ease-out — Linear polish. Three steps cover the majority of UI animatio
 | Body | Inter | 14 px / regular | `letter-spacing: −0.005em` (Linear tighter body). |
 | Heading 1 / 2 / 3 / 4 | Inter | 18 ~ 24 px / semibold | `tracking-tight`. Never bold — semibold reads more "modern enterprise". |
 | Mono | JetBrains Mono | 13 px | Code, hashes, CVE IDs, PURLs, JSON snippets. `letter-spacing: 0` — mono does not inherit body tightening. |
+| Korean | Pretendard Variable | same as the Latin text it sits in | Named right after Inter in the sans stack (Primer `--fontStack-sansSerif` and Tailwind `font-sans`), so Hangul, which Inter does not cover, gets Pretendard instead of the operating system's face. Loaded from the `pretendard` npm package as a dynamic subset: the browser fetches only the unicode ranges a screen shows, from the portal's own origin. |
 
 OpenType features `rlig` and `calt` are enabled on `body` for proper Inter rendering.
 

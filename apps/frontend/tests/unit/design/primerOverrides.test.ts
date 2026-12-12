@@ -159,4 +159,24 @@ describe("primer.css values", () => {
     expect(get("--fontStack-monospace")).toMatch(/^"JetBrains Mono"/);
     expect(get("--fontStack-system")).toContain("var(--fontStack-sansSerif)");
   });
+
+  // Korean text falls through Inter (Latin only) to Pretendard. The face has
+  // to be named right after Inter in both stacks, or Primer components and
+  // Tailwind-styled screens render Hangul in different system faces, and the
+  // stylesheet that registers it has to be loaded at all.
+  it("puts Pretendard right after Inter in the Primer and Tailwind sans stacks", async () => {
+    const families = (stack: string) =>
+      stack.split(",").map((f) => f.trim().replace(/^["']|["']$/g, ""));
+    const get = (n: string) => overrides.find(([k]) => k === n)?.[1] ?? "";
+    const primer = families(get("--fontStack-sansSerif"));
+    expect(primer.slice(0, 2)).toEqual(["Inter", "Pretendard Variable"]);
+
+    const { default: config } = await import("../../../tailwind.config");
+    const extend = config.theme?.extend as { fontFamily?: { sans?: string[] } } | undefined;
+    expect(extend?.fontFamily?.sans).toEqual(primer);
+
+    expect(read("src", "main.tsx")).toContain(
+      'import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";',
+    );
+  });
 });

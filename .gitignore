@@ -18,6 +18,8 @@ coverage.xml
 
 # Node / frontend
 node_modules/
+# Also a symlinked node_modules (worktrees), which the slash form misses.
+node_modules
 dist/
 build/
 .vite/

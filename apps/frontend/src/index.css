@@ -23,7 +23,7 @@
  *
  * Layout invariants (unchanged):
  *   global bar 56 px · sidebar 256 px · in-page header 48 px ·
- *   table row 40 px · Inter + JetBrains Mono. (W14 moved the chrome into
+ *   table row 40 px · Inter (Pretendard for Korean) + JetBrains Mono. (W14 moved the chrome into
  *   a full-width bar above the sidebar; --layout-header now governs only
  *   the in-page PageHeader.)
  *

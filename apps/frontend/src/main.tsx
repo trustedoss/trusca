@@ -9,6 +9,13 @@ import { initTheme } from "@/hooks/useTheme";
 import { api } from "@/lib/api";
 import { installChunkReloadHandler } from "@/lib/chunkReload";
 import "@/lib/i18n";
+// Korean text fell back to whatever the OS supplies (Apple SD Gothic on macOS,
+// Malgun Gothic on Windows), so a ko screen rendered differently per platform
+// and its weights did not line up with Inter's beside it. The dynamic subset
+// splits the face across unicode ranges, so a screen fetches only the ranges
+// it shows. Vite emits the files into dist/assets, so they come from this
+// origin like Inter (see fonts.css for why that matters).
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@/index.css";
 
 // Primer design tokens: sizes, type, motion and the light and dark themes only
