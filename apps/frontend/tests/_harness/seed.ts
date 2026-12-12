@@ -323,6 +323,14 @@ export interface SeedOptions {
    */
   notificationCount?: number;
   /**
+   * P1-6c. Give the first two projects security check runs made from the
+   * recorded tool outputs in `apps/backend/tests/fixtures/sarif`: one at
+   * maturity level 3 with a check declared not applicable, one at level 2
+   * with a failed, a stale and a never-run check. Implies `withScan` (the
+   * scan is each project's SCA run).
+   */
+  withSecurityChecks?: boolean;
+  /**
    * G3.3 source-tree e2e. Stage a real preserved-source tarball for the
    * first project's succeeded scan so the `/source-tree` + `/source-file`
    * endpoints return a populated tree (lights up
@@ -451,6 +459,9 @@ export function seedE2eUser(opts: SeedOptions): SeedSummary {
   }
   if ((opts.notificationCount ?? 0) > 0) {
     scriptArgs.push("--with-notifications", String(opts.notificationCount));
+  }
+  if (opts.withSecurityChecks) {
+    scriptArgs.push("--with-security-checks");
   }
 
   // G3.3 — `withSource` writes a preserved-source tarball under the backend's

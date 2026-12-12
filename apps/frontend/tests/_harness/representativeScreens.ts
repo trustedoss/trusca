@@ -176,6 +176,20 @@ const VISITS: Record<AuthenticatedScreenId, VisitScreen> = {
       .or(page.getByTestId("notifications-empty"))
       .waitFor({ state: "visible" });
   },
+  // The gates' seed gives its first two projects security check runs
+  // (`withSecurityChecks` in tests/screenshots/global-setup.ts), so the matrix
+  // shows every state. Waiting for the matrix alone, not for it or the empty
+  // state, means a seed that lost its runs fails here instead of quietly
+  // becoming the baseline.
+  devsecops: async (page) => {
+    await page.goto("/devsecops");
+    await page.getByTestId("devsecops-page").waitFor({ state: "visible" });
+    await page.getByTestId("devsecops-matrix").waitFor({ state: "visible" });
+  },
+  "devsecops-evidence": async (page) => {
+    await page.goto("/devsecops/evidence");
+    await page.getByTestId("evidence-items").waitFor({ state: "visible" });
+  },
 };
 
 /**
@@ -292,20 +306,6 @@ const A11Y_ONLY_VISITS: Record<A11yOnlyScreenId, VisitScreen> = {
       page.getByTestId("external-package-lookup-form").waitFor({ state: "visible" }),
       page.getByTestId("external-package-lookup-disabled").waitFor({ state: "visible" }),
     ]);
-  },
-  // No visual baseline until the demo seed has security check runs (see
-  // coverage-manifest.ts); axe still reads both themes.
-  devsecops: async (page) => {
-    await page.goto("/devsecops");
-    await page.getByTestId("devsecops-page").waitFor({ state: "visible" });
-    await Promise.race([
-      page.getByTestId("devsecops-matrix").waitFor({ state: "visible" }),
-      page.getByTestId("devsecops-page-empty").waitFor({ state: "visible" }),
-    ]);
-  },
-  "devsecops-evidence": async (page) => {
-    await page.goto("/devsecops/evidence");
-    await page.getByTestId("evidence-items").waitFor({ state: "visible" });
   },
 };
 

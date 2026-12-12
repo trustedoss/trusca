@@ -28,6 +28,13 @@ server.
   results of three open source projects. Filtering, sorting and paging work.
   SBOM, NOTICE and Excel report downloads and the logs of finished scans are
   included.
+- **DevSecOps**: each project's DevSecOps tab, the company-wide **DevSecOps**
+  screen and its ISO/IEC 18974 evidence view show security check runs made
+  from real tool output (secret detection, SAST, SCA, container, IaC and DAST
+  scanners). The seeded projects are set up so the check matrix shows every
+  state: checks that ran recently, a stale check, a failed run, checks that
+  never ran and checks declared not applicable with a reason, at maturity
+  levels 1 to 3.
 - **What it cannot do**: anything that changes data. Creating, editing,
   deleting, approving, starting a scan and uploading an SBOM are disabled or
   show the read-only demo notice. Text search, the PDF report, CSV exports and
@@ -176,7 +183,10 @@ The reset (`apps/backend/scripts/reset_demo.py`):
   org are removed; cascade removes their memberships / notifications). No global
   truncate; a co-tenant who also belongs to another org is never touched.
 - **reseeds** via the idempotent `seed_demo._seed`, so the dataset shape is
-  single-sourced with the normal seed.
+  single-sourced with the normal seed. The seed also gives the demo projects
+  their security check runs, dated back from the time of the reset, which
+  needs a writable `SECURITY_CHECK_STORAGE_PATH` (the Compose files mount
+  one). Without it the seed skips the runs and says so in its output.
 - **refuses to run** unless `APP_ENV` is `dev` or `demo` (it can never run
   against a production database).
 

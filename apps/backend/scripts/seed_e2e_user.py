@@ -134,11 +134,12 @@ import asyncio
 import json
 import os
 import sys
+import tempfile
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from services.sbom_conformance import Check
@@ -802,6 +803,17 @@ def _parse_args() -> argparse.Namespace:
             "list page renders mixed icons. Default: 0 (no notifications)."
         ),
     )
+    parser.add_argument(
+        "--with-security-checks",
+        action="store_true",
+        default=False,
+        help=(
+            "Give the first two projects security check runs made from the "
+            "recorded tool outputs in tests/fixtures/sarif (one level 3 with a "
+            "not applicable declaration, one level 2 with a failed, a stale "
+            "and a never check), for the DevSecOps screens. Implies --with-scan."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -979,6 +991,7 @@ async def _seed(  # noqa: PLR0915 — a single linear seed routine reads better 
     no_password: bool = False,
     with_refresh_token: bool = False,
     with_notifications: int = 0,
+    with_security_checks: bool = False,
 ) -> dict[str, object]:
     """Create the org/team/user/membership/projects[/scans/components]."""
     # M2 — defense-in-depth: re-check APP_ENV inside _seed so the guard
@@ -1090,6 +1103,9 @@ async def _seed(  # noqa: PLR0915 — a single linear seed routine reads better 
         with_scan = True
     # --with-source needs a succeeded scan to anchor the preserved tarball on.
     if with_source and not with_scan:
+        with_scan = True
+    # --with-security-checks records each seeded scan as the project's SCA run.
+    if with_security_checks and not with_scan:
         with_scan = True
 
     engine = create_async_engine(database_url(), pool_pre_ping=True, future=True)
@@ -2108,6 +2124,12 @@ async def _seed(  # noqa: PLR0915 — a single linear seed routine reads better 
                 await session.commit()
                 second_scan_id = str(scan2.id)
 
+            security_checks_summary: dict[str, object] | None = None
+            if with_security_checks:
+                security_checks_summary = await _seed_security_checks(
+                    session, project_rows, user.id, suffix
+                )
+
             return {
                 "email": user.email,
                 "password": chosen_password,
@@ -2133,9 +2155,42 @@ async def _seed(  # noqa: PLR0915 — a single linear seed routine reads better 
                 "oauth_identity": oauth_identity_summary,
                 "refresh_token": refresh_token_summary,
                 "notification_count": seeded_notifications,
+                "security_checks": security_checks_summary,
             }
     finally:
         await engine.dispose()
+
+
+async def _seed_security_checks(
+    session: Any, projects: list[Any], user_id: uuid.UUID, suffix: str
+) -> dict[str, object]:
+    """DevSecOps history for the first projects (``E2E_SECURITY_CHECKS``).
+
+    Recorded tool outputs through the upload's own functions
+    (``scripts.security_check_seed``), uploaded as the seeded user. This seed
+    runs on the host, where the configured upload storage is usually the
+    backend container's volume and not writable; the runs are then processed
+    against a temporary folder, which the screens do not read (only a
+    document download would), and stderr says so.
+    """
+    from scripts import security_check_seed as scs
+
+    plans = scs.E2E_SECURITY_CHECKS[: len(projects)]
+    if not scs.fixtures_available(plans):
+        raise RuntimeError(f"security check fixtures not found under {scs.FIXTURES_DIR}")
+    if not scs.storage_writable():
+        folder = tempfile.mkdtemp(prefix="seed-e2e-security-checks-")
+        os.environ["SECURITY_CHECK_STORAGE_PATH"] = folder
+        print(
+            f"seed_e2e_user: upload storage not writable here; processing in {folder}",
+            file=sys.stderr,
+        )
+    report = scs.SeedReport()
+    for project, plan in zip(projects, plans, strict=False):
+        await scs.seed_project_checks(
+            session, project, user_id, plan, report, run_key_prefix=f"seed-e2e-{suffix}"
+        )
+    return report.as_dict()
 
 
 def _refuse_super_admin_outside_safe_env() -> None:
@@ -2222,6 +2277,7 @@ def main() -> int:
                 no_password=args.no_password,
                 with_refresh_token=args.with_refresh_token,
                 with_notifications=args.with_notifications,
+                with_security_checks=args.with_security_checks,
             )
         )
     except ValueError as exc:

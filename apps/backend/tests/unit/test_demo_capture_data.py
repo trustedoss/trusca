@@ -312,8 +312,7 @@ def test_the_command_writes_both_kinds(tmp_path: Path) -> None:
 
 
 def _uploads() -> list[datasets.SarifUpload]:
-    uploads = [u for d in datasets.DATASETS for u in d.sarif]
-    return uploads + [u for us in datasets.SEEDED_PROJECT_SARIF.values() for u in us]
+    return [u for d in datasets.DATASETS for u in d.sarif]
 
 
 def _data_files() -> list[Path]:
@@ -351,7 +350,6 @@ def test_the_datasets_fit_the_seed() -> None:
     assert len(slugs) == len(set(slugs))
     assert not set(slugs) & plan.SEED_PROJECT_SLUGS
     assert {d.group_slug for d in datasets.DATASETS} <= plan.SEED_GROUP_SLUGS
-    assert set(datasets.SEEDED_PROJECT_SARIF) <= plan.SEED_PROJECT_SLUGS
     assert plan.CAPTURED_PROJECT_SLUGS == plan.SEED_PROJECT_SLUGS | set(slugs)
     for dataset in datasets.DATASETS:
         assert len(dataset.commit_sha) == 40
