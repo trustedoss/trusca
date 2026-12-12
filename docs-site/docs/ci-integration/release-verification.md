@@ -31,7 +31,7 @@ Tags can be repointed. A digest cannot, so resolve the tag once and use the dige
 
 ```bash
 IMAGE=ghcr.io/bomlens/bomlens-portal-backend
-VERSION=0.26.0   # the release you are verifying
+VERSION=0.27.0   # the release you are verifying
 
 DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" \
   --format '{{ json .Manifest }}' | jq -r '.digest')
@@ -157,7 +157,7 @@ than working from a tarball:
 git clone https://github.com/bomlens/bomlens-portal.git
 cd bomlens-portal
 git config gpg.ssh.allowedSignersFile .github/allowed_signers
-git verify-tag v0.26.0
+git verify-tag v0.27.0
 ```
 
 A good result names the signer. What you are looking for is a principal, not

@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: BomLens Portal SCA scan
-        uses: bomlens/bomlens-portal/actions/scan@v0.26.0
+        uses: bomlens/bomlens-portal/actions/scan@v0.27.0
         with:
           api-url: https://trustedoss.example.com
           api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -79,7 +79,7 @@ That's it. The action:
 Useful while you're seeding policies and don't want to block PRs yet.
 
 ```yaml
-- uses: bomlens/bomlens-portal/actions/scan@v0.26.0
+- uses: bomlens/bomlens-portal/actions/scan@v0.27.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -90,7 +90,7 @@ Useful while you're seeding policies and don't want to block PRs yet.
 ### Container scan instead of source scan
 
 ```yaml
-- uses: bomlens/bomlens-portal/actions/scan@v0.26.0
+- uses: bomlens/bomlens-portal/actions/scan@v0.27.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
@@ -102,7 +102,7 @@ Useful while you're seeding policies and don't want to block PRs yet.
 
 ```yaml
 - id: sca
-  uses: bomlens/bomlens-portal/actions/scan@v0.26.0
+  uses: bomlens/bomlens-portal/actions/scan@v0.27.0
   with:
     api-url: https://trustedoss.example.com
     api-key: ${{ secrets.TRUSTEDOSS_API_KEY }}
