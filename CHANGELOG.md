@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-12
+
 ### Added
 
 - Three read endpoints for the company-wide DevSecOps view, for the screens
@@ -37,6 +39,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   `seed_e2e_user --with-security-checks` does the same for the UI gates'
   projects, and `/devsecops` and `/devsecops/evidence` join the visual
   baseline set.
+
+### Changed
+
+- The tagline is now "Open-source SCA and security posture: dependencies,
+  pipeline results, and evidence in one place", and the README and the docs
+  introduction describe BomLens Portal as the self-hosted SCA and DevSecOps
+  posture portal of the BomLens project. The Korean docs homepage takes its
+  description from a translation instead of the English tagline.
+- The commit-pinned scan action example in the GitHub Actions guide and the
+  action README names the 0.27.1 release commit.
 
 ## [0.27.1] - 2026-12-12
 

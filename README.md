@@ -7,7 +7,7 @@
 <p align="center"><em>Open-source SCA and security posture: dependencies, pipeline results, and evidence in one place</em></p>
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.27.1-0f766e.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v0.28.0-0f766e.svg)](CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/docs-bomlens.github.io-0f172a.svg)](https://bomlens.github.io/bomlens-portal/)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13060/badge)](https://www.bestpractices.dev/projects/13060)
 
