@@ -93,6 +93,8 @@ export const A11Y_ONLY_SCREEN_IDS = [
   "admin-scans",
   "admin-audit",
   "external-package-lookup",
+  "devsecops",
+  "devsecops-evidence",
 ] as const;
 
 export type A11yOnlyScreenId = (typeof A11Y_ONLY_SCREEN_IDS)[number];

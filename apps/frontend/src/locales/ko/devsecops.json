@@ -1,5 +1,5 @@
 {
-  "view": { "label": "DevSecOps 보기", "posture": "현황", "ci": "CI 연동" },
+  "view": { "label": "DevSecOps 보기", "posture": "현황", "ci": "CI 연동", "evidence": "증적" },
   "load_failed": "게이트 정보를 불러오지 못했습니다.",
   "reported_note": "결과, 커밋, 실행 시각은 CI가 보고한 값입니다. 마지막 실행은 포털이 받은 시각을 기준으로 정합니다.",
   "processing_note": "처리 중인 업로드가 있습니다. 처리가 끝나면 화면을 다시 읽습니다.",
@@ -194,5 +194,156 @@
     "tool_execution_failed": "도구가 실행 실패를 보고",
     "truncated": "결과 일부만 저장",
     "results_missing": "문서에 결과 목록이 없음"
+  },
+  "portfolio": {
+    "title": "DevSecOps 현황",
+    "subtitle": "접근할 수 있는 프로젝트에서 여섯 게이트가 돌고 있는지 봅니다. 통과와 실패는 CI가 보고한 값입니다.",
+    "views": "DevSecOps 현황 보기",
+    "view": {
+      "overview": "개요",
+      "evidence": "ISO/IEC 18974 증적"
+    },
+    "load_failed": "DevSecOps 현황을 불러오지 못했습니다.",
+    "retry": "다시 시도",
+    "empty": {
+      "title": "표시할 프로젝트가 없습니다",
+      "description": "프로젝트를 등록하면 어떤 게이트가 돌고 있는지 여기에서 볼 수 있습니다.",
+      "action": "프로젝트 등록"
+    },
+    "no_runs": "아직 실행 기록을 보낸 프로젝트가 없습니다. 모든 칸이 기록 없음으로 보이는데, 결과가 0건이라는 뜻이 아니라 상태를 모른다는 뜻입니다. 프로젝트의 DevSecOps 탭에서 CI 연동을 설정하세요.",
+    "truncated": "팀 {{teams}}개 중 {{shownTeams}}개, 프로젝트 {{total}}개 중 {{shown}}개를 성숙도가 낮은 순서로 표시합니다. 요약 카드와 아래 패널은 모든 프로젝트를 셉니다.",
+    "summary": {
+      "applied": "게이트 적용률",
+      "applied_note": "요건 {{applicable}}칸 중 {{applied}}칸이 적용됐습니다. 해당 없음 {{excluded}}칸은 뺐습니다.",
+      "no_value": "없음",
+      "level3": "수준 3 이상 프로젝트",
+      "of": "{{value}} / {{total}}",
+      "level3_note": "수준 3은 시크릿 탐지, SCA, SAST, 컨테이너, IaC가 모두 적용된 상태입니다.",
+      "never": "실행 기록 없는 칸",
+      "cells": "{{count}}칸",
+      "never_note": "결과 0건이 아니라 상태를 모르는 칸입니다.",
+      "failures": "최근 {{days}}일 실패",
+      "runs": "{{count}}건",
+      "failures_note": "마지막 실행이 실패한 칸: {{count}}칸"
+    },
+    "matrix": {
+      "title": "프로젝트별 게이트 적용 현황",
+      "basis": "최근 {{days}}일 안에 완료된 실행이 있으면 적용으로 봅니다.",
+      "legend": "적용은 기간 안에 완료된 실행이 있다는 뜻이고, 오래됨은 마지막 실행이 기간보다 오래됐다는 뜻입니다. 마지막 실행 실패는 그 뒤에 성공한 실행이 없는 경우, 기록 없음은 받은 실행이 없는 경우, 해당 없음은 프로젝트가 근거와 함께 선언한 경우입니다.",
+      "caption": "프로젝트와 여섯 게이트의 적용 상태",
+      "project": "프로젝트",
+      "maturity": "성숙도",
+      "last_success": "마지막 성공",
+      "no_success": "아직 없음",
+      "team_projects": "프로젝트 {{count}}개",
+      "team_truncated": "{{total}}개 중 {{shown}}개 표시"
+    },
+    "filter": {
+      "query": "프로젝트",
+      "team": "팀",
+      "all_teams": "모든 팀",
+      "level": "성숙도",
+      "all_levels": "모든 수준",
+      "state": "게이트 상태",
+      "all_states": "모든 상태",
+      "has_state": "{{state}} 게이트가 있음",
+      "count": "프로젝트 {{count}}개",
+      "no_match": "필터에 맞는 프로젝트가 없습니다."
+    },
+    "distribution": {
+      "title": "성숙도 분포",
+      "note": "수준 3은 시크릿 탐지, SCA, SAST, 컨테이너, IaC가 모두 적용된 상태입니다. DAST는 요건이 아니고 표시만 합니다.",
+      "level_1": "수준 1 없음",
+      "level_2": "수준 2 기본",
+      "level_3": "수준 3 체계화, 해당 없음 없음",
+      "level_3_na": "수준 3 체계화, 해당 없음 포함",
+      "level_4": "수준 4 최적화",
+      "level_4_pending": "판정 기준 준비 중"
+    },
+    "failures": {
+      "title": "최근 실패 게이트",
+      "window": "실패 조회 기간",
+      "days": "{{count}}일",
+      "empty": "최근 {{days}}일 동안 실패가 없습니다.",
+      "truncated": "{{total}}건 중 최근 {{shown}}건을 표시합니다.",
+      "reason": {
+        "processing_failed": "처리 실패",
+        "tool_execution_failed": "도구 실행 실패",
+        "reported_failed": "실패 보고"
+      }
+    },
+    "evidence": {
+      "title": "ISO/IEC 18974 근거 요약",
+      "note": "조직 전체 항목 {{count}}개의 근거 상태입니다.",
+      "open": "항목별 근거 보기"
+    }
+  },
+  "evidence": {
+    "title": "ISO/IEC 18974 증적",
+    "load_failed": "ISO/IEC 18974 증적을 불러오지 못했습니다.",
+    "scope": "접근할 수 있고 보관되지 않은 프로젝트 {{count}}개를 기준으로 셉니다. 카탈로그 버전은 {{version}}입니다.",
+    "items_count": "{{count}}개 항목",
+    "state": {
+      "recorded": "기록 있음",
+      "partial": "일부 있음",
+      "none": "없음",
+      "out_of_scope": "포털 범위 밖"
+    },
+    "table": {
+      "caption": "ISO/IEC 18974 항목과 포털에 남은 기록",
+      "item": "항목",
+      "requirement": "요구 내용",
+      "state": "근거 상태",
+      "projects": "근거 있는 프로젝트",
+      "records": "근거 위치",
+      "documents": "조직 문서",
+      "agent": "Trusted OSS 에이전트",
+      "projects_recorded": "프로젝트 {{total}}개 중 {{recorded}}개",
+      "projects_partial": "일부 있음 {{count}}개"
+    },
+    "link": {
+      "security_check_runs": "{{check}} 실행 기록",
+      "scan_schedule": "스캔 일정",
+      "release_snapshots": "릴리스 스냅샷",
+      "sbom_export": "SBOM 내려받기",
+      "vulnerabilities": "취약점 결과",
+      "vex_export": "VEX 내보내기"
+    },
+    "item": {
+      "4_1_1": "문서화된 오픈소스 보안 보증 정책",
+      "4_1_2": "문서화된 역할과 책임, 역할마다 필요한 역량",
+      "4_1_3": "프로그램 참여자가 정책을 알고 있다는 근거",
+      "4_1_4_2": "프로그램의 성과 지표",
+      "4_1_5_1": "탐지 방법을 포함한 알려진 취약점 표준 대응 절차",
+      "4_2_1": "제3자가 취약점을 알릴 수 있는 공개 창구",
+      "4_2_2": "오픈소스 취약점의 책임을 정하는 절차",
+      "4_3_1_1": "공급 소프트웨어의 수명주기 동안 SBOM을 유지하는 절차",
+      "4_3_1_2": "절차를 따르고 있음을 보여 주는 컴포넌트 기록",
+      "4_3_2_1": "알려진 취약점을 탐지하고 해결하는 절차",
+      "4_3_2_2": "발견한 취약점과 취한 조치의 기록"
+    },
+    "other": {
+      "title": "ISO/IEC 18974 항목에 연결되지 않은 게이트",
+      "note": "이 게이트의 실행 기록은 어느 항목의 근거로도 세지 않습니다.",
+      "beyond_standard": {
+        "title": "표준 요구 범위 밖의 추가 활동",
+        "note": "Trusted OSS 대응표는 이 활동을 표준이 요구하는 범위를 넘는 보강으로 봅니다."
+      },
+      "no_linked_item": {
+        "title": "Trusted OSS 대응표에 연결 항목 없음",
+        "note": "Trusted OSS 대응표에는 이 게이트와 연결된 표준 항목이 없습니다."
+      },
+      "applied_projects": "프로젝트 {{total}}개 중 {{applied}}개에 적용"
+    },
+    "records": {
+      "schedule": "스캔 일정",
+      "schedule_on": "켜져 있음",
+      "schedule_off": "없음",
+      "releases": "릴리스 스냅샷",
+      "release_count": "릴리스 라벨 {{count}}개",
+      "rematched": "마지막 재매칭",
+      "analyzed": "마지막 취약점 상태 변경",
+      "never": "아직 없음"
+    }
   }
 }

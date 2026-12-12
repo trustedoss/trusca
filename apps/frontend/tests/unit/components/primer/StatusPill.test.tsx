@@ -22,3 +22,19 @@ describe("StatusPill", () => {
     expect(screen.getByText("Done").parentElement).toHaveAttribute("data-tone", "done");
   });
 });
+
+describe("StatusPill with an icon", () => {
+  it("draws the icon in place of the dot", async () => {
+    const { CheckCircleIcon } = await import("@primer/octicons-react");
+    render(
+      <StatusPill tone="success" icon={CheckCircleIcon}>
+        Applied
+      </StatusPill>,
+    );
+    const pill = screen.getByText("Applied").parentElement as HTMLElement;
+    const svg = pill.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg).toHaveAttribute("aria-hidden", "true");
+    expect(pill.querySelector("span.rounded-full")).toBeNull();
+  });
+});

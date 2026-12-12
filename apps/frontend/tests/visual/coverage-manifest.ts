@@ -58,6 +58,18 @@ export const VISUAL_COVERAGE: Record<string, VisualCoverage> = {
     snapshots: ["projects-list.png"],
     covers: "Table list template with row density and status columns.",
   },
+  DevSecOpsPage: {
+    exempt:
+      "No baseline yet: baselines are captured in CI only, and the demo seed " +
+      "gains security check runs in P1-6c. Until then the matrix would show " +
+      "every cell as No runs. The accessibility gate walks the screen in both " +
+      "themes (screen id devsecops). Promote to a baseline once the seed has runs.",
+  },
+  DevSecOpsEvidencePage: {
+    exempt:
+      "Same header, sub navigation and table template as DevSecOpsPage; the " +
+      "accessibility gate walks it in both themes (screen id devsecops-evidence).",
+  },
   SearchPage: {
     exempt:
       "Tabs + inline filter bar + paginated rows — the same three templates " +

@@ -109,6 +109,13 @@ const MAIN_NAV: NavGroup[] = [
         testId: "nav-projects",
       },
       {
+        // D1-17: under Projects in the Portfolio group.
+        to: "/devsecops",
+        labelKey: "nav.devsecops",
+        icon: NAV_ICON["/devsecops"],
+        testId: "nav-devsecops",
+      },
+      {
         to: "/groups",
         labelKey: "nav.groups",
         icon: NAV_ICON["/groups"],
