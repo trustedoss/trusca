@@ -50,6 +50,15 @@ describe("organization evidence page", () => {
     ).toBeTruthy();
   });
 
+  it("lets a keyboard user reach the horizontally scrolling items table", async () => {
+    renderPage();
+    await screen.findByTestId("evidence-items");
+    const region = screen.getByTestId("evidence-items-scroll");
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(region).toHaveAttribute("role", "region");
+    expect(region).toHaveAccessibleName();
+  });
+
   it("marks the evidence view as the current one in the sub navigation", async () => {
     renderPage();
     await screen.findByTestId("evidence-items");

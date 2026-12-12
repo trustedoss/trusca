@@ -172,7 +172,13 @@ export function EvidenceItemsTable(
   const showDocuments = !empty.has("documents");
 
   return (
-    <div className="overflow-x-auto rounded-md border bg-card">
+    <div
+      className="overflow-x-auto rounded-md border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      role="region"
+      aria-label={t("evidence.table.caption")}
+      tabIndex={0}
+      data-testid="evidence-items-scroll"
+    >
       <table className="w-full min-w-[720px] text-sm" data-testid="evidence-items">
         <caption className="sr-only">{t("evidence.table.caption")}</caption>
         <thead>
